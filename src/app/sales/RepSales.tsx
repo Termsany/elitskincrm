@@ -6,6 +6,7 @@ import { useToast } from "@/components/Toast";
 import { fetchForecast, postForecastAction, riyadhMonth, type ForecastData } from "../forecast/ForecastClient";
 import { fetchTargetPlan, targetRequest } from "../forecast/TargetPlanningClient";
 import { riyadhToday } from "@/lib/fmt";
+import PaceBoard from "./PaceBoard";
 
 type Sale = ForecastData["sales"][number];
 type HubMonth = { month: string; target: number; actual: number; actual_qty: number; forecast: number; allocated: boolean };
@@ -166,7 +167,7 @@ export default function RepSales() {
     </div>
 
     <div key={tab} className="dz-in">
-      {tab === "month" && <MonthTab fd={fd} />}
+      {tab === "month" && <><PaceBoard ask={() => {}} /><div className="mt-4"><MonthTab fd={fd} /></div></>}
       {tab === "debt" && <DebtTab debt={debt} />}
       {tab === "samples" && <SamplesTab data={samples} month={month} />}
       {tab === "targets" && (plan ? <TargetsTab plan={plan} fd={fd} month={month} busy={busy} onAction={(n, b) => void targetAct(n, b)} /> : <div className={`${card} text-center text-sm text-[var(--muted)]`}>مفيش بيانات أهداف</div>)}

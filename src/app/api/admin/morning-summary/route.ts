@@ -6,6 +6,7 @@ import { inbox } from "@/lib/admin-dashboard";
 import { morningSummary, morningText } from "@/lib/morning-summary";
 import { riyadhToday } from "@/lib/visit-intel";
 import { sendReports } from "@/lib/report-notify";
+import { sendPaceNudge } from "@/lib/sales-pace-watch";
 
 const cronOk = (req: Request) => { const s = process.env.CRON_SECRET?.trim(); if (!s) return false; const a = Buffer.from(req.headers.get("authorization") ?? ""), e = Buffer.from(`Bearer ${s}`); return a.length === e.length && timingSafeEqual(a, e); };
 
@@ -28,5 +29,6 @@ export async function GET(req: Request) {
     sent++;
   }
   void sendReports(today);
+  void sendPaceNudge(today);
   return NextResponse.json({ ok: true, sent, text, summary: m, brief: "started" });
 }

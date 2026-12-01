@@ -6,6 +6,7 @@ import type { computeFinance } from "@/lib/finance";
 import { ExcelBtn, sar, short } from "./kit";
 import { Sales, Book } from "./tabs";
 import AdminSales from "../sales/AdminSales";
+import PaceBoard from "../sales/PaceBoard";
 
 export type FinData = ReturnType<typeof computeFinance> & { ai?: boolean; link?: import("@/lib/fin-link").FinLink | null; docs?: { total: number; before_start: number; in_period: number }; sync: { started_at: string | null; finished_at: string | null; ok: boolean | null; message: string; invoices?: number; running: boolean }; today: string };
 export type Tab = "sales" | "team" | "ar" | "settings";
@@ -99,11 +100,12 @@ export default function FinanceHub({ subdomain }: { subdomain: string }) {
         {tab === "sales" && <Sales d={d} pickMonth={pickMonth} x={x} subdomain={subdomain} ask={ask} go={go} />}
         {tab === "ar" && <Book d={d} subdomain={subdomain} ask={ask} />}
         {tab === "team" && <>
-          <div className="mb-3 flex gap-2">
+          <PaceBoard ask={ask} />
+          <div className="my-4 flex gap-2">
             <a href="/admin/reports?view=reps" className="flex items-center gap-1.5 rounded-xl bg-teal-50 px-4 py-2.5 text-sm font-bold text-teal-800 ring-1 ring-teal-200 transition hover:bg-teal-100">📊 تقارير المناديب</a>
             <a href="/admin/reports?view=market" className="flex items-center gap-1.5 rounded-xl bg-teal-50 px-4 py-2.5 text-sm font-bold text-teal-800 ring-1 ring-teal-200 transition hover:bg-teal-100">🏥 العيادات والسوق</a>
           </div>
-          <AdminSales only={["team", "targets", "spend", "clinics-report"]} />
+          <AdminSales only={["targets", "spend", "clinics-report"]} />
         </>}
         {tab === "settings" && <AdminSales only={["approvals", "items", "catalog", "close"]} />}
       </div>}

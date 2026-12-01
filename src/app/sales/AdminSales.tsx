@@ -6,6 +6,7 @@ import ItemProductMap from "./ItemProductMap";
 import { useToast } from "@/components/Toast";
 import { actionRequest, buildReportRows, canCloseMonth, postForecastAction, riyadhMonth } from "../forecast/ForecastClient";
 import { targetRequest } from "../forecast/TargetPlanningClient";
+import PaceBoard from "./PaceBoard";
 
 type Product = { id: string; name: string; unit_price: number | null };
 type Clinic = { id: string; name: string; city: string; daftra_client_id: number; rep_id: string | null; rep_name: string | null; unpaid: number };
@@ -86,7 +87,7 @@ export default function AdminSales({ only }: { only?: Tab[] } = {}) {
     </div>
 
     <div key={tab} className="dz-in">
-      {tab === "team" && <TeamTab v={v} hub={hub} month={month} onTarget={id => { setFocusRep(id); go("targets"); }} />}
+      {tab === "team" && <><PaceBoard ask={() => {}} /><div className="mt-4"><TeamTab v={v} hub={hub} month={month} onTarget={id => { setFocusRep(id); go("targets"); }} /></div></>}
       {tab === "targets" && <TargetsAdmin v={v} month={month} busy={busy} rep={focusRep} setRep={setFocusRep} onSave={(b, ok) => sAct({ action: "set_target", ...b }, ok)} />}
       {tab === "approvals" && <Approvals v={v} month={month} busy={busy} fAct={fAct} tAct={tAct} />}
       {tab === "spend" && <SpendTab month={month} />}
