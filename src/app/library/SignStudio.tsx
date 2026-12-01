@@ -66,8 +66,8 @@ export default function SignStudio({ file, onClose, onDone, requestId, requestNo
   useEffect(() => {
     if (isImg) { const im = new Image(); im.onload = () => setImgNat({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => setErr("تعذر فتح الصورة"); im.src = fileUrl(file); return; }
     let d: any = null; let dead = false;
-    pdfjs().then(m => m.getDocument({ url: fileUrl(file), withCredentials: true }).promise).then(x => { d = x; if (dead) { x.destroy(); return; } setDoc(x); setPages(x.numPages); }).catch(() => setErr("تعذر فتح الملف — ممكن يكون PDF تالف أو محمي بكلمة سر"));
-    return () => { dead = true; d?.destroy?.(); };
+    pdfjs().then(m => m.getDocument({ url: fileUrl(file), withCredentials: true }).promise).then(x => { d = x; if (dead) { x.loadingTask.destroy(); return; } setDoc(x); setPages(x.numPages); }).catch(() => setErr("تعذر فتح الملف — ممكن يكون PDF تالف أو محمي بكلمة سر"));
+    return () => { dead = true; d?.loadingTask?.destroy?.(); };
   }, [file.src, file.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = ""; }; }, []);
 

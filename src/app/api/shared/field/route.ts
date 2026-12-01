@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
+import { sharedKeyOk } from "@/lib/shared-key";
 import { riyadhToday } from "@/lib/fmt";
 
-const SHARED_KEY = process.env.SHARED_API_KEY;
 const forbid = () => NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
 export async function GET(req: Request) {
-  const auth = req.headers.get("x-api-key");
-  if (!SHARED_KEY || auth !== SHARED_KEY) return forbid();
+  if (!sharedKeyOk(req)) return forbid();
 
   const today = riyadhToday();
   const year = Number(today.slice(0, 4));

@@ -46,10 +46,10 @@ export function Thumb({ f, className = "" }: { f: LFile; className?: string }) {
         const page = await doc.getPage(1); const base = page.getViewport({ scale: 1 });
         const box = ref.current?.getBoundingClientRect(); const w = (box?.width || 220) * 1.6;
         const vp = page.getViewport({ scale: w / base.width });
-        const c = canvas.current; if (!c || dead) { doc.destroy(); return; }
+        const c = canvas.current; if (!c || dead) { doc.loadingTask.destroy(); return; }
         c.width = vp.width; c.height = vp.height;
         await page.render({ canvasContext: c.getContext("2d")!, viewport: vp, canvas: c }).promise;
-        doc.destroy(); if (!dead) setState("ok");
+        doc.loadingTask.destroy(); if (!dead) setState("ok");
       } catch { if (!dead) setState("fail"); }
     }, { rootMargin: "200px" });
     io.observe(ref.current);

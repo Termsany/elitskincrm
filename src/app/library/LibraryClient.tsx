@@ -22,7 +22,7 @@ function useDevice() { const [w, setW] = useState(1400); useEffect(() => { const
 
 function PdfPages({ f }: { f: LFile }) {
   const box = useRef<HTMLDivElement>(null); const [pages, setPages] = useState(0); const [limit, setLimit] = useState(4); const docRef = useRef<any>(null);
-  useEffect(() => { let dead = false; pdfjs().then(m => m.getDocument({ url: fileUrl(f), withCredentials: true }).promise).then(d => { if (dead) { d.destroy(); return; } docRef.current = d; setPages(d.numPages); }).catch(() => setPages(-1)); return () => { dead = true; docRef.current?.destroy?.(); docRef.current = null; }; }, [f.src, f.id]);
+  useEffect(() => { let dead = false; pdfjs().then(m => m.getDocument({ url: fileUrl(f), withCredentials: true }).promise).then(d => { if (dead) { d.loadingTask.destroy(); return; } docRef.current = d; setPages(d.numPages); }).catch(() => setPages(-1)); return () => { dead = true; docRef.current?.loadingTask?.destroy?.(); docRef.current = null; }; }, [f.src, f.id]);
   useEffect(() => {
     const d = docRef.current; const el = box.current; if (!d || !el) return;
     const cs = el.querySelectorAll("canvas"); const W = el.clientWidth;

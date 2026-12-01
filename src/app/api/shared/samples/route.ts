@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
+import { sharedKeyOk } from "@/lib/shared-key";
 
-const SHARED_KEY = process.env.SHARED_API_KEY;
 
 export async function GET(req: Request) {
-  const auth = req.headers.get("x-api-key");
-  if (!SHARED_KEY || auth !== SHARED_KEY)
+  if (!sharedKeyOk(req))
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const url = new URL(req.url);
