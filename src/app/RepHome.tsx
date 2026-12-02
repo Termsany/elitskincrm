@@ -5,7 +5,6 @@ import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import RepSmartCard from "@/components/smart/RepSmartCard";
 import HrHomeCard from "@/components/hr/HrHomeCard";
-import CollectionsCard from "./CollectionsCard";
 import { QuickFab } from "./admin/DashParts";
 import type { RepWeek } from "@/lib/plan-week";
 import { RepStyles, SmartStrip, WeekStrip, TasksCard, RecentVisits, type TaskRow, type RecentRow } from "./RepParts";
@@ -53,7 +52,7 @@ const Title = ({ icon, t, right }: { icon: string; t: string; right?: React.Reac
   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--sky-light)] text-[var(--navy)]"><Icon name={icon} size={19} /></span>
   <h2 className="min-w-0 flex-1 truncate text-[17px] font-extrabold text-[var(--navy)]">{t}</h2>{right}</div>;
 
-/** Rep home: the day at a glance, today's route, smart suggestions, month target, collections, late doctors; leave & next week on the side. */
+/** Rep home: the day at a glance, today's route, smart suggestions, month target, late doctors; leave & next week on the side. */
 export default function RepHome() {
   const toast = useToast();
   const [d, setD] = useState<Home | null>(null); const [err, setErr] = useState(false);
@@ -210,7 +209,7 @@ export default function RepHome() {
         <SmartStrip week={week} />
         <WeekStrip week={week} />
         <RepSmartCard hidePace hidePlan />
-        <div className="grid gap-4 xl:grid-cols-2 xl:[&>*:only-child]:col-span-2">{target}<CollectionsCard /></div>
+        {target}
         {late}
       </div>
       <aside className="min-w-0 space-y-4">

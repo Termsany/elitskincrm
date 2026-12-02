@@ -1,17 +1,16 @@
 import type { Morning } from "./morning-summary";
 
-/** Admin home "health": one 0-100 score from four real signals, plus the weakest area to look at first. */
+/** Admin home "health": one 0-100 score from three real signals, plus the weakest area to look at first. */
 export type HealthIn = {
   salesPct: number | null;      // month-to-date sales as % of the month target
   expectedPct: number | null;   // where that should be today (day / days in month)
   coverage: Array<{ total: number; visited: number }>;
-  arOverdue: number; arTotal: number;
   quality: number | null;
 };
-export type HealthKey = "sales" | "visits" | "collect" | "quality";
+export type HealthKey = "sales" | "visits" | "quality";
 export type Chip = { key: HealthKey; label: string; value: number; score: number };
-const NAME: Record<HealthKey, string> = { sales: "المبيعات", visits: "تغطية الأطباء", collect: "التحصيل", quality: "جودة الزيارات" };
-const W: Record<HealthKey, number> = { sales: 0.3, visits: 0.2, collect: 0.3, quality: 0.2 };
+const NAME: Record<HealthKey, string> = { sales: "المبيعات", visits: "تغطية الأطباء", quality: "جودة الزيارات" };
+const W: Record<HealthKey, number> = { sales: 0.4, visits: 0.3, quality: 0.3 };
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 
 export function healthScore(i: HealthIn) {
@@ -19,7 +18,6 @@ export function healthScore(i: HealthIn) {
   if (i.salesPct !== null) chips.push({ key: "sales", label: NAME.sales, value: clamp(i.salesPct), score: clamp(i.expectedPct && i.expectedPct > 0 ? i.salesPct / i.expectedPct * 100 : i.salesPct) });
   const tot = i.coverage.reduce((s, c) => s + c.total, 0);
   if (tot > 0) { const v = clamp(i.coverage.reduce((s, c) => s + c.visited, 0) / tot * 100); chips.push({ key: "visits", label: NAME.visits, value: v, score: v }); }
-  if (i.arTotal > 0) { const v = clamp(100 - i.arOverdue / i.arTotal * 100); chips.push({ key: "collect", label: NAME.collect, value: v, score: v }); }
   if (i.quality !== null) chips.push({ key: "quality", label: NAME.quality, value: clamp(i.quality), score: clamp(i.quality) });
   if (!chips.length) return { score: null as number | null, chips, weakest: null as Chip | null, headline: "لسه مفيش بيانات كفاية", note: "ابدأ سجّل زيارات وفواتير وهتظهر الصورة" };
   const w = chips.reduce((s, c) => s + W[c.key], 0);
@@ -33,7 +31,7 @@ export const toneOf = (s: number) => s >= 75 ? "#1aa865" : s >= 50 ? "#e9a23b" :
 
 export type Action = { id: string; icon: string; tone: "red" | "amber" | "blue"; prio: number; title: string; sub: string; cta: string; href?: string; run?: "autoplan" };
 export type ActionIn = {
-  manager: boolean; arOverdue: number; arInvoices: number; ar60: number;
+  manager: boolean;
   reps: number; withPlan: number | null; pendingTotal: number;
   insights: Array<{ tone: string; title: string; text: string; href: string }>; morning: Morning | null;
 };

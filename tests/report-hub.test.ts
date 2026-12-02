@@ -22,7 +22,7 @@ describe("reports in the bell", () => {
   });
   it("writes the week report from the summary", () => {
     const t = reportText("📈 تقرير الأسبوع", {
-      kpis: [{ id: "sales", label: "المبيعات", value: 12000, unit: "sar", prev: 10000, target: null, tone: "good", view: "sales" },
+      kpis: [{ id: "sales", label: "المبيعات", value: 12000, unit: "sar", prev: 10000, target: null, tone: "good", view: "reps" },
         { id: "visits", label: "الزيارات", value: 40, unit: "n", prev: 50, target: null, tone: "warn", view: "reps" }],
       decisions: [{ level: "danger", text: "عميل X بطّل يطلب", detail: "", href: "/", weight: 1 }], more: 0,
     }, { done: 30, planned: 40, top: { name: "أحمد", score: 85 }, low: { name: "سارة", score: 40, weakest: "تغطية المنطقة" } });

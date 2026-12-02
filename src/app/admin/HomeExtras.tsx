@@ -19,7 +19,6 @@ export function MorningCard({ m, mgr }: { m: Morning; mgr: boolean }) {
     ["check", "مستني قرارك", String(m.pending), m.pending ? "تحت في «محتاج قرارك»" : "مفيش ✓", "#inbox"],
     ["time", "متابعات النهارده", String(m.followupsToday), "مواعيد متابعة مع أطباء", "/visits?tab=visits"],
   ];
-  if (!mgr) tiles.splice(2, 0, ["wallet", "متأخرات التحصيل", `${k(m.overdue.amount)}`, `${m.overdue.invoices} فاتورة عدّى ميعادها`, "/sales?tab=ar"]);
   if (!mgr && m.salesYesterday) tiles.splice(1, 0, ["sales", "مبيعات إمبارح", k(m.salesYesterday), "من فواتير دفترة", "/sales"]);
   return <section className="es-card-in overflow-hidden rounded-[28px] border border-amber-200 bg-gradient-to-l from-amber-50 via-white to-white p-4 sm:p-5" aria-labelledby="morning-h">
     <div className="mb-3 flex flex-wrap items-center gap-2"><span className="text-2xl">☀️</span><h2 id="morning-h" className="text-lg font-extrabold text-[var(--navy)]">ملخص الصبح</h2>
@@ -27,7 +26,7 @@ export function MorningCard({ m, mgr }: { m: Morning; mgr: boolean }) {
     <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">{tiles.map(([ic, l, v, sub, href], i) =>
       <Link key={l} href={href} style={{ animationDelay: `${i * 60}ms` }} className="es-card-in group rounded-2xl border border-[var(--border)] bg-white p-3 transition hover:-translate-y-0.5 hover:shadow-md">
         <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]"><Icon name={ic} size={14} />{l}</div>
-        <div className={`mt-1 text-xl font-extrabold ${l === "من غير زيارات" && v !== "0" ? "text-amber-700" : l === "متأخرات التحصيل" && m.overdue.amount ? "text-red-700" : "text-[var(--navy)]"}`}>{v}{l.includes("مبيعات") || l.includes("متأخرات") ? <span className="text-[11px]"> ر.س</span> : null}</div>
+        <div className={`mt-1 text-xl font-extrabold ${l === "من غير زيارات" && v !== "0" ? "text-amber-700" : "text-[var(--navy)]"}`}>{v}{l.includes("مبيعات") ? <span className="text-[11px]"> ر.س</span> : null}</div>
         <div className="truncate text-[10.5px] text-[var(--muted)]" title={sub}>{sub}</div>
       </Link>)}</div>
   </section>;

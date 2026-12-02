@@ -23,7 +23,7 @@ function Bar({ v, max }: { v: number; max: number }) {
   return <div className="h-2 overflow-hidden rounded-full bg-[var(--bg)]"><div className={`h-full rounded-full transition-all duration-700 ${p >= 80 ? "bg-teal-500" : p >= 50 ? "bg-amber-400" : "bg-red-400"}`} style={{ width: `${p}%` }} /></div>;
 }
 
-/** The rep's area by city: what each city needs this month, who is late, own-product sales and overdue money, with add-to-plan. */
+/** The rep's area by city: what each city needs this month, who is late, own-product sales, with add-to-plan. */
 export default function AreaBoard({ repId, isAdmin = false }: { repId?: string; isAdmin?: boolean }) {
   const toast = useToast();
   const [t, setT] = useState<Territory | null>(null);
@@ -37,7 +37,7 @@ export default function AreaBoard({ repId, isAdmin = false }: { repId?: string; 
   const list = useMemo(() => (t?.doctors || []).filter(d => (!city || d.city === city) && (f === "all" || (f === "late" && d.late) || (f === "unseen" && !d.month_visits) || (f === "a" && d.cls === "A"))), [t, city, f]);
   if (!t) return <div className="space-y-3">{[0, 1, 2].map(i => <div key={i} className="es-shimmer h-28 rounded-[26px]" />)}</div>;
 
-  const tot = t.byCity.reduce((a, c) => ({ required: a.required + c.required, done: a.done + c.done, late: a.late + c.late, sales: a.sales + c.sales, overdue: a.overdue + c.overdue }), { required: 0, done: 0, late: 0, sales: 0, overdue: 0 });
+  const tot = t.byCity.reduce((a, c) => ({ required: a.required + c.required, done: a.done + c.done, late: a.late + c.late, sales: a.sales + c.sales}), { required: 0, done: 0, late: 0, sales: 0 });
   const days = planDays(t.today);
   const toAdd = (ids: string[]) => ids.filter(id => !t.doctors.find(d => d.id === id)?.in_plan);
 
@@ -61,7 +61,6 @@ export default function AreaBoard({ repId, isAdmin = false }: { repId?: string; 
         {d.reason && <span className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${TONE[d.tone] || TONE.slate}`}>{d.icon} {d.reason}</span>}
         <span className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${d.month_visits >= d.required ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{d.month_visits}/{d.required} زيارة الشهر ده</span>
         {d.sales > 0 && <span className="rounded-lg bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-teal-800">💰 {money(d.sales)}</span>}
-        {d.overdue > 0 && <span className="rounded-lg bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">العيادة عليها {money(d.overdue)} متأخرة</span>}
       </div>
     </div>
     {d.in_plan ? <span className="shrink-0 rounded-xl bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700">✓ في الخطة {dm(d.in_plan)}</span>
@@ -82,7 +81,6 @@ export default function AreaBoard({ repId, isAdmin = false }: { repId?: string; 
           <div className="text-xl font-extrabold text-[var(--navy)]">{tot.done}/{tot.required}</div><div className="mt-2"><Bar v={tot.done} max={tot.required} /></div></div>
         <div className="rounded-[22px] border border-[var(--border)] bg-white p-3.5 shadow-sm"><div className="text-[11px] text-[var(--muted)]">أطباء متأخرين</div><div className={`text-xl font-extrabold ${tot.late ? "text-red-600" : "text-emerald-700"}`}>{tot.late}</div></div>
         <div className="rounded-[22px] border border-[var(--border)] bg-white p-3.5 shadow-sm"><div className="text-[11px] text-[var(--muted)]">مبيعات صنفك الشهر ده</div><div className="text-xl font-extrabold text-[var(--navy)]">{money(tot.sales)}</div></div>
-        <div className="rounded-[22px] border border-[var(--border)] bg-white p-3.5 shadow-sm"><div className="text-[11px] text-[var(--muted)]">متأخرات العيادات</div><div className={`text-xl font-extrabold ${tot.overdue ? "text-red-600" : "text-[var(--navy)]"}`}>{money(tot.overdue)}</div></div>
       </div>
 
       {!t.byCity.length ? <div className="rounded-[26px] border border-dashed border-[var(--border-strong)] bg-white p-8 text-center text-sm text-[var(--muted)]">{t.assigned ? "مفيش أطباء نشطين في مدنك" : "لسه مفيش مدن ليك — المدير يحددها من «التغطية»"}</div> : <>
@@ -95,7 +93,6 @@ export default function AreaBoard({ repId, isAdmin = false }: { repId?: string; 
               {c.late > 0 && <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-700">{c.late} متأخر</span>}
               {c.planned > 0 && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">{c.planned} في الخطة</span>}
               {c.sales > 0 && <span className="rounded-full bg-teal-50 px-2 py-0.5 text-teal-800">💰 {money(c.sales)}</span>}
-              {c.overdue > 0 && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">متأخرات {money(c.overdue)}</span>}
             </div>
           </button>)}
         </div>

@@ -1,7 +1,6 @@
-/** Collections: Daftra open invoices routed to the CRM rep responsible for the customer (read-only toward Daftra). */
+/** Matching Daftra customers to CRM clinics (fuzzy name tokens + the saved links). Read-only toward Daftra. */
 import { query } from "@/lib/db";
 
-export const RESULTS: Record<string, string> = { contacted: "اتواصلت", promised: "وعد بالدفع", partial: "دفع جزء", paid: "دفع", disputed: "معترض", no_answer: "ما ردش" };
 
 const STOP = new Set(["شركة", "مؤسسة", "مجمع", "مجموعة", "عيادات", "عيادة", "مركز", "مستشفى", "طبي", "الطبي", "الطبية", "طبية", "لطب", "وتقويم", "و", "ال", "co", "company", "clinic", "clinics", "center", "centre", "medical", "complex", "group", "hospital", "polyclinic", "est", "ltd", "the", "for", "and", "of",
   // cities — shared by many customers, never identify one
@@ -54,25 +53,3 @@ export async function clientLinks(today: string) {
 }
 
 /** Open invoices of the customers linked to one rep (or all linked customers for the admin). */
-export async function collectionsFor(repId: string | null, today: string) {
-  const vals: unknown[] = [today]; let where = "l.rep_id IS NOT NULL"; if (repId) { vals.push(repId); where = `l.rep_id=$2`; }
-  const inv = await query<{ client_id: string; name: string; rep_id: string; rep_name: string; clinic_name: string | null; id: string; no: string; date: string; due: string; unpaid: number; days: number }>(`
-    SELECT i.client_id, i.client_name name, l.rep_id, u.name rep_name, c.name clinic_name, i.id, i.no, i.invoice_date::text date, (i.invoice_date + COALESCE(i.due_days,0))::text due,
-      i.unpaid::float8 unpaid, ($1::date - (i.invoice_date + COALESCE(i.due_days,0)))::int days
-    FROM daftra_invoices i JOIN daftra_client_links l ON l.client_id=i.client_id JOIN users u ON u.id=l.rep_id LEFT JOIN clinics c ON c.id=l.clinic_id
-    WHERE ${where} AND i.unpaid > 0 AND i.payment_status <> 3 ORDER BY days DESC`, vals);
-  const ids = [...new Set(inv.rows.map(r => String(r.client_id)))];
-  const fu = ids.length ? await query<{ client_id: string; id: string; result: string; promise_date: string | null; amount: number | null; note: string; created_at: string; rep_name: string }>(`
-    SELECT f.client_id, f.id, f.result, f.promise_date::text, f.amount::float8, f.note, f.created_at, u.name rep_name FROM collection_followups f JOIN users u ON u.id=f.rep_id
-    WHERE f.client_id = ANY($1::bigint[]) ORDER BY f.created_at DESC`, [ids]) : { rows: [] };
-  const by = new Map<string, { client_id: number; name: string; rep_id: string; rep_name: string; clinic_name: string | null; unpaid: number; overdue: number; oldest: number; invoices: Array<{ id: number; no: string; date: string; due: string; unpaid: number; days: number }>; followups: typeof fu.rows }>();
-  for (const r of inv.rows) {
-    const k = String(r.client_id);
-    const g = by.get(k) || { client_id: Number(r.client_id), name: r.name, rep_id: r.rep_id, rep_name: r.rep_name, clinic_name: r.clinic_name, unpaid: 0, overdue: 0, oldest: -9999, invoices: [], followups: fu.rows.filter(f => String(f.client_id) === k).slice(0, 5) };
-    g.unpaid += r.unpaid; if (r.days > 0) g.overdue += r.unpaid; g.oldest = Math.max(g.oldest, r.days);
-    g.invoices.push({ id: Number(r.id), no: r.no, date: r.date, due: r.due, unpaid: r.unpaid, days: r.days }); by.set(k, g);
-  }
-  const clients = [...by.values()].map(g => ({ ...g, unpaid: Math.round(g.unpaid * 100) / 100, overdue: Math.round(g.overdue * 100) / 100, priority: Math.round(g.overdue * (1 + Math.max(0, g.oldest) / 30)) })).sort((a, b) => b.priority - a.priority || b.oldest - a.oldest);
-  return { clients, total: Math.round(clients.reduce((s, c) => s + c.unpaid, 0) * 100) / 100, overdue: Math.round(clients.reduce((s, c) => s + c.overdue, 0) * 100) / 100,
-    over60: Math.round(clients.reduce((s, c) => s + c.invoices.filter(i => i.days > 60).reduce((t, i) => t + i.unpaid, 0), 0) * 100) / 100 };
-}

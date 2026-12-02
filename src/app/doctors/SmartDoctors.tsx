@@ -25,7 +25,6 @@ export const TILES: TileDef[] = [
   { tag: "hot", label: "مهتمين وما اشتروش", sub: "اتشرح لهم ومفيش طلب", icon: "🔥", tone: "text-teal-700", on: "bg-teal-600 text-white border-teal-600" },
   { tag: "reorder", label: "عيادات جه ميعاد طلبها", sub: "حسب عادتها في دفترة", icon: "📦", tone: "text-amber-700", on: "bg-[#c9a24a] text-white border-[#c9a24a]" },
   { tag: "never", label: "ما اتزاروش خالص", sub: "فرص جديدة", icon: "✨", tone: "text-slate-600", on: "bg-slate-700 text-white border-slate-700" },
-  { tag: "debt", label: "عياداتهم عليها متأخرات", sub: "اسأل عن السداد الأول", icon: "💰", tone: "text-red-600", on: "bg-red-50 text-red-800 border-red-400 ring-2 ring-red-200" },
 ];
 
 export function SmartTiles({ counts, active, onPick, loading }: { counts: Record<string, number>; active: Tag | ""; onPick: (t: Tag | "") => void; loading: boolean }) {
@@ -52,9 +51,9 @@ export function SmartCard({ d, p, b, months, today, fav, toggleFav, onOpen, sele
   const [more, setMore] = useState(false); const [pick, setPick] = useState(false);
   const phone = (d.phone || "").replace(/\s/g, "");
   const seen = new Set(d.months6 || []);
-  const line = !b ? null : clinicLines({ overdue: b.overdue, due: b.due, days_since: b.last_order ? Math.max(0, Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${b.last_order}T12:00:00Z`)) / 864e5)) : null })[0] || null;
+  const line = !b ? null : clinicLines({ due: b.due, days_since: b.last_order ? Math.max(0, Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${b.last_order}T12:00:00Z`)) / 864e5)) : null })[0] || null;
   // the priority line already says "reorder due" — don't say it twice
-  const money = line && !(line.text === "العيادة جه ميعاد طلبها" && p.tags.includes("reorder")) ? [LINE_TEXT[line.tone], line.text] : null;
+  const orderLine = line && !(line.text === "العيادة جه ميعاد طلبها" && p.tags.includes("reorder")) ? [LINE_TEXT[line.tone], line.text] : null;
   return (
     <article className={`rounded-[26px] border bg-white shadow-sm transition ${selected ? "border-teal-400 ring-2 ring-teal-100" : "border-[var(--border)] hover:shadow-md"} ${d.paused ? "opacity-60" : ""}`}>
       <div className="flex items-start gap-3 p-4 pb-3">
@@ -74,9 +73,9 @@ export function SmartCard({ d, p, b, months, today, fav, toggleFav, onOpen, sele
             <span className="flex items-center gap-1" aria-label="زيارات آخر 6 شهور">{months.map((m, i) => { const on = seen.has(m); const cur = i === months.length - 1; return <span key={m} title={m} className={`h-2.5 w-2.5 rounded-full ${on ? "bg-teal-500" : cur ? "bg-slate-200" : d.days_since === null ? "bg-slate-200" : "bg-white ring-2 ring-red-300"}`} />; })}</span>
             <span className="text-[11px] text-[var(--muted)]">{d.days_since === null ? "لم تتم زيارة" : d.days_since === 0 ? "اتزار النهارده" : `آخر زيارة من ${d.days_since} يوم`}</span>
           </div>
-          {(d.reactions?.length > 0 || money) && <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {(d.reactions?.length > 0 || orderLine) && <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {(d.reactions || []).slice(0, 3).map(r => { const [ic, c] = RX[r.reaction] || RX.neutral; return <span key={r.name} className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${c}`} dir="auto">{ic} {r.name}</span>; })}
-            {money && <span className={`mr-auto text-[11.5px] font-bold ${money[0]}`}>{money[1]}</span>}
+            {orderLine && <span className={`mr-auto text-[11.5px] font-bold ${orderLine[0]}`}>{orderLine[1]}</span>}
           </div>}
         </button>
       </div>
@@ -155,7 +154,7 @@ export function ClinicMini({ clinicId, clinicName }: { clinicId: string | null; 
   }, [clinicId, clinicName]);
   if (a === undefined) return <div className="es-shimmer h-20 rounded-2xl" />;
   if (!a) return null;
-  const lines = clinicLines({ overdue: a.balance.overdue, unpaid: a.balance.unpaid, oldest: a.balance.oldest, status: a.status, days_since: a.orders.days_since, change: a.sales?.change ?? null, top: a.products.map(p => p.item) });
+  const lines = clinicLines({ status: a.status, days_since: a.orders.days_since, change: a.sales?.change ?? null, top: a.products.map(p => p.item) });
   if (!lines.length) return null;
   return (
     <div className="space-y-1.5">{lines.map(l => <div key={l.text} className={`rounded-xl px-3 py-2 text-[12.5px] font-bold ring-1 ${LINE_TONE[l.tone]}`} dir="auto">{l.text}</div>)}</div>

@@ -437,7 +437,7 @@ function Catalog({ v, month, busy, onPrice, onSync, onSpecial }: { v: View; mont
         {c.unpaid > 0 && <span className="text-[11px] font-bold text-amber-700">ليك {short(c.unpaid)}</span>}
         <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ring-1 ${c.rep_name ? "bg-[var(--sky-light)] text-[var(--navy)] ring-[var(--sky-border)]" : "bg-slate-50 text-slate-500 ring-slate-200"}`}>{c.rep_name || "مش مربوط بمندوب"}</span>
       </div>)}</div>
-      <a href="/sales?tab=ar" className="mt-2 block text-center text-[11px] font-bold text-[var(--sky-deep)] hover:underline">ربط العملاء بالمناديب من «مبيعات دفترة» ‹</a>
+      <a href="/sales?tab=settings" className="mt-2 block text-center text-[11px] font-bold text-[var(--sky-deep)] hover:underline">ربط العملاء بالمناديب من «مبيعات دفترة» ‹</a>
     </section>
   </div>;
 }

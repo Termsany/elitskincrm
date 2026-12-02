@@ -70,7 +70,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
   const [showF, setShowF] = useState(false);
   const [bal, setBal] = useState<ClinicBalance[] | null>(null);
   const [openClinic, setOpenClinic] = useState<ClinicGroup | null>(null);
-  const [tag, setTag] = useState<Tag | "">((["a_late", "late", "followup", "hot", "reorder", "never", "debt", "planned"].includes(initialTag) ? initialTag : "") as Tag | "");
+  const [tag, setTag] = useState<Tag | "">((["a_late", "late", "followup", "hot", "reorder", "never", "planned"].includes(initialTag) ? initialTag : "") as Tag | "");
   const [views, setViews] = useState<SavedView[]>([]);
   const [naming, setNaming] = useState<string | null>(null);
   const [added, setAdded] = useState<string[]>([]);
@@ -370,13 +370,6 @@ function balanceOf(g: ClinicGroup, bal: ClinicBalance[] | null) {
   return (g.id && bal.find(b => b.id === g.id)) || bal.find(b => normName(b.name) === normName(g.name)) || null;
 }
 
-function DebtPill({ b }: { b: ClinicBalance | null | undefined }) {
-  if (b === undefined) return <span className="es-shimmer h-6 w-28 rounded-full" />;
-  const [t, c] = !b ? ["مش مربوطة بدفترة", "bg-slate-100 text-slate-500"] : b.overdue > 0 ? [`متأخر ${sar(b.overdue)}`, "bg-red-50 text-red-700"]
-    : b.unpaid > 0 ? [`عليها ${sar(b.unpaid)}`, "bg-sky-50 text-sky-800"] : ["✓ مفيش مديونية", "bg-emerald-50 text-emerald-700"];
-  return <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${c}`}>{t}</span>;
-}
-
 function Clinics({ rows, bal, onOpen }: { rows: HubDoctor[]; bal: ClinicBalance[] | null; onOpen: (g: ClinicGroup) => void }) {
   const groups = useMemo(() => {
     // one card per real clinic (by id); doctors without a clinic id fall back to the clinic name they carry
@@ -406,7 +399,7 @@ function Clinics({ rows, bal, onOpen }: { rows: HubDoctor[]; bal: ClinicBalance[
             {g.never > 0 && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{g.never} ما اتزاروش</span>}
             <span className="rounded-full bg-[var(--bg)] px-2 py-0.5">آخر زيارة: {g.last === null ? "—" : g.last === 0 ? "النهارده" : `من ${g.last} يوم`}</span>
           </div>
-          <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3"><DebtPill b={b} />{b?.shared && <span className="text-[10.5px] font-bold text-[var(--muted)]">🏢 حساب مشترك</span>}</div>
+          <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3"><span />{b?.shared && <span className="text-[10.5px] font-bold text-[var(--muted)]">🏢 حساب مشترك</span>}</div>
         </button>); })}
     </div>
   );
@@ -455,14 +448,10 @@ function ClinicPanel({ g, canLink, sheet, onClose, onDoctor, onFilter }: { g: Cl
 
           {!data ? <div className="space-y-2">{[0, 1, 2, 3].map(i => <div key={i} className="es-shimmer h-14 rounded-2xl" />)}</div>
             : !a ? <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-white p-5 text-center text-sm text-[var(--muted)]">العيادة دي مش مربوطة بعميل في دفترة، فمش ظاهر مشترياتها ولا مديونيتها.
-              {canLink && <Link href="/sales?tab=ar#branches" className="mt-2 block text-xs font-bold text-[var(--sky-deep)] hover:underline">اربطها من صفحة دفترة ‹</Link>}</div>
+              {canLink && <Link href="/sales?tab=settings" className="mt-2 block text-xs font-bold text-[var(--sky-deep)] hover:underline">اربطها من صفحة دفترة ‹</Link>}</div>
             : <>
               {a.branches && a.branches.length > 0 && <div className="rounded-2xl border border-teal-200 bg-teal-50 p-3 text-xs leading-6 text-teal-900">🏢 الحساب ده مشترك مع {a.branches.length} {a.branches.length === 1 ? "فرع تاني" : "فروع تانية"}: <b dir="auto">{a.branches.join("، ")}</b> — المديونية والمشتريات للشركة كلها، مش للفرع ده بس.</div>}
-              {a.balance.overdue > 0 ? <div className="es-pop rounded-2xl bg-red-50 p-3.5 text-[13px] leading-6 text-red-900 ring-1 ring-red-200"><b>قبل أي طلب جديد:</b> عليها <b>{sar(a.balance.overdue)}</b> متأخرة{a.balance.oldest && a.balance.oldest > 0 ? ` من ${a.balance.oldest} يوم` : ""} (إجمالي المستحق {sar(a.balance.unpaid)}).</div>
-                : a.balance.unpaid > 0 ? <div className="rounded-2xl bg-sky-50 p-3.5 text-[13px] text-sky-900 ring-1 ring-sky-200">عليها {sar(a.balance.unpaid)} لسه ما جاش ميعادها — مفيش متأخرات.</div>
-                : <div className="rounded-2xl bg-emerald-50 p-3.5 text-[13px] text-emerald-900 ring-1 ring-emerald-200">✓ مفيش عليها أي مستحقات</div>}
               <div className="grid grid-cols-2 gap-2">
-                <AccTile l="المستحق عليها" v={a.balance.unpaid ? sar(a.balance.unpaid) : "مفيش"} s={a.balance.open_count ? `${a.balance.open_count} فاتورة مفتوحة` : undefined} tone={a.balance.overdue > 0 ? "bad" : undefined} />
                 <AccTile l="آخر طلب" v={a.orders.last ? fmtD(a.orders.last) : "—"} s={a.orders.days_since !== null ? `من ${a.orders.days_since} يوم` : undefined} tone={a.status === "stopped" ? "bad" : undefined} />
                 <AccTile l="بتطلب كل" v={a.orders.usual_gap ? `${a.orders.usual_gap} يوم` : "—"} s={a.orders.next_expected ? `الطلب الجاي المتوقع ${fmtD(a.orders.next_expected)}` : `${a.orders.count} طلب`} />
                 <AccTile l="آخر 3 شهور" v={sar(a.sales.last90)} s={a.sales.change !== null ? `${a.sales.change > 0 ? "+" : ""}${a.sales.change}% عن اللي قبلها` : `متوسط الشهر ${sar(a.sales.monthly_avg)}`} tone={a.sales.change !== null ? (a.sales.change < -30 ? "bad" : a.sales.change > 0 ? "good" : undefined) : undefined} />

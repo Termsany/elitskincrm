@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ query: vi.fn(), pool: {} }));
 import { ruleInsights } from "@/lib/visit-insights";
 import { distribute, nextWeekStart, workDays } from "@/lib/auto-plan";
-import { collectionPriority } from "@/lib/smart";
 
 describe("visit note insights (rules)", () => {
   it("reads Arabic objections and a follow-up", () => {
@@ -35,6 +34,3 @@ describe("auto plan", () => {
   });
 });
 
-describe("collection priority", () => {
-  it("weights old debt higher", () => { expect(collectionPriority(1000, 60)).toBe(3000); expect(collectionPriority(1000, -5)).toBe(1000); });
-});

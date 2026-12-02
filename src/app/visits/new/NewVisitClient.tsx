@@ -490,7 +490,7 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
           <span className="flex shrink-0 gap-1"><button type="button" onClick={() => setFollowUpAt(fuSuggest.date)} className="rounded-lg bg-teal-500 px-3 py-1.5 text-white">تمام</button><button type="button" onClick={() => setDetectOff(fuSuggest.date)} className="rounded-lg border border-[var(--border)] px-3 py-1.5">لأ</button></span></div>}
       </div>}
     </Card>
-    {status === "completed" && <Card><Title title="طلب" icon="🛒" /><OrderBox products={products} first={presented.map(x => x.productId)} rows={orderRows} set={setOrderRows} /></Card>}
+    {status === "completed" && <Card><Title title="طلب" icon="🛒" />{doctorId && <ClinicHint doctorId={doctorId} order />}<OrderBox products={products} first={presented.map(x => x.productId)} rows={orderRows} set={setOrderRows} /></Card>}
     <Card>
       <Title title="المتابعة" icon="↻" />
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
@@ -636,7 +636,7 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
 
           {wiz === 3 && <section>
             {q("الخطوة 4", outcome === "order" ? "الطلب والعينات" : "سبت عينات؟")}
-            {outcome === "order" && <OrderBox products={products} first={presented.map(x => x.productId)} rows={orderRows} set={setOrderRows} />}
+            {outcome === "order" && doctorId && <ClinicHint doctorId={doctorId} order />}{outcome === "order" && <OrderBox products={products} first={presented.map(x => x.productId)} rows={orderRows} set={setOrderRows} />}
             {!presented.length ? <button type="button" onClick={() => setWiz(4)} className="nv-tap mt-3 min-h-14 w-full rounded-2xl bg-[var(--navy)] text-base font-extrabold text-white">التالي</button>
             : !showSamples ? <div className="grid grid-cols-2 gap-3">
               <button type="button" onClick={() => { setSampleRows([]); adv(4); }} className="nv-tap min-h-32 rounded-[24px] border border-[var(--border)] bg-white text-2xl font-extrabold text-[var(--navy)] shadow-sm">لا</button>
@@ -834,7 +834,7 @@ function SuccessScreen({ doctor, doctorId, next: planNext, onNew }: { doctor: st
   );
 }
 
-/** The three things to know before going in: what happened last time, what was promised, and the clinic's overdue money. */
+/** What to know before going in: what happened last time, what was promised, and the clinic's ordering rhythm. */
 function QuickBrief({ ctx, doctorId, onChanged, onSame, already }: { ctx: VisitContext; doctorId: string; onChanged: () => void; onSame: (ids: string[]) => void; already: string[] }) {
   const last = ctx.history[0];
   if (!last && !ctx.followups.length) return <ClinicHint doctorId={doctorId} />;

@@ -37,21 +37,21 @@ describe("rep score", () => {
 });
 
 const doc = (o: Partial<TDoctor>): TDoctor => ({ id: "x", name: "x", clinic: "", clinic_id: null, city: "Dammam", cls: "B", phone: "", reason: "", icon: "", tone: "slate", score: 0, late: false,
-  month_visits: 0, required: 2, in_plan: null, sales: 0, overdue: 0, ...o });
+  month_visits: 0, required: 2, in_plan: null, sales: 0, ...o });
 
 describe("territory", () => {
   it("prorates the month", () => {
     expect(monthFrac("2026-11-15")).toBeCloseTo(0.5);
     expect(monthFrac("2026-11-15", "2026-10")).toBe(1);
   });
-  it("rolls doctors up per city, caps extra visits and counts clinic money once", () => {
+  it("rolls doctors up per city, caps extra visits and counts clinic sales once", () => {
     const c = rollCities([
-      doc({ id: "1", cls: "A", required: 4, month_visits: 6, clinic: "Hosn", clinic_id: "c1", sales: 1000, overdue: 200, late: true }),
-      doc({ id: "2", required: 2, month_visits: 1, clinic: "Hosn", clinic_id: "c1", sales: 1000, overdue: 200, in_plan: "2026-11-16" }),
+      doc({ id: "1", cls: "A", required: 4, month_visits: 6, clinic: "Hosn", clinic_id: "c1", sales: 1000, late: true }),
+      doc({ id: "2", required: 2, month_visits: 1, clinic: "Hosn", clinic_id: "c1", sales: 1000, in_plan: "2026-11-16" }),
       doc({ id: "3", city: "Khobar", required: 1 }),
     ], 0.5);
     const d = c.find(x => x.city === "Dammam")!;
-    expect(d).toMatchObject({ doctors: 2, a: 1, required: 3, done: 5, late: 1, planned: 1, sales: 1000, overdue: 200 });
+    expect(d).toMatchObject({ doctors: 2, a: 1, required: 3, done: 5, late: 1, planned: 1, sales: 1000 });
     expect(c.find(x => x.city === "Khobar")!.required).toBe(1);
   });
 });

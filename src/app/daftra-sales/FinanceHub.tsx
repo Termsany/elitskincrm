@@ -4,14 +4,16 @@ import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import type { computeFinance } from "@/lib/finance";
 import { ExcelBtn, sar, short } from "./kit";
-import { Sales, Book } from "./tabs";
+import { Sales } from "./tabs";
+import { ClientLinks } from "./guard";
+import { BranchLinks } from "./branches";
 import AdminSales from "../sales/AdminSales";
 import PaceBoard from "../sales/PaceBoard";
 
 export type FinData = ReturnType<typeof computeFinance> & { ai?: boolean; link?: import("@/lib/fin-link").FinLink | null; docs?: { total: number; before_start: number; in_period: number }; sync: { started_at: string | null; finished_at: string | null; ok: boolean | null; message: string; invoices?: number; running: boolean }; today: string };
-export type Tab = "sales" | "team" | "ar" | "settings";
+export type Tab = "sales" | "team" | "settings";
 export type Ask = (q: string) => void;
-const TAB_IDS: Tab[] = ["sales", "team", "ar", "settings"];
+const TAB_IDS: Tab[] = ["sales", "team", "settings"];
 const OLD_TAB: Record<string, Tab> = { workspace: "team", targets: "team", items: "settings", catalog: "settings", approvals: "settings", close: "settings", overview: "sales", goals: "sales", plan: "sales" };
 const NO_RANGE: Partial<Record<Tab, boolean>> = { team: true, settings: true };
 const tz = "Asia/Riyadh";
@@ -38,7 +40,7 @@ export default function FinanceHub({ subdomain }: { subdomain: string }) {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (!d?.sync?.running) return; const t = setTimeout(() => void load(), 6000); return () => clearTimeout(t); }, [d, load]);
   useEffect(() => {
-    // deep links (/daftra-sales?tab=ar) win over the remembered tab; old tab names open the sales tab
+    // deep links (/sales?tab=team) win over the remembered tab; old tab names open the sales tab
     const pick = (t: string | null) => (TAB_IDS as string[]).includes(t || "") ? t as Tab : null;
     const q = new URLSearchParams(window.location.search).get("tab");
     if (q) { setTab(pick(q) || OLD_TAB[q] || "sales"); return; }
@@ -60,12 +62,10 @@ export default function FinanceHub({ subdomain }: { subdomain: string }) {
   const tone = (ok: boolean | null) => ok === null ? "text-[var(--muted)]" : ok ? "text-emerald-700" : "text-red-700";
   const cards: Array<{ id: Tab; label: string; icon: string; value: string; line: string; cls: string; bar: number | null; q: string }> = [
     { id: "sales", label: "المبيعات", icon: "sales", value: L ? sar(L.sales.mtd) : "—", line: L ? `بالمعدل ده هتقفل الشهر ${short(L.sales.projected)}` : "", cls: tone(null), bar: null,
-      q: "لخّص لي وضع الشهر في 5 سطور: المبيعات لحد النهارده، هقفل على كام، بعيد قد إيه عن هدف الشهر وعن الخطة، والتحصيل المتأخر، وأهم 3 حاجات أعملها الأسبوع ده." },
+      q: "لخّص لي وضع الشهر في 5 سطور: المبيعات لحد النهارده، هقفل على كام، بعيد قد إيه عن هدف الشهر وعن الخطة، ومين من المناديب متأخر، وأهم 3 حاجات أعملها الأسبوع ده." },
     { id: "team", label: "الفريق", icon: "reps", value: L?.team?.total ? `${L.team.on_track} من ${L.team.total}` : "حدد الأهداف", line: L?.team?.total ? (L.team.behind.length ? `متأخر: ${L.team.behind.slice(0, 2).map(b => `${b.name.split(" ")[0]} ${b.pct}%`).join("، ")}` : "كل المناديب ماشيين على هدفهم") : "لسه مفيش أهداف شهرية للمناديب",
       cls: tone(L?.team?.total ? L.team.on_track === L.team.total : null), bar: L?.team?.total ? L.team.on_track / L.team.total * 100 : null,
       q: "مين من المناديب متأخر عن هدفه الشهر ده (نصيبه من الخطة) وليه؟ لكل واحد: باع كام من كام، وأنهي أصناف وعملاء يركز عليهم الأسبوع ده." },
-    { id: "ar", label: "مديونيات العملاء", icon: "time", value: L ? sar(L.ar.overdue) : "—", line: L ? (L.ar.overdue ? `متأخر عند ${L.ar.clients} عميل · ${short(L.ar.old60)} أقدم من 60 يوم` : "مفيش متأخرات") : "", cls: tone(L ? L.ar.overdue === 0 : null), bar: L && L.ar.total ? L.ar.overdue / L.ar.total * 100 : null,
-      q: "رتّب لي أهم 5 عملاء أحصّل منهم الأسبوع ده: كل واحد عليه كام ومتأخر قد إيه وأقول له إيه. وقولّي لو حصّلتهم يغطوا كام من الفرق عن هدف الشهر ومن مصاريف الخطة." },
   ];
 
   return <div className="mt-5 space-y-4 pb-20">
@@ -74,7 +74,7 @@ export default function FinanceHub({ subdomain }: { subdomain: string }) {
         <span className="flex items-center gap-2 text-[13px] font-extrabold text-[var(--navy)]"><span className={`flex h-8 w-8 items-center justify-center rounded-xl ${on ? "bg-[var(--navy)] text-white" : "bg-[var(--sky-light)] text-[var(--navy)]"}`}><Icon name={c.icon} size={16} /></span>{c.label}</span>
         <span className={`mt-2 block text-2xl font-extrabold tabular-nums ${c.cls === "text-[var(--muted)]" ? "text-[var(--navy)]" : c.cls}`}>{c.value}</span>
         <span className="mt-0.5 block min-h-[2.25rem] text-[11.5px] leading-[1.15rem] text-[var(--muted)]">{c.line}</span>
-        {c.bar !== null && <span className="relative mt-1 block h-1.5 overflow-hidden rounded-full bg-[var(--bg)]"><span className={`block h-full rounded-full ${c.id === "ar" ? "bg-red-500" : c.cls.includes("red") ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${Math.min(100, Math.max(0, c.bar))}%` }} /></span>}
+        {c.bar !== null && <span className="relative mt-1 block h-1.5 overflow-hidden rounded-full bg-[var(--bg)]"><span className={`block h-full rounded-full ${c.cls.includes("red") ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${Math.min(100, Math.max(0, c.bar))}%` }} /></span>}
       </button>
     </div>; })}</div>
 
@@ -90,15 +90,14 @@ export default function FinanceHub({ subdomain }: { subdomain: string }) {
         {!NO_RANGE[tab] && <ExcelBtn href={x(tab)} />}
       </div>
     </div>
-    {d?.books_start && !NO_RANGE[tab] && tab !== "ar" && d.period.from > range[0] && <div className="rounded-xl bg-sky-50 px-3 py-2 text-[12px] font-bold text-sky-900 ring-1 ring-sky-200">الأرقام من {d.books_start} (بداية الحسابات)</div>}
+    {d?.books_start && !NO_RANGE[tab] && d.period.from > range[0] && <div className="rounded-xl bg-sky-50 px-3 py-2 text-[12px] font-bold text-sky-900 ring-1 ring-sky-200">الأرقام من {d.books_start} (بداية الحسابات)</div>}
     {d?.sync && !d.sync.running && !d.sync.finished_at && <div className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">لسه ماتسحبتش أي بيانات من دفترة — اضغط «حدّث من دفترة» واستنى دقيقة.</div>}
     {d?.sync?.ok && d.sync.invoices === 0 && <div className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">المزامنة نجحت بس دفترة رجّعت 0 فاتورة بيع — اتأكد إن مفتاح الـ API والـ subdomain بتوع نفس الحساب اللي فيه الفواتير.</div>}
-    {d?.docs && d.docs.before_start > 0 && !NO_RANGE[tab] && tab !== "ar" && <div className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">{d.docs.before_start} من {d.docs.total} فاتورة بيع تاريخها قبل بداية الحسابات ({d.books_start}) فمش داخلة في الأرقام{d.docs.in_period === 0 ? " — ومفيش ولا فاتورة في الفترة المختارة" : ""}.</div>}
+    {d?.docs && d.docs.before_start > 0 && !NO_RANGE[tab] && <div className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">{d.docs.before_start} من {d.docs.total} فاتورة بيع تاريخها قبل بداية الحسابات ({d.books_start}) فمش داخلة في الأرقام{d.docs.in_period === 0 ? " — ومفيش ولا فاتورة في الفترة المختارة" : ""}.</div>}
     {d?.sync?.ok === false && <div className="rounded-xl bg-red-50 p-3 text-xs text-red-800 ring-1 ring-red-200">آخر تحديث من دفترة فشل: {d.sync.message}</div>}
     {!d ? <div className="grid gap-3 sm:grid-cols-4">{[0, 1, 2, 3].map(i => <div key={i} className="h-28 animate-pulse rounded-2xl bg-white" />)}</div>
       : <div className={`transition-opacity ${loading ? "opacity-50" : ""}`}>
-        {tab === "sales" && <Sales d={d} pickMonth={pickMonth} x={x} subdomain={subdomain} ask={ask} go={go} />}
-        {tab === "ar" && <Book d={d} subdomain={subdomain} ask={ask} />}
+        {tab === "sales" && <Sales d={d} pickMonth={pickMonth} x={x} subdomain={subdomain} ask={ask} />}
         {tab === "team" && <>
           <PaceBoard ask={ask} />
           <div className="my-4 flex gap-2">
@@ -107,7 +106,7 @@ export default function FinanceHub({ subdomain }: { subdomain: string }) {
           </div>
           <AdminSales only={["targets", "spend", "clinics-report"]} />
         </>}
-        {tab === "settings" && <AdminSales only={["approvals", "items", "catalog", "close"]} />}
+        {tab === "settings" && <><AdminSales only={["approvals", "items", "catalog", "close"]} /><div className="mt-4 space-y-4"><ClientLinks /><BranchLinks /></div></>}
       </div>}
 
   </div>;

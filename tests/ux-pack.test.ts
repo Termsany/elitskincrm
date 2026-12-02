@@ -16,8 +16,7 @@ describe("notification levels", () => {
 
 describe("morning summary text", () => {
   it("lists only what is non-zero", () => {
-    const m: Morning = { date: "2026-11-08", yesterday: "2026-11-07", visits: { total: 7, reps: [{ name: "A", n: 7 }], idle: ["B"] }, pending: 3,
-      overdue: { amount: 375596.4, invoices: 12 }, onLeave: [], followupsToday: 0, salesYesterday: 0 };
-    expect(morningText(m)).toBe("☀️ إمبارح 7 زيارة · 1 من غير زيارات · 3 مستني قرارك · متأخرات 375,596 ر.س");
+    const m: Morning = { date: "2026-11-08", yesterday: "2026-11-07", visits: { total: 7, reps: [{ name: "A", n: 7 }], idle: ["B"] }, pending: 3, onLeave: [], followupsToday: 0, salesYesterday: 0 };
+    expect(morningText(m)).toBe("☀️ إمبارح 7 زيارة · 1 من غير زيارات · 3 مستني قرارك");
   });
 });

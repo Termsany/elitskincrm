@@ -40,21 +40,6 @@ export function KpiTile({ k, onClick }: { k: Kpi; onClick?: () => void }) {
 }
 
 /** Monthly bars (sales) with an optional line (net profit). */
-export function Trend({ rows, line }: { rows: Array<{ month: string; sales: number; net?: number | null }>; line?: boolean }) {
-  if (!rows.length) return <p className="py-6 text-center text-sm text-[var(--muted)]">مفيش بيانات</p>;
-  const W = 640, H = 170, pad = 22, max = Math.max(1, ...rows.map(r => r.sales), ...rows.map(r => r.net ?? 0)), min = Math.min(0, ...rows.map(r => r.net ?? 0));
-  const bw = (W - pad * 2) / rows.length, y = (v: number) => pad + (H - pad * 2) * (1 - (v - min) / (max - min || 1));
-  const pts = rows.map((r, i) => r.net === null || r.net === undefined ? null : `${W - pad - (i + 0.5) * bw},${y(r.net)}`).filter(Boolean).join(" ");
-  return <svg viewBox={`0 0 ${W} ${H + 18}`} className="h-auto w-full" role="img" aria-label="الاتجاه الشهري">
-    <line x1={pad} x2={W - pad} y1={y(0)} y2={y(0)} stroke="#dbe5ea" />
-    {rows.map((r, i) => { const x = W - pad - (i + 1) * bw + bw * 0.18; return <g key={r.month}>
-      <rect x={x} y={y(r.sales)} width={bw * 0.64} height={Math.max(1, y(0) - y(r.sales))} rx={4} fill="#9fd7cf"><title>{`${mShort(r.month)}: ${sar(r.sales)}`}</title></rect>
-      <text x={x + bw * 0.32} y={H + 12} textAnchor="middle" fontSize="10" fill="#5f7177">{mShort(r.month)}</text></g>; })}
-    {line && pts && <polyline points={pts} fill="none" stroke="#10484f" strokeWidth={2.5} strokeLinejoin="round" />}
-    {line && rows.map((r, i) => r.net === null || r.net === undefined ? null : <circle key={i} cx={W - pad - (i + 0.5) * bw} cy={y(r.net)} r={3.5} fill={r.net < 0 ? "#c92f36" : "#10484f"}><title>{`صافي ${mShort(r.month)}: ${sar(r.net)}`}</title></circle>)}
-  </svg>;
-}
-
 /** Horizontal bars for a ranked list. */
 export function Bars({ rows, onPick, money = true }: { rows: Array<{ label: string; value: number; sub?: React.ReactNode; key?: string }>; onPick?: (k: string) => void; money?: boolean }) {
   const max = Math.max(1, ...rows.map(r => Math.abs(r.value)));
@@ -80,8 +65,6 @@ export function RankTable<T extends Record<string, unknown>>({ rows, cols, onRow
   </table>{!print && list.length > first && <button type="button" onClick={() => setAll(x => !x)} className="mt-2 w-full rounded-xl bg-[var(--bg)] py-2 text-xs font-bold text-[var(--navy)]">{all ? "أقل" : `كل الصفوف (${list.length})`}</button>}</div>;
 }
 
-const deltaCol = { key: "delta" as const, label: "التغيير", num: true, fmt: (v: unknown) => <Delta v={v as number | null} /> };
-
 export function SummaryView({ d, pick, print }: P<"summary">) {
   return <div className="space-y-4">
     <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">{d.kpis.map(k => <KpiTile key={k.id} k={k} onClick={pick && !print ? () => pick({ view: k.view }) : undefined} />)}</div>
@@ -98,31 +81,7 @@ export function SummaryView({ d, pick, print }: P<"summary">) {
   </div>;
 }
 
-export function SalesView({ d, pick, print }: P<"sales">) {
-  const t = d.totals;
-  return <div className="space-y-4">
-    <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-      <KpiTile k={{ id: "s", label: "المبيعات", value: t.sales, unit: "sar", prev: t.prev, target: null, tone: (t.delta ?? 0) >= 0 ? "good" : "warn", view: "sales" }} />
-      {t.gross !== undefined && <KpiTile k={{ id: "g", label: `ربح البضاعة · ${t.gross_margin ?? 0}%`, value: t.gross, unit: "sar", prev: null, target: null, tone: "info", view: "sales" }} />}
-      {t.opex !== undefined && <KpiTile k={{ id: "o", label: "المصاريف", value: t.opex, unit: "sar", prev: null, target: null, tone: "info", view: "sales" }} />}
-      {t.net !== undefined && <KpiTile k={{ id: "n", label: `صافي الربح · ${t.net_margin ?? 0}%`, value: t.net, unit: "sar", prev: t.net_prev ?? null, target: null, tone: t.net < 0 ? "bad" : "good", view: "sales" }} />}
-    </div>
-    <Section print={print} title="آخر 12 شهر" right={d.company ? <span className="text-[11px] text-[var(--muted)]">الأعمدة مبيعات · الخط صافي الربح</span> : null}><Trend rows={d.trend} line={d.company} /></Section>
-    <div className="grid gap-4 xl:grid-cols-2">
-      <Section print={print} title="حسب المندوب"><Bars rows={d.byRep.map(r => ({ key: r.id, label: r.name, value: r.sales, sub: <Delta v={r.delta} /> }))} onPick={pick && !print ? k => k && pick({ repId: k }) : undefined} /></Section>
-      <Section print={print} title="حسب المدينة"><Bars rows={d.byCity.map(r => ({ label: r.name, value: r.sales, sub: <Delta v={r.delta} /> }))} onPick={pick && !print ? k => pick({ city: k }) : undefined} /></Section>
-    </div>
-    <Section print={print} title="الأصناف"><RankTable print={print} rows={d.byItem} cols={[{ key: "name", label: "الصنف" }, { key: "qty", label: "الكمية", num: true, fmt: v => n0(v as number) }, { key: "sales", label: "المبيعات", num: true, fmt: v => sar(v as number) },
-      { key: "prev", label: "قبلها", num: true, fmt: v => sar(v as number) }, deltaCol, { key: "gross", label: "ربح البضاعة", num: true, fmt: v => v === null ? "—" : <span className={(v as number) < 0 ? "font-bold text-red-600" : ""}>{sar(v as number)}</span> },
-      { key: "margin", label: "الهامش", num: true, fmt: v => v === null ? "—" : <span className={(v as number) < 15 ? "font-bold text-red-600" : ""}>{v as number}%</span> }]} /></Section>
-    <Section print={print} title="العملاء"><RankTable print={print} rows={d.clients} onRow={pick && !print ? r => r.city && pick({ city: r.city }) : undefined} cols={[{ key: "name", label: "العميل" }, { key: "city", label: "المدينة" },
-      { key: "sales", label: "المبيعات", num: true, fmt: v => sar(v as number) }, { key: "prev", label: "قبلها", num: true, fmt: v => sar(v as number) }, deltaCol]} /></Section>
-    {d.losses.length > 0 && <Section print={print} title={`بيع تحت التكلفة (${d.losses.length})`}><RankTable print={print} rows={d.losses} cols={[{ key: "date", label: "التاريخ" }, { key: "no", label: "الفاتورة" }, { key: "client", label: "العميل" }, { key: "item", label: "الصنف" },
-      { key: "qty", label: "الكمية", num: true }, { key: "price", label: "السعر", num: true, fmt: v => sar(v as number) }, { key: "cost", label: "التكلفة", num: true, fmt: v => sar(v as number) }, { key: "lost", label: "الخسارة", num: true, fmt: v => <b className="text-red-600">{sar(v as number)}</b> }]} /></Section>}
-  </div>;
-}
-
-function RepCard({ r }: { r: { name: string; product: string | null; score: number | null; prev_score: number | null; sales: number; target: number; sales_pct: number | null; visits: number; planned: number; plan_done: number; plan_pct: number | null; a: string; quality: number | null; cancelled: number; idle: number; overdue: number; expenses: number; samples: number; rep_expenses: number; collected: number; roi: number | null; weakest: string | null } }) {
+function RepCard({ r }: { r: { name: string; product: string | null; score: number | null; prev_score: number | null; sales: number; target: number; sales_pct: number | null; visits: number; planned: number; plan_done: number; plan_pct: number | null; a: string; quality: number | null; cancelled: number; idle: number; expenses: number; samples: number; rep_expenses: number; roi: number | null; weakest: string | null } }) {
   const tone = (s: number | null) => s === null ? "" : s >= 80 ? "text-emerald-700" : s >= 60 ? "text-amber-700" : "text-red-600";
   const pc = (v: number | null) => v === null ? "—" : <span className={tone(v)}>{v}%</span>;
   const effortCost = r.rep_expenses + r.expenses;
@@ -139,16 +98,14 @@ function RepCard({ r }: { r: { name: string; product: string | null; score: numb
       {stat("تغطية A", r.a)}
       {stat("الجودة", pc(r.quality), r.weakest ? `أضعف: ${r.weakest}` : undefined)}
     </div>
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div className="grid grid-cols-3 gap-2">
       {stat("العينات", `${n0(r.samples)} وحدة`)}
       {stat("المصاريف", sar(effortCost), `${sar(r.rep_expenses)} مصاريف + ${sar(r.expenses)} عهد`)}
-      {stat("التحصيل", sar(r.collected))}
       {stat("العائد ROI", r.roi !== null ? `${r.roi}x` : "—", r.roi !== null ? `كل ريال تكلفة = ${r.roi} ريال مبيعات` : "مفيش تكلفة")}
     </div>
-    <div className="grid grid-cols-3 gap-2 text-center text-[12px]">
+    <div className="grid grid-cols-2 gap-2 text-center text-[12px]">
       <div className="rounded-xl bg-red-50 p-2"><b className="text-red-600">{r.cancelled}</b><div className="text-[var(--muted)]">إلغاء</div></div>
       <div className="rounded-xl bg-amber-50 p-2"><b className="text-amber-700">{r.idle}</b><div className="text-[var(--muted)]">أيام فاضية</div></div>
-      <div className="rounded-xl bg-sky-50 p-2"><b className="text-sky-700">{sar(r.overdue)}</b><div className="text-[var(--muted)]">ديون عملاؤه</div></div>
     </div>
   </div>;
 }
@@ -165,8 +122,8 @@ export function RepsView({ d, pick, print }: P<"reps">) {
     {pair.length === 2 && !print && <Section title="مقارنة" right={<button type="button" onClick={() => setCmp([])} className="text-xs font-bold text-[var(--muted)]">✕</button>}>
       <table className="w-full text-[13px]"><thead><tr className="text-[11px] text-[var(--muted)]"><th className="p-2 text-right" />{pair.map(r => <th key={r.id} className="p-2 text-center text-[var(--navy)]" dir="auto">{r.name}</th>)}</tr></thead>
         <tbody className="divide-y divide-[var(--border)]">{([["التقييم", (r: typeof pair[0]) => r.score ?? "—"], ["المبيعات", r => sar(r.sales)], ["من التارجت", r => pc(r.sales_pct)], ["الزيارات", r => n0(r.visits)], ["الالتزام بالخطة", r => pc(r.plan_pct)],
-          ["تغطية A", r => r.a], ["جودة الزيارات", r => pc(r.quality)], ["العينات", r => n0(r.samples)], ["المصاريف", r => sar(r.rep_expenses)], ["التحصيل", r => sar(r.collected)],
-          ["العائد ROI", r => r.roi !== null ? `${r.roi}x` : "—"], ["إلغاءات", r => r.cancelled], ["أيام فاضية", r => r.idle], ["ديون عملاؤه", r => sar(r.overdue)]] as Array<[string, (r: typeof pair[0]) => React.ReactNode]>).map(([l, f]) =>
+          ["تغطية A", r => r.a], ["جودة الزيارات", r => pc(r.quality)], ["العينات", r => n0(r.samples)], ["المصاريف", r => sar(r.rep_expenses)],
+          ["العائد ROI", r => r.roi !== null ? `${r.roi}x` : "—"], ["إلغاءات", r => r.cancelled], ["أيام فاضية", r => r.idle]] as Array<[string, (r: typeof pair[0]) => React.ReactNode]>).map(([l, f]) =>
           <tr key={l}><td className="p-2 text-[12px] text-[var(--muted)]">{l}</td>{pair.map(r => <td key={r.id} className="p-2 text-center font-bold">{f(r)}</td>)}</tr>)}</tbody></table>
     </Section>}
     <Section print={print} title={`المناديب · تقييم ${d.month}`} right={!print ? <span className="text-[11px] text-[var(--muted)]">{cmp.length === 1 ? "اختار مندوب تاني للمقارنة" : "علّم على اتنين للمقارنة · اضغط على مندوب لكارته"}</span> : null}>
@@ -284,29 +241,3 @@ export function ProductsView({ d, print }: P<"products">) {
   </div>;
 }
 
-const BUCKET: Array<[string, string, string]> = [["current", "لسه ما استحقتش", "#3b90e8"], ["1-30", "1–30 يوم", "#e99608"], ["31-60", "31–60", "#e16201"], ["61-90", "61–90", "#c92f36"], ["90+", "أكتر من 90", "#8a1c22"]];
-export function MoneyView({ d, print }: P<"money">) {
-  const k = d.kpi, tot = Object.values(d.buckets).reduce((s, v) => s + Number(v || 0), 0) || 1;
-  return <div className="space-y-4">
-    <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-      <KpiTile k={{ id: "ar", label: "مستحق على العملاء", value: k.ar, unit: "sar", prev: null, target: null, tone: k.overdue > k.ar * 0.5 ? "bad" : "info", view: "money" }} />
-      <KpiTile k={{ id: "od", label: "منه متأخر", value: k.overdue, unit: "sar", prev: null, target: null, tone: k.overdue ? "warn" : "good", view: "money" }} />
-      <KpiTile k={{ id: "c", label: "اتحصّل في الفترة", value: k.collected, unit: "sar", prev: k.collected_prev, target: null, tone: k.collected >= k.collected_prev ? "good" : "warn", view: "money" }} />
-      <KpiTile k={{ id: "e", label: "متوقع يتحصّل خلال 30 يوم", value: k.expected_30, unit: "sar", prev: null, target: null, tone: "info", view: "money" }} />
-    </div>
-    <Section print={print} title="أعمار الديون">
-      <div className="flex h-5 overflow-hidden rounded-full">{BUCKET.map(([b, , c]) => Number(d.buckets[b] || 0) > 0 && <div key={b} style={{ width: `${Number(d.buckets[b]) / tot * 100}%`, background: c }} title={sar(Number(d.buckets[b]))} />)}</div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">{BUCKET.map(([b, l, c]) => <span key={b} className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full" style={{ background: c }} />{l} <b>{sar(Number(d.buckets[b] || 0))}</b></span>)}</div>
-    </Section>
-    <Section print={print} title="المبيعات والتحصيل والمصاريف · آخر 12 شهر">
-      <RankTable print={print} rows={d.monthly.slice().reverse()} first={12} cols={[{ key: "month", label: "الشهر" }, { key: "sales", label: "المبيعات", num: true, fmt: v => sar(v as number) }, { key: "collected", label: "التحصيل", num: true, fmt: v => sar(v as number) },
-        { key: "opex", label: "المصاريف", num: true, fmt: (v, r) => <span>{sar(v as number)} <span className="text-[11px] text-[var(--muted)]">{(r.sales as number) ? `${Math.round((v as number) / (r.sales as number) * 100)}%` : ""}</span></span> }]} />
-    </Section>
-    <div className="grid gap-4 xl:grid-cols-2">
-      <Section print={print} title="أكبر المتأخرين"><RankTable print={print} rows={d.debtors} cols={[{ key: "name", label: "العميل" }, { key: "overdue", label: "متأخر", num: true, fmt: v => <b className="text-red-600">{sar(v as number)}</b> },
-        { key: "unpaid", label: "الإجمالي", num: true, fmt: v => sar(v as number) }, { key: "oldest", label: "أقدم", num: true, fmt: v => `${v} يوم` }]} /></Section>
-      <Section print={print} title="مستحق خلال 30 يوم"><RankTable print={print} rows={d.upcoming} cols={[{ key: "party", label: "العميل" }, { key: "no", label: "الفاتورة" }, { key: "due", label: "الاستحقاق" }, { key: "unpaid", label: "المبلغ", num: true, fmt: v => sar(v as number) }]} /></Section>
-    </div>
-    <Section print={print} title={`المصاريف في الفترة · الثابت الشهري ${sar(k.fixed_monthly)}`}><Bars rows={d.expenses.map(e => ({ label: e.name, value: e.amount }))} /></Section>
-  </div>;
-}

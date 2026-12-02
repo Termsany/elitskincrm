@@ -90,9 +90,9 @@ function Ring({ pct, size = 76, color = "#10484f", children }: { pct: number; si
 export default function CommandCenter() { return <UndoProvider><Dash /></UndoProvider>; }
 
 function Dash() {
-  const [pop, setPop] = useState<"" | "visits" | "ar">(""); const [rep, setRep] = useState<D["team"][number] | null>(null);
+  const [pop, setPop] = useState<"" | "visits">(""); const [rep, setRep] = useState<D["team"][number] | null>(null);
   const [d, setD] = useState<D | null>(null); const [err, setErr] = useState(false); const [grp, setGrp] = useState<string>(""); const [hover, setHover] = useState<number | null>(null);
-  const [f, setF] = useState<DaftraPulse | null>(null); const [ser, setSer] = useState("sales"); const [fh, setFh] = useState<number | null>(null);
+  const [f, setF] = useState<DaftraPulse | null>(null); const ser = "sales"; const [fh, setFh] = useState<number | null>(null);
   const load = async () => { try { const r = await fetch("/api/admin/dashboard", { cache: "no-store" }); if (!r.ok) throw 0; const j = await r.json(); setD(j); setErr(false); } catch { setErr(true); } };
   const loadF = async () => { try { const r = await fetch("/api/admin/dashboard/daftra", { cache: "no-store" }); if (r.ok) setF(await r.json()); else setF({ configured: false }); } catch { /* keep last */ } };
   const isMgr = !!(d as { manager?: boolean } | null)?.manager, known = !!d;
@@ -118,16 +118,15 @@ function Dash() {
   </section>;
 
   const mgr0 = !!(d as { manager?: boolean }).manager;
-  const hIn: HealthIn = { salesPct: !mgr0 && f?.configured && f.plan?.target_revenue ? Math.round(f.mtd.sales / f.plan.target_revenue * 100) : null, expectedPct: f?.configured ? f.day / f.days_in_month * 100 : null, coverage: p.coverage, arOverdue: !mgr0 && f?.configured ? f.ar.overdue : 0, arTotal: !mgr0 && f?.configured ? f.ar.total : 0, quality: p.quality.visits ? p.quality.week : null };
-  const aIn: ActionIn = { manager: mgr0, arOverdue: !mgr0 && f?.configured ? f.ar.overdue : 0, arInvoices: d.morning?.overdue.invoices || 0, ar60: !mgr0 && f?.configured ? f.ar.old60 : 0, reps: p.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: d.insights, morning: d.morning || null };
+  const hIn: HealthIn = { salesPct: !mgr0 && f?.configured && f.plan?.target_revenue ? Math.round(f.mtd.sales / f.plan.target_revenue * 100) : null, expectedPct: f?.configured ? f.day / f.days_in_month * 100 : null, coverage: p.coverage, quality: p.quality.visits ? p.quality.week : null };
+  const aIn: ActionIn = { manager: mgr0, reps: p.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: d.insights, morning: d.morning || null };
 
   /* ───────── KPI row ───────── */
   const mgr = !!(d as { manager?: boolean } | null)?.manager;
   const salesDelta = f?.configured && f.prev.sales ? Math.round((f.mtd.sales - f.prev.sales) / f.prev.sales * 100) : null;
   const planPct = f?.configured && f.plan?.target_revenue ? Math.round(f.mtd.sales / f.plan.target_revenue * 100) : null;
   const qSeries = d.daily.filter(x => x.quality !== null).map(x => x.quality as number);
-  const arPct = f?.configured && f.ar.total ? Math.round(f.ar.overdue / f.ar.total * 100) : 0;
-  const pulse = <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+  const pulse = <section className={`grid grid-cols-2 gap-3 ${mgr ? "" : "lg:grid-cols-3"}`}>
     <KpiTile href={`/visits?tab=visits&day=${d.today}`} onOpen={() => setPop("visits")} color="#2e9d8f" tint="" label="زيارات النهارده" icon="visits" delay={0} live={p.today.active > 0}
       value={<><Num v={p.today.visits} className="text-4xl font-extrabold text-[var(--navy)]" /><span className="pb-1.5 text-sm text-[var(--muted)]"> زيارة</span></>}
       sub={p.today.active > 0 ? `${p.today.active} شغال دلوقتي` : p.today.planned ? `${p.today.done} من ${p.today.planned} في الخطة` : "مفيش خطة معتمدة"} chip={p.today.red > 0 ? { text: `${p.today.red} تنبيه`, tone: "red" } : undefined}
@@ -137,10 +136,6 @@ function Dash() {
       sub={f?.configured ? (planPct !== null ? `${planPct}% من المتوقع` : `${f.mtd.invoices} فاتورة · ${f.mtd.clients} عميل`) : f ? "دفترة مش مربوطة" : "بيحمّل…"}
       chip={salesDelta !== null ? { text: `${salesDelta >= 0 ? "▲" : "▼"} ${Math.abs(salesDelta)}%`, tone: salesDelta >= 0 ? "green" : "red" } : undefined}
       spark={f?.configured ? <Spark data={f.series.map(x => x.sales)} color="#165f66" /> : undefined} />}
-    {!mgr && <KpiTile href="/sales?tab=ar" onOpen={f?.configured ? () => setPop("ar") : undefined} color="#c25550" tint="" label="ليك عند العملاء متأخر" icon="wallet" delay={140} live={!!(f?.configured && f.ar.overdue > 0)}
-      value={f?.configured ? <><Num v={Math.round(f.ar.overdue)} fmt className={`text-3xl font-extrabold ${f.ar.overdue > 0 ? "text-[#a8443f]" : "text-[var(--navy)]"}`} /><span className="pb-1 text-sm text-[var(--muted)]"> ر.س</span></> : <span className="text-3xl font-extrabold text-[var(--muted)]">—</span>}
-      sub={f?.configured ? `إجمالي ليك ${short(f.ar.total)}${f.ar.old60 > 0 ? ` · ${short(f.ar.old60)} أكتر من 60 يوم` : ""}` : ""}
-      spark={f?.configured && f.ar.total > 0 ? <div className="mt-3"><div className="h-2.5 overflow-hidden rounded-full bg-white/80"><div className="dz-grow-x h-full rounded-full bg-[#c25550]" style={{ width: `${arPct}%` }} /></div><div className="mt-1 text-[10.5px] text-[var(--muted)]">{arPct}% من اللي ليك متأخر</div></div> : undefined} />}
     <KpiTile href="/visits?tab=insights" color="#5b8db8" tint="" label="جودة الزيارات" icon="reports" delay={210}
       value={<><Num v={p.quality.week} className="text-4xl font-extrabold text-[var(--navy)]" /><span className="pb-1.5 text-sm text-[var(--muted)]"> / 100</span></>}
       sub={`آخر 7 أيام · ${p.quality.visits} زيارة`} chip={p.quality.lastWeek > 0 ? { text: `${qDelta >= 0 ? "▲" : "▼"} ${Math.abs(qDelta)}`, tone: qDelta >= 0 ? "green" : "red" } : undefined}
@@ -172,16 +167,15 @@ function Dash() {
   </section>;
 
   /* ───────── Daftra sales panel ───────── */
-  const SER: Record<string, [string, string]> = { sales: ["المبيعات", "#2e9d8f"], gross: ["مجمل الربح", "#15646a"], collected: ["التحصيل", "#5b8db8"] };
+  const SER: Record<string, [string, string]> = { sales: ["المبيعات", "#2e9d8f"] };
   const daftra = <section id="dash-money" className={`${card} dz-in scroll-mt-24 p-5`} style={{ "--d": "320ms" } as React.CSSProperties}>
     <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2.5"><AIco name="receipt" color="#2e9d8f" anim="rise" box={38} size={19} /><div><h2 className="text-lg font-extrabold text-[var(--navy)]">مبيعات دفترة</h2><div className="flex items-center gap-1.5 text-[11px] text-[var(--muted)]">{f?.configured && <><span className={`h-1.5 w-1.5 rounded-full ${f.sync.running ? "animate-pulse bg-amber-500" : f.sync.ok === false ? "bg-red-500" : "bg-emerald-500"}`} />{f.sync.running ? "بيتحدث من دفترة…" : f.sync.at ? `آخر تحديث ${rel(f.sync.at)}` : "لسه ما اتحدثش"}</>}</div></div></div>
       <Link href="/sales" className="text-xs font-bold text-[var(--navy)] opacity-70 hover:opacity-100">افتح مبيعات دفترة ‹</Link></div>
     {!f ? <div className="mt-4 h-56 animate-pulse rounded-2xl bg-[var(--bg)]" /> : !f.configured ? <div className="mt-4 rounded-2xl bg-[var(--bg)] p-6 text-center text-sm text-[var(--muted)]">دفترة مش مربوطة على السيرفر.</div> : <>
-      <div className="mt-3 flex gap-1 rounded-xl bg-[var(--bg)] p-1">{Object.entries(SER).map(([k, [l, c]]) => <button key={k} type="button" onClick={() => { setSer(k); setFh(null); }} className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition ${ser === k ? "bg-white text-[var(--navy)] shadow-sm" : "text-[var(--muted)] hover:text-[var(--navy)]"}`}><i className="h-2 w-2 rounded-full" style={{ background: c }} />{l}</button>)}</div>
       <div className="mt-3 flex items-end justify-between gap-2"><div><div className="text-[11px] text-[var(--muted)]">{fh !== null ? mFull(f.series[fh].m) : "آخر 12 شهر"}</div><div className="text-2xl font-extrabold text-[var(--navy)]">{(fh !== null ? f.series[fh][ser as "sales"] : f.series.reduce((s, x) => s + x[ser as "sales"], 0)).toLocaleString("en-US", { maximumFractionDigits: 0 })} <span className="text-sm text-[var(--muted)]">ر.س</span></div></div>
-        {f.year.margin !== null && <div className="text-left text-[11px] text-[var(--muted)]">هامش مجمل الربح<div className="text-base font-extrabold text-[var(--navy)]">{f.year.margin}%</div></div>}</div>
+</div>
       {f.series.length >= 3 ? <Area key={ser} data={f.series.map(x => x[ser as "sales"])} labels={f.series.map(x => x.m)} color={SER[ser][1]} hover={fh} setHover={setFh} />
-        : <div className="mt-3 rounded-2xl bg-gradient-to-l from-[var(--bg)] to-white p-4"><div className="grid grid-cols-3 gap-2">{([["sales", "المبيعات"], ["gross", "مجمل الربح"], ["collected", "التحصيل"]] as const).map(([key, lbl]) => { const v = f.series.reduce((a, x) => a + x[key], 0); const mx = Math.max(1, ...f.series.map(x => Math.max(x.sales, x.gross, x.collected))); return <div key={key}><div className="text-[11px] text-[var(--muted)]">{lbl}</div><div className="text-base font-extrabold text-[var(--navy)]">{short(v)}</div><div className="mt-1.5 flex h-16 items-end rounded-xl bg-white p-1"><div className="dz-bar w-full rounded-lg" style={{ height: `${Math.max(8, v / mx * 100)}%`, background: SER[key][1] }} /></div></div>; })}</div>
+        : <div className="mt-3 rounded-2xl bg-gradient-to-l from-[var(--bg)] to-white p-4"><div className="grid grid-cols-1 gap-2">{([["sales", "المبيعات"]] as const).map(([key, lbl]) => { const v = f.series.reduce((a, x) => a + x[key], 0); const mx = Math.max(1, ...f.series.map(x => x.sales)); return <div key={key}><div className="text-[11px] text-[var(--muted)]">{lbl}</div><div className="text-base font-extrabold text-[var(--navy)]">{short(v)}</div><div className="mt-1.5 flex h-16 items-end rounded-xl bg-white p-1"><div className="dz-bar w-full rounded-lg" style={{ height: `${Math.max(8, v / mx * 100)}%`, background: SER[key][1] }} /></div></div>; })}</div>
           <p className="mt-3 text-[11px] text-[var(--muted)]">الرسم الشهري هيظهر لما يتجمع 3 شهور من بداية الدفاتر ({f.series[0] ? mFull(f.series[0].m) : "الشهر ده"}).</p></div>}
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Link href="/sales?tab=plan" className="group rounded-2xl border border-[var(--border)] p-3 transition hover:border-[var(--sky-border)] hover:bg-[var(--sky-light)]/50">
@@ -248,14 +242,9 @@ function Dash() {
     <ul className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)]">{d.team.map(t => <li key={t.rep_id}><button type="button" onClick={() => { setPop(""); setRep(t); }} className="flex w-full items-center gap-3 px-4 py-3 text-right hover:bg-[var(--sky-light)]">
       <span className={`h-2.5 w-2.5 rounded-full ${(STATE[t.state] || STATE.idle)[1]}`} /><span className="min-w-0 flex-1 truncate font-bold">{t.rep_name}</span><span className="text-[13px] text-[var(--muted)]">{t.visits} زيارة</span>{t.planned > 0 && <b className="text-[13px]">{t.done}/{t.planned}</b>}</button></li>)}</ul>
   </Sheet>;
-  const arPop = pop === "ar" && f?.configured && <Sheet title="ليك عند العملاء" onClose={() => setPop("")} footer={<><Link href="/sales?tab=ar" className={`${btnPrimary} flex flex-1 items-center justify-center`}>كل العملاء والفواتير</Link><button type="button" className={btnGhost} onClick={() => setPop("")}>إغلاق</button></>}>
-    <dl className="grid grid-cols-3 gap-2 rounded-2xl bg-[var(--sky-light)] p-4 text-center">{([["الإجمالي", f.ar.total], ["متأخر", f.ar.overdue], ["أكتر من 60 يوم", f.ar.old60]] as const).map(([a, b]) => <div key={a}><dt className="text-[11.5px] text-[var(--muted)]">{a}</dt><dd className="text-[16px] font-extrabold text-[var(--navy)]">{short(b)}</dd></div>)}</dl>
-    <h3 className="mb-2 mt-4 text-[14px] font-extrabold">أكبر العملاء المتأخرين</h3>
-    <ul className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)]">{f.ar.top.map(x => <li key={x.name} className="flex items-center gap-3 px-4 py-3"><span className="min-w-0 flex-1"><b className="block truncate" dir="auto">{x.name}</b><span className="text-[12px] text-[var(--muted)]">أقدم فاتورة متأخرة {x.days} يوم</span></span><b className="shrink-0">{Math.round(x.unpaid).toLocaleString("en-US")} ر.س</b></li>)}</ul>
-  </Sheet>;
 
   return <div className="calm mt-2 flex flex-col gap-4 pb-24 lg:gap-5 lg:pb-6">
-    <style>{CALM}</style>{repCard}{visitsPop}{arPop}
+    <style>{CALM}</style>{repCard}{visitsPop}
     {header}
     <HealthHero h={hIn} />
     <StartHere input={aIn} today={d.today} onDone={() => void load()} />

@@ -2,14 +2,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
-import type { BrokenPromise, DiscountLine, Pace, ReorderDue } from "@/lib/smart";
+import type { DiscountLine, Pace, ReorderDue } from "@/lib/smart";
 
-type D = { today: string; reorder: ReorderDue[]; pace: Pace[]; promises: BrokenPromise[]; discounts: { max: number; lines: DiscountLine[]; lost: number } | null; nextWeek: { start: string; withPlan: number } };
-type Tab = "pace" | "reorder" | "promises" | "discounts";
+type D = { today: string; reorder: ReorderDue[]; pace: Pace[]; discounts: { max: number; lines: DiscountLine[]; lost: number } | null; nextWeek: { start: string; withPlan: number } };
+type Tab = "pace" | "reorder" | "discounts";
 const k = (n: number) => Math.round(n).toLocaleString("en-US");
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 
-/** Admin home "ذكاء المبيعات": pace per rep, clinics about to reorder, broken payment promises, discounts above the limit, and next week's auto plans. */
+/** Admin home "ذكاء المبيعات": pace per rep, clinics about to reorder, discounts above the limit, and next week's auto plans. */
 export default function AdminSmartBoard() {
   const toast = useToast();
   const [d, setD] = useState<D | null>(null); const [tab, setTab] = useState<Tab>("pace");
@@ -23,7 +23,7 @@ export default function AdminSmartBoard() {
     const j = await r.json().catch(() => null); if (!r.ok) toast(j?.error || "تعذر الحفظ", "error"); else { toast("اتحفظ الحد ✓", "success"); void load(); }
   }
   const tabs: Array<[Tab, string, number, string]> = [
-    ["pace", "سرعة الأهداف", behind.length, "#ef4b4e"], ["reorder", "قرّب طلبها", d.reorder.length, "#3b90e8"], ["promises", "وعود اتكسرت", d.promises.length, "#e16201"],
+    ["pace", "سرعة الأهداف", behind.length, "#ef4b4e"], ["reorder", "قرّب طلبها", d.reorder.length, "#3b90e8"],
     ...(d.discounts ? [["discounts", "خصومات زيادة", d.discounts.lines.length, "#9676e3"] as [Tab, string, number, string]] : []),
   ];
   const list = <T,>(rows: T[]) => all ? rows : rows.slice(0, 6);
@@ -48,10 +48,6 @@ export default function AdminSmartBoard() {
         <div className="min-w-0 flex-1"><b className="block truncate text-sm">{r.clinic_name}</b><span className="block truncate text-[11px] text-[var(--muted)]">كل {r.usual_gap} يوم · متوسط {k(r.monthly_avg)} ر.س/شهر{r.branches?.length ? ` · ${r.branches.length} فروع` : ""}{r.top.length ? ` · ${r.top.join("، ")}` : ""}</span></div>
         {r.doctors[0] && <Link href={`/doctors/${r.doctors[0].id}`} className="shrink-0 text-xs font-bold text-[var(--sky-deep)]">الطبيب ‹</Link>}</li>)}
         {!d.reorder.length && <li className="p-6 text-center text-sm text-[var(--muted)]">مفيش عيادات قرّب ميعاد طلبها الأسبوع ده</li>}</ul>}
-      {tab === "promises" && <ul className="divide-y divide-[var(--border)]">{list(d.promises).map(x => <li key={`${x.client_id}`} className="flex items-center gap-3 px-5 py-3">
-        <span className="shrink-0 rounded-lg bg-orange-50 px-2 py-1 text-[11px] font-extrabold text-orange-800">متأخر {x.days_late} يوم</span>
-        <div className="min-w-0 flex-1"><b className="block truncate text-sm">{x.clinic_name || x.customer}</b><span className="text-[11px] text-[var(--muted)]">{x.rep_name} · وعد يدفع {dm(x.promise_date)}{x.amount ? ` ${k(x.amount)} ر.س` : ""} · عليها {k(x.unpaid)} ر.س</span></div></li>)}
-        {!d.promises.length && <li className="p-6 text-center text-sm text-[var(--muted)]">كل وعود السداد في ميعادها ✓</li>}</ul>}
       {tab === "discounts" && d.discounts && <div>
         <div className="flex flex-wrap items-center gap-2 bg-[var(--bg)] px-5 py-2.5 text-xs"><span>أقصى خصم مسموح</span><input value={max} onChange={e => setMax(e.target.value.replace(/[^\d.]/g, ""))} className="w-16 rounded-lg border border-[var(--border)] px-2 py-1 text-center" dir="ltr" />%
           {Number(max) !== d.discounts.max && <button type="button" onClick={() => void saveMax()} className="rounded-lg bg-[var(--navy)] px-2.5 py-1 font-bold text-white">حفظ</button>}
@@ -61,7 +57,7 @@ export default function AdminSmartBoard() {
           <div className="min-w-0 flex-1"><b className="block truncate text-sm" dir="auto">{l.item}</b><span className="block truncate text-[11px] text-[var(--muted)]">{l.customer} · فاتورة {l.invoice_no} · {dm(l.date)}{l.reps ? ` · ${l.reps}` : ""}</span></div>
           <span className="shrink-0 text-xs font-bold text-red-700">−{k(l.lost)}</span></li>)}
           {!d.discounts.lines.length && <li className="p-6 text-center text-sm text-[var(--muted)]">مفيش خصومات فوق {d.discounts.max}% ✓</li>}</ul></div>}
-      {((tab === "reorder" && d.reorder.length > 6) || (tab === "promises" && d.promises.length > 6) || (tab === "discounts" && (d.discounts?.lines.length || 0) > 6)) &&
+      {((tab === "reorder" && d.reorder.length > 6) || (tab === "discounts" && (d.discounts?.lines.length || 0) > 6)) &&
         <button type="button" onClick={() => setAll(!all)} className="w-full border-t border-[var(--border)] py-2.5 text-xs font-bold text-[var(--muted)] hover:text-[var(--navy)]">{all ? "أقل" : "عرض الكل"}</button>}
     </div>
   </section>;

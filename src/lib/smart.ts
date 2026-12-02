@@ -86,20 +86,4 @@ export async function discountAlerts(sinceDays = 60) {
   return { max, lines: rows, lost: Math.round(rows.reduce((s, r) => s + r.lost, 0)) };
 }
 
-export type BrokenPromise = { client_id: number; customer: string; clinic_name: string | null; rep_id: string; rep_name: string; promise_date: string; amount: number | null; days_late: number; unpaid: number };
-
-/** "Will pay on …" promises whose date passed with no later follow-up while the customer still owes money. */
-export async function brokenPromises(today: string, repId?: string): Promise<BrokenPromise[]> {
-  return (await query<BrokenPromise>(`SELECT f.client_id::int client_id, (SELECT max(client_name) FROM daftra_invoices i WHERE i.client_id=f.client_id) customer, c.name clinic_name,
-      f.rep_id, u.name rep_name, f.promise_date::text promise_date, f.amount::float8 amount, ($1::date - f.promise_date)::int days_late,
-      (SELECT COALESCE(sum(unpaid),0)::float8 FROM daftra_invoices i WHERE i.client_id=f.client_id AND i.unpaid > 0 AND i.payment_status <> 3) unpaid
-    FROM collection_followups f JOIN users u ON u.id=f.rep_id
-    LEFT JOIN daftra_client_links l ON l.client_id=f.client_id LEFT JOIN clinics c ON c.id=l.clinic_id
-    WHERE f.result='promised' AND f.promise_date < $1::date ${repId ? "AND f.rep_id=$2" : ""}
-      AND NOT EXISTS (SELECT 1 FROM collection_followups g WHERE g.client_id=f.client_id AND g.created_at > f.created_at)
-    ORDER BY days_late DESC`, repId ? [today, repId] : [today]).catch(() => ({ rows: [] as BrokenPromise[] }))).rows.filter(r => r.unpaid > 0);
-}
-
-/** Collection priority: overdue money weighted by how late it is (a 60-day debt counts three times a fresh one). */
-export const collectionPriority = (overdue: number, oldestDays: number) => Math.round(overdue * (1 + Math.max(0, oldestDays) / 30));
 export { addDays };

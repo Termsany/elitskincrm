@@ -3,7 +3,7 @@
 export type PDoctor = { classification: string | null; gap_days: number | null; days_since: number | null; next_follow_up: string | null; follow_up_note?: string | null;
   in_plan_next: string | null; paused: boolean; hot_product: string | null; city: string | null };
 export type PBal = { overdue: number; due: boolean; last_order: string | null } | null | undefined;
-export type Tag = "a_late" | "late" | "followup" | "hot" | "reorder" | "never" | "debt" | "planned";
+export type Tag = "a_late" | "late" | "followup" | "hot" | "reorder" | "never" | "planned";
 export type Tone = "red" | "amber" | "teal" | "gold" | "slate" | "navy" | "green";
 export type Prio = { score: number; reason: string; icon: string; tone: Tone; tags: Tag[] };
 
@@ -29,7 +29,7 @@ export function priority(d: PDoctor, b: PBal, today: string): Prio {
   const needsPlan = late && !d.paused && !d.in_plan_next;
   if (needsPlan) tags.push("late"); if (needsPlan && cls === "A") tags.push("a_late");
   if (fuDue) tags.push("followup"); if (d.hot_product) tags.push("hot"); if (b?.due) tags.push("reorder");
-  if (never) tags.push("never"); if (b && b.overdue > 0) tags.push("debt"); if (d.in_plan_next) tags.push("planned");
+  if (never) tags.push("never"); if (d.in_plan_next) tags.push("planned");
 
   const clsW = cls === "A" ? 3 : cls === "B" ? 2 : 1;
   let score = 0;
@@ -42,8 +42,7 @@ export function priority(d: PDoctor, b: PBal, today: string): Prio {
   if (d.in_plan_next) score -= 25;
   if (d.paused) score -= 200;
 
-  // the card's money line already shows the clinic's debt; the reason only adds the reorder hint
-  const extra = [b?.due ? (b.overdue > 0 ? "العيادة جه ميعاد طلبها بس عليها متأخرات" : "العيادة جه ميعاد طلبها") : ""].filter(Boolean);
+  const extra = [b?.due ? "العيادة جه ميعاد طلبها" : ""].filter(Boolean);
   const join = (main: string, more: string[] = extra) => [main, ...more].join(" · ");
   let r: Omit<Prio, "score" | "tags">;
   if (d.paused) r = { icon: "⏸", tone: "slate", reason: "Inactive الشهر ده — مش في حساب التغطية" };
@@ -61,7 +60,7 @@ export function priority(d: PDoctor, b: PBal, today: string): Prio {
 
 const norm = (s: string) => (s || "").toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").trim();
 const WORDS: Array<[RegExp, Tag]> = [[/^متاخر(ين|ه)?$|^late$/, "late"], [/^متابع(ه|ات)$|^followups?$/, "followup"], [/^مهتم(ين)?$|^hot$/, "hot"],
-  [/^(ما|مش)?اتزار(وش|ش)?$|^جديد$|^never$/, "never"], [/^مديوني(ه|ات)$|^متاخرات$|^debt$/, "debt"], [/^(ال)?خطه$|^planned$/, "planned"], [/^طلب$|^reorder$/, "reorder"]];
+  [/^(ما|مش)?اتزار(وش|ش)?$|^جديد$|^never$/, "never"], [/^(ال)?خطه$|^planned$/, "planned"], [/^طلب$|^reorder$/, "reorder"]];
 
 const CITY_AR: Record<string, string> = { "خبر": "khobar", "دمام": "dammam", "ظهران": "dhahran", "جبيل": "jubail", "قطيف": "qatif", "رياض": "riyadh", "جده": "jeddah", "احساء": "ahsa", "هفوف": "hofuf", "سيهات": "saihat", "خفجي": "khafji" };
 /** "A متأخر الخبر" → class A + late + city الخبر; anything not understood stays free text. */

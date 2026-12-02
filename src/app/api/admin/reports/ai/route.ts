@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/session";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { AiError, loadAi, streamAnswer, type ChatMsg } from "@/lib/ai-provider";
 import { hitRateLimitDb } from "@/lib/rate-limit";
-import { ALL_VIEWS, parseHub, reportHub, VIEWS, type View } from "@/lib/report-hub";
+import { parseHub, reportHub, VIEWS, type View } from "@/lib/report-hub";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   const u = await getCurrentUser(); if (!u || u.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const cfg = await loadAi(); if (!cfg) return NextResponse.json({ error: "اربط المستشار بالذكاء الاصطناعي الأول" }, { status: 503 });
   const b = await req.json().catch(() => null) as { view?: string; from?: string; to?: string; repId?: string; city?: string; messages?: Array<{ role?: string; content?: string }> } | null;
-  const view = (ALL_VIEWS.includes(b?.view as View) ? b!.view : "summary") as View;
+  const view = (VIEWS.includes(b?.view as View) ? b!.view : "summary") as View;
   const messages: ChatMsg[] = (b?.messages || []).slice(-20).filter(m => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
     .map(m => ({ role: m.role as "user" | "assistant", content: String(m.content).slice(0, 4000) }));
   if (!messages.length || messages[messages.length - 1].role !== "user") return NextResponse.json({ error: "اكتب سؤالك" }, { status: 400 });

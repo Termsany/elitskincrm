@@ -3,10 +3,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
-import type { BrokenPromise, Pace, ReorderDue } from "@/lib/smart";
+import type { Pace, ReorderDue } from "@/lib/smart";
 
 type R = ReorderDue & { my_last_visit: string | null; visited_since_order: boolean };
-type D = { today: string; reorder: R[]; hiddenCount: number; pace: Pace | null; promises: BrokenPromise[]; nextWeek: { start: string; plan: { id: string; status: string } | null } };
+type D = { today: string; reorder: R[]; hiddenCount: number; pace: Pace | null; nextWeek: { start: string; plan: { id: string; status: string } | null } };
 const k = (n: number) => Math.round(n).toLocaleString("en-US");
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 const ago = (today: string, d: string) => { const n = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 864e5); return n <= 0 ? "النهارده" : n === 1 ? "امبارح" : `من ${n} يوم`; };
@@ -14,7 +14,7 @@ const when = (n: number) => n < 0 ? `متأخر ${-n} يوم` : n === 0 ? "ال�
 const COLLAPSE = "es-smart-collapsed";
 const pretty = (s: string) => s.replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim().toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 
-/** Rep home: what deserves attention today — clinics due to reorder (visit, snooze, or "not mine"), broken payment promises, pace to target, next week's plan. */
+/** Rep home: what deserves attention today — clinics due to reorder (visit, snooze, or "not mine"), pace to target, next week's plan. */
 export default function RepSmartCard({ hidePace = false, hidePlan = false }: { hidePace?: boolean; hidePlan?: boolean } = {}) {
   const toast = useToast();
   const [d, setD] = useState<D | null>(null); const [busy, setBusy] = useState(false);
@@ -28,9 +28,9 @@ export default function RepSmartCard({ hidePace = false, hidePlan = false }: { h
 
   const p = hidePace ? null : d.pace, wd = new Date(`${d.today}T12:00:00Z`).getUTCDay();
   const showPlan = !hidePlan && !d.nextWeek.plan && wd >= 3 && wd <= 6;
-  const reorder = d.reorder.filter(r => !gone.includes(`reorder:${r.clinic_id}`)), promises = d.promises.filter(x => !gone.includes(`promise:${x.client_id}`));
-  const urgent = reorder.filter(r => !r.visited_since_order).length + promises.length;
-  if (!reorder.length && !promises.length && !(p && p.target) && !showPlan && (hidePlan || d.nextWeek.plan?.status !== "draft") && !undo) return null;
+  const reorder = d.reorder.filter(r => !gone.includes(`reorder:${r.clinic_id}`));
+  const urgent = reorder.filter(r => !r.visited_since_order).length;
+  if (!reorder.length && !(p && p.target) && !showPlan && (hidePlan || d.nextWeek.plan?.status !== "draft") && !undo) return null;
 
   function toggleCollapse() { const v = !collapsed; setCollapsed(v); try { if (v) localStorage.setItem(COLLAPSE, new Date().toDateString()); else localStorage.removeItem(COLLAPSE); } catch { /* ignore */ } }
   async function dismiss(kind: string, ref: string, days: number, reason: string, label: string) {
@@ -98,17 +98,6 @@ export default function RepSmartCard({ hidePace = false, hidePlan = false }: { h
         {reorder.length > 5 && <div className="mt-1 text-center text-[11px] text-[var(--muted)]">+ {reorder.length - 5} كمان بعد ما تخلص دول</div>}
       </div>}
 
-      {promises.length > 0 && <div>
-        <div className="mb-1.5 text-xs font-bold text-[var(--muted)]">وعود سداد عدّى ميعادها</div>
-        <ul className="space-y-1.5">{promises.slice(0, 3).map(x => { const id = `p-${x.client_id}`, name = x.clinic_name || x.customer;
-          return <li key={x.client_id} className="rounded-2xl border border-red-100 bg-red-50/50 p-2.5"><div className="flex items-center gap-2">
-            <span className="shrink-0 rounded-lg bg-red-100 px-2 py-1 text-[11px] font-extrabold text-red-700">متأخر {x.days_late} يوم</span>
-            <div className="min-w-0 flex-1"><b className="block truncate text-sm" dir="auto">{name}</b><span className="block truncate text-[11px] text-[var(--muted)]">وعد يدفع {dm(x.promise_date)}{x.amount ? ` ${k(x.amount)} ر.س` : ""} · عليها {k(x.unpaid)} ر.س</span></div>
-            <Link href="/#collections" className="shrink-0 rounded-xl border border-red-200 bg-white px-3 py-2 text-[11.5px] font-bold text-red-700">سجّل الرد</Link>
-            {menuBtn(id)}</div>
-            {actions(id, [["✓ اتكلمت معاهم — إخفاء أسبوع", () => void dismiss("promise", String(x.client_id), 7, "visited", name)], ["⏰ فكّرني بعد 3 أيام", () => void dismiss("promise", String(x.client_id), 3, "later", name)]])}
-          </li>; })}</ul>
-      </div>}
 
       {showPlan && <button type="button" disabled={busy} onClick={() => void draft()} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--navy)] px-4 py-3 text-sm font-extrabold text-white shadow-md transition hover:-translate-y-0.5 disabled:opacity-60">
         <Icon name="calendar" size={18} />{busy ? "بجهّز…" : "جهّز لي خطة الأسبوع الجاي"}</button>}

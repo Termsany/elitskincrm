@@ -38,7 +38,7 @@ export function Spark({ data, color, h = 44 }: { data: number[]; color: string; 
 export function HealthHero({ h }: { h: HealthIn }) {
   const r = healthScore(h); const n = r.score ?? 0;
   const R = 70, C = 2 * Math.PI * R, pct = (r.score ?? 0) / 100;
-  const anchor: Record<string, string> = { sales: "#dash-money", visits: "#dash-visits", collect: "#dash-money", quality: "#dash-visits" };
+  const anchor: Record<string, string> = { sales: "#dash-money", visits: "#dash-visits", quality: "#dash-visits" };
   return <section className="relative overflow-hidden rounded-[28px] bg-[var(--navy)] p-5 text-white sm:p-7" aria-label="صحة الشغل">
     <style>{STYLE}</style>
     <div className="relative flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
