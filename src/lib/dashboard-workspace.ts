@@ -33,16 +33,16 @@ const ADMIN_LINKS: DashboardQuickLink[] = [
 ];
 
 const REP_MOBILE_LINKS: DashboardMobileLink[] = [
-  { href: "/", label: "الرئيسية", icon: "dashboard" },
+  { href: "/", label: "يومي", icon: "dashboard" },
   { href: "/doctors", label: "الأطباء", icon: "doctors" },
   { href: "/visits/new", label: "زيارة", icon: "new-visit", primary: true },
-  { href: "/work", label: "عملي", icon: "work" },
+  { href: "/plans", label: "خطتي", icon: "calendar" },
   { href: "#more", label: "المزيد", icon: "more" },
 ];
 
 const ADMIN_MOBILE_LINKS: DashboardMobileLink[] = [
   { href: "/admin", label: "الرئيسية", icon: "dashboard" },
-  { href: "/work", label: "العمل", icon: "work" },
+  { href: "/visits", label: "الزيارات", icon: "visits" },
   { href: "/admin/reps", label: "المناديب", icon: "reps" },
   { href: "/admin/reports", label: "التقارير", icon: "reports" },
   { href: "#more", label: "المزيد", icon: "more" },

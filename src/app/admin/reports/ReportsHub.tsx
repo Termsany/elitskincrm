@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import ScoreWeights from "./ScoreWeights";
 import { useToast } from "@/components/Toast";
 import type { HubData, View } from "@/lib/report-hub";
 import { MarketView, ProductsView, RepsView, SummaryView, type Pick } from "./HubViews";
@@ -48,7 +49,7 @@ function readUrl(search: string): { tab: Tab; f: F } {
     f: { from: ok(sp.get("from")) ? sp.get("from")! : a, to: ok(sp.get("to")) ? sp.get("to")! : b, repId: sp.get("repId") || "", city: sp.get("city") || "" } };
 }
 
-/** Reports: a decision summary, four ready reports (sales & profit, reps, market, money) on one filter, the detailed tables, PDF and the AI advisor. */
+/** Reports: a decision summary, ready reports (reps, market, products) on one filter, the detailed tables, PDF and the AI advisor. */
 export default function ReportsHub({ reps, products, cities, manager, ai, aiSetup, search }: { reps: Opt[]; products: Opt[]; cities: string[]; manager: boolean; ai: boolean; aiSetup: boolean; search: string }) {
   const toast = useToast();
   const init = useMemo(() => readUrl(search), [search]);
@@ -130,7 +131,7 @@ export default function ReportsHub({ reps, products, cities, manager, ai, aiSetu
     {tab === "tables" ? <ReportsWorkspace reps={reps} products={products} cities={cities} />
       : !d || loading ? <div className="grid gap-3 md:grid-cols-3">{[0, 1, 2, 3, 4, 5].map(i => <div key={i} className="es-shimmer h-28 rounded-[22px]" />)}</div>
       : tab === "summary" ? <SummaryView d={d as HubData["summary"]} pick={pick} />
-      : tab === "reps" ? <RepsView d={d as HubData["reps"]} pick={pick} />
+      : tab === "reps" ? <div className="space-y-3"><ScoreWeights onSaved={() => { setData({}); load(); }} /><RepsView d={d as HubData["reps"]} pick={pick} /></div>
       : tab === "products" ? <ProductsView d={d as HubData["products"]} />
       : <MarketView d={d as HubData["market"]} pick={pick} />}
 

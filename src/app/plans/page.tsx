@@ -9,7 +9,6 @@ import TeamBoard from "./TeamBoard";
 import AreaBoard from "./AreaBoard";
 import ScoreBoard from "./ScoreBoard";
 import MapBoard from "./MapBoard";
-import { aiStatus } from "@/lib/ai-provider";
 
 export default async function PlansPage({searchParams}:{searchParams:Promise<{status?:string;period?:string;planId?:string;repId?:string;view?:string;tab?:string}>}){
   const user=await getCurrentUser();
@@ -26,10 +25,9 @@ export default async function PlansPage({searchParams}:{searchParams:Promise<{st
   if(sp.view!=="list" && !sp.planId && !sp.status && !sp.period){
     if(sp.tab==="area") return shell("area", <AreaBoard />);
     if(sp.tab==="map" && isAdmin) return shell("map", <MapBoard />);
-    if(sp.tab==="score"){
-      const ai = isAdmin && !user.manager ? (await aiStatus().catch(()=>({configured:false}))).configured : false;
-      return shell("score", <ScoreBoard isAdmin={isAdmin} ai={ai} aiSetup={isAdmin && !user.manager} />);
-    }
+    // the admin evaluates reps in one place: Reports → المناديب
+    if(sp.tab==="score" && isAdmin) redirect("/admin/reports?view=reps");
+    if(sp.tab==="score") return shell("score", <ScoreBoard isAdmin={false} ai={false} aiSetup={false} />);
     return shell(isAdmin ? "team" : "week", <>
       <div className="mb-3 flex justify-end"><Link href="/plans?view=list" className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-xs font-bold text-[var(--navy)]">{isAdmin ? "كل الخطط والاعتماد ←" : "كل خططي وتعديلها ←"}</Link></div>
       {isAdmin ? <TeamBoard /> : <WeekBoard />}
