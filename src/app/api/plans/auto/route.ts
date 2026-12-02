@@ -12,11 +12,11 @@ export async function GET(req: Request) {
   return NextResponse.json(await buildAutoPlans(riyadhToday()));
 }
 
-/** Rep: draft my next week. Admin: draft for every rep that has no plan. */
+/** Rep: draft my next week (the admin does not build plans for reps). */
 export async function POST() {
   const u = await getCurrentUser();
   if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (u.role !== "sales_rep" && u.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const r = await buildAutoPlans(riyadhToday(), u.role === "sales_rep" ? { repId: u.id } : {});
+  if (u.role !== "sales_rep") return NextResponse.json({ error: "الخطة يعملها المندوب نفسه — تقدر تعتمدها أو ترجّعها له بملاحظة" }, { status: 403 });
+  const r = await buildAutoPlans(riyadhToday(), { repId: u.id });
   return NextResponse.json(r);
 }

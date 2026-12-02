@@ -64,6 +64,7 @@ export async function PATCH(req: Request, {params}:{params:Promise<{id:string}>}
         await client.query("COMMIT"); return NextResponse.json({ok:true});
       }catch(error){await client.query("ROLLBACK");throw error}finally{client.release()}
     }
+    if(body.items||body.period_start||body.period_end) return NextResponse.json({error:"الخطة يعملها المندوب نفسه — تقدر تعتمدها أو ترجّعها له بملاحظة"},{status:403});
     const nextStart=planDateOnly(body.period_start||plan.period_start),nextEnd=planDateOnly(body.period_end||plan.period_end);
     if(!nextStart||!nextEnd)return NextResponse.json({error:"تواريخ الخطة غير صحيحة"},{status:400});
     if(String(plan.status)==="approved"&&(body.period_start||body.period_end||body.items)){

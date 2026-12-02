@@ -24,7 +24,7 @@ describe("startActions", () => {
   it("shows missing plans; overdue money and pending decisions have their own place on the page", () => {
     const a = startActions({ ...base, pendingTotal: 2, insights: [{ tone: "blue", title: "x", text: "y", href: "/z" }] });
     expect(a.map(x => x.id)).toEqual(["plans"]);
-    expect(a[0].run).toBe("autoplan");
+    expect(a[0].run).toBe("remind");
   });
   it("never shows company money to a sales manager", () => {
     expect(startActions({ ...base, manager: true }).map(x => x.id)).toEqual(["plans"]);

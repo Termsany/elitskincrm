@@ -375,7 +375,7 @@ export default function PlansClient({ isAdmin, reps, doctors, products, initialS
 
   // ───────────── render helpers ─────────────
   const repName = (id: string) => reps.find(r => r.id === id)?.name || "";
-  const tabs: Array<[Tab, string, number?]> = [["overview", "نظرة عامة"], ...(isAdmin ? [["review", "الاعتماد", reviewCount] as [Tab, string, number]] : []), ["builder", editingPlanId ? "تعديل الخطة" : isAdmin ? "خطة جديدة" : "رتّب خطتك"], ["plans", "كل الخطط"]];
+  const tabs: Array<[Tab, string, number?]> = [["overview", "نظرة عامة"], ...(isAdmin ? [["review", "الاعتماد", reviewCount] as [Tab, string, number]] : []), ...(isAdmin ? [] : [["builder", editingPlanId ? "تعديل الخطة" : "رتّب خطتك"] as [Tab, string]]), ["plans", "كل الخطط"]];
 
   const kpi = (label: string, value: number | string, sub: string, tone = "", onClick?: () => void) => <button type="button" onClick={onClick} disabled={!onClick} className={`${card} rounded-2xl p-3.5 text-right transition enabled:hover:border-[var(--sky-border)] enabled:hover:shadow-sm`}><div className="text-xs text-[var(--muted)]">{label}</div><div className={`mt-1 text-2xl font-extrabold text-[var(--navy)] ${tone}`}>{value}</div><div className="mt-0.5 truncate text-[11px] text-[var(--muted)]">{sub}</div></button>;
 
@@ -455,7 +455,6 @@ export default function PlansClient({ isAdmin, reps, doctors, products, initialS
 
     const tools = <section className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        {isAdmin && <button onClick={() => startEdit(false)} className={btnPrimary}><Icon name="edit" size={14} /> تعديل مباشر</button>}
         {!isAdmin && status === "draft" && <button onClick={() => void submitDraft()} disabled={busy} className={`${btn} bg-emerald-600 text-white hover:bg-emerald-700`}><Icon name="send" size={14} /> ابعتها للاعتماد كما هي</button>}
         {repCanEdit && !cr && <button onClick={() => startEdit(false)} className={btnPrimary}><Icon name="edit" size={14} /> {status === "approved" ? "اطلب تعديل على الخطة" : "عدّل الخطة"}</button>}
         <a href={`/calendar?date=${d10(p.period_start)}`} className={btnGhost}>🗓️ في المخطط</a>
@@ -463,7 +462,7 @@ export default function PlansClient({ isAdmin, reps, doctors, products, initialS
         {isAdmin && <button type="button" disabled={busy} onClick={() => void deletePlan(String(p.id))} className={`${btn} ${confirmDel === String(p.id) ? "bg-red-600 text-white shadow-lg shadow-red-600/30 hover:bg-red-700" : "border border-red-200 bg-white text-red-700 hover:bg-red-50"}`}><Icon name="trash" size={14} /> {confirmDel === String(p.id) ? "متأكد؟ اضغط تاني للحذف النهائي" : "حذف الخطة"}</button>}
       </div>
       {!isAdmin && status === "approved" && !cr && <div className="text-[11px] text-[var(--muted)]">أي تعديل على الخطة المعتمدة بيتبعت للمدير، والخطة الحالية بتفضل شغالة لحد ما يوافق.</div>}
-      <details className="rounded-2xl border border-[var(--border)] bg-white"><summary className="cursor-pointer list-none px-3 py-2.5 text-sm font-bold">⧉ انسخ الخطة لفترة تانية</summary><div className="flex gap-2 border-t border-[var(--border)] p-3"><input type="date" value={copyStart} onChange={e => setCopyStart(e.target.value)} className={field} /><button onClick={prepareCopy} className={`${btnPrimary} shrink-0`}>جهّز النسخة</button></div></details>
+      {!isAdmin && <details className="rounded-2xl border border-[var(--border)] bg-white"><summary className="cursor-pointer list-none px-3 py-2.5 text-sm font-bold">⧉ انسخ الخطة لفترة تانية</summary><div className="flex gap-2 border-t border-[var(--border)] p-3"><input type="date" value={copyStart} onChange={e => setCopyStart(e.target.value)} className={field} /><button onClick={prepareCopy} className={`${btnPrimary} shrink-0`}>جهّز النسخة</button></div></details>}
     </section>;
 
     const comments = <section className="rounded-2xl border border-[var(--border)] bg-white p-3">
@@ -523,7 +522,7 @@ export default function PlansClient({ isAdmin, reps, doctors, products, initialS
               {current.change_request && <div className="mt-2 inline-flex items-center gap-2 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-bold text-amber-100">⏳ عندك طلب تعديل مستني المدير · {diffSummaryText(current.change_request.counts)}</div>}</div>
             <div className="p-4"><div className="mb-2 text-sm font-extrabold text-[var(--navy)]">زيارات النهارده ({todayRows.length})</div>
               <div className="grid gap-2 sm:grid-cols-2">{todayRows.map((it, i) => <div key={i} className={`flex items-center gap-2 rounded-xl border p-2.5 ${it.done ? "border-emerald-200 bg-emerald-50" : "border-[var(--border)]"}`}><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${it.done ? "bg-emerald-600 text-white" : "bg-[var(--bg)]"}`}>{it.done ? <Icon name="check" size={13} /> : <span className={`h-2 w-2 rounded-full ${it.priority === "high" || it.priority === "urgent" ? "bg-red-500" : "bg-slate-300"}`} />}</span><div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{it.doctor_name}</div><div className="truncate text-[11px] text-[var(--muted)]">{it.clinic_name}{it.product_name ? ` · ${it.product_name}` : ""}</div></div>{!it.done && <a href={`/visits/new?doctorId=${it.doctor_id}${it.product_id ? `&productId=${it.product_id}` : ""}`} className="rounded-lg bg-[var(--navy)] px-2.5 py-1.5 text-[11px] font-bold text-white">سجّل</a>}</div>)}{!todayRows.length && <div className="rounded-xl border border-dashed p-4 text-center text-sm text-[var(--muted)] sm:col-span-2">مفيش زيارات مخططة النهارده</div>}</div></div>
-          </>; })() : <div className="flex flex-col items-center gap-3 p-8 text-center"><div className="text-4xl">🗓️</div><div className="text-lg font-extrabold text-[var(--navy)]">{loaded ? "مفيش خطة معتمدة شغالة النهارده" : "جاري التحميل…"}</div><div className="max-w-md text-sm text-[var(--muted)]">رتّب أسبوعك: اختار الأيام، وزّع الأطباء حسب المنطقة والتصنيف، وابعتها للمدير يعتمدها.</div><button onClick={() => goTab("builder")} className={btnPrimary}>+ رتّب خطة جديدة</button></div>}
+          </>; })() : <div className="flex flex-col items-center gap-3 p-8 text-center"><div className="text-4xl">🗓️</div><div className="text-lg font-extrabold text-[var(--navy)]">{loaded ? "مفيش خطة معتمدة شغالة النهارده" : "جاري التحميل…"}</div><div className="max-w-md text-sm text-[var(--muted)]">رتّب أسبوعك: اختار الأيام، وزّع الأطباء حسب المنطقة والتصنيف، وابعتها للمدير يعتمدها.</div>{!isAdmin && <button onClick={() => goTab("builder")} className={btnPrimary}>+ رتّب خطة جديدة</button>}</div>}
         </div>}
         {isAdmin && <div className={`${card} overflow-hidden`}>
           <div className="flex items-center justify-between p-4"><div className="font-extrabold text-[var(--navy)]">الفريق والالتزام بالخطط</div><span className="text-[11px] text-[var(--muted)]">اضغط على مندوب لعرض خططه</span></div>
@@ -642,7 +641,7 @@ export default function PlansClient({ isAdmin, reps, doctors, products, initialS
         </div>
         <div className="mr-auto flex items-center gap-2">
           <a href="/calendar" className={`${btnGhost} hidden md:inline-flex`}>🗓️ مخطط العمل</a>
-          {tab !== "builder" && <button onClick={() => { resetBuilder(); goTab("builder"); }} className={`${btnPrimary} hidden sm:inline-flex`}>+ {isAdmin ? "خطة لمندوب" : "خطة جديدة"}</button>}
+          {tab !== "builder" && !isAdmin && <button onClick={() => { resetBuilder(); goTab("builder"); }} className={`${btnPrimary} hidden sm:inline-flex`}>+ خطة جديدة</button>}
           <button onClick={() => { refreshAll(); void loadIQVIA(); }} className={`${btnGhost} !px-3`} title="تحديث">⟳</button>
         </div>
       </div>
@@ -651,7 +650,7 @@ export default function PlansClient({ isAdmin, reps, doctors, products, initialS
       {tab === "review" && (inlineReview
         ? <div className="grid grid-cols-[380px_1fr] items-start gap-3"><div className="max-h-[calc(100vh-180px)] space-y-3 overflow-auto pl-1">{reviewQueue}</div><div className={`${card} sticky top-3 min-h-[400px] p-5`}>{detailLoading ? <div className="space-y-3">{[0, 1, 2].map(i => <div key={i} className="h-16 animate-pulse rounded-2xl bg-[var(--bg)]" />)}</div> : detail ? renderDetail(true) : <div className="flex h-full min-h-[360px] flex-col items-center justify-center text-center text-[var(--muted)]"><div className="text-4xl">👈</div><div className="mt-2 font-bold">اختار خطة أو طلب من القائمة</div><div className="text-sm">هتظهر التفاصيل والمقارنة هنا</div></div>}</div></div>
         : reviewQueue)}
-      {tab === "builder" && builder}
+      {tab === "builder" && !isAdmin && builder}
       {tab === "plans" && plansView}
       <div className="text-center"><a href="/plans" className="text-xs font-bold text-teal-700">متابعة التنفيذ يوم بيوم ← {isAdmin ? "خطط الفريق" : "خطتي الأسبوع ده"}</a></div>
 

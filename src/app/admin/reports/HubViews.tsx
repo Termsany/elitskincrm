@@ -10,7 +10,6 @@ type P<K extends keyof HubData> = { d: HubData[K]; pick?: Pick; print?: boolean 
 const n0 = (n: number | null | undefined) => n === null || n === undefined ? "—" : Math.round(n).toLocaleString("en-US");
 export const sar = (n: number | null | undefined) => n === null || n === undefined ? "—" : `${n0(n)} ر.س`;
 const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-const mShort = (m: string) => MONTHS[Number(m.slice(5, 7)) - 1]?.slice(0, 3) || m;
 const TONE: Record<Tone, string> = { good: "text-emerald-700", warn: "text-amber-700", bad: "text-red-600", info: "text-[var(--navy)]" };
 const BAR: Record<Tone, string> = { good: "#1aa865", warn: "#e99608", bad: "#c92f36", info: "#3b90e8" };
 

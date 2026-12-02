@@ -55,11 +55,7 @@ export async function POST(req: Request){
   if(user.role!=="admin" && items.some(it=>String(it.planned_date)<todayRiyadh)) return NextResponse.json({error:`لا يمكن إضافة زيارة بتاريخ سابق لليوم (${todayRiyadh})`},{status:400});
   let creation:{ownerId:string;status:"approved"|"pending"};
   try{ creation=resolvePlanCreation({actorId:user.id,role:user.role,requestedUserId:String(body.user_id||"")}); }
-  catch(e){ return NextResponse.json({error:e instanceof Error?e.message:"اختر المندوب"},{status:400}); }
-  if(user.role==="admin"){
-    const rep=await query(`SELECT id FROM users WHERE id=$1 AND role='sales_rep' AND active=true`,[creation.ownerId]);
-    if(!rep.rows[0]) return NextResponse.json({error:"المندوب غير موجود أو غير فعال"},{status:400});
-  }
+  catch(e){ return NextResponse.json({error:e instanceof Error?e.message:"غير مسموح"},{status:403}); }
   const overlap=await query(`SELECT id FROM plans WHERE user_id=$1 AND status='approved' AND period_start<=$3::date AND period_end>=$2::date LIMIT 1`,[creation.ownerId,period_start,period_end]);
   if(overlap.rows[0]) return NextResponse.json({error:"توجد خطة معتمدة لنفس المندوب في هذه التواريخ"},{status:409});
   const warnings:string[]=[];

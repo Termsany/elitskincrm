@@ -77,12 +77,12 @@ export function StartHere({ input, today, onDone }: { input: ActionIn; today: st
   const save = (ids: string[]) => { setSnoozed(ids); void fetch("/api/me/dash-snooze", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }) }).catch(() => {}); };
   const snooze = (id: string) => { const prev = snoozed; save([...snoozed, id]); undo({ text: "اتأجلت للنهارده", undo: () => save(prev) }); };
   async function run(a: Action) {
-    if (a.run !== "autoplan") return;
+    if (a.run !== "remind") return;
     setBusy(a.id);
-    const r = await fetch("/api/plans/auto", { method: "POST" }); const j = await r.json().catch(() => null); setBusy("");
-    if (!r.ok) { toast(j?.error || "تعذر تجهيز الخطط", "error"); return; }
+    const r = await fetch("/api/plans/remind", { method: "POST" }); const j = await r.json().catch(() => null); setBusy("");
+    if (!r.ok) { toast(j?.error || "تعذر إرسال التذكير", "error"); return; }
     setBurst(a.id); setTimeout(() => setBurst(""), 1200);
-    toast(j.created.length ? `اتعمل ${j.created.length} مسودة وبعتناها للمناديب` : `مفيش مسودات جديدة: ${j.skipped.map((s: { rep: string; why: string }) => `${s.rep.split(" ")[0]}: ${s.why}`).join(" · ")}`, j.created.length ? "success" : "info");
+    toast(j.sent.length ? `اتبعت تذكير لـ ${j.sent.join("، ")}` : j.missing.length ? "اتبعت لهم تذكير النهارده قبل كده" : "كل المناديب بعتوا خططهم ✓", "success");
     onDone();
   }
   if (!list.length) return <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 ring-1 ring-emerald-200"><Icon name="sparkle" size={18} />{all.length ? "أجّلت كل المقترحات النهارده" : "مفيش حاجة مستنياك — كل حاجة ماشية"}{all.length > 0 && <button type="button" className="mr-auto text-xs underline" onClick={() => save([])}>رجّعهم</button>}</div>;
@@ -94,7 +94,7 @@ export function StartHere({ input, today, onDone }: { input: ActionIn; today: st
         <div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--sky-light)]" style={{ color: t.bar }}><Icon name={a.icon} size={22} /></span>
           <div className="min-w-0 flex-1"><div className="text-[15px] font-extrabold leading-6 text-[var(--navy)]">{a.title}</div><div className="mt-0.5 text-[12px] leading-5 text-[var(--muted)]">{a.sub}</div></div></div>
         <div className="mt-4 flex items-center gap-2">
-          {a.run ? <button type="button" disabled={busy === a.id} onClick={() => void run(a)} className={`${cls} disabled:opacity-60`}>{busy === a.id ? "جاري التجهيز…" : body}</button>
+          {a.run ? <button type="button" disabled={busy === a.id} onClick={() => void run(a)} className={`${cls} disabled:opacity-60`}>{busy === a.id ? "بيتبعت…" : body}</button>
             : <Link href={a.href || "/"} className={cls}>{body}</Link>}
           <button type="button" onClick={() => snooze(a.id)} className="h-12 rounded-2xl border border-[var(--border)] bg-white px-3 text-xs font-bold text-[var(--muted)] transition hover:text-[var(--navy)]">بعدين</button>
         </div>

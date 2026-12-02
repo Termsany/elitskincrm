@@ -29,7 +29,7 @@ export function healthScore(i: HealthIn) {
 }
 export const toneOf = (s: number) => s >= 75 ? "#1aa865" : s >= 50 ? "#e9a23b" : "#d64545";
 
-export type Action = { id: string; icon: string; tone: "red" | "amber" | "blue"; prio: number; title: string; sub: string; cta: string; href?: string; run?: "autoplan" };
+export type Action = { id: string; icon: string; tone: "red" | "amber" | "blue"; prio: number; title: string; sub: string; cta: string; href?: string; run?: "remind" };
 export type ActionIn = {
   manager: boolean;
   reps: number; withPlan: number | null; pendingTotal: number;
@@ -41,7 +41,7 @@ export function startActions(i: ActionIn): Action[] {
   const out: Action[] = [];
   const red = i.insights.find(x => x.tone === "red");
   if (red) out.push({ id: "red", icon: "flag", tone: "red", prio: 95, title: red.title, sub: red.text, cta: "راجعها", href: red.href });
-  if (i.withPlan !== null && i.reps > 0 && i.withPlan < i.reps) { const m = i.reps - i.withPlan; out.push({ id: "plans", icon: "plans", tone: "amber", prio: 90, title: `${m} ${m === 1 ? "مندوب" : "مناديب"} مفيش عندهم خطة الأسبوع الجاي`, sub: "تجهيز الخطط بيقترح الأطباء الأهم لكل مندوب وبيبعتها للاعتماد", cta: "جهّز الخطط", run: "autoplan" }); }
+  if (i.withPlan !== null && i.reps > 0 && i.withPlan < i.reps) { const m = i.reps - i.withPlan; out.push({ id: "plans", icon: "plans", tone: "amber", prio: 90, title: `${m} ${m === 1 ? "مندوب" : "مناديب"} مفيش عندهم خطة الأسبوع الجاي`, sub: "كل مندوب بيرتّب خطته ويبعتها لك تعتمدها", cta: "ذكّرهم", run: "remind" }); }
   const m = i.morning;
   if (m?.visits.idle.length) out.push({ id: "idle", icon: "reps", tone: "amber", prio: 60, title: `${m.visits.idle.length} من غير زيارات إمبارح`, sub: m.visits.idle.join("، "), cta: "المناديب", href: "/visits" });
   if (m && m.followupsToday > 0) out.push({ id: "fu", icon: "time", tone: "blue", prio: 50, title: `${m.followupsToday} متابعة مع أطباء النهارده`, sub: "مواعيد متابعة اتحددت في زيارات", cta: "افتحها", href: "/visits?tab=visits" });
