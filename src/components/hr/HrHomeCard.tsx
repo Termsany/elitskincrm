@@ -19,7 +19,7 @@ export default function HrHomeCard() {
     <div className="min-w-0 flex-1">
       <b className="text-[var(--navy)]">رصيد إجازتك {b?.remaining ?? 0} يوم</b>
       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--muted)]">
-        {up && <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700">🌴 {up.start_date! <= d.today ? `في إجازة لحد ${dshort(up.end_date)}` : `إجازتك تبدأ ${dshort(up.start_date)}`}</span>}
+        {up && <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700">🌴 {up.start_date! <= d.today ? `في إجازة حتى ${dshort(up.end_date)}` : `إجازتك تبدأ ${dshort(up.start_date)}`}</span>}
         {last && <Link href={`/work?hr=${last.id}#hr`} className="inline-flex items-center gap-1.5 hover:underline">آخر طلب: {kindOf(last.kind).label} <StatusPill s={last.status} /></Link>}
         {pay && (pay.unpaid > 0 || pay.advance > 0) && <span className="rounded-full bg-red-50 px-2 py-0.5 font-bold text-red-700">خصم {mlabel(d.month)} {sar(pay.unpaid + pay.advance, 2)}</span>}
       </div>

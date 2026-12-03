@@ -79,7 +79,7 @@ export async function movePlanItem(u: Who, itemId: string, date: string, note: s
   if (u.role !== "admin" && it.user_id !== u.id) return { status: 403, error: "Forbidden" };
   if (it.date === date) return { status: 200, ok: true };
   if (date < it.ps || date > it.pe) return { status: 400, error: `اليوم الجديد خارج فترة الخطة (${it.ps} → ${it.pe})` };
-  if (u.role !== "admin" && date < riyadhToday()) return { status: 400, error: "لا يمكن النقل ليوم فات" };
+  if (u.role !== "admin" && date < riyadhToday()) return { status: 400, error: "لا يمكن النقل إلى يوم مضى" };
   if (u.role === "admin" || EDITABLE.has(it.status)) {
     await query("UPDATE plan_items SET planned_date=$2 WHERE id=$1", [itemId, date]);
     await query("UPDATE plans SET updated_at=now() WHERE id=$1", [it.plan_id]);
@@ -88,7 +88,7 @@ export async function movePlanItem(u: Who, itemId: string, date: string, note: s
     return { status: 200, ok: true };
   }
   const dup = await query("SELECT 1 FROM plan_edit_requests WHERE plan_id=$1 AND status='pending' AND proposed_items @> $2::jsonb", [it.plan_id, JSON.stringify([{ item_id: itemId }])]);
-  if (dup.rowCount) return { status: 409, error: "فيه طلب تعديل لسه مستني رد المدير على الزيارة دي" };
+  if (dup.rowCount) return { status: 409, error: "يوجد طلب تعديل على هذه الزيارة بانتظار رد المدير" };
   const ops = [{ op: "move", item_id: itemId, doctor_id: it.doctor_id, doctor_name: it.doctor_name, from: it.date, to: date }];
   if (await mergeIntoPending(it.plan_id, ops[0], { item_id: itemId, date: it.date }, note || "")) {
     await notify(await adminIds(), it.plan_id, "plan_change_request", `${u.name} طلب نقل زيارة ${it.doctor_name} من ${it.date} إلى ${date}`);
@@ -102,7 +102,7 @@ export async function movePlanItem(u: Who, itemId: string, date: string, note: s
 
 /** Add a doctor visit on a day to the owner's plan (creating a daily plan if none covers that day). */
 export async function addPlanItem(u: Who, ownerId: string, date: string, doctorId: string, productId: string | null, note: string) {
-  if (u.role !== "admin" && date < riyadhToday()) return { status: 400, error: "لا يمكن الإضافة ليوم فات" };
+  if (u.role !== "admin" && date < riyadhToday()) return { status: 400, error: "لا يمكن الإضافة إلى يوم مضى" };
   const doc = (await query<{ name: string }>("SELECT name FROM doctors WHERE id=$1 AND status='active'", [doctorId])).rows[0];
   if (!doc) return { status: 400, error: "الطبيب غير موجود" };
   if (u.role === "admin") {
@@ -147,22 +147,22 @@ export async function removePlanItem(u: Who, itemId: string, reason: string) {
     FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id WHERE pi.id=$1`, [itemId])).rows[0] as Record<string, string> | undefined;
   if (!it) return { status: 404, error: "الزيارة غير موجودة" };
   if (u.role !== "admin" && it.user_id !== u.id) return { status: 403, error: "Forbidden" };
-  if (u.role !== "admin" && it.date < riyadhToday()) return { status: 400, error: "الأيام اللي فاتت مينفعش تتعدل" };
+  if (u.role !== "admin" && it.date < riyadhToday()) return { status: 400, error: "لا يمكن تعديل الأيام الماضية" };
   if (u.role === "admin" || EDITABLE.has(it.status)) {
     await query("DELETE FROM plan_items WHERE id=$1", [itemId]);
     await query("UPDATE plans SET updated_at=now() WHERE id=$1", [it.plan_id]);
     await query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'remove','plan_item',$2,$3)", [u.id, itemId, JSON.stringify({ date: it.date, doctor: it.doctor_name, reason })]);
-    if (u.role === "admin" && it.user_id !== u.id) await notify([it.user_id], it.plan_id, "plan_updated_by_admin", `المدير شال زيارة ${it.doctor_name} يوم ${it.date}${reason ? ` — ${reason}` : ""}`);
+    if (u.role === "admin" && it.user_id !== u.id) await notify([it.user_id], it.plan_id, "plan_updated_by_admin", `حذف المدير زيارة ${it.doctor_name} يوم ${it.date}${reason ? ` — ${reason}` : ""}`);
     return { status: 200, ok: true };
   }
   const dup = await query("SELECT 1 FROM plan_edit_requests WHERE plan_id=$1 AND status='pending' AND proposed_items @> $2::jsonb", [it.plan_id, JSON.stringify([{ item_id: itemId }])]);
-  if (dup.rowCount) return { status: 409, error: "فيه طلب تعديل لسه مستني رد المدير على الزيارة دي" };
+  if (dup.rowCount) return { status: 409, error: "يوجد طلب تعديل على هذه الزيارة بانتظار رد المدير" };
   const op = { op: "remove", item_id: itemId, doctor_id: it.doctor_id, doctor_name: it.doctor_name, date: it.date };
-  const note = reason ? `شيل ${it.doctor_name}: ${reason}` : `شيل ${it.doctor_name}`;
+  const note = reason ? `حذف ${it.doctor_name}: ${reason}` : `حذف ${it.doctor_name}`;
   if (!(await mergeIntoPending(it.plan_id, op, { item_id: itemId, date: it.date }, note)))
     await query("INSERT INTO plan_edit_requests(plan_id, requested_by, note, proposed_items, original_items, status) VALUES($1,$2,$3,$4,$5,'pending')",
       [it.plan_id, u.id, note, JSON.stringify([op]), JSON.stringify([{ item_id: itemId, date: it.date }])]);
-  await notify(await adminIds(), it.plan_id, "plan_change_request", `${u.name} طلب يشيل زيارة ${it.doctor_name} يوم ${it.date}${reason ? ` — ${reason}` : ""}`);
+  await notify(await adminIds(), it.plan_id, "plan_change_request", `${u.name} طلب حذف زيارة ${it.doctor_name} يوم ${it.date}${reason ? ` — ${reason}` : ""}`);
   return { status: 202, requested: true };
 }
 
@@ -180,7 +180,7 @@ export async function reviewChangeRequest(u: Who, id: string, approve: boolean, 
     const r = await client.query("SELECT * FROM plan_edit_requests WHERE id=$1 FOR UPDATE", [id]);
     const req = r.rows[0];
     if (!req) { await client.query("ROLLBACK"); return { status: 404, error: "الطلب غير موجود" }; }
-    if (req.status !== "pending") { await client.query("ROLLBACK"); return { status: 409, error: "اتخذ قرار على الطلب ده بالفعل" }; }
+    if (req.status !== "pending") { await client.query("ROLLBACK"); return { status: 409, error: "تم اتخاذ قرار بشأن هذا الطلب بالفعل" }; }
     if (approve) {
       for (const op of req.proposed_items as Array<Record<string, string>>) {
         if (op.op === "move") await client.query("UPDATE plan_items SET planned_date=$2 WHERE id=$1 AND plan_id=$3", [op.item_id, op.to, req.plan_id]);

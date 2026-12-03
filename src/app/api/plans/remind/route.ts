@@ -17,7 +17,7 @@ export async function POST() {
     const done = (await query("SELECT 1 FROM task_notifications WHERE user_id=$1 AND kind='plan_remind' AND notification_date=$2::date LIMIT 1", [r.id, today])).rowCount;
     if (done) continue;
     await query("INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,notification_date) VALUES($1,NULL,'plan_remind',$2,'/plans',$3::date)",
-      [r.id, `🗓️ المدير مستني خطتك للأسبوع الجاي (من ${ws}) — رتّبها وابعتها`, today]);
+      [r.id, `🗓️ المدير بانتظار خطتك للأسبوع القادم (من ${ws}) — رتّبها وأرسلها`, today]);
     sent.push(r.name);
   }
   return NextResponse.json({ sent, missing: reps.map(r => r.name) });

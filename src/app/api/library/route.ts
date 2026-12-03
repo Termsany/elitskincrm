@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const form = await req.formData().catch(() => null);
   if (!form) return NextResponse.json({ error: "Invalid form" }, { status: 400 });
   const files = form.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
-  if (!files.length) return NextResponse.json({ error: "اختار ملف واحد على الأقل" }, { status: 400 });
+  if (!files.length) return NextResponse.json({ error: "اختر ملفًا واحدًا على الأقل" }, { status: 400 });
   if (files.length > 10) return NextResponse.json({ error: "الحد 10 ملفات في المرة" }, { status: 400 });
   const folder = cleanFolder(form.get("folder"));
   const description = String(form.get("description") || "").trim().slice(0, 300);

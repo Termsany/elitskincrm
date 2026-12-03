@@ -35,7 +35,7 @@ export function SmartStrip({ week }: { week: RepWeek | null }) {
   return <section className={`${card} p-4 sm:p-5`} style={{ animationDelay: "40ms" }}>
     <div className="mb-3 flex items-center gap-2.5">
       <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--sky-light)] text-[var(--navy)]"><Icon name="sparkle" size={19} /></span>
-      <h2 className="flex-1 text-[17px] font-extrabold text-[var(--navy)]">اقتراحات ذكية ليك</h2>
+      <h2 className="flex-1 text-[17px] font-extrabold text-[var(--navy)]">اقتراحات ذكية لك</h2>
       <Link href="/plans" className="text-[11.5px] font-bold text-[var(--sky-deep)]">الخطة ‹</Link>
     </div>
     <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible xl:grid-cols-4">
@@ -58,14 +58,14 @@ export function WeekStrip({ week }: { week: RepWeek | null }) {
     <div className="mb-3 flex items-center gap-2.5">
       <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--sky-light)] text-[var(--navy)]"><Icon name="calendar" size={19} /></span>
       <h2 className="flex-1 text-[17px] font-extrabold text-[var(--navy)]">أسبوعي</h2>
-      <span className="text-[11.5px] text-[var(--muted)]">{k.done} من {k.planned} اتعملت{k.missed ? ` · ${k.missed} فاتت` : ""}</span>
+      <span className="text-[11.5px] text-[var(--muted)]">{k.done} من {k.planned} نُفّذت{k.missed ? ` · ${k.missed} فائتة` : ""}</span>
     </div>
     <div className="grid grid-cols-5 gap-2">
       {week.days.slice(0, 7).map(d => { const today = d.date === week.today, past = d.date < week.today, pct = d.count ? Math.round(d.done / d.count * 100) : 0;
         return <Link key={d.date} href={`/plans?start=${week.start}`} className={`flex flex-col items-center gap-1 rounded-2xl border px-1 py-2.5 transition hover:-translate-y-0.5 ${today ? "border-[var(--navy)] bg-[var(--navy)] text-white shadow-md" : "border-[var(--border)] bg-white"} ${past && !today ? "opacity-70" : ""}`}>
           <span className={`text-[10.5px] font-bold ${today ? "text-white/80" : "text-[var(--muted)]"}`}>{dayName(d.date)}</span>
           <b className="text-lg leading-none">{dnum(d.date)}</b>
-          <span className={`text-[10.5px] font-bold ${today ? "text-white" : d.count ? "text-[var(--navy)]" : "text-[var(--muted)]"}`}>{d.count ? `${d.count} زيارة` : "فاضي"}</span>
+          <span className={`text-[10.5px] font-bold ${today ? "text-white" : d.count ? "text-[var(--navy)]" : "text-[var(--muted)]"}`}>{d.count ? `${d.count} زيارة` : "فارغ"}</span>
           {d.office > 0 && <span className={`text-[9.5px] font-bold ${today ? "text-amber-200" : "text-amber-700"}`}>⏱ {Math.round(d.office / 6) / 10}س</span>}
           <span className={`h-1 w-8 overflow-hidden rounded-full ${today ? "bg-white/25" : "bg-[var(--bg)]"}`}><span className="block h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, background: today ? "#c9a24a" : "#1aa865" }} /></span>
         </Link>; })}

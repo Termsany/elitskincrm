@@ -17,11 +17,11 @@ async function clientsOf(c: PoolClient, clinicId: string) {
 }
 
 async function mergeDoctorsTx(c: PoolClient, keep: string, drop: string, by: string) {
-  if (keep === drop) throw new MergeError("اختار طبيبين مختلفين");
+  if (keep === drop) throw new MergeError("اختر طبيبين مختلفين");
   const r = await c.query<{ id: string; name: string; status: string; merged_into: string | null }>("SELECT id, name, status, merged_into FROM doctors WHERE id = ANY($1::uuid[]) FOR UPDATE", [[keep, drop]]);
   const k = r.rows.find(x => x.id === keep), d = r.rows.find(x => x.id === drop);
-  if (!k || !d) throw new MergeError("الطبيب مش موجود");
-  if (k.merged_into || d.merged_into) throw new MergeError("واحد منهم اتدمج قبل كده");
+  if (!k || !d) throw new MergeError("الطبيب غير موجود");
+  if (k.merged_into || d.merged_into) throw new MergeError("أحدهما مدموج مسبقًا");
   const moved: Record<string, number> = {};
   for (const t of DOCTOR_TABLES) moved[t] = (await c.query(`UPDATE ${t} SET doctor_id=$1 WHERE doctor_id=$2`, [keep, drop])).rowCount || 0;
   await c.query(`DELETE FROM doctor_month_pauses p WHERE p.doctor_id=$2 AND EXISTS (SELECT 1 FROM doctor_month_pauses q WHERE q.doctor_id=$1 AND q.rep_id=p.rep_id AND q.month=p.month)`, [keep, drop]);
@@ -50,15 +50,15 @@ export const mergeDoctors = (keep: string, drop: string, by: string) => tx(c => 
 
 export function mergeClinics(keep: string, drop: string, by: string) {
   return tx(async c => {
-    if (keep === drop) throw new MergeError("اختار عيادتين مختلفين");
+    if (keep === drop) throw new MergeError("اختر عيادتين مختلفتين");
     const r = await c.query<{ id: string; name: string; city: string; active: boolean; merged_into: string | null; daftra_client_id: string | null }>(
       "SELECT id, name, city, active, merged_into, daftra_client_id FROM clinics WHERE id = ANY($1::uuid[]) FOR UPDATE", [[keep, drop]]);
     const k = r.rows.find(x => x.id === keep), d = r.rows.find(x => x.id === drop);
-    if (!k || !d) throw new MergeError("العيادة مش موجودة");
-    if (k.merged_into || d.merged_into) throw new MergeError("واحدة منهم اتدمجت قبل كده");
+    if (!k || !d) throw new MergeError("العيادة غير موجودة");
+    if (k.merged_into || d.merged_into) throw new MergeError("إحداهما مدموجة مسبقًا");
     const kc = await clientsOf(c, keep), dc = await clientsOf(c, drop);
-    if (kc.length && dc.length && !kc.some(x => dc.includes(x))) throw new MergeError("العيادتين مربوطين بعملاء مختلفين في دفترة — دول غالباً فرعين مختلفين، مش مكرر");
-    if (k.daftra_client_id && d.daftra_client_id && k.daftra_client_id !== d.daftra_client_id) throw new MergeError("العيادتين ليهم عميلين مختلفين في دفترة");
+    if (kc.length && dc.length && !kc.some(x => dc.includes(x))) throw new MergeError("العيادتان مربوطتان بعملاء مختلفين في دفترة — غالبًا هما فرعان مختلفان وليستا مكررتين");
+    if (k.daftra_client_id && d.daftra_client_id && k.daftra_client_id !== d.daftra_client_id) throw new MergeError("لكل من العيادتين عميل مختلف في دفترة");
     // the same doctor in both clinics (same name + phone) becomes one doctor first, so the move can't clash
     const twins = (await c.query<{ dd: string; kd: string }>(`SELECT dd.id dd, kd.id kd FROM doctors dd JOIN doctors kd ON kd.id<>dd.id AND kd.name=dd.name AND kd.phone=dd.phone AND kd.clinic_name=$1 AND kd.merged_into IS NULL
       WHERE dd.clinic_id=$2 AND dd.merged_into IS NULL`, [k.name, drop])).rows;

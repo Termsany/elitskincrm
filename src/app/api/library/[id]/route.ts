@@ -31,7 +31,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (typeof b.folder === "string") { vals.push(cleanFolder(b.folder)); sets.push(`folder=$${vals.length}`); }
   if (typeof b.description === "string") { vals.push(b.description.trim().slice(0, 300)); sets.push(`description=$${vals.length}`); }
   if (b.visibility === "team" || b.visibility === "private") { vals.push(b.visibility); sets.push(`visibility=$${vals.length}`); }
-  if (!sets.length) return NextResponse.json({ error: "مفيش تغيير" }, { status: 400 });
+  if (!sets.length) return NextResponse.json({ error: "لا يوجد تغيير" }, { status: 400 });
   vals.push(id);
   await query(`UPDATE library_files SET ${sets.join(",")}, updated_at=now() WHERE id=$${vals.length}`, vals);
   return NextResponse.json({ ok: true });

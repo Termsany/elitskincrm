@@ -38,7 +38,7 @@ export default function ResetRequestsCard() {
         ))}
         {doneList.map(([id, d]) => (
           <div key={id} className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm">
-            كلمة السر الجديدة لـ <b>{d.name}</b> — ابعتهاله دلوقتي، مش هتظهر تاني:
+            كلمة السر الجديدة لـ <b>{d.name}</b> — أرسلها له الآن، فلن تظهر مرة أخرى:
             <div className="mt-1 flex items-center gap-2"><code dir="ltr" className="rounded bg-white px-2 py-1 text-base font-bold tracking-wide">{d.password}</code>
               <Button type="button" variant="outline" className="!px-3 !py-1 text-xs" onClick={() => void navigator.clipboard?.writeText(d.password)}>نسخ</Button></div>
           </div>

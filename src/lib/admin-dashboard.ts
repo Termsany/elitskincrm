@@ -57,7 +57,7 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
       FROM doctors d WHERE d.status='active' AND NOT ${pausedByTeamSql("d.id", "(now() AT TIME ZONE 'Asia/Riyadh')::date")} GROUP BY 1 ORDER BY 1`),
     query(`SELECT * FROM (
         SELECT 'visit' kind, v.visited_at at, u.name who, 'زار ' || d.name || COALESCE(' · ' || NULLIF(d.clinic_name,''),'') what, '/visits?visit=' || v.id href FROM visits v JOIN users u ON u.id=v.sales_rep_id JOIN doctors d ON d.id=v.doctor_id WHERE v.status::text<>'cancelled'
-        UNION ALL SELECT 'plan', p.created_at, u.name, CASE WHEN p.status::text='pending' THEN 'بعت خطة للاعتماد' ELSE 'خطة ' || p.status::text END, '/plans?planId=' || p.id FROM plans p JOIN users u ON u.id=p.user_id
+        UNION ALL SELECT 'plan', p.created_at, u.name, CASE WHEN p.status::text='pending' THEN 'أرسل خطة للاعتماد' ELSE 'خطة ' || p.status::text END, '/plans?planId=' || p.id FROM plans p JOIN users u ON u.id=p.user_id
         UNION ALL SELECT CASE WHEN l.signed THEN 'sign' ELSE 'file' END, l.created_at, u.name, CASE WHEN l.signed THEN 'وقّع ' ELSE 'رفع ' END || l.name, '/library?file=' || l.id FROM library_files l JOIN users u ON u.id=l.owner_id WHERE l.deleted_at IS NULL AND COALESCE(l.source_kind,'')<>'visit_report'
         UNION ALL SELECT 'signreq', s.created_at, u.name, 'طلب توقيع على ' || s.file_name, '/library?view=signreq' FROM sign_requests s JOIN users u ON u.id=s.requested_by
       ) x ORDER BY at DESC LIMIT 30`),
@@ -81,13 +81,13 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
   const activeIds = new Set(act.rows.map(u => u.id)), activeNames = new Set(act.rows.map(u => u.name));
   const liveReps = thisWeek.reps.filter(r => activeIds.has(String(r.rep_id)));
   for (const r of liveReps.filter(r => r.redFlags >= 3).slice(0, 2))
-    insights.push({ tone: "red", icon: "🚩", title: `${r.rep_name}: ${r.redFlags} زيارة محتاجة مراجعة`, text: "اتسجلت بشكل جماعي من نفس المكان أو بعيد عن العيادة الأسبوع ده", href: `/visits?tab=visits&repId=${r.rep_id}&flag=review&period=7d` });
-  if (weekPlanned >= 5 && weekDone / weekPlanned < 0.6) insights.push({ tone: "amber", icon: "🗓️", title: `الالتزام بالخطط ${Math.round(weekDone / weekPlanned * 100)}% بس`, text: `${weekDone} زيارة من ${weekPlanned} مخططة اتنفذت آخر 7 أيام`, href: "/plans" });
-  if (salesPulse.target > 0 && salesPulse.actual / salesPulse.target * 100 < salesPulse.pace - 15) insights.push({ tone: "amber", icon: "💰", title: `مبيعات الشهر ${Math.round(salesPulse.actual / salesPulse.target * 100)}% والشهر عدّى ${salesPulse.pace}%`, text: "محتاجين نسرّع عشان نوصل للهدف", href: "/sales" });
-  if (aGap.rows[0]?.n) insights.push({ tone: "amber", icon: "🩺", title: `${aGap.rows[0].n} طبيب تصنيف A ما اتزارش من 30 يوم`, text: "دول أهم أطبائك — يستاهلوا يدخلوا خطة الأسبوع الجاي", href: "/doctors?tab=insights" });
-  if (overdue.rows[0]?.n) insights.push({ tone: "blue", icon: "🔁", title: `${overdue.rows[0].n} متابعة فات معادها`, text: "مواعيد متابعة اتحددت في زيارات ومحدش رجع للطبيب", href: "/visits?tab=visits" });
+    insights.push({ tone: "red", icon: "🚩", title: `${r.rep_name}: ${r.redFlags} زيارة تحتاج إلى مراجعة`, text: "سُجّلت بشكل جماعي من المكان نفسه أو بعيدًا عن العيادة هذا الأسبوع", href: `/visits?tab=visits&repId=${r.rep_id}&flag=review&period=7d` });
+  if (weekPlanned >= 5 && weekDone / weekPlanned < 0.6) insights.push({ tone: "amber", icon: "🗓️", title: `الالتزام بالخطط ${Math.round(weekDone / weekPlanned * 100)}% فقط`, text: `${weekDone} زيارة من ${weekPlanned} مخططة نُفّذت خلال آخر 7 أيام`, href: "/plans" });
+  if (salesPulse.target > 0 && salesPulse.actual / salesPulse.target * 100 < salesPulse.pace - 15) insights.push({ tone: "amber", icon: "💰", title: `مبيعات الشهر ${Math.round(salesPulse.actual / salesPulse.target * 100)}% ومضى من الشهر ${salesPulse.pace}%`, text: "يلزم تسريع الوتيرة لبلوغ الهدف", href: "/sales" });
+  if (aGap.rows[0]?.n) insights.push({ tone: "amber", icon: "🩺", title: `${aGap.rows[0].n} طبيب تصنيف A لم تتم زيارتهم منذ 30 يومًا`, text: "هؤلاء أهم أطبائك — يُستحسن إدراجهم في خطة الأسبوع القادم", href: "/doctors?tab=insights" });
+  if (overdue.rows[0]?.n) insights.push({ tone: "blue", icon: "🔁", title: `${overdue.rows[0].n} متابعة تجاوزت موعدها`, text: "مواعيد متابعة حُدّدت في زيارات ولم يتواصل أحد مع الطبيب", href: "/visits?tab=visits" });
   const best = liveReps.find(r => r.visits >= 3 && r.redFlags === 0);
-  if (best) insights.push({ tone: "green", icon: "🏆", title: `${best.rep_name} الأعلى جودة الأسبوع ده`, text: `${best.visits} زيارة بمتوسط جودة ${best.avgQuality}/100 — ممكن تبعتله كلمة تشجيع`, href: `/visits?tab=visits&repId=${best.rep_id}` });
+  if (best) insights.push({ tone: "green", icon: "🏆", title: `${best.rep_name} الأعلى جودة هذا الأسبوع`, text: `${best.visits} زيارة بمتوسط جودة ${best.avgQuality}/100 — يمكنك إرسال كلمة تشجيع له`, href: `/visits?tab=visits&repId=${best.rep_id}` });
 
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Riyadh", hour: "2-digit", hour12: false }).format(new Date()));
   const greeting = hour < 12 ? "صباح الخير" : hour < 17 ? "مساء النور" : "مساء الخير";
@@ -98,9 +98,9 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
   ]);
   const active = board.board.filter(b => b.state === "active").length;
   const summary = [
-    board.summary.visits ? `${board.summary.visits} زيارة النهارده` : "لسه مفيش زيارات النهارده",
-    active ? `${active} مندوب شغال دلوقتي` : null,
-    pendingTotal ? `${pendingTotal} حاجة مستنية قرارك` : "مفيش حاجة مستنياك ✓",
+    board.summary.visits ? `${board.summary.visits} زيارة اليوم` : "لا توجد زيارات اليوم بعد",
+    active ? `${active} مندوب نشط الآن` : null,
+    pendingTotal ? `${pendingTotal} عنصر بانتظار قرارك` : "لا يوجد ما ينتظرك ✓",
   ].filter(Boolean).join(" · ");
   return {
     greeting, name: userName.split(" ")[0], today, summary,

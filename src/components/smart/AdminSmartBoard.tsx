@@ -20,11 +20,11 @@ export default function AdminSmartBoard() {
   const behind = d.pace.filter(p => p.behind);
   async function saveMax() {
     const r = await fetch("/api/smart", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ max_discount_pct: Number(max) }) });
-    const j = await r.json().catch(() => null); if (!r.ok) toast(j?.error || "تعذر الحفظ", "error"); else { toast("اتحفظ الحد ✓", "success"); void load(); }
+    const j = await r.json().catch(() => null); if (!r.ok) toast(j?.error || "تعذر الحفظ", "error"); else { toast("تم حفظ الحد ✓", "success"); void load(); }
   }
   const tabs: Array<[Tab, string, number, string]> = [
-    ["pace", "سرعة الأهداف", behind.length, "#ef4b4e"], ["reorder", "قرّب طلبها", d.reorder.length, "#3b90e8"],
-    ...(d.discounts ? [["discounts", "خصومات زيادة", d.discounts.lines.length, "#9676e3"] as [Tab, string, number, string]] : []),
+    ["pace", "سرعة الأهداف", behind.length, "#ef4b4e"], ["reorder", "طلب قريب", d.reorder.length, "#3b90e8"],
+    ...(d.discounts ? [["discounts", "خصومات زائدة", d.discounts.lines.length, "#9676e3"] as [Tab, string, number, string]] : []),
   ];
   const list = <T,>(rows: T[]) => all ? rows : rows.slice(0, 6);
   return <section className="es-card-in overflow-hidden rounded-[28px] border border-[var(--border)] bg-white" aria-labelledby="smart-h">
@@ -40,23 +40,23 @@ export default function AdminSmartBoard() {
           <span className="text-[12px] text-[var(--muted)]">{k(p.mtd)} من {p.target ? k(p.target) : "—"} · متوقع <b style={{ color: c }}>{k(p.projected)}{p.pct !== null ? ` (${p.pct}%)` : ""}</b></span></div>
           <div className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--bg)]"><div className="absolute inset-y-0 right-0 rounded-full opacity-30" style={{ width: `${Math.min(100, p.target ? p.projected / p.target * 100 : 0)}%`, background: c }} />
             <div className="absolute inset-y-0 right-0 rounded-full transition-all duration-1000" style={{ width: `${Math.min(100, p.target ? p.mtd / p.target * 100 : 0)}%`, background: c }} /></div>
-          {p.behind && <div className="mt-1 text-[11px] font-bold text-red-700">متأخر عن الهدف — {d.reorder.length ? "فيه عيادات قرّب طلبها في «قرّب طلبها»" : "محتاج متابعة"}</div>}</li>; })}
-        {!d.pace.some(p => p.target > 0 || p.mtd > 0) && <li className="p-6 text-center text-sm text-[var(--muted)]">حط أهداف شهرية للمناديب عشان تشوف السرعة</li>}
-        <li className="px-5 py-2 text-[10.5px] text-[var(--muted)]">اليوم {d.pace[0]?.day || 0} من {d.pace[0]?.days || 30} — المتوقع = المحقق ÷ الأيام اللي فاتت × أيام الشهر</li></ul>}
+          {p.behind && <div className="mt-1 text-[11px] font-bold text-red-700">متأخر عن الهدف — {d.reorder.length ? "توجد عيادات اقترب موعد طلبها في «طلب قريب»" : "يحتاج متابعة"}</div>}</li>; })}
+        {!d.pace.some(p => p.target > 0 || p.mtd > 0) && <li className="p-6 text-center text-sm text-[var(--muted)]">حدّد أهدافًا شهرية للمناديب لعرض السرعة</li>}
+        <li className="px-5 py-2 text-[10.5px] text-[var(--muted)]">اليوم {d.pace[0]?.day || 0} من {d.pace[0]?.days || 30} — المتوقع = المحقق ÷ الأيام الماضية × أيام الشهر</li></ul>}
       {tab === "reorder" && <ul className="divide-y divide-[var(--border)]">{list(d.reorder).map(r => <li key={r.clinic_id} className="flex items-center gap-3 px-5 py-3">
-        <span className={`shrink-0 rounded-lg px-2 py-1 text-[11px] font-extrabold ${r.days_to < 0 ? "bg-red-50 text-red-700" : "bg-sky-50 text-sky-800"}`}>{r.days_to < 0 ? `متأخر ${-r.days_to}` : r.days_to === 0 ? "النهارده" : `بعد ${r.days_to}`} يوم</span>
+        <span className={`shrink-0 rounded-lg px-2 py-1 text-[11px] font-extrabold ${r.days_to < 0 ? "bg-red-50 text-red-700" : "bg-sky-50 text-sky-800"}`}>{r.days_to < 0 ? `متأخر ${-r.days_to}` : r.days_to === 0 ? "اليوم" : `بعد ${r.days_to}`} يوم</span>
         <div className="min-w-0 flex-1"><b className="block truncate text-sm">{r.clinic_name}</b><span className="block truncate text-[11px] text-[var(--muted)]">كل {r.usual_gap} يوم · متوسط {k(r.monthly_avg)} ر.س/شهر{r.branches?.length ? ` · ${r.branches.length} فروع` : ""}{r.top.length ? ` · ${r.top.join("، ")}` : ""}</span></div>
         {r.doctors[0] && <Link href={`/doctors/${r.doctors[0].id}`} className="shrink-0 text-xs font-bold text-[var(--sky-deep)]">الطبيب ‹</Link>}</li>)}
-        {!d.reorder.length && <li className="p-6 text-center text-sm text-[var(--muted)]">مفيش عيادات قرّب ميعاد طلبها الأسبوع ده</li>}</ul>}
+        {!d.reorder.length && <li className="p-6 text-center text-sm text-[var(--muted)]">لا توجد عيادات اقترب موعد طلبها هذا الأسبوع</li>}</ul>}
       {tab === "discounts" && d.discounts && <div>
         <div className="flex flex-wrap items-center gap-2 bg-[var(--bg)] px-5 py-2.5 text-xs"><span>أقصى خصم مسموح</span><input value={max} onChange={e => setMax(e.target.value.replace(/[^\d.]/g, ""))} className="w-16 rounded-lg border border-[var(--border)] px-2 py-1 text-center" dir="ltr" />%
           {Number(max) !== d.discounts.max && <button type="button" onClick={() => void saveMax()} className="rounded-lg bg-[var(--navy)] px-2.5 py-1 font-bold text-white">حفظ</button>}
-          <span className="mr-auto text-[var(--muted)]">آخر 60 يوم · ضاع {k(d.discounts.lost)} ر.س خصومات فوق الحد</span></div>
+          <span className="mr-auto text-[var(--muted)]">آخر 60 يوم · فُقد {k(d.discounts.lost)} ر.س في خصومات فوق الحد</span></div>
         <ul className="divide-y divide-[var(--border)]">{list(d.discounts.lines).map((l, i) => <li key={`${l.invoice_id}-${i}`} className="flex items-center gap-3 px-5 py-2.5">
           <span className="shrink-0 rounded-lg bg-violet-50 px-2 py-1 text-[11px] font-extrabold text-violet-800">{l.discount_pct >= 99.5 ? "مجاني" : `${l.discount_pct}%`}</span>
           <div className="min-w-0 flex-1"><b className="block truncate text-sm" dir="auto">{l.item}</b><span className="block truncate text-[11px] text-[var(--muted)]">{l.customer} · فاتورة {l.invoice_no} · {dm(l.date)}{l.reps ? ` · ${l.reps}` : ""}</span></div>
           <span className="shrink-0 text-xs font-bold text-red-700">−{k(l.lost)}</span></li>)}
-          {!d.discounts.lines.length && <li className="p-6 text-center text-sm text-[var(--muted)]">مفيش خصومات فوق {d.discounts.max}% ✓</li>}</ul></div>}
+          {!d.discounts.lines.length && <li className="p-6 text-center text-sm text-[var(--muted)]">لا توجد خصومات فوق {d.discounts.max}% ✓</li>}</ul></div>}
       {((tab === "reorder" && d.reorder.length > 6) || (tab === "discounts" && (d.discounts?.lines.length || 0) > 6)) &&
         <button type="button" onClick={() => setAll(!all)} className="w-full border-t border-[var(--border)] py-2.5 text-xs font-bold text-[var(--muted)] hover:text-[var(--navy)]">{all ? "أقل" : "عرض الكل"}</button>}
     </div>

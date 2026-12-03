@@ -13,7 +13,7 @@ export function AssetsManager({ assets, canStamp, reload, compact }: { assets: A
   const upload = async (kind: "signature" | "stamp", file: File) => {
     const f = new FormData(); f.set("kind", kind); f.set("name", kind === "stamp" ? "ختم الشركة" : "توقيع"); f.set("file", file);
     const r = await fetch("/api/library/assets", { method: "POST", body: f }); const j = await r.json().catch(() => null);
-    if (!r.ok) { toast(j?.error || "فشل الرفع", "error"); return; } toast("اتحفظ ✓", "success"); await reload();
+    if (!r.ok) { toast(j?.error || "فشل الرفع", "error"); return; } toast("تم الحفظ ✓", "success"); await reload();
   };
   const del = async (a: Asset) => { if (!confirm(`حذف "${a.name}"؟`)) return; await fetch(`/api/library/assets/${a.id}`, { method: "DELETE" }); await reload(); };
   const def = async (a: Asset) => { await fetch(`/api/library/assets/${a.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ is_default: true }) }); await reload(); };
@@ -22,7 +22,7 @@ export function AssetsManager({ assets, canStamp, reload, compact }: { assets: A
     {pad ? <SignaturePad onCancel={() => setPad(false)} onSave={async (dataUrl, name) => {
       const r = await fetch("/api/library/assets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "signature", name, dataUrl }) });
       const j = await r.json().catch(() => null); if (!r.ok) { toast(j?.error || "فشل الحفظ", "error"); return; }
-      toast("اتحفظ توقيعك ✓", "success"); setPad(false); await reload();
+      toast("تم حفظ توقيعك ✓", "success"); setPad(false); await reload();
     }} /> : <>
       {(["signature", ...(canStamp ? ["stamp"] : [])] as Array<"signature" | "stamp">).map(kind => <div key={kind}>
         <div className="mb-2 flex items-center justify-between"><div className="text-sm font-extrabold text-[var(--navy)]">{kind === "stamp" ? "أختام الشركة" : "توقيعاتي"}</div>
@@ -31,9 +31,9 @@ export function AssetsManager({ assets, canStamp, reload, compact }: { assets: A
         <div className={`grid gap-2 ${compact ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
           {group(kind).map(a => <div key={a.id} className={`group relative rounded-xl border bg-white p-2 ${a.is_default ? "border-[var(--sky)]" : "border-[var(--border)]"}`}>
             <div className="flex h-16 items-center justify-center rounded-lg bg-[repeating-conic-gradient(#edf2f3_0_25%,#fff_0_50%)] bg-[length:12px_12px]"><img src={assetUrl(a.id)} alt={a.name} className="max-h-14 max-w-full object-contain" /></div>
-            <div className="mt-1 flex items-center gap-1"><span className="min-w-0 flex-1 truncate text-[11px] font-bold">{a.name}</span>{a.is_default ? <span className="rounded bg-[var(--sky-light)] px-1 text-[9px] font-bold text-[var(--navy)]">افتراضي</span> : <button type="button" onClick={() => void def(a)} className="text-[9px] font-bold text-[var(--muted)] hover:text-[var(--navy)]">اجعله افتراضي</button>}<button type="button" onClick={() => void del(a)} className="text-xs text-red-500" aria-label="حذف">×</button></div>
+            <div className="mt-1 flex items-center gap-1"><span className="min-w-0 flex-1 truncate text-[11px] font-bold">{a.name}</span>{a.is_default ? <span className="rounded bg-[var(--sky-light)] px-1 text-[9px] font-bold text-[var(--navy)]">افتراضي</span> : <button type="button" onClick={() => void def(a)} className="text-[9px] font-bold text-[var(--muted)] hover:text-[var(--navy)]">اجعله افتراضيًا</button>}<button type="button" onClick={() => void del(a)} className="text-xs text-red-500" aria-label="حذف">×</button></div>
           </div>)}
-          {!group(kind).length && <div className="col-span-full rounded-xl border border-dashed p-4 text-center text-xs text-[var(--muted)]">{kind === "stamp" ? "ارفع صورة الختم (PNG بخلفية شفافة أفضل)" : "لسه مفيش توقيع — ارسمه في ثواني"}</div>}
+          {!group(kind).length && <div className="col-span-full rounded-xl border border-dashed p-4 text-center text-xs text-[var(--muted)]">{kind === "stamp" ? "ارفع صورة الختم (PNG بخلفية شفافة أفضل)" : "لا يوجد توقيع بعد — ارسمه في ثوانٍ"}</div>}
         </div>
       </div>)}
       {!canStamp && <div className="rounded-xl bg-[var(--bg)] p-3 text-[11px] text-[var(--muted)]">الختم الرسمي للشركة متاح للإدارة فقط.</div>}
@@ -66,7 +66,7 @@ export default function SignStudio({ file, onClose, onDone, requestId, requestNo
   useEffect(() => {
     if (isImg) { const im = new Image(); im.onload = () => setImgNat({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => setErr("تعذر فتح الصورة"); im.src = fileUrl(file); return; }
     let d: any = null; let dead = false;
-    pdfjs().then(m => m.getDocument({ url: fileUrl(file), withCredentials: true }).promise).then(x => { d = x; if (dead) { x.loadingTask.destroy(); return; } setDoc(x); setPages(x.numPages); }).catch(() => setErr("تعذر فتح الملف — ممكن يكون PDF تالف أو محمي بكلمة سر"));
+    pdfjs().then(m => m.getDocument({ url: fileUrl(file), withCredentials: true }).promise).then(x => { d = x; if (dead) { x.loadingTask.destroy(); return; } setDoc(x); setPages(x.numPages); }).catch(() => setErr("تعذر فتح الملف — قد يكون ملف PDF تالفًا أو محميًا بكلمة مرور"));
     return () => { dead = true; d?.loadingTask?.destroy?.(); };
   }, [file.src, file.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = ""; }; }, []);
@@ -112,7 +112,7 @@ export default function SignStudio({ file, onClose, onDone, requestId, requestNo
   };
   const visible = pls.filter(p => p.page === n || p.allPages);
   const save = async () => {
-    if (!pls.length) { toast("ضيف توقيع أو ختم على الصفحة الأول", "error"); return; }
+    if (!pls.length) { toast("أضف توقيعًا أو ختمًا على الصفحة أولًا", "error"); return; }
     setSaving(true);
     try {
       const r = await fetch("/api/library/sign", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ src: file.src, id: file.id, footer, visibility: team ? "team" : "private", request_id: requestId, placements: pls.map(({ key: _k, ...p }) => p) }) });
@@ -127,7 +127,7 @@ export default function SignStudio({ file, onClose, onDone, requestId, requestNo
       <div className="flex h-12 items-center justify-center"><img src={assetUrl(a.id)} alt="" className="max-h-12 max-w-full object-contain" /></div>
       <div className="mt-1 flex items-center gap-1 text-[11px] font-bold"><span>{a.kind === "stamp" ? "🔵" : "✍️"}</span><span className="truncate">{a.name}</span></div>
     </button>)}
-    {!assets.length && <div className={`rounded-xl border border-dashed border-white/30 p-3 text-center text-xs ${narrow ? "w-full text-white/80" : "text-[var(--muted)]"}`}>محتاج توقيع الأول ← اضغط «توقيعاتي»</div>}
+    {!assets.length && <div className={`rounded-xl border border-dashed border-white/30 p-3 text-center text-xs ${narrow ? "w-full text-white/80" : "text-[var(--muted)]"}`}>يلزم إضافة توقيع أولًا ← اضغط «توقيعاتي»</div>}
   </div>;
 
   return <div className="fixed inset-0 z-[70] flex flex-col bg-slate-900" dir="rtl">
@@ -152,34 +152,34 @@ export default function SignStudio({ file, onClose, onDone, requestId, requestNo
             </>}
           </div>; })}
         </div>}
-        {armed && !done && <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center"><div className="rounded-full bg-[var(--sky)] px-4 py-2 text-xs font-bold text-white shadow-lg">اضغط على المكان اللي عايز تحط فيه التوقيع في الصفحة</div></div>}
+        {armed && !done && <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center"><div className="rounded-full bg-[var(--sky)] px-4 py-2 text-xs font-bold text-white shadow-lg">اضغط على الموضع الذي تريد وضع التوقيع فيه في الصفحة</div></div>}
       </div>
       {!narrow && <aside className="w-80 shrink-0 space-y-4 overflow-auto border-r border-white/10 bg-[var(--bg)] p-4">
         <div className="flex rounded-xl bg-white p-1 text-sm font-bold"><button onClick={() => setManage(false)} className={`flex-1 rounded-lg py-2 ${!manage ? "bg-[var(--navy)] text-white" : "text-[var(--muted)]"}`}>ضع على المستند</button><button onClick={() => setManage(true)} className={`flex-1 rounded-lg py-2 ${manage ? "bg-[var(--navy)] text-white" : "text-[var(--muted)]"}`}>توقيعاتي</button></div>
         {manage ? <AssetsManager assets={assets} canStamp={canStamp} reload={loadAssets} compact /> : <>
-          <div className="rounded-xl bg-white p-3 text-xs leading-5 text-[var(--muted)]"><b className="text-[var(--navy)]">1.</b> اختار توقيع أو ختم &nbsp; <b className="text-[var(--navy)]">2.</b> اضغط مكانه في الصفحة &nbsp; <b className="text-[var(--navy)]">3.</b> اسحبه وكبّره من النقطة الزرقا</div>
+          <div className="rounded-xl bg-white p-3 text-xs leading-5 text-[var(--muted)]"><b className="text-[var(--navy)]">1.</b> اختر توقيعًا أو ختمًا &nbsp; <b className="text-[var(--navy)]">2.</b> اضغط مكانه في الصفحة &nbsp; <b className="text-[var(--navy)]">3.</b> اسحبه وكبّره من النقطة الزرقاء</div>
           {assetBar}
         </>}
         <div className="space-y-2 rounded-xl bg-white p-3 text-sm">
           <label className="flex items-center gap-2"><input type="checkbox" checked={footer} onChange={e => setFooter(e.target.checked)} className="accent-[var(--navy)]" /><span>سطر توثيق صغير (التاريخ + رقم مرجعي)</span></label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={team} onChange={e => setTeam(e.target.checked)} className="accent-[var(--navy)]" /><span>متاح لكل الفريق في المكتبة</span></label>
-          <div className="text-[11px] text-[var(--muted)]">الأصل مش هيتغير — هيتحفظ نسخة موقعة جديدة في «المستندات الموقعة».</div>
+          <div className="text-[11px] text-[var(--muted)]">لن يتغير الأصل — ستُحفظ نسخة موقعة جديدة في «المستندات الموقعة».</div>
         </div>
       </aside>}
     </div>
     {narrow && !done && <div className="space-y-2 border-t border-white/10 bg-slate-950 p-3">
-      <div className="flex items-center justify-between"><span className="text-xs font-bold text-white/70">اختار توقيع ثم اضغط مكانه</span><button onClick={() => setManage(true)} className="rounded-lg bg-white/10 px-2.5 py-1 text-xs font-bold text-white">توقيعاتي</button></div>
+      <div className="flex items-center justify-between"><span className="text-xs font-bold text-white/70">اختر توقيعًا ثم اضغط موضعه</span><button onClick={() => setManage(true)} className="rounded-lg bg-white/10 px-2.5 py-1 text-xs font-bold text-white">توقيعاتي</button></div>
       {assetBar}
       <label className="flex items-center gap-2 text-xs text-white/80"><input type="checkbox" checked={footer} onChange={e => setFooter(e.target.checked)} />سطر توثيق</label>
     </div>}
     {narrow && manage && <div className="fixed inset-0 z-[80] flex items-end bg-black/50" onClick={() => setManage(false)}><div onClick={e => e.stopPropagation()} className="max-h-[85vh] w-full overflow-auto rounded-t-3xl bg-[var(--bg)] p-4"><div className="mb-3 flex items-center justify-between"><div className="font-extrabold text-[var(--navy)]">توقيعاتي وأختامي</div><button onClick={() => setManage(false)} className="h-8 w-8 rounded-full border">×</button></div><AssetsManager assets={assets} canStamp={canStamp} reload={loadAssets} compact /></div></div>}
     {done && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4"><div className="w-full max-w-md rounded-3xl bg-white p-6 text-center">
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-3xl">✓</div>
-      <div className="mt-3 text-lg font-extrabold text-[var(--navy)]">اتوقّع المستند بنجاح</div>
+      <div className="mt-3 text-lg font-extrabold text-[var(--navy)]">تم توقيع المستند بنجاح</div>
       <div className="mt-1 text-sm text-[var(--muted)]" dir="auto">{done.name}</div>
       <div className="mt-2 inline-block rounded-full bg-[var(--bg)] px-3 py-1 font-mono text-xs">Ref {done.ref}</div>
-      {requestId && <div className="mt-2 text-xs font-bold text-emerald-700">✓ اتبعتت النسخة الموقعة للمندوب صاحب الطلب</div>}
-      <div className="mt-5 grid grid-cols-2 gap-2"><a href={fileUrl({ src: "lib", id: done.id }, true)} className="rounded-xl bg-[var(--navy)] py-2.5 text-sm font-bold text-white">⬇ تنزيل</a><button onClick={onClose} className="rounded-xl border border-[var(--border)] py-2.5 text-sm font-bold">رجوع للمكتبة</button></div>
+      {requestId && <div className="mt-2 text-xs font-bold text-emerald-700">✓ أُرسلت النسخة الموقعة إلى المندوب صاحب الطلب</div>}
+      <div className="mt-5 grid grid-cols-2 gap-2"><a href={fileUrl({ src: "lib", id: done.id }, true)} className="rounded-xl bg-[var(--navy)] py-2.5 text-sm font-bold text-white">⬇ تنزيل</a><button onClick={onClose} className="rounded-xl border border-[var(--border)] py-2.5 text-sm font-bold">العودة إلى المكتبة</button></div>
     </div></div>}
   </div>;
 }

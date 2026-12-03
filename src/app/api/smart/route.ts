@@ -37,7 +37,7 @@ export async function PUT(req: Request) {
   if (!u || u.role !== "admin" || u.manager) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const b = await req.json().catch(() => null) as { max_discount_pct?: number } | null;
   const v = Number(b?.max_discount_pct);
-  if (!(v >= 0 && v <= 90)) return NextResponse.json({ error: "النسبة من 0 لـ 90" }, { status: 400 });
+  if (!(v >= 0 && v <= 90)) return NextResponse.json({ error: "النسبة من 0 إلى 90" }, { status: 400 });
   await query("UPDATE fin_settings SET max_discount_pct=$1, updated_at=now()", [v]);
   return NextResponse.json({ ok: true });
 }

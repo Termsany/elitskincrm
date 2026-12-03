@@ -14,11 +14,11 @@ export async function createSignRequest(u: Who, src: string, itemId: string, not
   if (!f) return { status: 404, error: "الملف غير موجود أو غير مسموح لك" };
   if (!SIGNABLE.has(f.mime)) return { status: 415, error: "التوقيع متاح لملفات PDF والصور فقط" };
   const dup = await query(`SELECT 1 FROM sign_requests WHERE src=$1 AND item_id=$2 AND requested_by=$3 AND status='pending'`, [src, itemId, u.id]);
-  if (dup.rowCount) return { status: 409, error: "فيه طلب توقيع على الملف ده لسه مستني" };
+  if (dup.rowCount) return { status: 409, error: "يوجد طلب توقيع معلّق على هذا الملف" };
   const r = await query(`INSERT INTO sign_requests(src,item_id,file_name,requested_by,note,want) VALUES($1,$2,$3,$4,$5,$6) RETURNING id`, [src, itemId, f.name, u.id, note.slice(0, 400), want]);
   const id = r.rows[0].id as string;
   const admins = (await query(`SELECT id FROM users WHERE role='admin' AND active`)).rows.map(x => x.id as string);
-  await notify(admins, "sign_request", `${u.name} طالب ${WANT[want]} على «${f.name}»${note ? ` — ${note.slice(0, 60)}` : ""}`, `/library?view=signreq`, id);
+  await notify(admins, "sign_request", `${u.name} يطلب ${WANT[want]} على «${f.name}»${note ? ` — ${note.slice(0, 60)}` : ""}`, `/library?view=signreq`, id);
   await query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'request_sign','sign_request',$2,$3)`, [u.id, id, JSON.stringify({ src, itemId, want })]);
   return { status: 201, id };
 }
@@ -36,7 +36,7 @@ export async function listSignRequests(u: Who) {
 export async function decideSignRequest(u: Who, id: string, action: string, note: string) {
   if (!UUID_RE.test(id)) return { status: 404, error: "Not found" };
   const s = (await query(`SELECT * FROM sign_requests WHERE id=$1`, [id])).rows[0];
-  if (!s || s.status !== "pending") return { status: 409, error: "الطلب اتقفل بالفعل" };
+  if (!s || s.status !== "pending") return { status: 409, error: "الطلب مغلق بالفعل" };
   if (action === "cancel") {
     if (s.requested_by !== u.id) return { status: 403, error: "Forbidden" };
     await query(`UPDATE sign_requests SET status='cancelled', decided_at=now(), decided_by=$2 WHERE id=$1`, [id, u.id]);
@@ -59,6 +59,6 @@ export async function fulfillInTx(db: { query: (s: string, v?: unknown[]) => Pro
   await db.query(`UPDATE sign_requests SET status='signed', signed_file_id=$2, decided_at=now(), decided_by=$3 WHERE id=$1`, [requestId, signedFileId, u.id]);
   await db.query(`UPDATE library_files SET shared_with=$2 WHERE id=$1`, [signedFileId, s.requested_by]);
   await db.query(`INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,entity_type,entity_id) VALUES($1,NULL,'sign_request_done',$2,$3,'sign_request',$4)`,
-    [s.requested_by, `اتوقّع «${s.file_name}» ✓ — النسخة الموقعة جاهزة للتنزيل`, `/library?file=${signedFileId}`, requestId]);
+    [s.requested_by, `تم توقيع «${s.file_name}» ✓ — النسخة الموقعة جاهزة للتنزيل`, `/library?file=${signedFileId}`, requestId]);
   return true;
 }

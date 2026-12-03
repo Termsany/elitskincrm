@@ -39,7 +39,7 @@ export function HealthHero({ h }: { h: HealthIn }) {
   const r = healthScore(h); const n = r.score ?? 0;
   const R = 70, C = 2 * Math.PI * R, pct = (r.score ?? 0) / 100;
   const anchor: Record<string, string> = { sales: "#dash-money", visits: "#dash-visits", quality: "#dash-visits" };
-  return <section className="relative overflow-hidden rounded-[28px] bg-[var(--navy)] p-5 text-white sm:p-7" aria-label="صحة الشغل">
+  return <section className="relative overflow-hidden rounded-[28px] bg-[var(--navy)] p-5 text-white sm:p-7" aria-label="صحة العمل">
     <style>{STYLE}</style>
     <div className="relative flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
       <div className="relative h-[170px] w-[170px] shrink-0">
@@ -49,7 +49,7 @@ export function HealthHero({ h }: { h: HealthIn }) {
         <div className="absolute inset-0 flex flex-col items-center justify-center leading-none"><span className="text-5xl font-extrabold tabular-nums">{r.score === null ? "—" : n}</span><span className="mt-1 text-[11px] text-white/70">من 100</span></div>
       </div>
       <div className="min-w-0 flex-1 text-center sm:text-right">
-        <div className="text-xs font-bold text-[#8fe3d6]">صحة الشغل</div>
+        <div className="text-xs font-bold text-[#8fe3d6]">صحة العمل</div>
         <h2 className="mt-1 text-2xl font-extrabold sm:text-3xl">{r.headline}</h2>
         <p className="mt-1 text-sm text-white/75">{r.note}</p>
         <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">{r.chips.map(c => { const col = toneOf(c.score); return <a key={c.key} href={anchor[c.key]} className="dp-cta rounded-2xl border border-white/10 bg-white/[.07] p-3 text-right backdrop-blur hover:bg-white/[.12]">
@@ -75,28 +75,28 @@ export function StartHere({ input, today, onDone }: { input: ActionIn; today: st
   useEffect(() => { fetch("/api/me/dash-snooze", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => j && setSnoozed(j.ids || [])).catch(() => {}); }, [today]);
   const all = startActions(input); const list = all.filter(a => !snoozed.includes(a.id));
   const save = (ids: string[]) => { setSnoozed(ids); void fetch("/api/me/dash-snooze", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }) }).catch(() => {}); };
-  const snooze = (id: string) => { const prev = snoozed; save([...snoozed, id]); undo({ text: "اتأجلت للنهارده", undo: () => save(prev) }); };
+  const snooze = (id: string) => { const prev = snoozed; save([...snoozed, id]); undo({ text: "أُجّل لبقية اليوم", undo: () => save(prev) }); };
   async function run(a: Action) {
     if (a.run !== "remind") return;
     setBusy(a.id);
     const r = await fetch("/api/plans/remind", { method: "POST" }); const j = await r.json().catch(() => null); setBusy("");
     if (!r.ok) { toast(j?.error || "تعذر إرسال التذكير", "error"); return; }
     setBurst(a.id); setTimeout(() => setBurst(""), 1200);
-    toast(j.sent.length ? `اتبعت تذكير لـ ${j.sent.join("، ")}` : j.missing.length ? "اتبعت لهم تذكير النهارده قبل كده" : "كل المناديب بعتوا خططهم ✓", "success");
+    toast(j.sent.length ? `أُرسل تذكير إلى ${j.sent.join("، ")}` : j.missing.length ? "أُرسل لهم تذكير اليوم مسبقًا" : "أرسل جميع المناديب خططهم ✓", "success");
     onDone();
   }
-  if (!list.length) return <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 ring-1 ring-emerald-200"><Icon name="sparkle" size={18} />{all.length ? "أجّلت كل المقترحات النهارده" : "مفيش حاجة مستنياك — كل حاجة ماشية"}{all.length > 0 && <button type="button" className="mr-auto text-xs underline" onClick={() => save([])}>رجّعهم</button>}</div>;
+  if (!list.length) return <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 ring-1 ring-emerald-200"><Icon name="sparkle" size={18} />{all.length ? "أجّلت جميع المقترحات اليوم" : "لا يوجد ما ينتظرك — كل شيء يسير جيدًا"}{all.length > 0 && <button type="button" className="mr-auto text-xs underline" onClick={() => save([])}>استعادتها</button>}</div>;
   return <section aria-label="ابدأ من هنا">
-    <div className="mb-2 flex items-end justify-between"><div><h2 className="text-lg font-extrabold text-[var(--navy)]">ابدأ من هنا</h2><p className="text-[11px] text-[var(--muted)]">أهم {list.length === 1 ? "حاجة" : `${list.length} حاجات`} تحرّك الشغل دلوقتي</p></div>{snoozed.length > 0 && <span className="rounded-full bg-[var(--bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--muted)]">{snoozed.length} اتأجلوا</span>}</div>
+    <div className="mb-2 flex items-end justify-between"><div><h2 className="text-lg font-extrabold text-[var(--navy)]">ابدأ من هنا</h2><p className="text-[11px] text-[var(--muted)]">أهم {list.length === 1 ? "إجراء" : `${list.length} إجراءات`} لتحريك العمل الآن</p></div>{snoozed.length > 0 && <span className="rounded-full bg-[var(--bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--muted)]">{snoozed.length} مؤجلة</span>}</div>
     <div className={`grid gap-3 ${list.length >= 3 ? "lg:grid-cols-3" : list.length === 2 ? "sm:grid-cols-2" : ""}`}>{list.map((a, i) => { const t = TONE[a.tone]; const body = <>{a.cta}<span aria-hidden>‹</span></>; const cls = `dp-cta ${i === 0 ? "dp-first" : ""} flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl text-sm font-extrabold text-white ${t.btn}`;
       return <div key={a.id} className={`relative overflow-hidden rounded-[24px] border bg-white ${t.ring} p-4 transition-colors duration-200 hover:border-[var(--sky-border)]`} style={{ "--c": `${t.bar}66` } as React.CSSProperties}>
         <span className="absolute inset-y-4 right-0 w-1 rounded-l-full" style={{ background: t.bar }} />
         <div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--sky-light)]" style={{ color: t.bar }}><Icon name={a.icon} size={22} /></span>
           <div className="min-w-0 flex-1"><div className="text-[15px] font-extrabold leading-6 text-[var(--navy)]">{a.title}</div><div className="mt-0.5 text-[12px] leading-5 text-[var(--muted)]">{a.sub}</div></div></div>
         <div className="mt-4 flex items-center gap-2">
-          {a.run ? <button type="button" disabled={busy === a.id} onClick={() => void run(a)} className={`${cls} disabled:opacity-60`}>{busy === a.id ? "بيتبعت…" : body}</button>
+          {a.run ? <button type="button" disabled={busy === a.id} onClick={() => void run(a)} className={`${cls} disabled:opacity-60`}>{busy === a.id ? "جارٍ الإرسال…" : body}</button>
             : <Link href={a.href || "/"} className={cls}>{body}</Link>}
-          <button type="button" onClick={() => snooze(a.id)} className="h-12 rounded-2xl border border-[var(--border)] bg-white px-3 text-xs font-bold text-[var(--muted)] transition hover:text-[var(--navy)]">بعدين</button>
+          <button type="button" onClick={() => snooze(a.id)} className="h-12 rounded-2xl border border-[var(--border)] bg-white px-3 text-xs font-bold text-[var(--muted)] transition hover:text-[var(--navy)]">لاحقًا</button>
         </div>
         {burst === a.id && <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden>{[...Array(10)].map((_, j) => <i key={j} className="absolute h-2 w-2 rounded-full" style={{ background: ["#1aa865", "#e9a23b", "#3b82f6", "#d64545", "#8b5cf6"][j % 5], ["--x" as string]: `${Math.cos(j * 0.63) * 90}px`, ["--y" as string]: `${Math.sin(j * 0.63) * 60}px`, animation: "dp-spark .9s ease-out forwards" }} />)}</div>}
       </div>; })}</div>

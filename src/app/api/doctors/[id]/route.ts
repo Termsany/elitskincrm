@@ -22,7 +22,7 @@ export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){
  const data=parsed.data as Record<string,unknown>,allowed=user.role==="admin"?["name","clinic_name","city","specialty","classification","phone","email","status"]:["phone","email"];
  const sets:string[]=[],values:unknown[]=[];let i=1;for(const key of allowed)if(data[key]!==undefined){sets.push(`${key}=$${i++}`);values.push(String(data[key]??"").trim())}
  if(!sets.length)return NextResponse.json({error:"لا توجد تغييرات"},{status:400});
- if(user.role!=="admin"&&!(await repMayEdit(user.id,id)))return NextResponse.json({error:"الطبيب ده مش في منطقتك"},{status:403});
+ if(user.role!=="admin"&&!(await repMayEdit(user.id,id)))return NextResponse.json({error:"هذا الطبيب ليس ضمن منطقتك"},{status:403});
  values.push(id);
  const updated=await query(`UPDATE doctors SET ${sets.join(",")} WHERE id=$${i} RETURNING id,name,clinic_name,city,specialty,classification,phone,email,status`,values);
  if(!updated.rows[0])return NextResponse.json({error:"الطبيب غير موجود"},{status:404});

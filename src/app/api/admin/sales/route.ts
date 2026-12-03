@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const b = await req.json().catch(() => null) as Record<string, unknown> | null;
   try {
     if (b?.action === "set_target") {
-      if (!UUID_RE.test(String(b.rep_id))) throw new Error("اختار المندوب");
+      if (!UUID_RE.test(String(b.rep_id))) throw new Error("اختر المندوب");
       return NextResponse.json(await setProductTarget(u.id, { rep_id: String(b.rep_id), period: String(b.period), lines: b.lines as never }));
     }
     if (b?.action === "set_product_price") {

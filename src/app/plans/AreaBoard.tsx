@@ -9,14 +9,14 @@ const money = (n: number) => `${Math.round(n).toLocaleString("en-US")} ر.س`;
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 const TONE: Record<string, string> = { red: "bg-red-50 text-red-700", amber: "bg-amber-50 text-amber-800", teal: "bg-teal-50 text-teal-800", gold: "bg-amber-50 text-amber-700", slate: "bg-slate-100 text-slate-600", navy: "bg-[var(--sky-soft)] text-[var(--navy)]", green: "bg-emerald-50 text-emerald-700" };
 type Filter = "all" | "late" | "unseen" | "a";
-const FILTERS: Array<[Filter, string]> = [["all", "الكل"], ["late", "متأخرين"], ["unseen", "ما اتزاروش الشهر ده"], ["a", "A"]];
+const FILTERS: Array<[Filter, string]> = [["all", "الكل"], ["late", "المتأخرون"], ["unseen", "لم تتم زيارتهم هذا الشهر"], ["a", "A"]];
 
 /** Work days a visit can still go on: the rest of this week and next week. */
 export function planDays(today: string) {
   const s = currentWeekStart(today);
   return [...weekDays(s), ...weekDays(addDays(s, 7))].filter(d => d >= today);
 }
-const dayLabel = (d: string, today: string) => d === today ? "النهارده" : d === addDays(today, 1) ? "بكرة" : DAY_AR[weekday(d)];
+const dayLabel = (d: string, today: string) => d === today ? "اليوم" : d === addDays(today, 1) ? "غدًا" : DAY_AR[weekday(d)];
 
 function Bar({ v, max }: { v: number; max: number }) {
   const p = max ? Math.min(100, v / max * 100) : 0;
@@ -48,7 +48,7 @@ export default function AreaBoard({ repId, isAdmin = false }: { repId?: string; 
       if (r.status === 202) req++; else if (r.ok) ok++; else { fail++; err = (await r.json().catch(() => null))?.error || err; }
     }
     setBusy(false); setPick(null);
-    toast([ok && `${ok} اتضافوا ليوم ${dayLabel(date, t!.today)}`, req && `${req} اتبعتوا طلب للمدير`, fail && (err || `${fail} فشلوا`)].filter(Boolean).join(" · "), fail && !ok && !req ? "error" : "success");
+    toast([ok && `أُضيف ${ok} ليوم ${dayLabel(date, t!.today)}`, req && `أُرسل ${req} كطلب إلى المدير`, fail && (err || `فشل ${fail}`)].filter(Boolean).join(" · "), fail && !ok && !req ? "error" : "success");
     load();
   }
 
@@ -59,7 +59,7 @@ export default function AreaBoard({ repId, isAdmin = false }: { repId?: string; 
       <div className="truncate text-[11.5px] text-[var(--muted)]" dir="auto">{[d.clinic, d.city].filter(Boolean).join(" · ")}</div>
       <div className="mt-1.5 flex flex-wrap gap-1">
         {d.reason && <span className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${TONE[d.tone] || TONE.slate}`}>{d.icon} {d.reason}</span>}
-        <span className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${d.month_visits >= d.required ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{d.month_visits}/{d.required} زيارة الشهر ده</span>
+        <span className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${d.month_visits >= d.required ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{d.month_visits}/{d.required} زيارة هذا الشهر</span>
         {d.sales > 0 && <span className="rounded-lg bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-teal-800">💰 {money(d.sales)}</span>}
       </div>
     </div>
@@ -77,13 +77,13 @@ export default function AreaBoard({ repId, isAdmin = false }: { repId?: string; 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <div className="rounded-[22px] border border-[var(--border)] bg-white p-3.5 shadow-sm"><div className="text-[11px] text-[var(--muted)]">الزيارات المطلوبة لحد النهارده</div>
+        <div className="rounded-[22px] border border-[var(--border)] bg-white p-3.5 shadow-sm"><div className="text-[11px] text-[var(--muted)]">الزيارات المطلوبة حتى اليوم</div>
           <div className="text-xl font-extrabold text-[var(--navy)]">{tot.done}/{tot.required}</div><div className="mt-2"><Bar v={tot.done} max={tot.required} /></div></div>
-        <div className="rounded-[22px] border border-[var(--border)] bg-white p-3.5 shadow-sm"><div className="text-[11px] text-[var(--muted)]">أطباء متأخرين</div><div className={`text-xl font-extrabold ${tot.late ? "text-red-600" : "text-emerald-700"}`}>{tot.late}</div></div>
-        <div className="rounded-[22px] border border-[var(--border)] bg-white p-3.5 shadow-sm"><div className="text-[11px] text-[var(--muted)]">مبيعات صنفك الشهر ده</div><div className="text-xl font-extrabold text-[var(--navy)]">{money(tot.sales)}</div></div>
+        <div className="rounded-[22px] border border-[var(--border)] bg-white p-3.5 shadow-sm"><div className="text-[11px] text-[var(--muted)]">أطباء متأخرون</div><div className={`text-xl font-extrabold ${tot.late ? "text-red-600" : "text-emerald-700"}`}>{tot.late}</div></div>
+        <div className="rounded-[22px] border border-[var(--border)] bg-white p-3.5 shadow-sm"><div className="text-[11px] text-[var(--muted)]">مبيعات صنفك هذا الشهر</div><div className="text-xl font-extrabold text-[var(--navy)]">{money(tot.sales)}</div></div>
       </div>
 
-      {!t.byCity.length ? <div className="rounded-[26px] border border-dashed border-[var(--border-strong)] bg-white p-8 text-center text-sm text-[var(--muted)]">{t.assigned ? "مفيش أطباء نشطين في مدنك" : "لسه مفيش مدن ليك — المدير يحددها من «التغطية»"}</div> : <>
+      {!t.byCity.length ? <div className="rounded-[26px] border border-dashed border-[var(--border-strong)] bg-white p-8 text-center text-sm text-[var(--muted)]">{t.assigned ? "لا يوجد أطباء نشطون في مدنك" : "لم تُحدَّد لك مدن بعد — يحددها المدير من «التغطية»"}</div> : <>
         <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {t.byCity.map(c => <button key={c.city} type="button" onClick={() => setCity(city === c.city ? "" : c.city)}
             className={`es-card-in rounded-[22px] border bg-white p-3.5 text-right shadow-sm transition ${city === c.city ? "border-teal-500 ring-2 ring-teal-100" : "border-[var(--border)] hover:border-teal-300"}`}>
@@ -101,12 +101,12 @@ export default function AreaBoard({ repId, isAdmin = false }: { repId?: string; 
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h3 className="font-extrabold text-[var(--navy)]" dir="auto">{city || "كل المدن"} <span className="text-[11px] font-normal text-[var(--muted)]">({list.length})</span></h3>
             <div className="flex flex-wrap gap-1">{FILTERS.map(([k, l]) => <button key={k} type="button" onClick={() => setF(k)} className={`rounded-full px-3 py-1 text-xs font-bold ${f === k ? "bg-[var(--navy)] text-white" : "bg-[var(--bg)] text-[var(--muted)]"}`}>{l}</button>)}</div>
-            {lateIds.length > 0 && <button type="button" disabled={busy} onClick={() => setPick(lateIds.slice(0, 12))} className="mr-auto rounded-xl bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700">＋ ضيف المتأخرين ({Math.min(12, lateIds.length)})</button>}
+            {lateIds.length > 0 && <button type="button" disabled={busy} onClick={() => setPick(lateIds.slice(0, 12))} className="mr-auto rounded-xl bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700">＋ أضف المتأخرين ({Math.min(12, lateIds.length)})</button>}
           </div>
           {picker && <div className="mb-3">{picker}</div>}
           <ul className="space-y-2">{list.slice(0, 80).map(row)}</ul>
-          {list.length > 80 && <p className="mt-2 text-center text-xs text-[var(--muted)]">و {list.length - 80} كمان</p>}
-          {!list.length && <p className="text-center text-sm text-[var(--muted)]">مفيش أطباء هنا</p>}
+          {list.length > 80 && <p className="mt-2 text-center text-xs text-[var(--muted)]">و {list.length - 80} أخرى</p>}
+          {!list.length && <p className="text-center text-sm text-[var(--muted)]">لا يوجد أطباء هنا</p>}
         </section>
       </>}
     </div>
