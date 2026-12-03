@@ -48,31 +48,31 @@ export default function HrRequestPanel({ focus }: { focus?: string }) {
   const b = d?.balance, free = b ? b.remaining - b.pending : 0, salary = d?.payroll?.salary || 0;
   const preview = useMemo(() => {
     if (kind === "leave" && days) {
-      if (f.hr_type === "annual") return free - days >= 0 ? { tone: "ok", text: `${days} يوم من رصيدك — هيفضل لك ${free - days} يوم` } : { tone: "bad", text: `رصيدك المتاح ${Math.max(0, free)} يوم بس — الطلب ${days} يوم. ممكن تاخد الباقي بدون راتب.` };
-      if (f.hr_type === "unpaid") return { tone: "warn", text: salary ? `هيتخصم تقريباً ${sar(salary / 30 * days, 2)} من راتبك (${days} يوم × الراتب ÷ 30)` : `${days} يوم — هيتخصم من راتبك (الراتب ÷ 30 لكل يوم)` };
-      return { tone: "ok", text: `${days} يوم إجازة مرضية مدفوعة — لازم ترفق التقرير الطبي` };
+      if (f.hr_type === "annual") return free - days >= 0 ? { tone: "ok", text: `${days} يوم من رصيدك — سيتبقى لك ${free - days} يوم` } : { tone: "bad", text: `رصيدك المتاح ${Math.max(0, free)} يوم فقط — والطلب ${days} يوم. يمكنك أخذ الباقي بدون راتب.` };
+      if (f.hr_type === "unpaid") return { tone: "warn", text: salary ? `سيُخصم تقريبًا ${sar(salary / 30 * days, 2)} من راتبك (${days} يوم × الراتب ÷ 30)` : `${days} يوم — سيُخصم من راتبك (الراتب ÷ 30 لكل يوم)` };
+      return { tone: "ok", text: `${days} يوم إجازة مرضية مدفوعة — يجب إرفاق التقرير الطبي` };
     }
     if (kind === "advance" && Number(f.amount) > 0) {
       const each = Number(f.amount) / Number(f.installments || 1);
       return { tone: salary && each > salary * 0.5 ? "warn" : "ok", text: `القسط ${sar(each, 2)} في الشهر من ${mlabel(f.start_month || d!.month)}${salary ? ` (${Math.round(each / salary * 100)}% من راتبك)` : ""}` };
     }
-    if (kind === "exit_reentry" && f.start_date && f.end_date) return { tone: "ok", text: `${daysBetween(f.start_date, f.end_date)} يوم برّه — لو هتاخد إجازة، قدّمها كمان من «إجازة»` };
+    if (kind === "exit_reentry" && f.start_date && f.end_date) return { tone: "ok", text: `${daysBetween(f.start_date, f.end_date)} يوم خارج البلاد — إذا كنت ستأخذ إجازة، فقدّمها أيضًا من «إجازة»` };
     return null;
   }, [kind, days, f, free, salary, d]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); if (!kind || busy) return;
-    if (kind === "leave" && f.hr_type === "sick" && !file) { toast("ارفق التقرير الطبي", "error"); return; }
+    if (kind === "leave" && f.hr_type === "sick" && !file) { toast("أرفق التقرير الطبي", "error"); return; }
     setBusy(true);
     const fd = new FormData(); fd.set("kind", kind); for (const [k, v] of Object.entries(f)) fd.set(k, v); if (file) fd.set("file", file);
     const r = await fetch("/api/hr-requests", { method: "POST", body: fd }); const j = await r.json().catch(() => null);
     setBusy(false);
     if (!r.ok) { toast(j?.error || "تعذر الإرسال", "error"); return; }
-    toast("اتبعت الطلب للإدارة ✓", "success"); setKind(null); setHl(j.id); await load();
+    toast("تم إرسال الطلب إلى الإدارة ✓", "success"); setKind(null); setHl(j.id); await load();
   }
   async function cancel(id: string) {
     const r = await fetch(`/api/requests/${id}/cancel`, { method: "POST" }); const j = await r.json().catch(() => null);
-    if (!r.ok) toast(j?.error || "تعذر الإلغاء", "error"); else { toast("اتلغى الطلب", "success"); await load(); }
+    if (!r.ok) toast(j?.error || "تعذر الإلغاء", "error"); else { toast("تم إلغاء الطلب", "success"); await load(); }
   }
 
   if (!d) return <div className="es-shimmer h-48 rounded-3xl" />;
@@ -86,10 +86,10 @@ export default function HrRequestPanel({ focus }: { focus?: string }) {
       {b && <BalanceRing remaining={b.remaining} total={b.entitled + b.carryover} />}
       <div className="min-w-0 flex-1">
         <h2 id="hr-title" className="text-lg font-extrabold text-[var(--navy)]">طلباتي الإدارية</h2>
-        <p className="text-[12.5px] leading-6 text-[var(--muted)]">{b ? <>رصيد إجازتك السنوية {b.year}: <b className="text-[var(--navy)]">{b.remaining} يوم</b> (استخدمت {b.used}{b.pending ? ` · ${b.pending} مستنية` : ""})</> : "رصيد الإجازة"}</p>
+        <p className="text-[12.5px] leading-6 text-[var(--muted)]">{b ? <>رصيد إجازتك السنوية {b.year}: <b className="text-[var(--navy)]">{b.remaining} يوم</b> (استخدمت {b.used}{b.pending ? ` · ${b.pending} معلّقة` : ""})</> : "رصيد الإجازة"}</p>
         <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
-          {openN > 0 && <span className="rounded-full bg-amber-50 px-2.5 py-1 font-bold text-amber-800">{openN} طلب مستني رد</span>}
-          {upcoming && <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-bold text-emerald-700">🌴 إجازتك {upcoming.start_date! <= today ? `لحد ${dshort(upcoming.end_date)}` : `تبدأ ${dshort(upcoming.start_date)}`}</span>}
+          {openN > 0 && <span className="rounded-full bg-amber-50 px-2.5 py-1 font-bold text-amber-800">{openN} طلب بانتظار الرد</span>}
+          {upcoming && <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-bold text-emerald-700">🌴 إجازتك {upcoming.start_date! <= today ? `حتى ${dshort(upcoming.end_date)}` : `تبدأ ${dshort(upcoming.start_date)}`}</span>}
           {deducted && <span className="rounded-full bg-red-50 px-2.5 py-1 font-bold text-red-700">خصم {mlabel(d.month)}: {sar(pay!.unpaid + pay!.advance, 2)}</span>}
         </div>
       </div>
@@ -107,19 +107,19 @@ export default function HrRequestPanel({ focus }: { focus?: string }) {
       <div className="flex items-center justify-between"><b className="text-[var(--navy)]">طلب {kindOf(kind).label}</b><button type="button" onClick={() => setKind(null)} className="text-xs font-bold text-[var(--muted)]">إغلاق ✕</button></div>
 
       {kind === "leave" && <>
-        <Seg value={f.hr_type} set={v => set("hr_type", v)} opts={[["annual", "سنوية", "من رصيدك"], ["sick", "مرضية", "بتقرير طبي"], ["unpaid", "بدون راتب", "تتخصم"]]} />
+        <Seg value={f.hr_type} set={v => set("hr_type", v)} opts={[["annual", "سنوية", "من رصيدك"], ["sick", "مرضية", "بتقرير طبي"], ["unpaid", "بدون راتب", "تُخصم"]]} />
         <div className="grid grid-cols-2 gap-3"><L t="من يوم"><input type="date" required value={f.start_date || ""} onChange={e => set("start_date", e.target.value)} className={inp} /></L>
-          <L t="لحد يوم"><input type="date" required min={f.start_date} value={f.end_date || ""} onChange={e => set("end_date", e.target.value)} className={inp} /></L></div>
+          <L t="إلى يوم"><input type="date" required min={f.start_date} value={f.end_date || ""} onChange={e => set("end_date", e.target.value)} className={inp} /></L></div>
         {f.hr_type === "sick" && <L t="التقرير الطبي (إجباري)" hint="PDF أو صورة واضحة للتقرير — من صحتي أو المستشفى">
           <button type="button" onClick={() => fileRef.current?.click()} className={`mt-1 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 py-4 text-sm font-bold transition ${file ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-[var(--border-strong)] bg-white text-[var(--navy)] hover:bg-[var(--sky-light)]"}`}>
-            <Icon name={file ? "check" : "upload"} size={18} />{file ? file.name : "ارفع التقرير"}</button>
+            <Icon name={file ? "check" : "upload"} size={18} />{file ? file.name : "رفع التقرير"}</button>
           <input ref={fileRef} type="file" accept="application/pdf,image/*" className="hidden" onChange={e => setFile(e.target.files?.[0] || null)} /></L>}
       </>}
 
       {kind === "exit_reentry" && <>
-        <Seg value={f.hr_type} set={v => set("hr_type", v)} opts={[["single", "مفردة", "سفرة واحدة"], ["multiple", "متعددة", "أكتر من سفرة"]]} />
+        <Seg value={f.hr_type} set={v => set("hr_type", v)} opts={[["single", "مفردة", "سفرة واحدة"], ["multiple", "متعددة", "أكثر من سفرة"]]} />
         <div className="grid grid-cols-2 gap-3"><L t="تاريخ السفر"><input type="date" required min={today} value={f.start_date || ""} onChange={e => set("start_date", e.target.value)} className={inp} /></L>
-          <L t={f.hr_type === "multiple" ? "صالحة لحد (اختياري)" : "تاريخ العودة"}><input type="date" required={f.hr_type === "single"} min={f.start_date || today} value={f.end_date || ""} onChange={e => set("end_date", e.target.value)} className={inp} /></L></div>
+          <L t={f.hr_type === "multiple" ? "صالحة حتى (اختياري)" : "تاريخ العودة"}><input type="date" required={f.hr_type === "single"} min={f.start_date || today} value={f.end_date || ""} onChange={e => set("end_date", e.target.value)} className={inp} /></L></div>
         <L t="الوجهة"><input required value={f.destination || ""} onChange={e => set("destination", e.target.value)} placeholder="مثلاً: مصر" className={inp} /></L>
       </>}
 
@@ -136,9 +136,9 @@ export default function HrRequestPanel({ focus }: { focus?: string }) {
           <L t="ذكر الراتب"><Seg value={f.include_salary} set={v => set("include_salary", v)} opts={[["yes", "يُذكر"], ["no", "لا"]]} /></L></div>
       </>}
 
-      <L t={kind === "advance" ? "سبب السلفة" : "ملاحظات (اختياري)"}><textarea required={kind === "advance"} rows={2} value={f.body || ""} onChange={e => set("body", e.target.value)} className={inp} placeholder={kind === "leave" ? "مثلاً: مين هيغطي زياراتك؟" : ""} /></L>
+      <L t={kind === "advance" ? "سبب السلفة" : "ملاحظات (اختياري)"}><textarea required={kind === "advance"} rows={2} value={f.body || ""} onChange={e => set("body", e.target.value)} className={inp} placeholder={kind === "leave" ? "مثلًا: من سيغطي زياراتك؟" : ""} /></L>
       {preview && <div className={`es-pop rounded-xl px-3 py-2 text-[12.5px] font-bold ${preview.tone === "bad" ? "bg-red-50 text-red-800" : preview.tone === "warn" ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-800"}`}>{preview.text}</div>}
-      <button disabled={busy} className="w-full rounded-xl px-4 py-3 text-sm font-extrabold text-white shadow-md transition hover:brightness-110 disabled:opacity-60" style={{ background: kindOf(kind).color }}>{busy ? "بيتبعت…" : "ابعت الطلب"}</button>
+      <button disabled={busy} className="w-full rounded-xl px-4 py-3 text-sm font-extrabold text-white shadow-md transition hover:brightness-110 disabled:opacity-60" style={{ background: kindOf(kind).color }}>{busy ? "جارٍ الإرسال…" : "إرسال الطلب"}</button>
     </form>}
 
     {d.requests.length > 0 && <div>

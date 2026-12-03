@@ -22,11 +22,11 @@ export function normWeights(w: unknown): number[] {
 }
 
 export function validateGoals(g: Partial<Goals>): string | null {
-  if (!(Number(g.sales) > 0 && Number(g.sales) < 1e10)) return "اكتب هدف مبيعات سنوي صحيح";
-  if (!(Number(g.gross_margin) > 0 && Number(g.gross_margin) < 95)) return "هامش مجمل الربح لازم يكون بين 1% و 95%";
+  if (!(Number(g.sales) > 0 && Number(g.sales) < 1e10)) return "أدخل هدف مبيعات سنويًا صحيحًا";
+  if (!(Number(g.gross_margin) > 0 && Number(g.gross_margin) < 95)) return "يجب أن يكون هامش مجمل الربح بين 1% و95%";
   if (!(Number(g.opex_month) >= 0 && Number(g.opex_month) < 1e9)) return "ميزانية المصروفات الشهرية غير صحيحة";
-  if (!(Number(g.collection_rate) > 0 && Number(g.collection_rate) <= 100)) return "نسبة التحصيل لازم تكون بين 1% و 100%";
-  if (!(Number(g.dso_days) > 0 && Number(g.dso_days) <= 365)) return "مدة التحصيل لازم تكون بين 1 و 365 يوم";
+  if (!(Number(g.collection_rate) > 0 && Number(g.collection_rate) <= 100)) return "يجب أن تكون نسبة التحصيل بين 1% و100%";
+  if (!(Number(g.dso_days) > 0 && Number(g.dso_days) <= 365)) return "يجب أن تكون مدة التحصيل بين 1 و365 يومًا";
   return null;
 }
 

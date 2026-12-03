@@ -27,11 +27,11 @@ export async function GET(req: Request) {
     const due = due0.filter(x => !hidden.has(`reorder:${x.clinic_id}`));
     const p = pace.find(x => x.rep_id === r.id);
     const parts = [
-      due.length ? `${due.length} عيادة قرّب ميعاد طلبها (${due.slice(0, 2).map(d => d.clinic_name).join("، ")})` : null,
-      p?.behind ? `على السرعة دي هتقفل الشهر على ${k(p.projected)} من ${k(p.target)} (${p.pct}%)` : null,
+      due.length ? `${due.length} عيادة اقترب موعد طلبها (${due.slice(0, 2).map(d => d.clinic_name).join("، ")})` : null,
+      p?.behind ? `بهذا المعدل ستُغلق الشهر عند ${k(p.projected)} من ${k(p.target)} (${p.pct}%)` : null,
     ].filter(Boolean);
     if (!parts.length) continue;
-    await query("INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,notification_date) VALUES($1,NULL,'smart_daily',$2,'/',$3::date)", [r.id, `💡 النهارده: ${parts.join(" · ")}`, today]);
+    await query("INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,notification_date) VALUES($1,NULL,'smart_daily',$2,'/',$3::date)", [r.id, `💡 اليوم: ${parts.join(" · ")}`, today]);
     sent++;
   }
   return NextResponse.json({ ok: true, analysed, sent });

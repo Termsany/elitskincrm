@@ -11,7 +11,7 @@ const fields: Array<[keyof Form, string]> = [["name", "اسم الطبيب"], ["
 const PAGE = 12;
 const day = (d: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: "Asia/Riyadh" }).format(new Date(d));
 const STATUS: Record<string, [string, string]> = {
-  pending: ["مستني", "bg-amber-50 text-amber-800 ring-amber-200"], approved: ["اتقبل", "bg-emerald-50 text-emerald-700 ring-emerald-200"], rejected: ["اترفض", "bg-red-50 text-red-700 ring-red-200"],
+  pending: ["معلّق", "bg-amber-50 text-amber-800 ring-amber-200"], approved: ["مقبول", "bg-emerald-50 text-emerald-700 ring-emerald-200"], rejected: ["مرفوض", "bg-red-50 text-red-700 ring-red-200"],
 };
 const Pill = ({ s }: { s: string }) => { const [l, c] = STATUS[s] || [s, "bg-slate-100 text-slate-600 ring-slate-200"]; return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${c}`}>{l}</span>; };
 const Kind = ({ k }: { k: string }) => <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-extrabold ${k === "create" ? "bg-sky-50 text-sky-800" : "bg-violet-50 text-violet-800"}`}>{k === "create" ? "＋ جديد" : "✎ تعديل"}</span>;
@@ -40,17 +40,17 @@ export default function DoctorRequestsClient() {
     const e = await patch(editing.id, { status, payload: form, admin_note: note[editing.id] || "" });
     if (e) { setMessage(e); return; } setEditing(null); await load();
   }
-  async function approveDirect(r: R) { const e = await patch(r.id, { status: "approved", payload: r.payload, admin_note: note[r.id] || "" }); if (e) toast(e, "error"); else { toast(`اتضاف ${r.payload?.name || "الطبيب"} ✓`, "success"); await load(); } }
-  async function reject(id: string) { const e = await patch(id, { status: "rejected", admin_note: note[id] || "" }); if (e) toast(e, "error"); else { setNoteFor(null); setEditing(null); toast("اترفض الطلب", "success"); await load(); } }
+  async function approveDirect(r: R) { const e = await patch(r.id, { status: "approved", payload: r.payload, admin_note: note[r.id] || "" }); if (e) toast(e, "error"); else { toast(`تمت إضافة ${r.payload?.name || "الطبيب"} ✓`, "success"); await load(); } }
+  async function reject(id: string) { const e = await patch(id, { status: "rejected", admin_note: note[id] || "" }); if (e) toast(e, "error"); else { setNoteFor(null); setEditing(null); toast("تم رفض الطلب", "success"); await load(); } }
 
   const facts = (p: Form) => [p.clinic_name, p.city, p.specialty, p.classification ? `Class ${p.classification}` : "", p.phone].filter(Boolean);
 
   return <Card className="mt-5 overflow-hidden p-0">
     <div className="flex flex-wrap items-center justify-between gap-2 p-4 pb-3">
-      <div><div className="text-lg font-extrabold text-[var(--navy)]">طلبات الأطباء والعيادات</div><div className="text-xs text-[var(--muted)]">إضافة طبيب جديد أو تعديل بياناته — وافق بضغطة أو عدّل قبل الموافقة</div></div>
+      <div><div className="text-lg font-extrabold text-[var(--navy)]">طلبات الأطباء والعيادات</div><div className="text-xs text-[var(--muted)]">إضافة طبيب جديد أو تعديل بياناته — وافق بضغطة واحدة أو عدّل قبل الموافقة</div></div>
       <input value={q} onChange={e => { setQ(e.target.value); setLimit(PAGE); }} placeholder="بحث بالاسم أو العيادة أو المندوب" className="min-w-0 rounded-xl border border-[var(--border)] px-3 py-2 text-sm sm:w-64" />
     </div>
-    <div className="flex gap-1.5 overflow-x-auto border-y border-[var(--border)] bg-[var(--bg)] px-4 py-2">{([["pending", "مستنية"], ["approved", "اتقبلت"], ["rejected", "اترفضت"], ["all", "الكل"]] as Array<[Tab, string]>).map(([t, l]) =>
+    <div className="flex gap-1.5 overflow-x-auto border-y border-[var(--border)] bg-[var(--bg)] px-4 py-2">{([["pending", "المعلّقة"], ["approved", "المقبولة"], ["rejected", "المرفوضة"], ["all", "الكل"]] as Array<[Tab, string]>).map(([t, l]) =>
       <button key={t} type="button" onClick={() => { setTab(t); setLimit(PAGE); setOpen(null); }} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition ${tab === t ? "bg-[var(--navy)] text-white shadow" : "bg-white text-[var(--muted)] hover:text-[var(--navy)]"}`}>
         {l} <span className={`mr-1 rounded-full px-1.5 text-[10px] ${tab === t ? "bg-white/20" : t === "pending" && counts.pending ? "bg-amber-100 text-amber-800" : "bg-[var(--bg)]"}`}>{counts[t]}</span></button>)}</div>
 
@@ -65,7 +65,7 @@ export default function DoctorRequestsClient() {
             </div>
             <div className="flex w-full shrink-0 gap-1.5 sm:w-auto">
               <button type="button" disabled={busy === r.id} onClick={() => void approveDirect(r)} className="flex-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60 sm:flex-none">✓ موافقة</button>
-              <button type="button" disabled={busy === r.id} onClick={() => openEdit(r)} className="flex-1 rounded-lg border border-[var(--border)] bg-white px-3 py-1.5 text-xs font-bold sm:flex-none">✎ عدّل</button>
+              <button type="button" disabled={busy === r.id} onClick={() => openEdit(r)} className="flex-1 rounded-lg border border-[var(--border)] bg-white px-3 py-1.5 text-xs font-bold sm:flex-none">✎ تعديل</button>
               <button type="button" disabled={busy === r.id} onClick={() => setNoteFor(noteFor === r.id ? null : r.id)} className="flex-1 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-700 sm:flex-none">✕ رفض</button>
             </div>
           </div>
@@ -84,17 +84,17 @@ export default function DoctorRequestsClient() {
             {r.admin_note && <div className="col-span-full text-[var(--muted)]">ملاحظة: {r.admin_note}</div>}</div>}
         </div>;
       })}
-      {!shown.length && <div className="p-8 text-center text-sm text-[var(--muted)]">{tab === "pending" ? "مفيش طلبات مستنية ✓" : "مفيش طلبات"}</div>}
+      {!shown.length && <div className="p-8 text-center text-sm text-[var(--muted)]">{tab === "pending" ? "لا توجد طلبات معلّقة ✓" : "لا توجد طلبات"}</div>}
     </div>
-    {shown.length > limit && <button type="button" onClick={() => setLimit(limit + PAGE)} className="w-full border-t border-[var(--border)] py-2.5 text-xs font-bold text-[var(--muted)] hover:text-[var(--navy)]">عرض {Math.min(PAGE, shown.length - limit)} كمان من {shown.length - limit}</button>}
+    {shown.length > limit && <button type="button" onClick={() => setLimit(limit + PAGE)} className="w-full border-t border-[var(--border)] py-2.5 text-xs font-bold text-[var(--muted)] hover:text-[var(--navy)]">عرض {Math.min(PAGE, shown.length - limit)} أخرى من {shown.length - limit}</button>}
 
     {editing && <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"><div className="w-full max-w-2xl"><Card className="max-h-[90vh] overflow-auto p-5">
-      <div className="mb-4 flex items-center justify-between"><div><div className="text-lg font-extrabold">مراجعة طلب الطبيب</div><div className="text-xs text-[var(--muted)]">عدّل البيانات قبل اعتمادها لو محتاج.</div></div><button className="h-8 w-8 rounded-full border" onClick={() => setEditing(null)}>×</button></div>
+      <div className="mb-4 flex items-center justify-between"><div><div className="text-lg font-extrabold">مراجعة طلب الطبيب</div><div className="text-xs text-[var(--muted)]">عدّل البيانات قبل اعتمادها عند الحاجة.</div></div><button className="h-8 w-8 rounded-full border" onClick={() => setEditing(null)}>×</button></div>
       <div className="grid gap-3 md:grid-cols-2">{fields.map(([k, l]) => <div key={k}><Label>{l}</Label><Input type={k === "email" ? "email" : k === "phone" ? "tel" : "text"} value={form[k]} onChange={e => setField(k, e.target.value)} /></div>)}
         <div><Label>التصنيف</Label><Select value={form.classification} onChange={e => setField("classification", e.target.value)}><option value="">بدون تصنيف</option><option value="A">A</option><option value="B">B</option><option value="C">C</option></Select></div>
         <div className="md:col-span-2"><Label>ملاحظة للمندوب</Label><Input value={note[editing.id] || ""} onChange={e => setNote({ ...note, [editing.id]: e.target.value })} placeholder="اختياري" /></div></div>
       {message && <div className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{message}</div>}
-      <div className="mt-4 flex flex-wrap gap-2"><Button disabled={busy === editing.id} onClick={() => void save("approved")} className="bg-emerald-600 !text-white">حفظ والموافقة</Button><Button disabled={busy === editing.id} variant="outline" onClick={() => void save()}>حفظ التعديل بس</Button><Button disabled={busy === editing.id} variant="outline" onClick={() => void reject(editing.id)} className="text-red-700">رفض الطلب</Button></div>
+      <div className="mt-4 flex flex-wrap gap-2"><Button disabled={busy === editing.id} onClick={() => void save("approved")} className="bg-emerald-600 !text-white">حفظ والموافقة</Button><Button disabled={busy === editing.id} variant="outline" onClick={() => void save()}>حفظ التعديل فقط</Button><Button disabled={busy === editing.id} variant="outline" onClick={() => void reject(editing.id)} className="text-red-700">رفض الطلب</Button></div>
     </Card></div></div>}
   </Card>;
 }

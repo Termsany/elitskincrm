@@ -54,7 +54,7 @@ async function repProduct(actor: string, rep: string, pid: string, on: boolean) 
     // taking a rep off their main product: another of their products becomes the main one (a rep always keeps one)
     if (r.assigned_product_id === pid) {
       const next = (await query<{ product_id: string }>("SELECT product_id FROM rep_products WHERE rep_id=$1 ORDER BY product_id LIMIT 1", [rep])).rows[0];
-      if (!next) { await query("INSERT INTO rep_products(rep_id, product_id) VALUES($1,$2) ON CONFLICT DO NOTHING", [rep, pid]); return NextResponse.json({ error: "ده المنتج الوحيد للمندوب — ضيفله منتج تاني الأول" }, { status: 409 }); }
+      if (!next) { await query("INSERT INTO rep_products(rep_id, product_id) VALUES($1,$2) ON CONFLICT DO NOTHING", [rep, pid]); return NextResponse.json({ error: "هذا هو المنتج الوحيد للمندوب — أضف له منتجًا آخر أولًا" }, { status: 409 }); }
       await query("UPDATE users SET assigned_product_id=$2 WHERE id=$1", [rep, next.product_id]);
     }
   }

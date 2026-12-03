@@ -20,7 +20,7 @@ const tz = "Asia/Riyadh";
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
 const back = (months: number) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - months); return `${new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(d).slice(0, 7)}-01`; };
 const lastDay = (m: string) => { const [y, mo] = m.split("-").map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
-const PRESETS: Array<[string, () => [string, string]]> = [["الشهر ده", () => [`${today().slice(0, 7)}-01`, today()]], ["الشهر اللي فات", () => [back(1), lastDay(back(1).slice(0, 7))]], ["آخر 3 شهور", () => [back(2), today()]], ["آخر 6 شهور", () => [back(5), today()]], ["السنة دي", () => [`${today().slice(0, 4)}-01-01`, today()]], ["آخر 12 شهر", () => [back(11), today()]]];
+const PRESETS: Array<[string, () => [string, string]]> = [["هذا الشهر", () => [`${today().slice(0, 7)}-01`, today()]], ["الشهر الماضي", () => [back(1), lastDay(back(1).slice(0, 7))]], ["آخر 3 أشهر", () => [back(2), today()]], ["آخر 6 أشهر", () => [back(5), today()]], ["هذه السنة", () => [`${today().slice(0, 4)}-01-01`, today()]], ["آخر 12 شهرًا", () => [back(11), today()]]];
 
 
 export default function FinanceHub({ subdomain }: { subdomain: string }) {
@@ -33,7 +33,7 @@ export default function FinanceHub({ subdomain }: { subdomain: string }) {
   const [syncing, setSyncing] = useState(false);
   const load = useCallback(async () => {
     setLoading(true);
-    const j = await fetch(`/api/admin/finance?from=${range[0]}&to=${range[1]}`).then(async r => (await r.json().catch(() => null)) ?? { error: `تعذر تحميل البيانات (خطأ ${r.status} من السيرفر)` }).catch(() => null);
+    const j = await fetch(`/api/admin/finance?from=${range[0]}&to=${range[1]}`).then(async r => (await r.json().catch(() => null)) ?? { error: `تعذر تحميل البيانات (خطأ ${r.status} من الخادم)` }).catch(() => null);
     setLoading(false);
     if (j?.kpi) setD(j); else toast(j?.error || "تعذر تحميل البيانات", "error");
   }, [range, toast]);
@@ -61,11 +61,11 @@ export default function FinanceHub({ subdomain }: { subdomain: string }) {
   const L = d?.link || null;
   const tone = (ok: boolean | null) => ok === null ? "text-[var(--muted)]" : ok ? "text-emerald-700" : "text-red-700";
   const cards: Array<{ id: Tab; label: string; icon: string; value: string; line: string; cls: string; bar: number | null; q: string }> = [
-    { id: "sales", label: "المبيعات", icon: "sales", value: L ? sar(L.sales.mtd) : "—", line: L ? `بالمعدل ده هتقفل الشهر ${short(L.sales.projected)}` : "", cls: tone(null), bar: null,
-      q: "لخّص لي وضع الشهر في 5 سطور: المبيعات لحد النهارده، هقفل على كام، بعيد قد إيه عن هدف الشهر وعن الخطة، ومين من المناديب متأخر، وأهم 3 حاجات أعملها الأسبوع ده." },
-    { id: "team", label: "الفريق", icon: "reps", value: L?.team?.total ? `${L.team.on_track} من ${L.team.total}` : "حدد الأهداف", line: L?.team?.total ? (L.team.behind.length ? `متأخر: ${L.team.behind.slice(0, 2).map(b => `${b.name.split(" ")[0]} ${b.pct}%`).join("، ")}` : "كل المناديب ماشيين على هدفهم") : "لسه مفيش أهداف شهرية للمناديب",
+    { id: "sales", label: "المبيعات", icon: "sales", value: L ? sar(L.sales.mtd) : "—", line: L ? `بهذا المعدل ستُغلق الشهر عند ${short(L.sales.projected)}` : "", cls: tone(null), bar: null,
+      q: "لخّص لي وضع الشهر في 5 أسطر: المبيعات حتى اليوم، والإغلاق المتوقع، ومدى البعد عن هدف الشهر وعن الخطة، ومن المتأخر من المناديب، وأهم 3 إجراءات لهذا الأسبوع." },
+    { id: "team", label: "الفريق", icon: "reps", value: L?.team?.total ? `${L.team.on_track} من ${L.team.total}` : "حدد الأهداف", line: L?.team?.total ? (L.team.behind.length ? `متأخر: ${L.team.behind.slice(0, 2).map(b => `${b.name.split(" ")[0]} ${b.pct}%`).join("، ")}` : "جميع المناديب يسيرون وفق أهدافهم") : "لا توجد أهداف شهرية للمناديب بعد",
       cls: tone(L?.team?.total ? L.team.on_track === L.team.total : null), bar: L?.team?.total ? L.team.on_track / L.team.total * 100 : null,
-      q: "مين من المناديب متأخر عن هدفه الشهر ده (نصيبه من الخطة) وليه؟ لكل واحد: باع كام من كام، وأنهي أصناف وعملاء يركز عليهم الأسبوع ده." },
+      q: "من المتأخر من المناديب عن هدفه هذا الشهر (نصيبه من الخطة) ولماذا؟ لكل مندوب: كم باع من أصل كم، وما الأصناف والعملاء الذين يركّز عليهم هذا الأسبوع." },
   ];
 
   return <div className="mt-5 space-y-4 pb-20">
@@ -86,14 +86,14 @@ export default function FinanceHub({ subdomain }: { subdomain: string }) {
       <div className="mr-auto flex items-center gap-2">
         <button type="button" onClick={() => go(tab === "settings" ? "sales" : "settings")} aria-pressed={tab === "settings"} className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${tab === "settings" ? "bg-[var(--navy)] text-white" : "bg-[var(--bg)] text-[var(--navy)] hover:bg-[var(--sky-light)]"}`}><Icon name="pen" size={14} />الموافقات والإعدادات</button>
         <span className="hidden items-center gap-1.5 text-[11px] text-[var(--muted)] sm:flex"><span className={`h-2 w-2 rounded-full ${d?.sync?.running ? "animate-pulse bg-amber-500" : d?.sync?.ok === false ? "bg-red-500" : "bg-emerald-500"}`} />{d?.sync?.running ? "جارٍ التحديث من دفترة…" : `آخر تحديث ${lastSync}`}</span>
-        <button type="button" disabled={syncing} onClick={() => void sync()} className="flex items-center gap-1.5 rounded-xl bg-[var(--navy)] px-3 py-2 text-xs font-bold text-white disabled:opacity-60"><span className={syncing ? "animate-spin" : ""}><Icon name="repeat" size={14} /></span>{syncing ? "جارٍ التحديث…" : "حدّث من دفترة"}</button>
+        <button type="button" disabled={syncing} onClick={() => void sync()} className="flex items-center gap-1.5 rounded-xl bg-[var(--navy)] px-3 py-2 text-xs font-bold text-white disabled:opacity-60"><span className={syncing ? "animate-spin" : ""}><Icon name="repeat" size={14} /></span>{syncing ? "جارٍ التحديث…" : "تحديث من دفترة"}</button>
         {!NO_RANGE[tab] && <ExcelBtn href={x(tab)} />}
       </div>
     </div>
     {d?.books_start && !NO_RANGE[tab] && d.period.from > range[0] && <div className="rounded-xl bg-sky-50 px-3 py-2 text-[12px] font-bold text-sky-900 ring-1 ring-sky-200">الأرقام من {d.books_start} (بداية الحسابات)</div>}
-    {d?.sync && !d.sync.running && !d.sync.finished_at && <div className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">لسه ماتسحبتش أي بيانات من دفترة — اضغط «حدّث من دفترة» واستنى دقيقة.</div>}
-    {d?.sync?.ok && d.sync.invoices === 0 && <div className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">المزامنة نجحت بس دفترة رجّعت 0 فاتورة بيع — اتأكد إن مفتاح الـ API والـ subdomain بتوع نفس الحساب اللي فيه الفواتير.</div>}
-    {d?.docs && d.docs.before_start > 0 && !NO_RANGE[tab] && <div className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">{d.docs.before_start} من {d.docs.total} فاتورة بيع تاريخها قبل بداية الحسابات ({d.books_start}) فمش داخلة في الأرقام{d.docs.in_period === 0 ? " — ومفيش ولا فاتورة في الفترة المختارة" : ""}.</div>}
+    {d?.sync && !d.sync.running && !d.sync.finished_at && <div className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">لم تُسحب أي بيانات من دفترة بعد — اضغط «تحديث من دفترة» وانتظر دقيقة.</div>}
+    {d?.sync?.ok && d.sync.invoices === 0 && <div className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">نجحت المزامنة لكن دفترة أعادت 0 فاتورة بيع — تأكد أن مفتاح الـ API والـ subdomain يخصّان الحساب نفسه الذي يحتوي على الفواتير.</div>}
+    {d?.docs && d.docs.before_start > 0 && !NO_RANGE[tab] && <div className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">{d.docs.before_start} من {d.docs.total} فاتورة بيع تاريخها قبل بداية الحسابات ({d.books_start}) لذا فهي غير مشمولة في الأرقام{d.docs.in_period === 0 ? " — ولا توجد أي فاتورة في الفترة المختارة" : ""}.</div>}
     {d?.sync?.ok === false && <div className="rounded-xl bg-red-50 p-3 text-xs text-red-800 ring-1 ring-red-200">آخر تحديث من دفترة فشل: {d.sync.message}</div>}
     {!d ? <div className="grid gap-3 sm:grid-cols-4">{[0, 1, 2, 3].map(i => <div key={i} className="h-28 animate-pulse rounded-2xl bg-white" />)}</div>
       : <div className={`transition-opacity ${loading ? "opacity-50" : ""}`}>

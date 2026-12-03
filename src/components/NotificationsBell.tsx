@@ -9,7 +9,7 @@ type N = { id: string; message: string; kind: string; is_read: boolean; created_
 type Live = { key: string; icon: string; text: string; href: string; count: number; tone: "red" | "amber" | "teal" };
 const LIVE_TONE: Record<Live["tone"], string> = { red: "bg-red-500", amber: "bg-amber-500", teal: "bg-teal-600" };
 type Row = { group: false; n: N } | { group: true; kind: string; items: N[] };
-const rel = (iso: string) => { const m = Math.round((Date.now() - Date.parse(iso)) / 6e4); return m < 1 ? "دلوقتي" : m < 60 ? `من ${m} د` : m < 1440 ? `من ${Math.round(m / 60)} س` : `من ${Math.round(m / 1440)} يوم`; };
+const rel = (iso: string) => { const m = Math.round((Date.now() - Date.parse(iso)) / 6e4); return m < 1 ? "الآن" : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.round(m / 60)} س` : `منذ ${Math.round(m / 1440)} يوم`; };
 
 /** Bell with two levels (important / FYI), piles of the same kind grouped, and one-tap approve for plans and expenses. */
 export default function NotificationsBell({ role = "sales_rep" }: { role?: string }) {
@@ -81,14 +81,14 @@ export default function NotificationsBell({ role = "sales_rep" }: { role?: strin
     const j = await r.json().catch(() => null);
     setBusy("");
     if (!r.ok) { setMsg(j?.error || "تعذر الاعتماد — افتح التفاصيل"); return; }
-    await markIds([n.id]); setMsg("اتعتمد ✓"); await load(); setTimeout(() => setMsg(""), 1800);
+    await markIds([n.id]); setMsg("تم الاعتماد ✓"); await load(); setTimeout(() => setMsg(""), 1800);
   }
   async function snooze(n: N) {
     setBusy(n.id);
     const r = await fetch("/api/notifications", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ snooze: n.id, days: 1 }) });
     setBusy("");
     if (!r.ok) { setMsg("تعذر التأجيل"); return; }
-    setMsg("هيرجعلك بكرة 8 الصبح ⏰"); await load(); setTimeout(() => setMsg(""), 1800);
+    setMsg("سيعود إليك غدًا الساعة 8 صباحًا ⏰"); await load(); setTimeout(() => setMsg(""), 1800);
   }
   const canApprove = (n: N) => role === "admin" && !n.is_read && QUICK_APPROVE.includes(n.kind) && (n.kind === "plan_pending" ? !!n.plan_id : !!n.entity_id);
 
@@ -99,7 +99,7 @@ export default function NotificationsBell({ role = "sales_rep" }: { role?: strin
       {(n.task_title || n.plan_title) && <div className="text-xs text-[var(--muted)]">{n.task_title || n.plan_title}</div>}
       <div className="mt-0.5 text-[11px] text-[var(--muted)]">{rel(n.created_at)}</div>
     </button>
-    {!n.is_read && !inner && (n.level || "important") === "important" && <button type="button" disabled={busy === n.id} onClick={() => void snooze(n)} title="فكّرني بكرة" aria-label="فكّرني بكرة" className="shrink-0 rounded-lg border border-[var(--border)] bg-white px-2 py-1.5 text-[11px] font-bold text-[var(--muted)] hover:text-[var(--navy)] disabled:opacity-60">⏰ بكرة</button>}
+    {!n.is_read && !inner && (n.level || "important") === "important" && <button type="button" disabled={busy === n.id} onClick={() => void snooze(n)} title="ذكّرني غدًا" aria-label="ذكّرني غدًا" className="shrink-0 rounded-lg border border-[var(--border)] bg-white px-2 py-1.5 text-[11px] font-bold text-[var(--muted)] hover:text-[var(--navy)] disabled:opacity-60">⏰ غدًا</button>}
     {canApprove(n) && <button type="button" disabled={busy === n.id} onClick={() => void approve(n)} className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-60">{busy === n.id ? "…" : "✓ اعتماد"}</button>}
   </div>;
 
@@ -109,7 +109,7 @@ export default function NotificationsBell({ role = "sales_rep" }: { role?: strin
   const badge = fresh + freshLive;
   return (
     <div className="relative">
-      <button onClick={() => setOpen(!open)} className={`relative flex h-11 w-11 items-center justify-center rounded-2xl border-2 shadow-md transition ${badge > 0 ? "es-bell-ring border-[var(--sky)] bg-[var(--navy)] text-white" : "es-bell-idle border-[var(--border)] bg-white text-[var(--navy)] hover:border-[var(--sky)]"} ${hasNew ? "scale-110" : ""}`} title="الإشعارات" aria-label={`الإشعارات${badge ? ` — ${badge} محتاج منك حاجة` : ""}`}>
+      <button onClick={() => setOpen(!open)} className={`relative flex h-11 w-11 items-center justify-center rounded-2xl border-2 shadow-md transition ${badge > 0 ? "es-bell-ring border-[var(--sky)] bg-[var(--navy)] text-white" : "es-bell-idle border-[var(--border)] bg-white text-[var(--navy)] hover:border-[var(--sky)]"} ${hasNew ? "scale-110" : ""}`} title="الإشعارات" aria-label={`الإشعارات${badge ? ` — ${badge} بحاجة إلى إجراء منك` : ""}`}>
         <Icon name="bell" size={22} />
         {badge > 0 ? <span key={badge} className="es-badge-pop absolute -right-1.5 -top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-white bg-red-500 px-1 text-[11px] font-extrabold text-white shadow">{badge > 99 ? "99+" : badge}</span>
           : info > 0 ? <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-sky-400" /> : null}
@@ -144,7 +144,7 @@ export default function NotificationsBell({ role = "sales_rep" }: { role?: strin
               {expanded === r.kind && <div className="divide-y divide-[var(--border)] border-t border-[var(--border)]">{r.items.map(n => item(n, true))}
                 <button type="button" onClick={() => void markIds(r.items.map(n => n.id)).then(load)} className="w-full py-2 text-center text-[11px] font-bold text-[var(--muted)] hover:text-[var(--navy)]">تعليم المجموعة مقروءة</button></div>}
             </div> : item(r.n))}
-            {!rows.length && !(tab === "important" && live.length) && <div className="p-8 text-center text-sm text-[var(--muted)]">{tab === "important" ? "مفيش حاجة محتاجاك ✓" : "مفيش إشعارات للعلم"}</div>}
+            {!rows.length && !(tab === "important" && live.length) && <div className="p-8 text-center text-sm text-[var(--muted)]">{tab === "important" ? "لا يوجد ما يحتاج إليك ✓" : "لا توجد إشعارات للعلم"}</div>}
           </div>
         </div>
       </>}

@@ -7,9 +7,9 @@ export const HTML_EXT_RE = /\.html?$/i;
 export type HtmlWarning = "scripts" | "embeds" | "forms" | "external";
 export const WARNING_LABELS: Record<HtmlWarning, string> = {
   scripts: "تفاعلي (JavaScript)",
-  embeds: "فيه iframe/embed — متعطّل",
-  forms: "فيه نماذج إدخال — الإرسال متعطّل",
-  external: "بيحمّل ملفات من مواقع خارجية",
+  embeds: "يحتوي على iframe/embed — معطّل",
+  forms: "يحتوي على نماذج إدخال — الإرسال معطّل",
+  external: "يحمّل ملفات من مواقع خارجية",
 };
 
 export type HtmlCheck =
@@ -19,17 +19,17 @@ export type HtmlCheck =
 /** Validates an uploaded HTML file from its name and real bytes (browser MIME is not trusted). */
 export function checkHtmlUpload(name: string, buf: Buffer, max = HTML_MAX): HtmlCheck {
   const fileName = name.replace(/[\\/]/g, "_").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 200);
-  if (!fileName || !HTML_EXT_RE.test(fileName)) return { ok: false, error: "المسموح ملفات HTML أو HTM بس" };
-  if (!buf.length) return { ok: false, error: "الملف فاضي" };
+  if (!fileName || !HTML_EXT_RE.test(fileName)) return { ok: false, error: "المسموح ملفات HTML أو HTM فقط" };
+  if (!buf.length) return { ok: false, error: "الملف فارغ" };
   if (buf.length > max) return { ok: false, error: `حجم الملف أكبر من ${Math.round(max / 1048576)} ميجابايت` };
-  if (sniffUpload(buf)) return { ok: false, error: "الملف ده مش HTML (امتداده متغيّر)" };
-  if (buf.includes(0)) return { ok: false, error: "الملف ده مش HTML — فيه بيانات ثنائية" };
+  if (sniffUpload(buf)) return { ok: false, error: "هذا الملف ليس HTML (امتداده مُغيَّر)" };
+  if (buf.includes(0)) return { ok: false, error: "هذا الملف ليس HTML — يحتوي على بيانات ثنائية" };
   let text: string;
   try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); }
-  catch { return { ok: false, error: "الملف لازم يكون محفوظ بترميز UTF-8" }; }
+  catch { return { ok: false, error: "يجب أن يكون الملف محفوظًا بترميز UTF-8" }; }
   text = text.replace(/^﻿/, "");
   if (!/<\s*(!doctype\s+html|html|head|body|div|p|table|h[1-6]|span|section|article|main|style|img|ul|ol)\b/i.test(text))
-    return { ok: false, error: "محتوى الملف مش HTML" };
+    return { ok: false, error: "محتوى الملف ليس HTML" };
   const warnings: HtmlWarning[] = [];
   if (/<\s*script\b|\son[a-z]+\s*=|javascript\s*:/i.test(text)) warnings.push("scripts");
   if (/<\s*(iframe|frame|embed|object|applet)\b/i.test(text)) warnings.push("embeds");

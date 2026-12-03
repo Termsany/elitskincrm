@@ -17,7 +17,7 @@ export async function PATCH(req: Request) {
   const b = await req.json().catch(() => null) as { source?: string; id?: string; action?: string; date?: string } | null;
   const source = b?.source === "task" ? "task" : b?.source === "visit" ? "visit" : null, action = b?.action === "done" ? "done" : b?.action === "snooze" ? "snooze" : null;
   if (!source || !action || !UUID_RE.test(String(b?.id || ""))) return NextResponse.json({ error: "بيانات غير صحيحة" }, { status: 400 });
-  if (action === "snooze" && !/^20\d\d-\d\d-\d\d$/.test(String(b?.date || ""))) return NextResponse.json({ error: "اختار تاريخ" }, { status: 400 });
-  if (!(await updateFollowup(u.id, source, b!.id!, action, b?.date))) return NextResponse.json({ error: "المتابعة مش موجودة" }, { status: 404 });
+  if (action === "snooze" && !/^20\d\d-\d\d-\d\d$/.test(String(b?.date || ""))) return NextResponse.json({ error: "اختر تاريخًا" }, { status: 400 });
+  if (!(await updateFollowup(u.id, source, b!.id!, action, b?.date))) return NextResponse.json({ error: "المتابعة غير موجودة" }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

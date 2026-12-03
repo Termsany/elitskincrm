@@ -163,8 +163,8 @@ export default function DetailingPresenter({ products, startId, startBrochureId,
           {product.description && <p className="leading-7 text-[var(--ink-soft)]">{product.description}</p>}
           {points.length > 0 && <div><div className="font-bold mb-2">الرسائل الأساسية</div>
             <div className="space-y-1.5">{points.map((x, i) => { const k = `${pid}-${i}`; return <button key={k} onClick={() => setCovered(c => ({ ...c, [k]: !c[k] }))} className={`w-full text-right flex gap-2 rounded-xl border p-2.5 transition ${covered[k] ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-[var(--border)] hover:bg-[var(--bg)]"}`}><span className={`mt-0.5 h-5 w-5 shrink-0 rounded-md border grid place-items-center text-xs ${covered[k] ? "bg-emerald-600 border-emerald-600 text-white" : "border-[var(--border-strong)]"}`}>{covered[k] ? "✓" : i + 1}</span><span className="leading-6">{x}</span></button>; })}</div></div>}
-          {questions.length > 0 && <div><div className="font-bold mb-2">أسئلة تفتح بيها الكلام</div><ul className="space-y-1.5">{questions.map((q, i) => <li key={i} className="rounded-xl bg-[var(--sky-light)] p-2.5 leading-6">❓ {q}</li>)}</ul></div>}
-          {!points.length && !questions.length && !product.description && <div className="text-[var(--muted)] text-center py-8">لسه مفيش نقاط شرح للمنتج ده — بتتضاف من لوحة المنتجات عند الأدمن</div>}
+          {questions.length > 0 && <div><div className="font-bold mb-2">أسئلة لبدء الحوار</div><ul className="space-y-1.5">{questions.map((q, i) => <li key={i} className="rounded-xl bg-[var(--sky-light)] p-2.5 leading-6">❓ {q}</li>)}</ul></div>}
+          {!points.length && !questions.length && !product.description && <div className="text-[var(--muted)] text-center py-8">لا توجد نقاط شرح لهذا المنتج بعد — تُضاف من لوحة المنتجات لدى المدير</div>}
           {product.detailing_version && <div className="text-[11px] text-[var(--muted)]">نسخة المحتوى {product.detailing_version}</div>}
         </div>
       </div>

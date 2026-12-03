@@ -6,10 +6,10 @@ import { weekday } from "@/lib/plan-week-core";
 
 /** Pure: the rep's line for the week that just ended. */
 export function repWrapText(w: { done: number; planned: number; aDone: number; aPlanned: number; missed: number }, score: number | null, lift: string | null) {
-  const parts = [w.planned ? `نفذت ${w.done} من ${w.planned} زيارة في الخطة` : "ماكانش عندك خطة الأسبوع اللي فات"];
+  const parts = [w.planned ? `نفّذت ${w.done} من ${w.planned} زيارة في الخطة` : "لم تكن لديك خطة الأسبوع الماضي"];
   if (w.aPlanned) parts.push(`A ${w.aDone}/${w.aPlanned}`);
-  if (w.missed) parts.push(`${w.missed} فاتت واترحّلت للأسبوع ده`);
-  if (score !== null) parts.push(`تقييمك الشهر ده ${score}/100${lift ? ` — ركّز على ${lift}` : ""}`);
+  if (w.missed) parts.push(`${w.missed} فائتة رُحّلت إلى هذا الأسبوع`);
+  if (score !== null) parts.push(`تقييمك هذا الشهر ${score}/100${lift ? ` — ركّز على ${lift}` : ""}`);
   return `📊 أسبوعك: ${parts.join(" · ")}`;
 }
 

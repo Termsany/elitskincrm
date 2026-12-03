@@ -83,7 +83,7 @@ export default function WorkPlanner({ isAdmin, currentUserId, reps, doctors, pro
   async function movePlan(itemId: string, to: string) {
     const r = await fetch(`/api/agenda/plan-items/${itemId}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ date: to }) });
     const j = await r.json().catch(() => ({}));
-    if (r.status === 202) toast("الخطة معتمدة — اتبعت طلب نقل للمدير", "info"); else if (r.ok) toast("تم نقل الزيارة", "success"); else toast(j.error || "تعذر النقل", "error");
+    if (r.status === 202) toast("الخطة معتمدة — أُرسل طلب النقل إلى المدير", "info"); else if (r.ok) toast("تم نقل الزيارة", "success"); else toast(j.error || "تعذر النقل", "error");
     refresh(); setSel(null);
   }
   async function moveEvent(id: string, to: string) {
@@ -93,11 +93,11 @@ export default function WorkPlanner({ isAdmin, currentUserId, reps, doctors, pro
     const j = await r.json().catch(() => ({})); toast(r.ok ? "تم نقل الموعد" : j.error || "تعذر النقل", r.ok ? "success" : "error"); refresh(); setSel(null);
   }
   async function addVisit(doctorId: string, d: string, productId = "", note = "", rep = effRep) {
-    if (isAdmin && !rep) { toast("اختار المندوب الأول من فوق", "info"); return false; }
+    if (isAdmin && !rep) { toast("اختر المندوب أولًا من الأعلى", "info"); return false; }
     const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date: d, doctorId, productId: productId || undefined, repId: rep || undefined, note }) });
     const j = await r.json().catch(() => ({}));
-    if (r.status === 202) toast("الخطة معتمدة — اتبعت طلب إضافة للمدير", "info");
-    else if (r.ok) toast(j.newPlan && j.pending ? "اتعملت خطة يومية جديدة — بانتظار موافقة المدير" : "تمت إضافة الزيارة للخطة", "success");
+    if (r.status === 202) toast("الخطة معتمدة — أُرسل طلب الإضافة إلى المدير", "info");
+    else if (r.ok) toast(j.newPlan && j.pending ? "أُنشئت خطة يومية جديدة — بانتظار موافقة المدير" : "تمت إضافة الزيارة للخطة", "success");
     else { toast(j.error || "تعذر الإضافة", "error"); return false; }
     refresh(); return true;
   }
@@ -132,7 +132,7 @@ export default function WorkPlanner({ isAdmin, currentUserId, reps, doctors, pro
       <div className="rounded-3xl border border-[var(--border)] bg-white p-3 sm:p-4 flex flex-wrap items-center gap-2 sm:gap-3 sticky top-0 z-20 shadow-sm">
         <div className="flex items-center gap-1">
           <button onClick={() => step(-1)} className="h-10 w-10 rounded-xl border border-[var(--border)] hover:bg-[var(--bg)] text-lg" aria-label="السابق">›</button>
-          <button onClick={() => setDate(today)} className="h-10 rounded-xl border border-[var(--border)] px-3 text-sm font-bold hover:bg-[var(--bg)]">النهارده</button>
+          <button onClick={() => setDate(today)} className="h-10 rounded-xl border border-[var(--border)] px-3 text-sm font-bold hover:bg-[var(--bg)]">اليوم</button>
           <button onClick={() => step(1)} className="h-10 w-10 rounded-xl border border-[var(--border)] hover:bg-[var(--bg)] text-lg" aria-label="التالي">‹</button>
         </div>
         <div className="font-extrabold text-[var(--navy)] text-base sm:text-lg min-w-0 truncate">{title}</div>
@@ -146,7 +146,7 @@ export default function WorkPlanner({ isAdmin, currentUserId, reps, doctors, pro
 
       {/* KPIs */}
       {view !== "team" && <div className="grid grid-cols-3 lg:grid-cols-6 gap-2">
-        {[["زيارات مخططة", stats.planned, ""], ["تمت", stats.done, "text-emerald-700"], ["فاتت", stats.missed, stats.missed ? "text-red-700" : ""], ["الالتزام", stats.adherence === null ? "—" : `${stats.adherence}%`, ""], ["خارج الخطة", Math.max(0, stats.extra), ""], ["مواعيد", stats.events, ""]].map(([l, v, c], i) =>
+        {[["زيارات مخططة", stats.planned, ""], ["تمت", stats.done, "text-emerald-700"], ["فائتة", stats.missed, stats.missed ? "text-red-700" : ""], ["الالتزام", stats.adherence === null ? "—" : `${stats.adherence}%`, ""], ["خارج الخطة", Math.max(0, stats.extra), ""], ["مواعيد", stats.events, ""]].map(([l, v, c], i) =>
           <div key={i} className={`rounded-2xl border border-[var(--border)] bg-white px-3 py-2 ${i > 2 ? "hidden lg:block" : ""}`}><div className="text-[11px] text-[var(--muted)]">{l}</div><div className={`text-lg sm:text-xl font-extrabold text-[var(--navy)] ${c}`}>{loading ? "…" : v}</div></div>)}
       </div>}
 
@@ -198,7 +198,7 @@ function Card({ i, compact, isAdmin, onClick, draggable, onDragStart }: { i: Ite
           {!compact && isAdmin && "rep_name" in i.row && i.row.rep_name && <div className="text-[10px] text-[var(--muted)] truncate">👤 {i.row.rep_name}</div>}
         </div>
         {badge}
-        {i.kind === "plan" && i.row.change_pending && <span title="فيه طلب تعديل مستني المدير" className="text-[10px]">⏳</span>}
+        {i.kind === "plan" && i.row.change_pending && <span title="يوجد طلب تعديل بانتظار المدير" className="text-[10px]">⏳</span>}
         {i.kind === "plan" && i.row.plan_status !== "approved" && <span title={PLAN_STATUS_LABEL[i.row.plan_status]} className="text-[10px]">📝</span>}
       </div>
     </div>
@@ -252,7 +252,7 @@ function MonthGrid({ from, month, byDay, today, onDay, over, setOver, onDrop }: 
             <button key={d} onClick={() => onDay(d)} onDragOver={e => { e.preventDefault(); setOver(d); }} onDragLeave={() => setOver(null)} onDrop={e => { e.preventDefault(); onDrop(d); }}
               className={`min-h-[92px] rounded-xl border p-1.5 text-right align-top transition hover:border-[var(--navy-3)] ${d.slice(0, 7) !== month ? "opacity-40" : ""} ${over === d ? "bg-[var(--sky-light)] border-[var(--navy)]" : "border-[var(--border)]"} ${d === today ? "ring-2 ring-[var(--navy)]" : ""}`}>
               <div className="text-xs font-extrabold">{Number(d.slice(8))}</div>
-              {plan.length > 0 && <div className="mt-1"><div className="text-[10px] font-bold text-[var(--navy)]">🩺 {done}/{plan.length}{missed ? <span className="text-red-600"> · {missed} فاتت</span> : null}</div><div className="h-1 rounded bg-[var(--bg)] mt-0.5"><div className="h-full rounded bg-emerald-500" style={{ width: `${(done / plan.length) * 100}%` }} /></div></div>}
+              {plan.length > 0 && <div className="mt-1"><div className="text-[10px] font-bold text-[var(--navy)]">🩺 {done}/{plan.length}{missed ? <span className="text-red-600"> · {missed} فائتة</span> : null}</div><div className="h-1 rounded bg-[var(--bg)] mt-0.5"><div className="h-full rounded bg-emerald-500" style={{ width: `${(done / plan.length) * 100}%` }} /></div></div>}
               <div className="flex flex-wrap gap-0.5 mt-1">{other.slice(0, 6).map(i => <span key={i.key} className={`h-1.5 w-1.5 rounded-full ${KIND_META[i.kind].dot}`} />)}</div>
             </button>
           );
@@ -280,7 +280,7 @@ function DayAgenda({ mode, isAdmin, date, setDate, items, loading, onSelect, onM
       </div>
       {loading && <div className="space-y-2">{[0, 1, 2].map(i => <div key={i} className="h-20 rounded-2xl bg-white animate-pulse" />)}</div>}
       {!loading && !items.length && <div className="rounded-3xl border border-dashed border-[var(--border-strong)] bg-white p-10 text-center">
-        <div className="text-4xl">🗓️</div><div className="font-bold mt-2">مفيش حاجة في اليوم ده</div>
+        <div className="text-4xl">🗓️</div><div className="font-bold mt-2">لا توجد عناصر في هذا اليوم</div>
         {date >= today && <button onClick={() => setAdd({ kind: "visit", date })} className="mt-3 rounded-xl bg-[var(--navy)] text-white px-4 py-2 text-sm font-bold">+ أضف زيارة أو موعد</button>}
       </div>}
       {groups.map(([k, list]) => (
@@ -309,9 +309,9 @@ function PlanTile({ i, isAdmin, today, onOpen, onMove }: { i: Extract<Item, { ki
       {canAct && <div className="grid grid-cols-3 border-t border-[var(--border)] text-sm font-bold">
         <Link href={`/visits/new?doctorId=${r.doctor_id}${r.product_id ? `&productId=${r.product_id}` : ""}`} className="py-3 text-center bg-[var(--navy)] text-white">▶ ابدأ</Link>
         {phone ? <a href={`tel:${phone}`} className="py-3 text-center border-x border-[var(--border)]">📞 اتصال</a> : <span className="py-3 text-center border-x border-[var(--border)] text-[var(--muted)]">📞 —</span>}
-        <button onClick={() => onMove(r.id, addDays(i.date, 1))} className="py-3" disabled={r.change_pending || addDays(i.date, 1) > r.period_end} title={addDays(i.date, 1) > r.period_end ? "آخر يوم في الخطة" : ""}>⏭ بكرة</button>
+        <button onClick={() => onMove(r.id, addDays(i.date, 1))} className="py-3" disabled={r.change_pending || addDays(i.date, 1) > r.period_end} title={addDays(i.date, 1) > r.period_end ? "آخر يوم في الخطة" : ""}>⏭ غدًا</button>
       </div>}
-      {r.change_pending && <div className="px-3 pb-2 text-[11px] text-amber-700">⏳ فيه طلب تعديل مستني المدير</div>}
+      {r.change_pending && <div className="px-3 pb-2 text-[11px] text-amber-700">⏳ يوجد طلب تعديل بانتظار المدير</div>}
     </div>
   );
 }
@@ -362,37 +362,37 @@ function Sidebar({ isAdmin, currentUserId, date, setDate, byDay, layers, setLaye
   return <>
     <MiniMonth date={date} setDate={setDate} byDay={byDay} />
     <div className="rounded-2xl border border-[var(--border)] bg-white p-3">
-      <div className="text-xs font-bold text-[var(--muted)] mb-2">اللي بيظهر في المخطط</div>
+      <div className="text-xs font-bold text-[var(--muted)] mb-2">ما يظهر في المخطط</div>
       <div className="space-y-1">{(Object.keys(KIND_META) as Kind[]).map(k => <label key={k} className="flex items-center gap-2 text-sm cursor-pointer rounded-lg px-1 py-1 hover:bg-[var(--bg)]">
         <input type="checkbox" checked={layers[k]} onChange={() => setLayers(l => ({ ...l, [k]: !l[k] }))} className="accent-[var(--navy)]" /><span className={`h-2.5 w-2.5 rounded-full ${KIND_META[k].dot}`} /><span className="flex-1">{KIND_META[k].label}</span><span className="text-xs text-[var(--muted)]">{counts[k] || 0}</span></label>)}</div>
     </div>
     {(changes.length > 0 || mine.length > 0) && <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
-      <div className="font-bold text-sm">{isAdmin ? "محتاج قرارك" : "طلباتك المعلقة"}</div>
+      <div className="font-bold text-sm">{isAdmin ? "بانتظار قرارك" : "طلباتك المعلقة"}</div>
       {changes.map(c => <div key={c.id} className="rounded-xl bg-white border border-amber-100 p-2 text-sm">
         <div className="font-bold">{c.requested_by_name}</div>
         {c.proposed_items.map((o, k) => <div key={k} className="text-xs">{o.op === "replace" ? <a href={`/plans?planId=${c.plan_id}`} className="font-bold text-[var(--navy)] underline">تعديل شامل للخطة — افتح المقارنة ‹</a> : o.op === "move" ? `نقل ${o.doctor_name}: ${o.from} ← ${o.to}` : o.op === "add" ? `إضافة ${o.doctor_name} يوم ${o.to}` : "حذف زيارة"}</div>)}
         {c.note && <div className="text-[11px] text-[var(--muted)]">«{c.note}»</div>}
         {isAdmin ? <div className="flex gap-1.5 mt-1.5"><button onClick={() => reviewChange(c.id, "approved")} className="flex-1 rounded-lg bg-emerald-600 text-white py-1 text-xs font-bold">موافقة</button><button onClick={() => reviewChange(c.id, "rejected")} className="flex-1 rounded-lg border border-red-200 text-red-700 py-1 text-xs font-bold">رفض</button></div>
-          : <div className="text-[11px] text-amber-700 mt-1">⏳ مستني رد المدير</div>}
+          : <div className="text-[11px] text-amber-700 mt-1">⏳ بانتظار رد المدير</div>}
       </div>)}
       {mine.map(c => <div key={c.id} className="rounded-xl bg-white border border-amber-100 p-2 text-sm">
         <div className="font-bold">🤝 {c.title}</div><div className="text-[11px] text-[var(--muted)]">من {c.requester_name} · {fmtDay(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(c.starts_at)), { day: "numeric", month: "short" })} {fmtTime(c.starts_at)}</div>
         {(isAdmin || c.target_user_id === currentUserId) && c.requester_id !== currentUserId ? <div className="flex gap-1.5 mt-1.5"><button onClick={() => reviewCollab(c.id, "accepted")} className="flex-1 rounded-lg bg-emerald-600 text-white py-1 text-xs font-bold">قبول وتثبيت</button><button onClick={() => reviewCollab(c.id, "rejected")} className="flex-1 rounded-lg border border-red-200 text-red-700 py-1 text-xs font-bold">رفض</button></div>
-          : <div className="text-[11px] text-amber-700 mt-1">⏳ مستني الرد</div>}
+          : <div className="text-[11px] text-amber-700 mt-1">⏳ بانتظار الرد</div>}
       </div>)}
     </div>}
     <div className="rounded-2xl border border-[var(--border)] bg-white p-3">
-      <div className="font-bold text-sm">أطباء محتاجين زيارة</div>
-      <div className="text-[11px] text-[var(--muted)] mb-2">{repSelected ? "اسحب الطبيب على يوم، أو اضغط + لإضافته للخطة" : "اختار مندوب من فوق عشان تشوف أطباءه"}</div>
+      <div className="font-bold text-sm">أطباء بحاجة إلى زيارة</div>
+      <div className="text-[11px] text-[var(--muted)] mb-2">{repSelected ? "اسحب الطبيب على يوم، أو اضغط + لإضافته للخطة" : "اختر مندوبًا من الأعلى لعرض أطبائه"}</div>
       {repSelected && <>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 بحث" className="w-full rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm mb-2" />
         <div className="space-y-1 max-h-80 overflow-y-auto">
           {s.map(x => <div key={x.doctor_id} draggable onDragStart={() => setDrag({ type: "doctor", id: x.doctor_id })} onDragEnd={() => setDrag(null)} className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-2 py-1.5 cursor-grab hover:bg-[var(--bg)]">
             <span className="rounded bg-[var(--sky-soft)] text-[var(--navy)] text-[10px] font-extrabold px-1.5">{x.classification}</span>
-            <div className="min-w-0 flex-1"><div className="text-sm font-bold truncate">{x.doctor_name}</div><div className="text-[10px] text-[var(--muted)] truncate">{x.days_since === null ? "ما اتزارش قبل كده" : `آخر زيارة من ${x.days_since} يوم`}</div></div>
+            <div className="min-w-0 flex-1"><div className="text-sm font-bold truncate">{x.doctor_name}</div><div className="text-[10px] text-[var(--muted)] truncate">{x.days_since === null ? "لم تتم زيارته من قبل" : `آخر زيارة منذ ${x.days_since} يوم`}</div></div>
             <button onClick={() => onAddDoc(x.doctor_id)} className="h-7 w-7 rounded-lg bg-[var(--navy)] text-white text-sm shrink-0" title="إضافة للخطة">+</button>
           </div>)}
-          {!s.length && <div className="text-xs text-[var(--muted)] text-center py-3">كل الأطباء في ميعادهم 👌</div>}
+          {!s.length && <div className="text-xs text-[var(--muted)] text-center py-3">جميع الأطباء في مواعيدهم 👌</div>}
         </div>
       </>}
     </div>
@@ -438,15 +438,15 @@ function Detail({ item: i, mode, isAdmin, today, onClose, onMove, onMoveEvent, o
         <div className="grid grid-cols-2 gap-2 text-sm">
           <Info l="اليوم" v={fmtDay(r.date, { weekday: "short", day: "numeric", month: "short" })} /><Info l="المنتج" v={r.product_name || "—"} />
           <Info l="الأولوية" v={r.priority === "high" ? "عالية" : r.priority === "low" ? "منخفضة" : "متوسطة"} /><Info l="الخطة" v={`${PLAN_STATUS_LABEL[r.plan_status] || r.plan_status}`} />
-          {isAdmin && <Info l="المندوب" v={r.rep_name} />}{phone && <Info l="التليفون" v={<a href={`tel:${phone}`} className="text-[var(--navy)] font-bold" dir="ltr">{r.phone}</a>} />}
+          {isAdmin && <Info l="المندوب" v={r.rep_name} />}{phone && <Info l="الهاتف" v={<a href={`tel:${phone}`} className="text-[var(--navy)] font-bold" dir="ltr">{r.phone}</a>} />}
         </div>
         {r.note && <div className="rounded-xl bg-[var(--bg)] p-3 text-sm">📝 {r.note}</div>}
-        {r.change_pending && <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">⏳ فيه طلب تعديل على الزيارة دي مستني المدير</div>}
+        {r.change_pending && <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">⏳ يوجد طلب تعديل على هذه الزيارة بانتظار المدير</div>}
         <div className="grid gap-2">
           {!r.visit_id && !isAdmin && r.date >= today && <Link href={`/visits/new?doctorId=${r.doctor_id}${r.product_id ? `&productId=${r.product_id}` : ""}`} className="rounded-xl bg-[var(--navy)] text-white py-3 text-center font-bold">▶ ابدأ الزيارة (وفيها عرض البروشور)</Link>}
-          {r.visit_id && <Link href={isAdmin ? `/visits?repId=${r.rep_id}&day=${r.date}` : "/visits"} className="rounded-xl bg-emerald-600 text-white py-3 text-center font-bold">✓ اتعملت — عرض الزيارة</Link>}
+          {r.visit_id && <Link href={isAdmin ? `/visits?repId=${r.rep_id}&day=${r.date}` : "/visits"} className="rounded-xl bg-emerald-600 text-white py-3 text-center font-bold">✓ تمت — عرض الزيارة</Link>}
           {!r.visit_id && !r.change_pending && (isAdmin || r.date >= today) && <div className="rounded-xl border border-[var(--border)] p-2.5">
-            <div className="text-xs font-bold text-[var(--muted)] mb-1.5">نقل ليوم تاني {!isAdmin && r.plan_status === "approved" && <span className="font-normal">(الخطة معتمدة — هيتبعت طلب للمدير)</span>}</div>
+            <div className="text-xs font-bold text-[var(--muted)] mb-1.5">نقل إلى يوم آخر {!isAdmin && r.plan_status === "approved" && <span className="font-normal">(الخطة معتمدة — سيُرسل طلب إلى المدير)</span>}</div>
             <div className="flex gap-2"><input type="date" value={to} min={isAdmin ? r.period_start : (today > r.period_start ? today : r.period_start)} max={r.period_end} onChange={e => setTo(e.target.value)} className="flex-1 rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm" />
               <button onClick={() => onMove(r.id, to)} disabled={to === r.date} className="rounded-lg bg-[var(--navy)] text-white px-3 text-sm font-bold disabled:opacity-40">نقل</button></div>
             <div className="text-[10px] text-[var(--muted)] mt-1">فترة الخطة: {r.period_start} → {r.period_end}</div>
@@ -466,7 +466,7 @@ function Detail({ item: i, mode, isAdmin, today, onClose, onMove, onMoveEvent, o
         <div className="grid grid-cols-2 gap-2 text-sm"><Info l="النوع" v={r.event_type === "help" ? "مساعدة" : r.event_type === "visit" ? "زيارة" : r.event_type === "meeting" ? "اجتماع" : "مهمة"} /><Info l="الحالة" v={r.status === "completed" ? "تم" : r.status === "cancelled" ? "ملغي" : "مجدول"} />{isAdmin && <Info l="المسؤول" v={r.rep_name} />}{r.doctor_name && <Info l="الطبيب" v={<Link href={`/doctors/${r.doctor_id}`} className="text-[var(--navy)] font-bold">{r.doctor_name}</Link>} />}</div>
         {r.status === "scheduled" && <>
           <div className="grid grid-cols-2 gap-2"><button onClick={() => onEventStatus(r.id, "completed")} className="rounded-xl bg-emerald-600 text-white py-2.5 font-bold">✓ تم</button><button onClick={() => onEventStatus(r.id, "cancelled")} className="rounded-xl border border-red-200 text-red-700 py-2.5 font-bold">إلغاء الموعد</button></div>
-          <div className="rounded-xl border border-[var(--border)] p-2.5"><div className="text-xs font-bold text-[var(--muted)] mb-1.5">نقل لنفس الساعة في يوم تاني</div>
+          <div className="rounded-xl border border-[var(--border)] p-2.5"><div className="text-xs font-bold text-[var(--muted)] mb-1.5">نقل إلى الساعة نفسها في يوم آخر</div>
             <div className="flex gap-2"><input type="date" value={to} onChange={e => setTo(e.target.value)} className="flex-1 rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm" /><button onClick={() => onMoveEvent(r.id, to)} disabled={to === r.date} className="rounded-lg bg-[var(--navy)] text-white px-3 text-sm font-bold disabled:opacity-40">نقل</button></div></div>
         </>}
         {r.task_id && <Link href={`/tasks?task=${r.task_id}`} className="block rounded-xl border border-[var(--border)] py-2 text-center text-sm font-bold">فتح المهمة المرتبطة</Link>}
@@ -520,13 +520,13 @@ function AddDialog({ init, isAdmin, reps, repId, doctors, products, currentUserI
   async function submit() {
     setBusy(true);
     try {
-      if (kind === "visit") { if (!doc) { toast("اختار الطبيب", "error"); return; } if (await onAddVisit(doc, d, prod, note, isAdmin ? rep : "")) onClose(); return; }
+      if (kind === "visit") { if (!doc) { toast("اختر الطبيب", "error"); return; } if (await onAddVisit(doc, d, prod, note, isAdmin ? rep : "")) onClose(); return; }
       if (kind === "event") {
         const r = await fetch("/api/calendar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, description: note, event_type: etype, owner_id: isAdmin ? rep || currentUserId : currentUserId, doctor_id: doc || null, starts_at: riyadhDateTime(d, start), ends_at: riyadhDateTime(d, end) }) });
-        const j = await r.json().catch(() => ({})); if (!r.ok) { toast(j.error || "تعذر الإضافة", "error"); return; } toast("تمت إضافة الموعد — هيوصلك تنبيه قبله", "success"); onDone(); return;
+        const j = await r.json().catch(() => ({})); if (!r.ok) { toast(j.error || "تعذر الإضافة", "error"); return; } toast("تمت إضافة الموعد — سيصلك تنبيه قبله", "success"); onDone(); return;
       }
       const r = await fetch("/api/collaboration-requests", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, body: note, target_user_id: target || null, manager_requested: manager || !target, starts_at: riyadhDateTime(d, start), ends_at: riyadhDateTime(d, end) }) });
-      const j = await r.json().catch(() => ({})); if (!r.ok) { toast(j.error || "تعذر الإرسال", "error"); return; } toast("اتبعت طلب المساعدة", "success"); onDone();
+      const j = await r.json().catch(() => ({})); if (!r.ok) { toast(j.error || "تعذر الإرسال", "error"); return; } toast("تم إرسال طلب المساعدة", "success"); onDone();
     } finally { setBusy(false); }
   }
   const f = "w-full rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm";
@@ -537,13 +537,13 @@ function AddDialog({ init, isAdmin, reps, repId, doctors, products, currentUserI
         <div className="grid grid-cols-3 rounded-xl bg-[var(--bg)] p-1 text-sm font-bold">{([["visit", "🩺 زيارة للخطة"], ["event", "🕑 موعد"], ["help", "🤝 طلب مساعدة"]] as Array<[AddKind, string]>).map(([k, l]) => <button key={k} onClick={() => setKind(k)} className={`rounded-lg py-2 ${kind === k ? "bg-white shadow text-[var(--navy)]" : "text-[var(--muted)]"}`}>{l}</button>)}</div>
         <div className="grid grid-cols-2 gap-2">
           <label className="block"><span className="text-xs font-bold text-[var(--muted)]">اليوم</span><input type="date" value={d} onChange={e => setD(e.target.value)} className={f} /></label>
-          {isAdmin && kind !== "help" ? <label className="block"><span className="text-xs font-bold text-[var(--muted)]">المندوب</span><select value={rep} onChange={e => setRep(e.target.value)} className={f}><option value="">اختار…</option>{reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label> : kind !== "visit" ? <div className="grid grid-cols-2 gap-1"><label><span className="text-xs font-bold text-[var(--muted)]">من</span><input type="time" value={start} onChange={e => setStart(e.target.value)} className={f} /></label><label><span className="text-xs font-bold text-[var(--muted)]">إلى</span><input type="time" value={end} onChange={e => setEnd(e.target.value)} className={f} /></label></div> : <div />}
+          {isAdmin && kind !== "help" ? <label className="block"><span className="text-xs font-bold text-[var(--muted)]">المندوب</span><select value={rep} onChange={e => setRep(e.target.value)} className={f}><option value="">اختر…</option>{reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label> : kind !== "visit" ? <div className="grid grid-cols-2 gap-1"><label><span className="text-xs font-bold text-[var(--muted)]">من</span><input type="time" value={start} onChange={e => setStart(e.target.value)} className={f} /></label><label><span className="text-xs font-bold text-[var(--muted)]">إلى</span><input type="time" value={end} onChange={e => setEnd(e.target.value)} className={f} /></label></div> : <div />}
         </div>
         {isAdmin && kind === "event" && <div className="grid grid-cols-2 gap-1"><label><span className="text-xs font-bold text-[var(--muted)]">من</span><input type="time" value={start} onChange={e => setStart(e.target.value)} className={f} /></label><label><span className="text-xs font-bold text-[var(--muted)]">إلى</span><input type="time" value={end} onChange={e => setEnd(e.target.value)} className={f} /></label></div>}
-        {kind !== "visit" && <label className="block"><span className="text-xs font-bold text-[var(--muted)]">العنوان</span><input value={title} onChange={e => setTitle(e.target.value)} placeholder={kind === "help" ? "مثال: محتاج دعم في زيارة د. فلان" : "مثال: اجتماع الفريق"} className={f} /></label>}
+        {kind !== "visit" && <label className="block"><span className="text-xs font-bold text-[var(--muted)]">العنوان</span><input value={title} onChange={e => setTitle(e.target.value)} placeholder={kind === "help" ? "مثال: أحتاج دعمًا في زيارة د. فلان" : "مثال: اجتماع الفريق"} className={f} /></label>}
         {kind === "event" && <label className="block"><span className="text-xs font-bold text-[var(--muted)]">النوع</span><select value={etype} onChange={e => setEtype(e.target.value)} className={f}><option value="meeting">اجتماع</option><option value="visit">موعد زيارة</option><option value="task">مهمة</option></select></label>}
         {kind === "help" && <div className="space-y-2"><label className="block"><span className="text-xs font-bold text-[var(--muted)]">المساعدة من</span><select value={target} onChange={e => setTarget(e.target.value)} className={f}><option value="">المدير</option>{reps.filter(r => r.id !== currentUserId).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-          {target && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={manager} onChange={e => setManager(e.target.checked)} /> إشراك المدير كمان</label>}
+          {target && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={manager} onChange={e => setManager(e.target.checked)} /> إشراك المدير أيضًا</label>}
           {isAdmin && <div className="grid grid-cols-2 gap-1"><label><span className="text-xs font-bold text-[var(--muted)]">من</span><input type="time" value={start} onChange={e => setStart(e.target.value)} className={f} /></label><label><span className="text-xs font-bold text-[var(--muted)]">إلى</span><input type="time" value={end} onChange={e => setEnd(e.target.value)} className={f} /></label></div>}</div>}
         {kind !== "help" && <div><span className="text-xs font-bold text-[var(--muted)]">الطبيب {kind === "event" ? "(اختياري)" : ""}</span>
           {chosen ? <div className="flex items-center justify-between rounded-xl border border-[var(--navy)] bg-[var(--sky-light)] px-3 py-2"><div><div className="font-bold">{chosen.name}</div><div className="text-xs text-[var(--muted)]">{[chosen.classification, chosen.clinic_name, chosen.city].filter(Boolean).join(" · ")}</div></div><button onClick={() => setDoc("")} className="text-[var(--muted)]">✕</button></div>
@@ -551,7 +551,7 @@ function AddDialog({ init, isAdmin, reps, repId, doctors, products, currentUserI
         </div>}
         {kind === "visit" && <label className="block"><span className="text-xs font-bold text-[var(--muted)]">المنتج (اختياري)</span><select value={prod} onChange={e => setProd(e.target.value)} className={f}><option value="">—</option>{products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
         <label className="block"><span className="text-xs font-bold text-[var(--muted)]">ملاحظة</span><input value={note} onChange={e => setNote(e.target.value)} className={f} /></label>
-        {kind === "visit" && !isAdmin && <div className="text-[11px] text-[var(--muted)]">لو خطة اليوم ده معتمدة، الإضافة هتتبعت كطلب للمدير. ولو مفيش خطة، هتتعمل خطة يومية بانتظار الموافقة.</div>}
+        {kind === "visit" && !isAdmin && <div className="text-[11px] text-[var(--muted)]">إذا كانت خطة هذا اليوم معتمدة، فستُرسل الإضافة كطلب إلى المدير. وإذا لم توجد خطة، فستُنشأ خطة يومية بانتظار الموافقة.</div>}
         <button onClick={submit} disabled={busy} className="w-full rounded-xl bg-[var(--navy)] text-white py-3 font-bold disabled:opacity-50">{busy ? "…" : kind === "visit" ? "إضافة للخطة" : kind === "event" ? "حفظ الموعد" : "إرسال الطلب"}</button>
       </div>
     </div>

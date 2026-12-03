@@ -63,7 +63,7 @@ export default function ProductsStudio() {
     const r = await fetch("/api/admin/products", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { toast(typeof j.error === "string" ? j.error : "تعذر الإضافة", "error"); return; }
-    setNewName(""); await load(); setSel(j.id); setTab("info"); toast("تمت إضافة المنتج — كمّل بياناته وارفع البروشور", "success");
+    setNewName(""); await load(); setSel(j.id); setTab("info"); toast("تمت إضافة المنتج — أكمل بياناته وارفع البروشور", "success");
   }
   async function reorder(ids: string[]) {
     setPs(list => list ? ids.map(id => list.find(x => x.id === id)!).filter(Boolean) : list);
@@ -129,7 +129,7 @@ export default function ProductsStudio() {
             {tab === "image" && <ImageTab key={p.id} p={p} onChanged={load} />}
             {tab === "stats" && <StatsTab p={p} />}
           </div>
-        </div> : <div className="rounded-3xl border border-dashed border-[var(--border-strong)] p-10 text-center text-[var(--muted)]">{ps ? "اختار منتج أو ضيف منتج جديد" : "جاري التحميل…"}</div>}
+        </div> : <div className="rounded-3xl border border-dashed border-[var(--border-strong)] p-10 text-center text-[var(--muted)]">{ps ? "اختر منتجًا أو أضف منتجًا جديدًا" : "جاري التحميل…"}</div>}
       </div>
 
       {preview && ps && <DetailingPresenter admin products={ps} startId={preview.id} startBrochureId={preview.brochureId} onClose={() => setPreview(null)} />}
@@ -170,29 +170,29 @@ function InfoTab({ p, all, onSaved, onDeleted }: { p: SP; all: SP[]; onSaved: ()
           <label className="block"><span className="text-xs font-bold text-[var(--muted)]">اسم المنتج</span><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} className={field} /></label>
           <label className="block"><span className="text-xs font-bold text-[var(--muted)]">الفئة</span><input list="cats" value={f.category} onChange={e => setF({ ...f, category: e.target.value })} placeholder="مثال: عناية بالشعر" className={field} /><datalist id="cats">{cats.map(c => <option key={c} value={c} />)}</datalist></label>
         </div>
-        <label className="block"><span className="text-xs font-bold text-[var(--muted)]">جملة تعريفية قصيرة (بتظهر على الكارت)</span><input value={f.tagline} maxLength={140} onChange={e => setF({ ...f, tagline: e.target.value })} placeholder="مثال: علاج متكامل لتساقط الشعر بنتائج من أول شهر" className={field} /></label>
+        <label className="block"><span className="text-xs font-bold text-[var(--muted)]">جملة تعريفية قصيرة (تظهر على البطاقة)</span><input value={f.tagline} maxLength={140} onChange={e => setF({ ...f, tagline: e.target.value })} placeholder="مثال: علاج متكامل لتساقط الشعر بنتائج من أول شهر" className={field} /></label>
         <label className="block"><span className="text-xs font-bold text-[var(--muted)]">الوصف</span><textarea rows={5} value={f.description} onChange={e => setF({ ...f, description: e.target.value })} className={field} /></label>
-        <div><span className="text-xs font-bold text-[var(--muted)]">لون المنتج (بيميّزه في العرض والكروت)</span>
+        <div><span className="text-xs font-bold text-[var(--muted)]">لون المنتج (يميّزه في العرض والبطاقات)</span>
           <div className="flex flex-wrap items-center gap-2 mt-1.5">{COLORS.map(c => <button key={c} onClick={() => setF({ ...f, color: c })} className={`h-8 w-8 rounded-full transition ${f.color === c ? "ring-2 ring-offset-2 ring-[var(--navy)] scale-110" : ""}`} style={{ background: c }} aria-label={c} />)}
             <input type="color" value={f.color} onChange={e => setF({ ...f, color: e.target.value })} className="h-8 w-10 rounded cursor-pointer" title="لون مخصص" /></div></div>
         <div className="flex flex-wrap items-center gap-2 pt-2">
           <button disabled={!dirty || busy || f.name.trim().length < 2} onClick={() => save(f)} className="rounded-xl bg-[var(--navy)] text-white px-5 py-2.5 text-sm font-bold disabled:opacity-40">{busy ? "جاري الحفظ…" : "حفظ التعديلات"}</button>
           {dirty && <button onClick={() => setF({ name: p.name, tagline: p.tagline, category: p.category, color: p.color, description: p.description })} className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-bold">تراجع</button>}
-          {dirty && <span className="text-xs text-amber-700">فيه تعديلات مش محفوظة</span>}
+          {dirty && <span className="text-xs text-amber-700">توجد تعديلات غير محفوظة</span>}
         </div>
       </div>
       <div className="space-y-3">
         <div className="rounded-2xl border border-[var(--border)] p-4">
-          <div className="flex items-center justify-between"><div><div className="font-bold">ظاهر للمناديب</div><div className="text-xs text-[var(--muted)]">لو موقوف مش هيظهر في العرض ولا في تسجيل الزيارة</div></div>
+          <div className="flex items-center justify-between"><div><div className="font-bold">ظاهر للمناديب</div><div className="text-xs text-[var(--muted)]">إذا أُوقف فلن يظهر في العرض ولا في تسجيل الزيارة</div></div>
             <button onClick={() => save({ active: !p.active }, p.active ? "تم إيقاف المنتج" : "تم تفعيل المنتج")} className={`relative h-7 w-12 rounded-full transition ${p.active ? "bg-emerald-600" : "bg-slate-300"}`} aria-pressed={p.active}><span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${p.active ? "right-0.5" : "right-[1.375rem]"}`} /></button></div>
         </div>
         <div className="rounded-2xl border border-[var(--border)] p-4 text-sm space-y-1.5">
           <div className="flex justify-between"><span className="text-[var(--muted)]">مناديب المنتج</span><b>{p.reps_count}</b></div>
-          <div className="flex justify-between"><span className="text-[var(--muted)]">اتضاف</span><b>{ago(p.created_at)}</b></div>
+          <div className="flex justify-between"><span className="text-[var(--muted)]">تاريخ الإضافة</span><b>{ago(p.created_at)}</b></div>
           <div className="flex justify-between"><span className="text-[var(--muted)]">نسخة المحتوى</span><b>{p.detailing_version || "—"}</b></div>
         </div>
         <div className="rounded-2xl border border-red-100 p-4">
-          {p.in_use ? <div className="text-xs text-[var(--muted)]">المنتج مستخدم في زيارات أو مربوط بمناديب، فمينفعش يتحذف — تقدر توقفه بدل كده.</div>
+          {p.in_use ? <div className="text-xs text-[var(--muted)]">المنتج مستخدم في زيارات أو مرتبط بمناديب، لذا لا يمكن حذفه — يمكنك إيقافه بدلًا من ذلك.</div>
             : <button onClick={remove} className="text-sm font-bold text-red-700">حذف المنتج نهائياً</button>}
         </div>
       </div>
@@ -204,9 +204,9 @@ const BROCHURE_ACCEPT = "application/pdf,image/jpeg,image/png,image/webp,.html,.
 const isHtml = (f: File) => /\.html?$/i.test(f.name) || f.type === "text/html";
 function brochureFileError(f: File): string | null {
   const ok = isHtml(f) || ["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(f.type);
-  if (!ok) return `«${f.name}» نوعه مش مدعوم — المسموح PDF أو صور أو HTML`;
-  if (!f.size) return `«${f.name}» فاضي`;
-  if (f.size > 19 * 1024 * 1024) return `«${f.name}» أكبر من 19 ميجا`;
+  if (!ok) return `«${f.name}» نوعه غير مدعوم — المسموح PDF أو صور أو HTML`;
+  if (!f.size) return `«${f.name}» فارغ`;
+  if (f.size > 19 * 1024 * 1024) return `«${f.name}» أكبر من 19 ميجابايت`;
   return null;
 }
 
@@ -259,12 +259,12 @@ function BrochuresTab({ p, onChanged, onPreview }: { p: SP; onChanged: () => voi
         onClick={() => input.current?.click()} className={`cursor-pointer rounded-3xl border-2 border-dashed p-8 text-center transition ${over ? "border-[var(--navy)] bg-[var(--sky-light)]" : "border-[var(--border-strong)] hover:bg-[var(--bg)]"}`}>
         <div className="text-4xl">📄</div>
         <div className="font-extrabold text-[var(--navy)] mt-2">اسحب البروشورات هنا أو اضغط للاختيار</div>
-        <div className="text-xs text-[var(--muted)] mt-1">PDF أو صور (JPG / PNG / WEBP) أو عرض HTML تفاعلي · حتى 19 ميجا للملف · تقدر ترفع أكتر من ملف مرة واحدة</div>
+        <div className="text-xs text-[var(--muted)] mt-1">PDF أو صور (JPG / PNG / WEBP) أو عرض HTML تفاعلي · حتى 19 ميجابايت للملف · يمكنك رفع أكثر من ملف دفعة واحدة</div>
         <input ref={input} type="file" multiple accept={BROCHURE_ACCEPT} className="hidden" onChange={e => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }} />
       </div>
       {queue.length > 0 && <div className="space-y-1.5">{queue.map((x, i) => <div key={i} className="rounded-xl border border-[var(--border)] p-2.5 text-sm"><div className="flex justify-between"><span className="truncate">{x.name}</span><span className={x.error ? "text-red-700" : "text-[var(--muted)]"}>{x.error || `${x.pct}%`}</span></div>{!x.error && <div className="h-1.5 mt-1.5 rounded-full bg-[var(--bg)] overflow-hidden"><div className="h-full bg-[var(--navy)] transition-all" style={{ width: `${x.pct}%` }} /></div>}</div>)}</div>}
 
-      {!p.brochures.length && !queue.length && <div className="text-center text-sm text-[var(--muted)] py-4">لسه مفيش بروشورات للمنتج ده</div>}
+      {!p.brochures.length && !queue.length && <div className="text-center text-sm text-[var(--muted)] py-4">لا توجد بروشورات لهذا المنتج بعد</div>}
       <div className="space-y-3">
         {p.brochures.map((b, i) => (
           <div key={b.id} className={`rounded-2xl border p-3 ${b.active ? "border-[var(--border)]" : "border-dashed border-slate-300 bg-slate-50"}`}>
@@ -283,8 +283,8 @@ function BrochuresTab({ p, onChanged, onPreview }: { p: SP; onChanged: () => voi
                 </div>
               </div>
               <div className="flex flex-col gap-1">
-                <button disabled={i === 0} onClick={() => move(i, -1)} className="h-8 w-8 rounded-lg border border-[var(--border)] disabled:opacity-30" title="لفوق">▲</button>
-                <button disabled={i === p.brochures.length - 1} onClick={() => move(i, 1)} className="h-8 w-8 rounded-lg border border-[var(--border)] disabled:opacity-30" title="لتحت">▼</button>
+                <button disabled={i === 0} onClick={() => move(i, -1)} className="h-8 w-8 rounded-lg border border-[var(--border)] disabled:opacity-30" title="إلى الأعلى">▲</button>
+                <button disabled={i === p.brochures.length - 1} onClick={() => move(i, 1)} className="h-8 w-8 rounded-lg border border-[var(--border)] disabled:opacity-30" title="إلى الأسفل">▼</button>
               </div>
             </div>
             {open === b.id && <div className="flex gap-2 overflow-x-auto mt-3 pb-1 bg-[var(--bg)] rounded-xl p-2" dir="ltr">{Array.from({ length: b.pages }, (_, n) => <PageThumb key={n} url={brochureUrl(b.id)} n={n + 1} height={110} onClick={() => onPreview(b.id)} />)}</div>}
@@ -292,7 +292,7 @@ function BrochuresTab({ p, onChanged, onPreview }: { p: SP; onChanged: () => voi
           </div>
         ))}
       </div>
-      {p.brochures.length > 1 && <div className="text-xs text-[var(--muted)]">أول بروشور ظاهر هو اللي بيفتح تلقائياً عند المندوب، والباقي بيظهروا كتابات فوق العرض.</div>}
+      {p.brochures.length > 1 && <div className="text-xs text-[var(--muted)]">أول بروشور ظاهر هو الذي يُفتح تلقائيًا لدى المندوب، وتظهر البقية كتبويبات أعلى العرض.</div>}
     </div>
   );
 }
@@ -325,20 +325,20 @@ function PointsTab({ p, onSaved }: { p: SP; onSaved: () => void }) {
   return (
     <div className="grid lg:grid-cols-[1fr_320px] gap-6">
       <div className="space-y-6">
-        <ListEditor label="الرسائل الأساسية" hint="النقط اللي المندوب لازم يقولها — بتظهرله كـ checklist أثناء العرض (الطبيب مش بيشوفها)" items={pts} setItems={setPts} placeholder="إضافة رسالة" />
-        <ListEditor label="أسئلة تفتح بيها الكلام" hint="أسئلة يسألها للطبيب عشان يفتح النقاش" items={qs} setItems={setQs} placeholder="إضافة سؤال" />
+        <ListEditor label="الرسائل الأساسية" hint="النقاط التي يجب أن يذكرها المندوب — تظهر له كقائمة تحقق أثناء العرض (لا يراها الطبيب)" items={pts} setItems={setPts} placeholder="إضافة رسالة" />
+        <ListEditor label="أسئلة لبدء الحوار" hint="أسئلة يطرحها على الطبيب لفتح النقاش" items={qs} setItems={setQs} placeholder="إضافة سؤال" />
         <div className="flex flex-wrap items-end gap-2">
           <label className="block"><span className="text-xs font-bold text-[var(--muted)]">نسخة المحتوى</span><input value={ver} onChange={e => setVer(e.target.value)} className={`${field} w-28`} /></label>
           <button onClick={bump} className="rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm font-bold">رفع النسخة</button>
           <button disabled={!dirty || busy} onClick={() => save({ detailing_points: clean(pts), key_questions: clean(qs), detailing_version: ver })} className="rounded-xl bg-[var(--navy)] text-white px-5 py-2.5 text-sm font-bold disabled:opacity-40">{busy ? "جاري الحفظ…" : "حفظ"}</button>
         </div>
       </div>
-      <div className="rounded-3xl bg-[#0b1d20] p-3"><div className="text-[11px] text-white/60 mb-2 px-1">كده بتظهر للمندوب</div>
+      <div className="rounded-3xl bg-[#0b1d20] p-3"><div className="text-[11px] text-white/60 mb-2 px-1">هكذا تظهر للمندوب</div>
         <div className="rounded-2xl bg-white p-4 text-sm space-y-3" style={{ borderTop: `4px solid ${p.color}` }}>
           <div className="font-extrabold text-[var(--navy)]">{p.name}</div>
           {clean(pts) && <div className="space-y-1.5">{pts.filter(x => x.trim()).map((x, i) => <div key={i} className="flex gap-2 rounded-xl border border-[var(--border)] p-2"><span className="h-5 w-5 shrink-0 rounded-md border border-[var(--border-strong)] grid place-items-center text-xs">{i + 1}</span>{x}</div>)}</div>}
           {clean(qs) && <div className="space-y-1.5">{qs.filter(x => x.trim()).map((x, i) => <div key={i} className="rounded-xl bg-[var(--sky-light)] p-2">❓ {x}</div>)}</div>}
-          {!clean(pts) && !clean(qs) && <div className="text-[var(--muted)] text-center py-6">ضيف أول نقطة شرح</div>}
+          {!clean(pts) && !clean(qs) && <div className="text-[var(--muted)] text-center py-6">أضف أول نقطة شرح</div>}
         </div>
       </div>
     </div>
@@ -351,7 +351,7 @@ function ImageTab({ p, onChanged }: { p: SP; onChanged: () => void }) {
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   async function send(f: File) {
-    if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) { toast("الصورة لازم تكون JPG أو PNG أو WEBP", "error"); return; }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) { toast("يجب أن تكون الصورة JPG أو PNG أو WEBP", "error"); return; }
     const form = new FormData(); form.append("image", f);
     const r = await upload(`/api/admin/products/${p.id}/image`, "POST", form, () => {});
     if (r.ok) { toast("تم رفع الصورة", "success"); setV(x => x + 1); onChanged(); } else toast(r.error || "تعذر الرفع", "error");
@@ -367,7 +367,7 @@ function ImageTab({ p, onChanged }: { p: SP; onChanged: () => void }) {
       </div>
       <div className="space-y-3 text-sm">
         <div className="font-bold">صورة المنتج</div>
-        <p className="text-[var(--muted)] leading-6">بتظهر في شريط المنتجات أثناء العرض، وفي كروت تسجيل الزيارة، وكغلاف للمنتج لو مفيهوش بروشور. الأفضل صورة مربعة بخلفية بيضا.</p>
+        <p className="text-[var(--muted)] leading-6">تظهر في شريط المنتجات أثناء العرض، وفي بطاقات تسجيل الزيارة، وكغلاف للمنتج إذا لم يكن له بروشور. يُفضّل استخدام صورة مربعة بخلفية بيضاء.</p>
         <div className="flex gap-2"><button onClick={() => input.current?.click()} className="rounded-xl bg-[var(--navy)] text-white px-4 py-2 font-bold">{p.image_available ? "تغيير الصورة" : "رفع صورة"}</button>{p.image_available && <button onClick={remove} className="rounded-xl border border-red-200 text-red-700 px-4 py-2 font-bold">حذف</button>}</div>
       </div>
     </div>
@@ -384,16 +384,16 @@ function StatsTab({ p }: { p: SP }) {
       <div className="text-xs text-[var(--muted)]">آخر 90 يوم</div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {card("مرات الشرح", t, s.last ? `آخر مرة ${ago(s.last)}` : "")}
-        {card("أطباء اتشرحلهم", s.doctors || 0, `${s.reps || 0} مندوب`)}
-        {card("العينات / الأوردرات", `${p.items?.samples || 0} / ${p.items?.orders || 0}`, "قطع")}
+        {card("أطباء عُرض عليهم", s.doctors || 0, `${s.reps || 0} مندوب`)}
+        {card("العينات / الطلبات", `${p.items?.samples || 0} / ${p.items?.orders || 0}`, "قطع")}
         {card("عروض البروشور", p.detailing?.sessions || 0, `${mins} دقيقة عرض`)}
       </div>
       <div><div className="font-bold mb-2">ردود فعل الأطباء</div>
         {t ? <><div className="flex h-4 rounded-full overflow-hidden bg-[var(--bg)]"><i className="bg-emerald-600" style={{ width: `${pc(s.interested)}%` }} /><i className="bg-slate-300" style={{ width: `${pc(s.neutral)}%` }} /><i className="bg-red-500" style={{ width: `${pc(s.not_interested)}%` }} /></div>
           <div className="flex gap-4 text-sm mt-2"><span>👍 مهتم {pc(s.interested)}%</span><span>😐 محايد {pc(s.neutral)}%</span><span>👎 غير مهتم {pc(s.not_interested)}%</span></div></>
-          : <div className="text-sm text-[var(--muted)]">لسه مفيش شرح متسجل للمنتج ده</div>}
+          : <div className="text-sm text-[var(--muted)]">لم يُسجَّل أي شرح لهذا المنتج بعد</div>}
       </div>
-      {p.top_pages.length > 0 && <div><div className="font-bold mb-2">أكتر صفحات البروشور اللي المناديب بيقفوا عندها</div>
+      {p.top_pages.length > 0 && <div><div className="font-bold mb-2">أكثر صفحات البروشور التي يتوقف عندها المناديب</div>
         <div className="flex gap-3 overflow-x-auto pb-1">{p.top_pages.map((x, i) => x.brochure_id && <div key={i} className="shrink-0 text-center"><div dir="ltr"><PageThumb url={brochureUrl(x.brochure_id)} n={x.page} height={130} /></div><div className="text-xs mt-1"><b>صفحة {x.page}</b> · {Math.round(x.seconds / 60) || "<1"} د</div></div>)}</div></div>}
       <div className="flex flex-wrap gap-2">
         <Link href={`/admin/reports?type=repProduct&productId=${p.id}`} className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-bold">تقرير المندوب × المنتج</Link>

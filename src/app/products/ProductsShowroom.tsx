@@ -29,8 +29,8 @@ export default function ProductsShowroom({ doctors, canVisit }: { doctors: Docto
     fetch("/api/products/catalog", { cache: "no-store" }).then(r => r.ok ? r.json() : Promise.reject())
       .then(j => setProducts(j.products))
       .catch(async () => {
-        try { const c = await caches.open(CACHE); const r = await c.match("/api/products/catalog"); if (!r) throw 0; setProducts((await r.json()).products); setOffline("أنت بدون إنترنت — بيتعرض آخر نسخة محفوظة على الجهاز"); }
-        catch { setProducts([]); setOffline("مفيش اتصال ومفيش نسخة محفوظة — افتح الصفحة مرة وإنت متصل ودوس «تجهيز بدون إنترنت»"); }
+        try { const c = await caches.open(CACHE); const r = await c.match("/api/products/catalog"); if (!r) throw 0; setProducts((await r.json()).products); setOffline("أنت غير متصل بالإنترنت — تُعرض آخر نسخة محفوظة على الجهاز"); }
+        catch { setProducts([]); setOffline("لا يوجد اتصال ولا نسخة محفوظة — افتح الصفحة مرة وأنت متصل واضغط «تجهيز بدون إنترنت»"); }
       });
   }, []);
 
@@ -52,7 +52,7 @@ export default function ProductsShowroom({ doctors, canVisit }: { doctors: Docto
       let i = 0;
       for (const u of urls) { const r = await fetch(u, { cache: "no-store" }); if (r.ok) await c.put(u, r.clone()); setPrepMsg(`${++i} / ${urls.length}`); }
       localStorage.setItem("elite-offline-products-ready", new Date().toISOString()); setPrep("done"); setPrepMsg("");
-    } catch { setPrep("error"); setPrepMsg("التحميل وقف — جرّب تاني وإنت على واي فاي"); }
+    } catch { setPrep("error"); setPrepMsg("توقف التحميل — أعد المحاولة وأنت متصل بشبكة واي فاي"); }
   }
 
   function closed(r: PresenterResult) {
@@ -74,12 +74,12 @@ export default function ProductsShowroom({ doctors, canVisit }: { doctors: Docto
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="text-white/70 text-sm">وضع العرض للطبيب</div>
-            <div className="text-2xl font-extrabold mt-1">اختار المنتج وابدأ الشرح</div>
-            <div className="text-white/70 text-sm mt-1">قلّب صفحات البروشور بالسحب، وبدّل بين المنتجات من فوق في أي وقت.</div>
+            <div className="text-2xl font-extrabold mt-1">اختر المنتج وابدأ الشرح</div>
+            <div className="text-white/70 text-sm mt-1">تصفّح صفحات البروشور بالسحب، وبدّل بين المنتجات من الأعلى في أي وقت.</div>
           </div>
           {/* doctor picker */}
           <div className="relative w-full sm:w-80">
-            <div className="text-xs text-white/70 mb-1">العرض لمين؟ (اختياري — بيتسجل مع الزيارة)</div>
+            <div className="text-xs text-white/70 mb-1">العرض لمن؟ (اختياري — يُسجَّل مع الزيارة)</div>
             {doctor ? <div className="flex items-center justify-between rounded-2xl bg-white text-[var(--ink)] px-3 py-2.5"><div className="min-w-0"><div className="font-bold truncate">{doctor.name}</div><div className="text-xs text-[var(--muted)] truncate">{[doctor.clinic_name, doctor.city].filter(Boolean).join(" · ")}</div></div><button onClick={() => setDoctor(null)} className="text-[var(--muted)] px-2">✕</button></div>
               : <input value={dq} onChange={e => { setDq(e.target.value); setDOpen(true); }} onFocus={() => setDOpen(true)} onBlur={() => setTimeout(() => setDOpen(false), 150)} placeholder="ابحث باسم الطبيب أو العيادة" className="w-full rounded-2xl bg-white text-[var(--ink)] px-3 py-2.5 text-sm outline-none" />}
             {dOpen && !doctor && <div className="absolute z-30 mt-1 w-full max-h-64 overflow-auto rounded-2xl bg-white text-[var(--ink)] shadow-xl border border-[var(--border)]">
@@ -125,7 +125,7 @@ export default function ProductsShowroom({ doctors, canVisit }: { doctors: Docto
                   </div>
                 </div>
               </button>
-              <button onClick={() => toggleFav(p.id)} title="تثبيت في الأول" className={`absolute top-3 left-3 h-9 w-9 rounded-full grid place-items-center text-lg shadow ${fav.includes(p.id) ? "bg-amber-400 text-white" : "bg-white/90 text-slate-400 hover:text-amber-500"}`}>★</button>
+              <button onClick={() => toggleFav(p.id)} title="تثبيت في المقدمة" className={`absolute top-3 left-3 h-9 w-9 rounded-full grid place-items-center text-lg shadow ${fav.includes(p.id) ? "bg-amber-400 text-white" : "bg-white/90 text-slate-400 hover:text-amber-500"}`}>★</button>
             </div>
           );
         })}
@@ -137,10 +137,10 @@ export default function ProductsShowroom({ doctors, canVisit }: { doctors: Docto
       {/* After presenting: one tap to log the visit with what was shown */}
       {result && <div className="fixed inset-0 z-50 bg-black/40 grid place-items-end sm:place-items-center p-0 sm:p-4" onClick={() => setResult(null)}>
         <div dir="rtl" className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5" onClick={e => e.stopPropagation()}>
-          <div className="font-extrabold text-lg text-[var(--navy)]">تسجّل الزيارة دلوقتي؟</div>
+          <div className="font-extrabold text-lg text-[var(--navy)]">هل تريد تسجيل الزيارة الآن؟</div>
           <div className="text-sm text-[var(--muted)] mt-1">{doctor ? `مع ${doctor.name} · ` : ""}عرضت {result.shown.length} منتج في {Math.max(1, Math.round(result.seconds / 60))} دقيقة</div>
           <div className="mt-3 space-y-1.5">{result.shown.map(id => { const p = products?.find(x => x.id === id); const r = REACTIONS.find(x => x[0] === result.reactions[id]); return p && <div key={id} className="flex items-center justify-between rounded-xl bg-[var(--bg)] px-3 py-2 text-sm"><span className="font-bold">{p.name}</span><span className="text-[var(--muted)]">{r ? `${r[2]} ${r[1]}` : "بدون رد فعل"}</span></div>; })}</div>
-          <div className="flex gap-2 mt-4"><button onClick={goVisit} className="flex-1 rounded-xl bg-[var(--navy)] text-white py-3 font-bold">تسجيل الزيارة بالبيانات دي</button><button onClick={() => setResult(null)} className="rounded-xl border border-[var(--border)] px-4 font-bold">لاحقاً</button></div>
+          <div className="flex gap-2 mt-4"><button onClick={goVisit} className="flex-1 rounded-xl bg-[var(--navy)] text-white py-3 font-bold">تسجيل الزيارة بهذه البيانات</button><button onClick={() => setResult(null)} className="rounded-xl border border-[var(--border)] px-4 font-bold">لاحقًا</button></div>
         </div>
       </div>}
     </div>

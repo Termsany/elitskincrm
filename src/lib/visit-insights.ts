@@ -17,7 +17,7 @@ async function aiInsights(notes: string, day: string): Promise<Insights | null> 
       method: "POST", signal: AbortSignal.timeout(15000),
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || "claude-haiku-4-5", max_tokens: 300, messages: [{ role: "user", content:
-        `Medical sales rep visit note (Arabic/English) from ${day}:\n"""${notes.slice(0, 1500)}"""\nReturn ONLY JSON: {"objections":[subset of ${Object.keys(OBJECTIONS).join(",")}],"positives":[subset of ${Object.keys(POSITIVES).join(",")}],"next":"next step in short Egyptian Arabic or null","follow_up_days":number|null,"follow_up_reason":"short Arabic or null","sentiment":"positive|neutral|negative"}` }] }),
+        `Medical sales rep visit note (Arabic/English) from ${day}:\n"""${notes.slice(0, 1500)}"""\nReturn ONLY JSON: {"objections":[subset of ${Object.keys(OBJECTIONS).join(",")}],"positives":[subset of ${Object.keys(POSITIVES).join(",")}],"next":"next step in short Modern Standard Arabic (professional tone) or null","follow_up_days":number|null,"follow_up_reason":"short Arabic or null","sentiment":"positive|neutral|negative"}` }] }),
     });
     if (!r.ok) return null;
     const j = await r.json() as { content?: Array<{ text?: string }> };

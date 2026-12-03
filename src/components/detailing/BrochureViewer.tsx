@@ -99,7 +99,7 @@ export default function BrochureViewer({ url, mime, page, onPage, onPages, dark 
         <button aria-label="الصفحة السابقة" onClick={() => go(page - 1)} disabled={page <= 1} className={`${btn} left-2`}>‹</button>
         <button aria-label="الصفحة التالية" onClick={() => go(page + 1)} disabled={page >= pages} className={`${btn} right-2`}>›</button>
       </>}
-      {zoom > 1 && <button onClick={() => setZoom(1)} className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 rounded-full bg-black/60 text-white text-xs px-3 py-1.5">رجوع للحجم الطبيعي</button>}
+      {zoom > 1 && <button onClick={() => setZoom(1)} className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 rounded-full bg-black/60 text-white text-xs px-3 py-1.5">العودة إلى الحجم الطبيعي</button>}
       <style>{`@keyframes slideL{from{opacity:.3;transform:translateX(40px)}to{opacity:1;transform:none}}@keyframes slideR{from{opacity:.3;transform:translateX(-40px)}to{opacity:1;transform:none}}@keyframes fadeIn{from{opacity:0}to{opacity:1}}`}</style>
     </div>
   );

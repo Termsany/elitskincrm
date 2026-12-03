@@ -8,7 +8,7 @@ const SUB = () => (process.env.DAFTRA_SUBDOMAIN || "").trim();
 const KEY = () => (process.env.DAFTRA_API_KEY || "").trim();
 export const daftraConfigured = () => !!SUB() && !!KEY();
 export const daftraInvoiceUrl = (id: number | string) => `https://${SUB()}.daftra.com/owner/invoices/view/${id}`;
-export const PAYMENT_LABEL: Record<number, string> = { 0: "غير مدفوعة", 1: "مدفوعة جزئياً", 2: "مدفوعة", 3: "مرتجعة" };
+export const PAYMENT_LABEL: Record<number, string> = { 0: "غير مدفوعة", 1: "مدفوعة جزئيًا", 2: "مدفوعة", 3: "مرتجعة" };
 
 type Json = Record<string, unknown>;
 async function get(path: string): Promise<Json> {

@@ -40,10 +40,10 @@ export async function POST(req: Request){
   const body = await req.json().catch(()=>null) as Record<string,unknown>|null;
   if(!body) return NextResponse.json({error:"Invalid"},{status:400});
   const title=String(body.title||"").trim();
-  if(title.length<3) return NextResponse.json({error:"العنوان 3+ أحرف"},{status:400});
+  if(title.length<3) return NextResponse.json({error:"يجب ألا يقل العنوان عن 3 أحرف"},{status:400});
   const idsRaw = (body.assigned_ids as string[]) || (body.assigned_to ? (Array.isArray(body.assigned_to)? body.assigned_to: [body.assigned_to]) : []);
   const assignedIds=[...new Set(idsRaw.filter(Boolean).map(String))];
-  if(!assignedIds.length) return NextResponse.json({error:"اختر مندوب واحد على الأقل"},{status:400});
+  if(!assignedIds.length) return NextResponse.json({error:"اختر مندوبًا واحدًا على الأقل"},{status:400});
   const due = body.due_date && String(body.due_date).trim() ? String(body.due_date) : null;
   const doctorId = body.doctor_id && String(body.doctor_id).trim() ? String(body.doctor_id) : null;
   const priority=String(body.priority||"medium");

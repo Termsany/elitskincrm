@@ -21,7 +21,7 @@ export async function PUT(req: Request) {
   const u = await getCurrentUser(); if (!u || u.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const b = await req.json().catch(() => null) as Record<string, unknown> | null;
   const w = PARTS.map(k => Math.round(Number(b?.[k])));
-  if (w.some(x => !Number.isFinite(x) || x < 0 || x > 100) || !w.some(x => x > 0)) return NextResponse.json({ error: "الأوزان من 0 لـ 100" }, { status: 400 });
+  if (w.some(x => !Number.isFinite(x) || x < 0 || x > 100) || !w.some(x => x > 0)) return NextResponse.json({ error: "يجب أن تكون الأوزان بين 0 و100" }, { status: 400 });
   await query(`INSERT INTO rep_score_weights(id, plan, coverage, sales, quality, discipline, updated_at) VALUES(1,$1,$2,$3,$4,$5,now())
     ON CONFLICT (id) DO UPDATE SET plan=$1, coverage=$2, sales=$3, quality=$4, discipline=$5, updated_at=now()`, w);
   return NextResponse.json({ ok: true });

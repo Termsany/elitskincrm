@@ -11,7 +11,7 @@ export type PlanAdvice = { level: "danger" | "warn" | "good" | "info"; title: st
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const fmt = (n: number) => `${Math.round(n).toLocaleString("en-US")} ر.س`;
-const pcs = (n: number) => `${Math.round(n).toLocaleString("en-US")} حبة`;
+const pcs = (n: number) => `${Math.round(n).toLocaleString("en-US")} قطعة`;
 const num = (v: unknown, lo: number, hi: number, d = 0) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const opt = (v: unknown, lo: number, hi: number) => v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : null;
 
@@ -101,38 +101,38 @@ export function computePlan(p: PlanData, catalog: CatalogRow[] = []) { const { r
 
 function advisePlan(rows: PlanRow[], t: PlanTotals): PlanAdvice[] {
   const out: PlanAdvice[] = [];
-  if (!rows.length) return [{ level: "info", title: "ابدأ بإضافة الأصناف", text: "ضيف الأصناف اللي ناوي تبيعها الشهر ده وحط سعر بيع كل واحد — وأنا أحسبلك الكميات." }];
+  if (!rows.length) return [{ level: "info", title: "ابدأ بإضافة الأصناف", text: "أضف الأصناف التي تنوي بيعها هذا الشهر وحدّد سعر بيع كل صنف — وسأحسب لك الكميات." }];
   const loss = rows.filter(r => r.issue === "loss");
-  if (loss.length) out.push({ level: "danger", title: `${loss.length} صنف بيخسر في كل حبة`, text: loss.slice(0, 5).map(r => `${r.name}: السعر ${fmt(r.price)} والتكلفة ${fmt(r.cost)} — أقل سعر من غير خسارة ${r.min_price === null ? "—" : fmt(r.min_price)}`).join(" · ") + ". الأصناف دي مش داخلة في حساب الهدف لحد ما تعدّل سعرها." });
+  if (loss.length) out.push({ level: "danger", title: `${loss.length} صنف يحقق خسارة في كل قطعة`, text: loss.slice(0, 5).map(r => `${r.name}: السعر ${fmt(r.price)} والتكلفة ${fmt(r.cost)} — أدنى سعر دون خسارة ${r.min_price === null ? "—" : fmt(r.min_price)}`).join(" · ") + ". هذه الأصناف غير مشمولة في حساب الهدف حتى تعدّل سعرها." });
   const nocost = rows.filter(r => r.issue === "no_cost");
-  if (nocost.length) out.push({ level: "warn", title: `${nocost.length} صنف من غير تكلفة شراء`, text: `${nocost.slice(0, 4).map(r => r.name).join("، ")} — اكتب تكلفة الحبة عشان الربح يطلع صح.` });
-  if (t.target_pieces === null) { out.push({ level: "danger", title: "مفيش صنف بيكسب", text: "كل الأصناف المختارة سعرها أقل من تكلفتها (أو من غير سعر). ارفع الأسعار عشان أقدر أحسب الهدف." }); return out; }
+  if (nocost.length) out.push({ level: "warn", title: `${nocost.length} صنف بدون تكلفة شراء`, text: `${nocost.slice(0, 4).map(r => r.name).join("، ")} — أدخل تكلفة القطعة ليُحسب الربح بدقة.` });
+  if (t.target_pieces === null) { out.push({ level: "danger", title: "لا يوجد صنف مربح", text: "جميع الأصناف المختارة سعرها أقل من تكلفتها (أو بدون سعر). ارفع الأسعار لأتمكن من حساب الهدف." }); return out; }
 
-  out.push({ level: "info", title: `عشان تغطي مصاريفك (${fmt(t.fixed)}) محتاج تبيع ${pcs(t.be_pieces || 0)} بقيمة ${fmt(t.be_revenue || 0)}`, text: `ده "نقطة التعادل": أي حبة بعدها ربح صافي. متوسط ربح الحبة بعد التكلفة${t.variable_pct ? " والعمولات" : ""} ${fmt(t.avg_unit_profit)}، ولتحقيق صافي ربح ${fmt(t.target_profit)} محتاج ${pcs(t.target_pieces)} بقيمة ${fmt(t.target_revenue || 0)}.` });
+  out.push({ level: "info", title: `لتغطية مصروفاتك (${fmt(t.fixed)}) تحتاج إلى بيع ${pcs(t.be_pieces || 0)} بقيمة ${fmt(t.be_revenue || 0)}`, text: `هذه "نقطة التعادل": كل قطعة بعدها ربح صافٍ. متوسط ربح القطعة بعد التكلفة${t.variable_pct ? " والعمولات" : ""} ${fmt(t.avg_unit_profit)}، ولتحقيق صافي ربح ${fmt(t.target_profit)} تحتاج إلى ${pcs(t.target_pieces)} بقيمة ${fmt(t.target_revenue || 0)}.` });
 
   if (t.hist_revenue > 0 && t.target_revenue) {
     const ratio = t.target_revenue / t.hist_revenue;
     if (ratio > 1.3) {
       const affordable = t.hist_profit + t.fixed - t.target_profit; // contribution at history minus target = max fixed you can carry
       const cut = Math.max(0, t.fixed - affordable);
-      out.push({ level: ratio > 2 ? "danger" : "warn", title: `الهدف ${Math.round((ratio - 1) * 100)}% أعلى من متوسط بيعك`, text: `متوسط بيعك لنفس الأصناف حوالي ${fmt(t.hist_revenue)} في الشهر. عشان الخطة تبقى واقعية: إما تزوّد البيع تدريجياً (هدف الشهر الأول +20–30%)، أو تخفّض المصاريف بحوالي ${fmt(cut)}، أو ترفع أسعار الأصناف الأقل ربحاً.` });
-    } else out.push({ level: "good", title: "الهدف قريب من مستوى بيعك الحالي", text: `متوسط بيعك لنفس الأصناف ${fmt(t.hist_revenue)} شهرياً — الهدف ده واقعي لو حافظت على الأسعار والتحصيل.` });
+      out.push({ level: ratio > 2 ? "danger" : "warn", title: `الهدف ${Math.round((ratio - 1) * 100)}% أعلى من متوسط بيعك`, text: `متوسط بيعك للأصناف نفسها حوالي ${fmt(t.hist_revenue)} شهريًا. لتكون الخطة واقعية: إما أن تزيد البيع تدريجيًا (هدف الشهر الأول +20–30%)، أو تخفّض المصروفات بحوالي ${fmt(cut)}، أو ترفع أسعار الأصناف الأقل ربحًا.` });
+    } else out.push({ level: "good", title: "الهدف قريب من مستوى بيعك الحالي", text: `متوسط بيعك للأصناف نفسها ${fmt(t.hist_revenue)} شهريًا — هذا الهدف واقعي إذا حافظت على الأسعار والتحصيل.` });
   }
   const stretch = rows.filter(r => r.stretch !== null && r.stretch > 2 && r.plan_qty >= 5).sort((a, b) => (b.stretch || 0) - (a.stretch || 0));
-  if (stretch.length) out.push({ level: "warn", title: `${stretch.length} صنف مطلوب منه أكتر من ضعف بيعه المعتاد`, text: stretch.slice(0, 4).map(r => `${r.name}: ${pcs(r.plan_qty)} (متوسطك ${pcs(r.hist_qty)})`).join(" · ") + ". لو مش واقعي، قلّل نسبته وزوّد الأصناف اللي ربحها أعلى." });
+  if (stretch.length) out.push({ level: "warn", title: `${stretch.length} صنف مطلوب منه أكثر من ضعف بيعه المعتاد`, text: stretch.slice(0, 4).map(r => `${r.name}: ${pcs(r.plan_qty)} (متوسطك ${pcs(r.hist_qty)})`).join(" · ") + ". إذا لم يكن ذلك واقعيًا، فقلّل نسبته وزِد الأصناف الأعلى ربحًا." });
   const fresh = rows.filter(r => r.hist_qty === 0 && r.plan_qty > 0);
-  if (fresh.length) out.push({ level: "info", title: `${fresh.length} صنف ما اتباعش قبل كده`, text: `${fresh.slice(0, 4).map(r => r.name).join("، ")} — الكمية دي تقديرية، تابعها أول أسبوعين.` });
+  if (fresh.length) out.push({ level: "info", title: `${fresh.length} صنف لم يُبع من قبل`, text: `${fresh.slice(0, 4).map(r => r.name).join("، ")} — هذه الكمية تقديرية، تابعها خلال أول أسبوعين.` });
   const best = rows.filter(r => r.unit_profit > 0).sort((a, b) => b.unit_profit - a.unit_profit).slice(0, 3);
-  if (best.length) out.push({ level: "good", title: "ركّز البيع على الأصناف الأعلى ربحاً للحبة", text: best.map(r => `${r.name} (${fmt(r.unit_profit)} للحبة، ${r.unit_margin}%)`).join(" · ") + ". كل حبة زيادة منهم بتقرّبك من الهدف أسرع — خلّي المناديب يبدأوا بيها في الزيارات." });
+  if (best.length) out.push({ level: "good", title: "ركّز البيع على الأصناف الأعلى ربحًا للقطعة", text: best.map(r => `${r.name} (${fmt(r.unit_profit)} للقطعة، ${r.unit_margin}%)`).join(" · ") + ". كل قطعة إضافية منها تقرّبك من الهدف أسرع — اجعل المناديب يبدؤون بها في الزيارات." });
   const thin = rows.filter(r => r.issue === "thin");
-  if (thin.length) out.push({ level: "warn", title: `${thin.length} صنف هامشه أقل من 20%`, text: `${thin.slice(0, 4).map(r => `${r.name} (${r.unit_margin}%)`).join("، ")} — بيشغّل فلوس كتير ويكسب قليل. فكّر ترفع سعره 5–10% أو تفاوض المورد على سعر أقل.` });
-  if (t.target_revenue && t.salaries / t.target_revenue > 0.25) out.push({ level: "warn", title: `الرواتب ${Math.round(t.salaries / t.target_revenue * 100)}% من هدف المبيعات`, text: "المعدل الصحي في التوزيع الطبي 10–20%. يا إما المبيعات المطلوبة من كل مندوب تزيد، يا إما ربط جزء من الراتب بالتحقيق (عمولة)." });
-  if (t.safety !== null && t.safety < 15 && t.plan_profit > 0) out.push({ level: "warn", title: `هامش الأمان ${t.safety}% بس`, text: "يعني لو المبيعات قلّت بالنسبة دي هتخسر. حاول توصل لـ 20% أو أكتر." });
-  if (t.plan_profit < 0) out.push({ level: "danger", title: `الكميات اللي حددتها بتطلع خسارة ${fmt(-t.plan_profit)}`, text: "الكميات المكتوبة يدوي أقل من المطلوب. رجّعها للكمية المقترحة أو زوّد الأصناف الأعلى ربحاً." });
-  if (t.buy_cash > 0) out.push({ level: "info", title: `هتحتاج تشتري بضاعة بحوالي ${fmt(t.buy_cash)}`, text: "دي قيمة الكميات اللي ناقصة عن المخزون الحالي بسعر التكلفة (قبل الضريبة). جهّز السيولة واطلب بدري عشان التوريد." });
+  if (thin.length) out.push({ level: "warn", title: `${thin.length} صنف هامشه أقل من 20%`, text: `${thin.slice(0, 4).map(r => `${r.name} (${r.unit_margin}%)`).join("، ")} — يستهلك سيولة كبيرة ويحقق ربحًا قليلًا. فكّر في رفع سعره 5–10% أو التفاوض مع المورد على سعر أقل.` });
+  if (t.target_revenue && t.salaries / t.target_revenue > 0.25) out.push({ level: "warn", title: `الرواتب ${Math.round(t.salaries / t.target_revenue * 100)}% من هدف المبيعات`, text: "المعدل الصحي في التوزيع الطبي 10–20%. إما زيادة المبيعات المطلوبة من كل مندوب، أو ربط جزء من الراتب بالإنجاز (عمولة)." });
+  if (t.safety !== null && t.safety < 15 && t.plan_profit > 0) out.push({ level: "warn", title: `هامش الأمان ${t.safety}% فقط`, text: "أي إذا انخفضت المبيعات بهذه النسبة فستتكبد خسارة. حاول الوصول إلى 20% أو أكثر." });
+  if (t.plan_profit < 0) out.push({ level: "danger", title: `الكميات التي حددتها تحقق خسارة ${fmt(-t.plan_profit)}`, text: "الكميات المُدخلة يدويًا أقل من المطلوب. أعِدها إلى الكمية المقترحة أو زِد الأصناف الأعلى ربحًا." });
+  if (t.buy_cash > 0) out.push({ level: "info", title: `ستحتاج إلى شراء بضاعة بحوالي ${fmt(t.buy_cash)}`, text: "هذه قيمة الكميات الناقصة عن المخزون الحالي بسعر التكلفة (قبل الضريبة). جهّز السيولة واطلب مبكرًا لضمان التوريد." });
   if (t.has_actual) {
     const ok = t.actual_profit >= t.target_profit;
-    out.push({ level: ok ? "good" : t.actual_profit >= 0 ? "warn" : "danger", title: ok ? `حققت الهدف ✓ صافي ربح ${fmt(t.actual_profit)}` : `الفعلي: صافي ربح ${fmt(t.actual_profit)} من هدف ${fmt(t.target_profit)}`, text: `بعت ${fmt(t.actual_revenue)} (${t.achieve_revenue ?? 0}% من الخطة).` + (ok ? "" : ` الناقص ${fmt(t.target_profit - t.actual_profit)} — يعني حوالي ${pcs(Math.ceil((t.target_profit - t.actual_profit) / (t.avg_unit_profit || 1)))} زيادة بمتوسط ربح الحبة.`) });
+    out.push({ level: ok ? "good" : t.actual_profit >= 0 ? "warn" : "danger", title: ok ? `حققت الهدف ✓ صافي ربح ${fmt(t.actual_profit)}` : `الفعلي: صافي ربح ${fmt(t.actual_profit)} من هدف ${fmt(t.target_profit)}`, text: `بعتَ ${fmt(t.actual_revenue)} (${t.achieve_revenue ?? 0}% من الخطة).` + (ok ? "" : ` المتبقي ${fmt(t.target_profit - t.actual_profit)} — أي حوالي ${pcs(Math.ceil((t.target_profit - t.actual_profit) / (t.avg_unit_profit || 1)))} إضافية بمتوسط ربح القطعة.`) });
   }
   return out;
 }
