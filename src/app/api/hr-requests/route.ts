@@ -46,30 +46,30 @@ export async function POST(req: Request) {
     if (file.size > 10 * 1024 * 1024) return bad("الحد الأقصى للمرفق 10 ميجابايت");
     fileData = Buffer.from(await file.arrayBuffer());
     const sn = sniffUpload(fileData);
-    if (!sn || !["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic"].includes(sn.mime)) return bad("المرفق لازم يكون PDF أو صورة");
+    if (!sn || !["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic"].includes(sn.mime)) return bad("يجب أن يكون المرفق PDF أو صورة");
     fileMime = sn.mime;
   }
 
   if (kind === "leave") {
-    if (!(hrType in LEAVE_TYPES)) return bad("اختار نوع الإجازة");
-    if (!isDate(start) || !isDate(end) || end < start) return bad("حدد تاريخ البداية والنهاية صح");
-    if (start < addDays(today, hrType === "sick" ? -30 : -7)) return bad(hrType === "sick" ? "الإجازة المرضية تتقدم خلال 30 يوم من بدايتها" : "تاريخ البداية قديم — كلّم الإدارة مباشرة");
+    if (!(hrType in LEAVE_TYPES)) return bad("اختر نوع الإجازة");
+    if (!isDate(start) || !isDate(end) || end < start) return bad("حدد تاريخي البداية والنهاية بشكل صحيح");
+    if (start < addDays(today, hrType === "sick" ? -30 : -7)) return bad(hrType === "sick" ? "تُقدَّم الإجازة المرضية خلال 30 يومًا من بدايتها" : "تاريخ البداية قديم — تواصل مع الإدارة مباشرة");
     days = daysBetween(start, end);
-    if (days > 90) return bad("أقصى مدة في الطلب الواحد 90 يوم");
-    if (hrType === "sick" && !fileData) return bad("الإجازة المرضية لازم يترفق معاها التقرير الطبي");
+    if (days > 90) return bad("أقصى مدة للطلب الواحد 90 يومًا");
+    if (hrType === "sick" && !fileData) return bad("يجب إرفاق التقرير الطبي مع الإجازة المرضية");
     const clash = await query("SELECT 1 FROM service_requests WHERE requester_id=$1 AND kind='leave' AND status = ANY($4::text[]) AND start_date <= $3::date AND end_date >= $2::date LIMIT 1",
       [user.id, start, end, ["approved", "completed", "closed", ...OPEN]]);
-    if (clash.rowCount) return bad("عندك طلب إجازة تاني في نفس الأيام", 409);
+    if (clash.rowCount) return bad("لديك طلب إجازة آخر في الأيام نفسها", 409);
     if (hrType === "annual") {
       const b = (await leaveBalances([user.id], Number(start.slice(0, 4))))[user.id];
       const free = b ? b.remaining - b.pending : 0;
-      if (days > free) return bad(`رصيدك المتاح ${Math.max(0, free)} يوم بس${b?.pending ? ` (فيه ${b.pending} يوم في طلبات لسه مستنية)` : ""} — ممكن تاخد الباقي بدون راتب`);
+      if (days > free) return bad(`رصيدك المتاح ${Math.max(0, free)} يوم فقط${b?.pending ? ` (منها ${b.pending} يوم في طلبات قيد الانتظار)` : ""} — يمكنك أخذ الباقي بدون راتب`);
     }
   } else if (kind === "exit_reentry") {
-    if (!(hrType in VISA_TYPES)) return bad("اختار نوع التأشيرة");
+    if (!(hrType in VISA_TYPES)) return bad("اختر نوع التأشيرة");
     if (!isDate(start) || start < today) return bad("حدد تاريخ السفر");
     if (hrType === "single" && (!isDate(end) || end <= start)) return bad("حدد تاريخ العودة بعد تاريخ السفر");
-    if (end && (!isDate(end) || end <= start)) return bad("تاريخ العودة لازم يكون بعد السفر");
+    if (end && (!isDate(end) || end <= start)) return bad("يجب أن يكون تاريخ العودة بعد تاريخ السفر");
     details.destination = s("destination").slice(0, 120);
     if (!details.destination) return bad("اكتب وجهة السفر");
     days = end ? daysBetween(start, end) : null;
@@ -78,12 +78,12 @@ export async function POST(req: Request) {
     installments = Math.round(Number(s("installments") || 1));
     const sm = s("start_month");
     if (!(amount > 0) || amount > 200000) return bad("اكتب مبلغ السلفة");
-    if (!(installments >= 1 && installments <= 12)) return bad("عدد الأقساط من 1 لـ 12");
-    if (!/^\d{4}-\d{2}$/.test(sm) || sm < today.slice(0, 7) || sm > addMonths(today.slice(0, 7), 6)) return bad("اختار شهر بداية الخصم (من الشهر ده لحد 6 شهور قدام)");
+    if (!(installments >= 1 && installments <= 12)) return bad("عدد الأقساط من 1 إلى 12");
+    if (!/^\d{4}-\d{2}$/.test(sm) || sm < today.slice(0, 7) || sm > addMonths(today.slice(0, 7), 6)) return bad("اختر شهر بداية الخصم (من الشهر الحالي حتى 6 أشهر قادمة)");
     if (body.length < 3) return bad("اكتب سبب السلفة");
     start = `${sm}-01`; end = null; hrType = "advance";
   } else {
-    if (!(hrType in LETTER_TYPES)) return bad("اختار الجهة");
+    if (!(hrType in LETTER_TYPES)) return bad("اختر الجهة");
     details.addressee = s("addressee").slice(0, 160);
     if (!details.addressee) return bad("اكتب اسم الجهة الموجّه لها الخطاب");
     details.language = s("language") === "en" ? "en" : "ar";
@@ -122,8 +122,8 @@ export async function PUT(req: Request) {
   if (!b?.rep_id || !/^[0-9a-f-]{36}$/i.test(b.rep_id)) return bad("مندوب غير صالح");
   const ov = b.annual_leave_days === null || b.annual_leave_days === undefined || (b.annual_leave_days as unknown) === "" ? null : Math.round(Number(b.annual_leave_days));
   const carry = Math.round(Number(b.leave_carryover || 0));
-  if (ov !== null && !(ov >= 0 && ov <= 60)) return bad("الرصيد السنوي من 0 لـ 60 يوم");
-  if (!(carry >= -60 && carry <= 120)) return bad("الأيام المرحّلة من -60 لـ 120");
+  if (ov !== null && !(ov >= 0 && ov <= 60)) return bad("الرصيد السنوي من 0 إلى 60 يومًا");
+  if (!(carry >= -60 && carry <= 120)) return bad("الأيام المرحّلة من -60 إلى 120");
   const r = await query("UPDATE users SET annual_leave_days=$2, leave_carryover=$3 WHERE id=$1 AND role='sales_rep' RETURNING id", [b.rep_id, ov, carry]);
   if (!r.rowCount) return bad("المندوب غير موجود", 404);
   await query("INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'leave_balance_set','user',$2,$3)", [user.id, b.rep_id, JSON.stringify({ annual_leave_days: ov, leave_carryover: carry })]).catch(() => null);

@@ -102,6 +102,6 @@ export function SignaturePad({ onSave, onCancel }: { onSave: (dataUrl: string, n
     </div>
     <input value={name} onChange={e => setName(e.target.value)} placeholder="اسم التوقيع" className="h-11 w-full rounded-xl border border-[var(--border)] px-3 text-sm" />
     <div className="flex gap-2"><button type="button" onClick={onCancel} className="flex-1 rounded-xl border border-[var(--border)] py-2.5 text-sm font-bold">إلغاء</button>
-      <button type="button" disabled={empty || busy} onClick={async () => { setBusy(true); try { await onSave(trimmed(), name); } finally { setBusy(false); } }} className="flex-1 rounded-xl bg-[var(--navy)] py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy ? "جاري الحفظ…" : "احفظ التوقيع"}</button></div>
+      <button type="button" disabled={empty || busy} onClick={async () => { setBusy(true); try { await onSave(trimmed(), name); } finally { setBusy(false); } }} className="flex-1 rounded-xl bg-[var(--navy)] py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy ? "جاري الحفظ…" : "حفظ التوقيع"}</button></div>
   </div>;
 }

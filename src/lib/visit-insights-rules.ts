@@ -2,8 +2,8 @@ import { addDays } from "@/lib/fmt";
 /** Pure keyword rules for visit notes — safe to import in the browser (the visit form shows them live). */
 export type Insights = { objections: string[]; positives: string[]; next: string | null; follow_up: { date: string; reason: string } | null; sentiment: "positive" | "neutral" | "negative"; source: "rules" | "ai" };
 
-export const OBJECTIONS: Record<string, string> = { price: "السعر", competitor: "منافس", stock: "المخزون / التوريد", not_tried: "لسه ما جربش", busy: "مشغول / ما اتكلمناش", side_effects: "آثار جانبية / نتيجة", no_interest: "مش مهتم", trust: "محتاج ثقة / دليل" };
-export const POSITIVES: Record<string, string> = { interested: "مهتم", will_try: "هيجرب", using: "بيستخدم المنتج", recommend: "هيوصف / يرشح", order: "طلب / أوردر", samples: "طلب عينات", event: "أكد حضور فعالية" };
+export const OBJECTIONS: Record<string, string> = { price: "السعر", competitor: "منافس", stock: "المخزون / التوريد", not_tried: "لم يجرّبه بعد", busy: "مشغول / لم نتحدث", side_effects: "آثار جانبية / نتيجة", no_interest: "غير مهتم", trust: "يحتاج إلى ثقة / دليل" };
+export const POSITIVES: Record<string, string> = { interested: "مهتم", will_try: "سيجرّب", using: "يستخدم المنتج", recommend: "سيصفه / يرشحه", order: "طلب شراء", samples: "طلب عينات", event: "أكّد حضور فعالية" };
 
 const R = (s: string) => new RegExp(s, "i");
 const RULES_OBJ: Array<[string, RegExp]> = [
@@ -30,10 +30,10 @@ export { addDays };
 /** Relative timing words → a date counted from the visit day. */
 export function followUpFrom(text: string, day: string): { date: string; reason: string } | null {
   const m: Array<[RegExp, number, string]> = [
-    [R("بكره|بكرة|غدا|غداً|tomorrow"), 1, "بكرة"], [R("بعد يومين|in 2 days"), 2, "بعد يومين"],
-    [R("الأسبوع الجاي|الاسبوع الجاي|الأسبوع القادم|الاسبوع القادم|next week"), 7, "الأسبوع الجاي"], [R("بعد أسبوعين|بعد اسبوعين|in two weeks|2 weeks"), 14, "بعد أسبوعين"],
-    [R("الشهر الجاي|الشهر القادم|next month|بعد شهر"), 30, "الشهر الجاي"],
-    [R("هيرجع|هترجع|يرجعلي|ترجعلي|هيكلمني|هتكلمني|waiting|متابعة|follow ?up|call back|will call"), 7, "مستني رد"],
+    [R("بكره|بكرة|غدا|غداً|tomorrow"), 1, "غدًا"], [R("بعد يومين|in 2 days"), 2, "بعد يومين"],
+    [R("الأسبوع الجاي|الاسبوع الجاي|الأسبوع القادم|الاسبوع القادم|next week"), 7, "الأسبوع القادم"], [R("بعد أسبوعين|بعد اسبوعين|in two weeks|2 weeks"), 14, "بعد أسبوعين"],
+    [R("الشهر الجاي|الشهر القادم|next month|بعد شهر"), 30, "الشهر القادم"],
+    [R("هيرجع|هترجع|يرجعلي|ترجعلي|هيكلمني|هتكلمني|waiting|متابعة|follow ?up|call back|will call"), 7, "بانتظار الرد"],
   ];
   for (const [re, n, reason] of m) if (re.test(text)) return { date: addDays(day, n), reason };
   return null;
@@ -45,8 +45,8 @@ export function ruleInsights(notes: string, day: string): Insights {
   const objections = RULES_OBJ.filter(([, re]) => re.test(text)).map(([k]) => k);
   const positives = RULES_POS.filter(([, re]) => re.test(text)).map(([k]) => k).filter(k => !(k === "interested" && objections.includes("no_interest")));
   const follow_up = followUpFrom(text, day);
-  const next = objections.includes("price") ? "جهّز عرض سعر أو باقة" : objections.includes("not_tried") || objections.includes("trust") ? "ابعت عينة ودراسة / حالة قبل وبعد"
-    : positives.includes("samples") ? "وصّل العينات وتابع النتيجة" : positives.includes("will_try") ? "تابع نتيجة التجربة" : follow_up ? "متابعة" : null;
+  const next = objections.includes("price") ? "جهّز عرض سعر أو باقة" : objections.includes("not_tried") || objections.includes("trust") ? "أرسل عينة ودراسة / حالة قبل وبعد"
+    : positives.includes("samples") ? "سلّم العينات وتابع النتيجة" : positives.includes("will_try") ? "تابع نتيجة التجربة" : follow_up ? "متابعة" : null;
   const score = positives.length - objections.filter(o => o !== "busy").length;
   return { objections, positives, next, follow_up, sentiment: score > 0 ? "positive" : score < 0 ? "negative" : "neutral", source: "rules" };
 }

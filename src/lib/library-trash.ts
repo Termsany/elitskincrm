@@ -103,14 +103,14 @@ export async function restoreItem(u: Who, trashId: string) {
       const parent = t.src === "visit" ? "visits" : "tasks";
       const pid = t.src === "visit" ? s.visit_id : s.task_id;
       const ok = (await client.query(`SELECT 1 FROM ${parent} WHERE id=$1`, [pid])).rowCount;
-      if (!ok || !t.data) { await client.query("ROLLBACK"); return { status: 409, error: !ok ? `${t.src === "visit" ? "الزيارة" : "المهمة"} الأصلية اتحذفت` : "محتوى الملف مش متاح" }; }
+      if (!ok || !t.data) { await client.query("ROLLBACK"); return { status: 409, error: !ok ? `${t.src === "visit" ? "الزيارة" : "المهمة"} الأصلية حُذفت` : "محتوى الملف غير متاح" }; }
       await mkdir(path.dirname(String(s.file_path)), { recursive: true });
       await writeFile(String(s.file_path), t.data);
       await client.query(`INSERT INTO ${t.src === "visit" ? "visit_attachments(id,visit_id" : "task_attachments(id,task_id"},file_name,file_path,mime_type,size_bytes,created_at) VALUES($1,$2,$3,$4,$5,$6,$7)`,
         [s.id, pid, s.file_name, s.file_path, s.mime_type, s.size_bytes, s.created_at]);
     } else if (t.src === "brochure") {
       const ok = (await client.query(`SELECT 1 FROM products WHERE id=$1`, [s.product_id])).rowCount;
-      if (!ok) { await client.query("ROLLBACK"); return { status: 409, error: "المنتج الأصلي اتحذف" }; }
+      if (!ok) { await client.query("ROLLBACK"); return { status: 409, error: "المنتج الأصلي حُذف" }; }
       await client.query(`INSERT INTO product_brochures(id,product_id,title,file_name,mime,data,size_bytes,pages,sort_order,active,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now())`,
         [s.id, s.product_id, s.title || "", s.file_name, s.mime, t.data, s.size_bytes, s.pages || 1, s.sort_order || 0, s.active !== false, s.created_at]);
     } else {
@@ -119,7 +119,7 @@ export async function restoreItem(u: Who, trashId: string) {
         ? `UPDATE service_requests SET signed_file_data=$2, signed_file_name=$3, signed_file_mime=$4, signed_sha256=$5, updated_at=now() WHERE id=$1 AND signed_file_data IS NULL`
         : `UPDATE service_requests SET file_data=$2, file_name=$3, file_mime=$4, updated_at=now() WHERE id=$1 AND file_data IS NULL`,
         signed ? [t.item_id, t.data, t.name, t.mime, s.sha256 || null] : [t.item_id, t.data, t.name, t.mime]);
-      if (!r.rowCount) { await client.query("ROLLBACK"); return { status: 409, error: "الطلب الأصلي اتحذف أو عليه ملف جديد" }; }
+      if (!r.rowCount) { await client.query("ROLLBACK"); return { status: 409, error: "الطلب الأصلي حُذف أو أُرفق به ملف جديد" }; }
     }
     await client.query(`DELETE FROM library_trash WHERE id=$1`, [trashId]);
     await client.query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'restore','library_file',$2,$3)`, [u.id, t.item_id, JSON.stringify({ src: t.src, name: t.name })]);

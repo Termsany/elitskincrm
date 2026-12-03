@@ -83,21 +83,21 @@ function scoreVisit(v: EVisit) {
   if (v.status === "cancelled") return { score: null, band: null, parts: { location: 0, content: 0, outcome: 0, plan: 0 }, flags };
   let loc = 0;
   const hasGps = v.lat !== null && v.lng !== null;
-  if (!hasGps) flags.push({ code: "no_gps", label: "من غير موقع GPS", tone: "amber" });
+  if (!hasGps) flags.push({ code: "no_gps", label: "بدون موقع GPS", tone: "amber" });
   else if (v.accuracy_m !== null && v.accuracy_m > ACC_OK) flags.push({ code: "weak_gps", label: `دقة الموقع ضعيفة (${Math.round(v.accuracy_m)}م)`, tone: "amber" });
   else loc += 10;
   const isBurst = v.burst_clinics >= 3;
-  if (isBurst) flags.push({ code: "burst", label: `اتسجلت مع ${v.burst_size - 1} زيارات لـ ${v.burst_clinics - 1} عيادات تانية من نفس المكان خلال دقائق`, tone: "red" });
-  else if (v.burst_size) { flags.push({ code: "rapid", label: "اتسجلت ورا زيارة لعيادة تانية من نفس المكان خلال دقائق", tone: "amber" }); if (hasGps) loc += 5; }
+  if (isBurst) flags.push({ code: "burst", label: `سُجّلت مع ${v.burst_size - 1} زيارات لـ ${v.burst_clinics - 1} عيادات أخرى من المكان نفسه خلال دقائق`, tone: "red" });
+  else if (v.burst_size) { flags.push({ code: "rapid", label: "سُجّلت بعد زيارة لعيادة أخرى من المكان نفسه خلال دقائق", tone: "amber" }); if (hasGps) loc += 5; }
   else if (hasGps) loc += 10;
   if (v.distance_m !== null && v.distance_m > FAR_M) flags.push({ code: "far", label: `على بعد ${v.distance_m >= 1000 ? `${(v.distance_m / 1000).toFixed(1)} كم` : `${v.distance_m} م`} من موقع العيادة`, tone: "red" });
   else if (v.distance_m !== null && !isBurst) loc += 5; else if (hasGps && !isBurst) loc += 3;
   let content = 0;
   const notes = (v.notes || "").trim().length;
   content += notes >= 25 ? 12 : notes >= 8 ? 6 : 0;
-  if (notes < 8) flags.push({ code: "no_notes", label: "من غير ملاحظات", tone: "amber" });
+  if (notes < 8) flags.push({ code: "no_notes", label: "بدون ملاحظات", tone: "amber" });
   content += v.presented.length >= 2 ? 18 : v.presented.length === 1 ? 14 : 0;
-  if (!v.presented.length) flags.push({ code: "no_products", label: "مفيش منتجات اتعرضت", tone: "amber" });
+  if (!v.presented.length) flags.push({ code: "no_products", label: "لم تُعرض منتجات", tone: "amber" });
   content += v.detail_sec >= 60 ? 15 : v.detail_sec >= 20 ? 8 : 0;
   const outcome = (v.samples + v.orders > 0 ? 8 : 0) + (v.follow_up_at || v.followups ? 7 : 0);
   const plan = v.planned ? 15 : 5;

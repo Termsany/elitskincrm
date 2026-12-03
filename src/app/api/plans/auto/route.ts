@@ -16,7 +16,7 @@ export async function GET(req: Request) {
 export async function POST() {
   const u = await getCurrentUser();
   if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (u.role !== "sales_rep") return NextResponse.json({ error: "الخطة يعملها المندوب نفسه — تقدر تعتمدها أو ترجّعها له بملاحظة" }, { status: 403 });
+  if (u.role !== "sales_rep") return NextResponse.json({ error: "يُعدّ المندوب الخطة بنفسه — يمكنك اعتمادها أو إعادتها إليه بملاحظة" }, { status: 403 });
   const r = await buildAutoPlans(riyadhToday(), { repId: u.id });
   return NextResponse.json(r);
 }

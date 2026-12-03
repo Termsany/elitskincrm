@@ -59,6 +59,6 @@ describe("territory", () => {
 describe("week wrap", () => {
   it("tells the rep their week, missed visits carried over and the score", () => {
     expect(repWrapText({ done: 30, planned: 40, aDone: 8, aPlanned: 10, missed: 3 }, 72, "الالتزام بالخطة"))
-      .toBe("📊 أسبوعك: نفذت 30 من 40 زيارة في الخطة · A 8/10 · 3 فاتت واترحّلت للأسبوع ده · تقييمك الشهر ده 72/100 — ركّز على الالتزام بالخطة");
+      .toBe("📊 أسبوعك: نفّذت 30 من 40 زيارة في الخطة · A 8/10 · 3 فائتة رُحّلت إلى هذا الأسبوع · تقييمك هذا الشهر 72/100 — ركّز على الالتزام بالخطة");
   });
 });

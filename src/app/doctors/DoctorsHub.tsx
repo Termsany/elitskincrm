@@ -36,10 +36,10 @@ function health(d: HubDoctor): Health {
   return "ok";
 }
 const H: Record<Health, { label: string; dot: string; pill: string }> = {
-  never: { label: "ما اتزارش", dot: "bg-slate-400", pill: "bg-slate-100 text-slate-700" },
+  never: { label: "لم تتم زيارته", dot: "bg-slate-400", pill: "bg-slate-100 text-slate-700" },
   overdue: { label: "متأخر", dot: "bg-red-500", pill: "bg-red-50 text-red-700" },
-  soon: { label: "قرّب ميعاده", dot: "bg-amber-500", pill: "bg-amber-50 text-amber-800" },
-  ok: { label: "في الميعاد", dot: "bg-emerald-500", pill: "bg-emerald-50 text-emerald-700" },
+  soon: { label: "اقترب موعده", dot: "bg-amber-500", pill: "bg-amber-50 text-amber-800" },
+  ok: { label: "في الموعد", dot: "bg-emerald-500", pill: "bg-emerald-50 text-emerald-700" },
 };
 const interestPct = (d: HubDoctor) => d.presented ? Math.round((d.interested / d.presented) * 100) : null;
 
@@ -126,34 +126,34 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
   }, [limit, list.length]);
 
   async function addToPlan(ids: string[], date: string) {
-    if (isAdmin && !repId) { toast("اختار المندوب من فوق الأول", "info"); return; }
+    if (isAdmin && !repId) { toast("اختر المندوب من الأعلى أولًا", "info"); return; }
     let ok = 0, req = 0, fail = 0;
     for (const id of ids) {
       const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, doctorId: id, repId: isAdmin ? repId : undefined }) });
       if (r.status === 202) req++; else if (r.ok) ok++; else fail++;
     }
-    toast([ok && `${ok} اتضافوا للخطة`, req && `${req} اتبعتوا كطلب للمدير`, fail && `${fail} فشلوا`].filter(Boolean).join(" · ") || "تم", fail ? "error" : "success");
+    toast([ok && `${ok} أُضيفوا إلى الخطة`, req && `${req} أُرسلوا كطلب إلى المدير`, fail && `${fail} تعذرت إضافتهم`].filter(Boolean).join(" · ") || "تم", fail ? "error" : "success");
     setChecked([]); setReload(n => n + 1); alertsChanged();
   }
   const canPause = !isAdmin || !!repId;
   async function tomorrow(d: HubDoctor, day?: string) {
-    if (isAdmin && !repId) { toast("اختار المندوب من فوق الأول", "info"); return; }
+    if (isAdmin && !repId) { toast("اختر المندوب من الأعلى أولًا", "info"); return; }
     const date = day || nextWorkDay(todayStr);
     const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, doctorId: d.id, repId: isAdmin ? repId : undefined }) });
     const j = await r.json().catch(() => null);
     if (!r.ok && r.status !== 202) { toast(j?.error || "تعذر الإضافة", "error"); return; }
     alertsChanged(); setAdded(a => [...a, d.id]); setRows(rs => rs && rs.map(x => x.id === d.id ? { ...x, in_plan_next: x.in_plan_next && x.in_plan_next < date ? x.in_plan_next : date } : x));
-    toast(r.status === 202 ? "اتبعت كطلب للمدير يضيفه لخطتك" : `اتضاف لخطة ${new Intl.DateTimeFormat("ar-EG", { weekday: "long", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))}`, "success");
+    toast(r.status === 202 ? "أُرسل كطلب إلى المدير لإضافته إلى خطتك" : `أُضيف إلى خطة ${new Intl.DateTimeFormat("ar-EG", { weekday: "long", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))}`, "success");
   }
   const monthName = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month: "long", timeZone: "Asia/Riyadh" }).format(new Date());
   async function setPaused(ids: string[], paused: boolean) {
-    if (!canPause) { toast("اختار المندوب من فوق الأول", "info"); return; }
+    if (!canPause) { toast("اختر المندوب من الأعلى أولًا", "info"); return; }
     setRows(rs => rs && rs.map(d => ids.includes(d.id) ? { ...d, paused } : d)); // optimistic
     const r = await fetch("/api/doctors/pauses", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doctorIds: ids, paused, repId: isAdmin ? repId : undefined }) });
     const j = await r.json().catch(() => null);
     if (!r.ok) { toast(j?.error || "تعذر الحفظ", "error"); setReload(n => n + 1); return; }
     alertsChanged();
-    toast(paused ? `⏸ ${ids.length === 1 ? "الطبيب" : `${ids.length} أطباء`} اتوقفوا لشهر ${monthName}` : `▶ ${ids.length === 1 ? "الطبيب رجع" : `${ids.length} أطباء رجعوا`} للمتابعة`, "success");
+    toast(paused ? `⏸ ${ids.length === 1 ? "الطبيب" : `${ids.length} أطباء`} أُوقفوا لشهر ${monthName}` : `▶ ${ids.length === 1 ? "أُعيد الطبيب" : `${ids.length} أطباء أُعيدوا`} إلى المتابعة`, "success");
     setChecked([]);
   }
   async function saveForm() {
@@ -165,14 +165,14 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
     });
     const j = await r.json().catch(() => null);
     if (!r.ok) { toast(typeof j?.error === "string" ? j.error : "تعذر الحفظ", "error"); return; }
-    toast(isAdmin ? "تم الحفظ" : "اتبعت الطلب للأدمن", "success"); setForm(null); setReload(n => n + 1);
+    toast(isAdmin ? "تم الحفظ" : "أُرسل الطلب إلى المدير", "success"); setForm(null); setReload(n => n + 1);
   }
   const openForm = (doc: HubDoctor | null) => setForm({ doc, f: doc ? { name: doc.name, clinic_name: doc.clinic_name || "", city: doc.city || "", specialty: doc.specialty || "", classification: doc.classification || "", phone: doc.phone || "", email: doc.email || "" } : EMPTY });
   const exportUrl = (ids?: string[]) => { const qs = new URLSearchParams({ days: String(days) }); if (isAdmin && repId) qs.set("repId", repId); if (ids?.length) qs.set("ids", ids.join(",")); return `/api/doctors/hub/export?${qs}`; };
   const effView = mode === "desktop" ? view : "cards";
 
-  const SEGS: Array<[Seg, string, string]> = [["all", "الكل", ""], ["overdue", "متأخرين", "text-red-700"], ["never", "ما اتزاروش", ""], ["followup", "متابعات", "text-amber-700"], ["interested", "مهتمين", "text-emerald-700"], ["planned", "في الخطة", ""], ["favorites", "★ المفضلة", ""], ...(canPause ? [["paused", "⏸ وقّف الشهر ده", "text-slate-600"] as [Seg, string, string]] : [])];
-  const TABS: Array<[Tab, string]> = [["doctors", "الأطباء"], ["clinics", "العيادات"], ["insights", "الأداء والتحليل"], ["requests", isAdmin ? `طلبات التعديل${pending ? ` (${pending})` : ""}` : `طلباتي${pending ? ` (${pending})` : ""}`], ...(canLink ? [["merge", "دمج المكرر"] as [Tab, string], ["import", "رفع إكسيل"] as [Tab, string]] : [])];
+  const SEGS: Array<[Seg, string, string]> = [["all", "الكل", ""], ["overdue", "متأخرون", "text-red-700"], ["never", "لم تتم زيارتهم", ""], ["followup", "متابعات", "text-amber-700"], ["interested", "مهتمون", "text-emerald-700"], ["planned", "في الخطة", ""], ["favorites", "★ المفضلة", ""], ...(canPause ? [["paused", "⏸ موقوفون هذا الشهر", "text-slate-600"] as [Seg, string, string]] : [])];
+  const TABS: Array<[Tab, string]> = [["doctors", "الأطباء"], ["clinics", "العيادات"], ["insights", "الأداء والتحليل"], ["requests", isAdmin ? `طلبات التعديل${pending ? ` (${pending})` : ""}` : `طلباتي${pending ? ` (${pending})` : ""}`], ...(canLink ? [["merge", "دمج المكرر"] as [Tab, string], ["import", "رفع ملف Excel"] as [Tab, string]] : [])];
 
   return (
     <div className="mt-4 space-y-3 pb-20 lg:pb-0">
@@ -189,23 +189,23 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
         </div>
         {(tab === "doctors" || tab === "clinics") && <>
           <div className="flex flex-wrap gap-2">
-            <input value={q} onChange={e => setQ(e.target.value)} placeholder={tab === "doctors" ? "🔍 جرّب: A متأخر الخبر — أو اسم، عيادة، تليفون" : "🔍 اسم، عيادة، مدينة…"} className="flex-1 min-w-[200px] h-10 rounded-xl border border-[var(--border)] px-3 text-sm" />
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder={tab === "doctors" ? "🔍 مثال: A متأخر الخبر — أو اسم، عيادة، هاتف" : "🔍 اسم، عيادة، مدينة…"} className="flex-1 min-w-[200px] h-10 rounded-xl border border-[var(--border)] px-3 text-sm" />
             {mode === "phone" && <button onClick={() => setShowF(x => !x)} className={`h-10 rounded-xl border px-3 text-sm font-bold ${showF || city || cls || clinic ? "border-[var(--navy)] text-[var(--navy)]" : "border-[var(--border)]"}`}>فلاتر{city || cls || clinic ? " •" : ""}</button>}
             {(mode !== "phone" || showF) && <>
             <select value={city} onChange={e => setCity(e.target.value)} className="h-10 rounded-xl border border-[var(--border)] px-2 text-sm"><option value="">كل المدن</option>{cities.map(c => <option key={c}>{c}</option>)}</select>
             <select value={cls} onChange={e => setCls(e.target.value)} className="h-10 rounded-xl border border-[var(--border)] px-2 text-sm"><option value="">كل الفئات</option>{["A", "B", "C"].map(c => <option key={c} value={c}>فئة {c}</option>)}</select>
             {tab === "doctors" && <select value={clinic} onChange={e => setClinic(e.target.value)} className="h-10 rounded-xl border border-[var(--border)] px-2 text-sm max-w-[12rem]"><option value="">كل العيادات</option>{clinics.map(c => <option key={c}>{c}</option>)}</select>}
             {tab === "doctors" && <select value={`${sort.k}:${sort.dir}`} onChange={e => { const [k, d] = e.target.value.split(":"); setSort({ k, dir: Number(d) as 1 | -1 }); }} className="h-10 rounded-xl border border-[var(--border)] px-2 text-sm">
-              <option value="priority:1">الأولوية (المتأخر الأول)</option><option value="last:-1">الأطول من غير زيارة</option><option value="visits:-1">الأكثر زيارة</option><option value="interest:-1">الأكثر اهتماماً</option><option value="samples:-1">الأكثر عينات</option><option value="name:1">الاسم</option></select>}
+              <option value="priority:1">الأولوية (المتأخر الأول)</option><option value="last:-1">الأطول دون زيارة</option><option value="visits:-1">الأكثر زيارة</option><option value="interest:-1">الأكثر اهتماماً</option><option value="samples:-1">الأكثر عينات</option><option value="name:1">الاسم</option></select>}
             </>}
             {tab === "doctors" && mode === "desktop" && <div className="flex rounded-xl bg-[var(--bg)] p-1">{([["table", "☰"], ["cards", "▦"]] as const).map(([v, l]) => <button key={v} onClick={() => setView(v)} className={`w-9 rounded-lg text-sm ${view === v ? "bg-white shadow" : ""}`}>{l}</button>)}</div>}
           </div>
-          {tab === "doctors" && (smart.cls || smart.city || smart.tags.length > 0) && <div className="text-[11px] font-bold text-teal-700">🧠 فهمت: {[smart.cls && `فئة ${smart.cls}`, ...smart.tags.map(x => ({ late: "متأخرين", a_late: "A متأخرين", followup: "متابعات", hot: "مهتمين وما اشتروش", reorder: "ميعاد طلب", never: "ما اتزاروش", debt: "عليهم متأخرات", planned: "في الخطة" })[x]), smart.city, smart.text && `«${smart.text}»`].filter(Boolean).join(" · ")}</div>}
+          {tab === "doctors" && (smart.cls || smart.city || smart.tags.length > 0) && <div className="text-[11px] font-bold text-teal-700">🧠 تم التعرف على: {[smart.cls && `فئة ${smart.cls}`, ...smart.tags.map(x => ({ late: "متأخرون", a_late: "A متأخرون", followup: "متابعات", hot: "مهتمون لم يشتروا", reorder: "موعد طلب", never: "لم تتم زيارتهم", debt: "عليهم مستحقات متأخرة", planned: "في الخطة" })[x]), smart.city, smart.text && `«${smart.text}»`].filter(Boolean).join(" · ")}</div>}
           {tab === "doctors" && <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1">
             {SEGS.filter(([k]) => ["all", "favorites", "planned", "paused"].includes(k) || k === seg).map(([k, l, c]) => <button key={k} onClick={() => setSeg(k)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold border ${seg === k ? "bg-[var(--navy)] text-white border-[var(--navy)]" : `bg-white border-[var(--border)] ${c}`}`}>{l} <span className="opacity-70">{rows ? counts[k] : "…"}</span></button>)}
             {views.map(v => <span key={v.name} className="inline-flex shrink-0 items-center rounded-full border border-amber-200 bg-amber-50 text-xs font-bold text-amber-900"><button type="button" onClick={() => { setQ(v.q); setCity(v.city); setCls(v.cls); setTag(v.tag); setSeg(v.seg); }} className="py-1.5 pr-3 pl-1">⭐ {v.name}</button><button type="button" aria-label={`حذف ${v.name}`} onClick={() => saveViews(views.filter(x => x.name !== v.name))} className="px-2 py-1.5 opacity-60 hover:opacity-100">✕</button></span>)}
-            {naming === null ? <button type="button" onClick={() => setNaming("")} className="shrink-0 rounded-full border border-dashed border-[var(--border-strong)] px-3 py-1.5 text-xs font-bold text-[var(--muted)]">＋ حفظ العرض ده</button>
-              : <form onSubmit={e => { e.preventDefault(); const n = (naming || "").trim(); if (!n) return; saveViews([...views.filter(x => x.name !== n), { name: n.slice(0, 30), q, city, cls, tag, seg }]); setNaming(null); toast("اتحفظ العرض", "success"); }} className="flex shrink-0 items-center gap-1">
+            {naming === null ? <button type="button" onClick={() => setNaming("")} className="shrink-0 rounded-full border border-dashed border-[var(--border-strong)] px-3 py-1.5 text-xs font-bold text-[var(--muted)]">＋ حفظ هذا العرض</button>
+              : <form onSubmit={e => { e.preventDefault(); const n = (naming || "").trim(); if (!n) return; saveViews([...views.filter(x => x.name !== n), { name: n.slice(0, 30), q, city, cls, tag, seg }]); setNaming(null); toast("تم حفظ العرض", "success"); }} className="flex shrink-0 items-center gap-1">
                 <input autoFocus value={naming} onChange={e => setNaming(e.target.value)} placeholder="اسم العرض" className="h-8 w-32 rounded-full border border-[var(--border)] px-3 text-xs" /><button className="h-8 rounded-full bg-[var(--navy)] px-3 text-xs font-bold text-white">حفظ</button><button type="button" onClick={() => setNaming(null)} className="h-8 px-2 text-xs">✕</button></form>}
           </div>}
         </>}
@@ -214,7 +214,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
       {!rows && tab !== "requests" && tab !== "merge" && tab !== "import" && <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">{[0, 1, 2, 3, 4, 5].map(i => <div key={i} className="h-32 rounded-3xl bg-white animate-pulse" />)}</div>}
 
       {rows && tab === "doctors" && <>
-        {canPause && mode !== "phone" && Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", day: "numeric" }).format(new Date())) <= 7 && !counts.paused && <div className="dz-in flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--sky-border)] bg-[var(--sky-light)] px-4 py-3 text-sm"><span className="text-lg">🗓️</span><span className="flex-1"><b className="text-[var(--navy)]">بداية شهر {monthName}:</b> حدد الأطباء اللي مش هتزورهم الشهر ده ووقّفهم.</span></div>}
+        {canPause && mode !== "phone" && Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", day: "numeric" }).format(new Date())) <= 7 && !counts.paused && <div className="dz-in flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--sky-border)] bg-[var(--sky-light)] px-4 py-3 text-sm"><span className="text-lg">🗓️</span><span className="flex-1"><b className="text-[var(--navy)]">بداية شهر {monthName}:</b> حدد الأطباء الذين لن تزورهم هذا الشهر وأوقفهم.</span></div>}
         {checked.length > 0 && <BulkBar n={checked.length} onPlan={d => void addToPlan(checked, d)} exportHref={exportUrl(checked)} onClear={() => setChecked([])} needRep={isAdmin && !repId} onPause={canPause ? (p => void setPaused(checked, p)) : undefined} />}
         <SmartTiles counts={tileCounts} active={tag} onPick={t => { setTag(t); if (t) setSeg("all"); }} loading={!bal} />
         {effView === "table" ? <Table list={list} checked={checked} setChecked={setChecked} fav={fav} toggleFav={toggleFav} onOpen={setSel} sort={sort} setSort={setSort} />
@@ -228,12 +228,12 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
             </div>
             {mode === "desktop" && <aside className="sticky top-[9.5rem] space-y-3">
               {sel ? <QuickView key={sel.id} inline d={sel} isAdmin={isAdmin} onClose={() => setSel(null)} onPlan={date => { void addToPlan([sel.id], date); }} onEdit={() => openForm(sel)} fav={fav.includes(sel.id)} toggleFav={() => toggleFav(sel.id)} sheet={false} onPause={canPause ? (p => { void setPaused([sel.id], p); setSel({ ...sel, paused: p }); }) : undefined} monthName={monthName} />
-                : <div className="rounded-[26px] border border-dashed border-[var(--border-strong)] bg-white p-5 text-center text-sm text-[var(--muted)]">دوس على أي طبيب تشوف ملخصه هنا: آخر الزيارات وحساب العيادة وإضافته للخطة</div>}
+                : <div className="rounded-[26px] border border-dashed border-[var(--border-strong)] bg-white p-5 text-center text-sm text-[var(--muted)]">اضغط على أي طبيب لعرض ملخصه هنا: آخر الزيارات وحساب العيادة وإضافته إلى الخطة</div>}
               {!isAdmin && <PlanWeekCard list={all} prio={prio} />}
               {isAdmin && !repId && <TeamCoverage rows={all} reps={reps} />}
             </aside>}
           </div>}
-        {effView !== "table" && list.length > limit && <div ref={more} className="flex justify-center"><button type="button" onClick={() => setLimit(l => l + PAGE)} className="min-h-11 rounded-2xl border border-[var(--border)] bg-white px-5 text-sm font-bold text-[var(--navy)]">عرض المزيد ({list.length - limit} باقي)</button></div>}
+        {effView !== "table" && list.length > limit && <div ref={more} className="flex justify-center"><button type="button" onClick={() => setLimit(l => l + PAGE)} className="min-h-11 rounded-2xl border border-[var(--border)] bg-white px-5 text-sm font-bold text-[var(--navy)]">عرض المزيد ({list.length - limit} متبقٍ)</button></div>}
         {!list.length && <div className="rounded-3xl border border-dashed border-[var(--border-strong)] bg-white p-10 text-center text-[var(--muted)]">لا يوجد أطباء مطابقين</div>}
       </>}
       {rows && tab === "clinics" && <Clinics rows={all.filter(d => (!city || d.city === city) && (!cls || d.classification === cls) && (!q.trim() || `${d.clinic_name} ${d.city}`.toLowerCase().includes(q.trim().toLowerCase())))} bal={bal} onOpen={setOpenClinic} />}
@@ -251,7 +251,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
 }
 
 // ───────────── pieces ─────────────
-const PausedPill = () => <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-white" title="خارج حساب التغطية الشهر ده">⏸ وقّف الشهر ده</span>;
+const PausedPill = () => <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-white" title="خارج حساب التغطية هذا الشهر">⏸ موقوف هذا الشهر</span>;
 function HealthPill({ d }: { d: HubDoctor }) {
   const h = health(d); const m = H[h];
   return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${m.pill}`}><span className={`h-1.5 w-1.5 rounded-full ${m.dot}`} />{m.label}{d.days_since !== null ? ` · ${d.days_since} يوم` : ""}</span>;
@@ -286,7 +286,7 @@ function Table({ list, checked, setChecked, fav, toggleFav, onOpen, sort, setSor
             </tr>); })}</tbody>
         </table>
       </div>
-      <div className="px-4 py-2 text-xs text-[var(--muted)] border-t border-[var(--border)]">{list.length} طبيب — حدد أكتر من طبيب لإضافتهم للخطة أو تصديرهم</div>
+      <div className="px-4 py-2 text-xs text-[var(--muted)] border-t border-[var(--border)]">{list.length} طبيب — حدد أكثر من طبيب لإضافتهم إلى الخطة أو تصديرهم</div>
     </div>
   );
 }
@@ -299,9 +299,9 @@ function BulkBar({ n, onPlan, exportHref, onClear, needRep, onPause }: { n: numb
       <div className="flex items-center gap-1.5 mr-auto">
         <span className="text-xs text-white/80">إضافة للخطة يوم</span>
         <input type="date" value={d} min={today()} onChange={e => setD(e.target.value)} className="rounded-lg text-[var(--ink)] px-2 py-1.5 text-sm" />
-        <button onClick={() => onPlan(d)} disabled={needRep} title={needRep ? "اختار المندوب من فوق" : ""} className="rounded-lg bg-white text-[var(--navy)] px-3 py-1.5 text-sm font-bold disabled:opacity-40">إضافة</button>
-        {onPause && <button onClick={() => onPause(true)} className="rounded-lg bg-white/15 px-3 py-1.5 text-sm font-bold hover:bg-white/25" title="مش هتزورهم الشهر ده — يتشالوا من حساب التغطية">⏸ وقّف الشهر ده</button>}
-        {onPause && <button onClick={() => onPause(false)} className="rounded-lg bg-white/15 px-3 py-1.5 text-sm font-bold hover:bg-white/25">▶ رجّعهم</button>}
+        <button onClick={() => onPlan(d)} disabled={needRep} title={needRep ? "اختر المندوب من الأعلى" : ""} className="rounded-lg bg-white text-[var(--navy)] px-3 py-1.5 text-sm font-bold disabled:opacity-40">إضافة</button>
+        {onPause && <button onClick={() => onPause(true)} className="rounded-lg bg-white/15 px-3 py-1.5 text-sm font-bold hover:bg-white/25" title="لن تزورهم هذا الشهر — يُستبعدون من حساب التغطية">⏸ إيقاف هذا الشهر</button>}
+        {onPause && <button onClick={() => onPause(false)} className="rounded-lg bg-white/15 px-3 py-1.5 text-sm font-bold hover:bg-white/25">▶ إعادتهم</button>}
         <a href={exportHref} className="rounded-lg border border-white/40 px-3 py-1.5 text-sm font-bold">Excel</a>
         <button onClick={onClear} className="rounded-lg px-2 text-white/80">✕</button>
       </div>
@@ -327,17 +327,17 @@ function QuickView({ d, isAdmin, onClose, onPlan, onEdit, fav, toggleFav, sheet,
           <button onClick={toggleFav} className={`text-2xl ${fav ? "text-amber-500" : "text-slate-300"}`}>★</button>
           <button onClick={onClose} className="h-9 w-9 rounded-xl border border-[var(--border)]">✕</button>
         </div>
-        <div className="grid grid-cols-4 rounded-2xl border border-[var(--border)] text-center"><Stat l="زيارات" v={d.visits} /><Stat l="اهتمام" v={ip === null ? "—" : `${ip}%`} /><Stat l="عينات" v={d.samples} /><Stat l="أوردر" v={d.orders} /></div>
+        <div className="grid grid-cols-4 rounded-2xl border border-[var(--border)] text-center"><Stat l="زيارات" v={d.visits} /><Stat l="اهتمام" v={ip === null ? "—" : `${ip}%`} /><Stat l="عينات" v={d.samples} /><Stat l="طلبات" v={d.orders} /></div>
         {(d.phone || d.email) && <div className="space-y-1 rounded-2xl bg-[var(--bg)] px-3 py-2 text-sm">
           {d.phone && <div className="flex items-center gap-2"><span className="text-[var(--muted)] text-xs w-12">الجوال</span><a href={`tel:${phone}`} dir="ltr" className="font-bold text-[var(--navy)]">{d.phone}</a></div>}
-          {d.email && <div className="flex items-center gap-2 min-w-0"><span className="text-[var(--muted)] text-xs w-12 shrink-0">الإيميل</span><a href={`mailto:${d.email}`} dir="ltr" className="truncate font-bold text-teal-700 hover:underline">{d.email}</a></div>}
+          {d.email && <div className="flex items-center gap-2 min-w-0"><span className="text-[var(--muted)] text-xs w-12 shrink-0">البريد الإلكتروني</span><a href={`mailto:${d.email}`} dir="ltr" className="truncate font-bold text-teal-700 hover:underline">{d.email}</a></div>}
         </div>}
-        {d.gap_days && <div className="text-xs text-[var(--muted)]">فئة {d.classification}: المفروض زيارة كل {d.gap_days} يوم{d.days_since !== null ? ` — آخر زيارة من ${d.days_since} يوم` : " — لسه ما اتزارش"}</div>}
+        {d.gap_days && <div className="text-xs text-[var(--muted)]">فئة {d.classification}: الزيارة المطلوبة كل {d.gap_days} يوم{d.days_since !== null ? ` — آخر زيارة من ${d.days_since} يوم` : " — لم تتم زيارته بعد"}</div>}
         <div className="grid grid-cols-2 gap-2 text-sm font-bold">
-          {!isAdmin && <Link href={`/visits/new?doctorId=${d.id}`} className="col-span-2 rounded-xl bg-[var(--navy)] text-white py-3 text-center">▶ ابدأ زيارة دلوقتي</Link>}
+          {!isAdmin && <Link href={`/visits/new?doctorId=${d.id}`} className="col-span-2 rounded-xl bg-[var(--navy)] text-white py-3 text-center">▶ ابدأ زيارة الآن</Link>}
           {phone && <a href={`tel:${phone}`} className="rounded-xl border border-[var(--border)] py-2.5 text-center">📞 اتصال</a>}
           <Link href={`/doctors/${d.id}`} className="rounded-xl border border-[var(--border)] py-2.5 text-center">الملف الكامل</Link>
-          {onPause && <button onClick={() => onPause(!d.paused)} className={`col-span-2 flex items-center justify-center gap-2 rounded-xl py-2.5 transition ${d.paused ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100" : "bg-slate-100 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-200"}`}>{d.paused ? `▶ رجّعه لشهر ${monthName}` : `⏸ وقّفه لشهر ${monthName}`}<span className="text-[10.5px] font-normal opacity-70">{d.paused ? "هيرجع في حساب التغطية" : "مش هيتحسب في التغطية"}</span></button>}
+          {onPause && <button onClick={() => onPause(!d.paused)} className={`col-span-2 flex items-center justify-center gap-2 rounded-xl py-2.5 transition ${d.paused ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100" : "bg-slate-100 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-200"}`}>{d.paused ? `▶ إعادته لشهر ${monthName}` : `⏸ إيقافه لشهر ${monthName}`}<span className="text-[10.5px] font-normal opacity-70">{d.paused ? "سيعود إلى حساب التغطية" : "لن يُحتسب في التغطية"}</span></button>}
           <button onClick={onEdit} className="rounded-xl border border-[var(--border)] py-2.5">{isAdmin ? "تعديل البيانات" : "طلب تعديل"}</button>
           {isAdmin && <Link href={`/admin/reports?type=visits&from=${addDays(today(), -89)}`} className="rounded-xl border border-[var(--border)] py-2.5 text-center">التقارير</Link>}
         </div>
@@ -351,7 +351,7 @@ function QuickView({ d, isAdmin, onClose, onPlan, onEdit, fav, toggleFav, sheet,
         <div>
           <div className="font-bold text-sm mb-2">آخر الزيارات</div>
           {!ctx && <div className="space-y-2">{[0, 1].map(i => <div key={i} className="h-16 rounded-xl bg-[var(--bg)] animate-pulse" />)}</div>}
-          {ctx && !ctx.history.length && <div className="text-sm text-[var(--muted)]">لسه مفيش زيارات</div>}
+          {ctx && !ctx.history.length && <div className="text-sm text-[var(--muted)]">لا توجد زيارات بعد</div>}
           <div className="space-y-2">{ctx?.history.map(h => <div key={h.id} className="rounded-xl border border-[var(--border)] p-2.5 text-sm">
             <div className="flex justify-between text-[11px] text-[var(--muted)]"><span>{fmtD(h.visited_at)} · {h.rep_name}</span><span>{h.status === "completed" ? "مكتملة" : h.status === "cancelled" ? "ملغاة" : "مجدولة"}</span></div>
             {h.presented.length > 0 && <div className="flex flex-wrap gap-1 my-1">{h.presented.map(p => <span key={p.product_id} className="rounded-full bg-[var(--bg)] px-2 py-0.5 text-[11px] font-bold">{RX[p.reaction] || ""} {p.name}</span>)}</div>}
@@ -396,8 +396,8 @@ function Clinics({ rows, bal, onOpen }: { rows: HubDoctor[]; bal: ClinicBalance[
           <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-bold">
             <span className="rounded-full bg-[var(--bg)] px-2 py-0.5">{g.visits} زيارة</span>
             {g.overdue > 0 && <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-700">{g.overdue} متأخر</span>}
-            {g.never > 0 && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{g.never} ما اتزاروش</span>}
-            <span className="rounded-full bg-[var(--bg)] px-2 py-0.5">آخر زيارة: {g.last === null ? "—" : g.last === 0 ? "النهارده" : `من ${g.last} يوم`}</span>
+            {g.never > 0 && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{g.never} لم تتم زيارتهم</span>}
+            <span className="rounded-full bg-[var(--bg)] px-2 py-0.5">آخر زيارة: {g.last === null ? "—" : g.last === 0 ? "اليوم" : `من ${g.last} يوم`}</span>
           </div>
           <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3"><span />{b?.shared && <span className="text-[10.5px] font-bold text-[var(--muted)]">🏢 حساب مشترك</span>}</div>
         </button>); })}
@@ -405,7 +405,7 @@ function Clinics({ rows, bal, onOpen }: { rows: HubDoctor[]; bal: ClinicBalance[
   );
 }
 
-const ACC_STATUS: Record<string, [string, string]> = { stopped: ["بطّلت تطلب", "bg-red-50 text-red-700"], declining: ["مشترياتها بتقل", "bg-amber-50 text-amber-800"], ok: ["منتظمة", "bg-emerald-50 text-emerald-700"], none: ["لسه ما طلبتش", "bg-slate-100 text-slate-600"] };
+const ACC_STATUS: Record<string, [string, string]> = { stopped: ["توقفت عن الطلب", "bg-red-50 text-red-700"], declining: ["مشترياتها تتراجع", "bg-amber-50 text-amber-800"], ok: ["منتظمة", "bg-emerald-50 text-emerald-700"], none: ["لم تطلب بعد", "bg-slate-100 text-slate-600"] };
 type ClinicAcc = Account & { customers: string[]; branches?: string[] };
 function ClinicPanel({ g, canLink, sheet, onClose, onDoctor, onFilter }: { g: ClinicGroup; canLink: boolean; sheet: boolean; onClose: () => void; onDoctor: (d: HubDoctor) => void; onFilter: () => void }) {
   const [data, setData] = useState<{ clinic: { id: string; name: string; city: string | null } | null; account: ClinicAcc | null } | null>(null);
@@ -441,23 +441,23 @@ function ClinicPanel({ g, canLink, sheet, onClose, onDoctor, onFilter }: { g: Cl
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-2xl border border-[var(--border)] bg-white p-2.5"><div className="text-lg font-extrabold text-[var(--navy)]">{g.covered}/{g.ds.length}</div><div className="text-[10.5px] text-[var(--muted)]">اتزاروا في الفترة</div></div>
+            <div className="rounded-2xl border border-[var(--border)] bg-white p-2.5"><div className="text-lg font-extrabold text-[var(--navy)]">{g.covered}/{g.ds.length}</div><div className="text-[10.5px] text-[var(--muted)]">تمت زيارتهم في الفترة</div></div>
             <div className="rounded-2xl border border-[var(--border)] bg-white p-2.5"><div className="text-lg font-extrabold text-[var(--navy)]">{g.visits}</div><div className="text-[10.5px] text-[var(--muted)]">زيارة</div></div>
             <div className="rounded-2xl border border-[var(--border)] bg-white p-2.5"><div className={`text-lg font-extrabold ${g.overdue ? "text-red-600" : "text-[var(--navy)]"}`}>{g.overdue}</div><div className="text-[10.5px] text-[var(--muted)]">طبيب متأخر</div></div>
           </div>
 
           {!data ? <div className="space-y-2">{[0, 1, 2, 3].map(i => <div key={i} className="es-shimmer h-14 rounded-2xl" />)}</div>
-            : !a ? <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-white p-5 text-center text-sm text-[var(--muted)]">العيادة دي مش مربوطة بعميل في دفترة، فمش ظاهر مشترياتها ولا مديونيتها.
+            : !a ? <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-white p-5 text-center text-sm text-[var(--muted)]">هذه العيادة غير مربوطة بعميل في دفترة، لذا لا تظهر مشترياتها ولا مديونيتها.
               {canLink && <Link href="/sales?tab=settings" className="mt-2 block text-xs font-bold text-[var(--sky-deep)] hover:underline">اربطها من صفحة دفترة ‹</Link>}</div>
             : <>
-              {a.branches && a.branches.length > 0 && <div className="rounded-2xl border border-teal-200 bg-teal-50 p-3 text-xs leading-6 text-teal-900">🏢 الحساب ده مشترك مع {a.branches.length} {a.branches.length === 1 ? "فرع تاني" : "فروع تانية"}: <b dir="auto">{a.branches.join("، ")}</b> — المديونية والمشتريات للشركة كلها، مش للفرع ده بس.</div>}
+              {a.branches && a.branches.length > 0 && <div className="rounded-2xl border border-teal-200 bg-teal-50 p-3 text-xs leading-6 text-teal-900">🏢 هذا الحساب مشترك مع {a.branches.length} {a.branches.length === 1 ? "فرع آخر" : "فروع أخرى"}: <b dir="auto">{a.branches.join("، ")}</b> — المديونية والمشتريات للشركة كلها، وليست لهذا الفرع فقط.</div>}
               <div className="grid grid-cols-2 gap-2">
                 <AccTile l="آخر طلب" v={a.orders.last ? fmtD(a.orders.last) : "—"} s={a.orders.days_since !== null ? `من ${a.orders.days_since} يوم` : undefined} tone={a.status === "stopped" ? "bad" : undefined} />
-                <AccTile l="بتطلب كل" v={a.orders.usual_gap ? `${a.orders.usual_gap} يوم` : "—"} s={a.orders.next_expected ? `الطلب الجاي المتوقع ${fmtD(a.orders.next_expected)}` : `${a.orders.count} طلب`} />
-                <AccTile l="آخر 3 شهور" v={sar(a.sales.last90)} s={a.sales.change !== null ? `${a.sales.change > 0 ? "+" : ""}${a.sales.change}% عن اللي قبلها` : `متوسط الشهر ${sar(a.sales.monthly_avg)}`} tone={a.sales.change !== null ? (a.sales.change < -30 ? "bad" : a.sales.change > 0 ? "good" : undefined) : undefined} />
+                <AccTile l="تطلب كل" v={a.orders.usual_gap ? `${a.orders.usual_gap} يوم` : "—"} s={a.orders.next_expected ? `الطلب القادم المتوقع ${fmtD(a.orders.next_expected)}` : `${a.orders.count} طلب`} />
+                <AccTile l="آخر 3 شهور" v={sar(a.sales.last90)} s={a.sales.change !== null ? `${a.sales.change > 0 ? "+" : ""}${a.sales.change}% عن الفترة السابقة` : `متوسط الشهر ${sar(a.sales.monthly_avg)}`} tone={a.sales.change !== null ? (a.sales.change < -30 ? "bad" : a.sales.change > 0 ? "good" : undefined) : undefined} />
               </div>
               {a.products.length > 0 && <div className="rounded-2xl border border-[var(--border)] bg-white p-3.5">
-                <div className="mb-2.5 text-sm font-extrabold text-[var(--navy)]">بتشتري إيه <span className="text-[11px] font-normal text-[var(--muted)]">(آخر 12 شهر، قبل الضريبة)</span></div>
+                <div className="mb-2.5 text-sm font-extrabold text-[var(--navy)]">ما تشتريه <span className="text-[11px] font-normal text-[var(--muted)]">(آخر 12 شهر، قبل الضريبة)</span></div>
                 <ul className="space-y-2.5">{a.products.slice(0, 8).map(p => <li key={p.item}>
                   <div className="flex items-baseline justify-between gap-2 text-xs"><span className="min-w-0 truncate font-bold" dir="auto">{p.item}</span><b className="shrink-0 text-[var(--navy)]">{sar(p.net)}</b></div>
                   <div className="mt-1 flex items-center gap-2 text-[10.5px] text-[var(--muted)]"><span className="shrink-0">{p.qty.toLocaleString("en-US")} قطعة · {p.orders} طلب · آخر مرة {fmtD(p.last)}</span>
@@ -481,7 +481,7 @@ function ClinicPanel({ g, canLink, sheet, onClose, onDoctor, onFilter }: { g: Cl
           </div>
         </div>
 
-        <div className="shrink-0 border-t border-[var(--border)] bg-white p-3"><button type="button" onClick={onFilter} className="min-h-12 w-full rounded-2xl bg-[var(--navy)] text-sm font-bold text-white shadow-md transition hover:opacity-95">اعرض أطباءها في القايمة</button></div>
+        <div className="shrink-0 border-t border-[var(--border)] bg-white p-3"><button type="button" onClick={onFilter} className="min-h-12 w-full rounded-2xl bg-[var(--navy)] text-sm font-bold text-white shadow-md transition hover:opacity-95">اعرض أطباءها في القائمة</button></div>
       </section>
       <style>{`.es-sheet-up{animation:esUp .32s cubic-bezier(.2,.8,.2,1)}.es-drawer-in{animation:esIn .32s cubic-bezier(.2,.8,.2,1)}.es-grow{animation:esGrow .9s ease-out}
         @keyframes esUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}@keyframes esIn{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}@keyframes esGrow{from{width:0}}`}</style>
@@ -509,26 +509,26 @@ function Insights({ rows, days, onSeg, onOpen }: { rows: HubDoctor[]; days: numb
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <InsightKpi l="الأطباء" v={rows.length} /><InsightKpi l={`اتزاروا في ${days} يوم`} v={`${covered}`} s={`${rows.length ? Math.round((covered / rows.length) * 100) : 0}% تغطية`} />
-        <InsightKpi l="متأخرين عن ميعادهم" v={rows.filter(d => health(d) === "overdue").length} c="text-red-700" /><InsightKpi l="لسه ما اتزاروش" v={rows.filter(d => health(d) === "never").length} />
+        <InsightKpi l="الأطباء" v={rows.length} /><InsightKpi l={`تمت زيارتهم في ${days} يوم`} v={`${covered}`} s={`${rows.length ? Math.round((covered / rows.length) * 100) : 0}% تغطية`} />
+        <InsightKpi l="متأخرون عن موعدهم" v={rows.filter(d => health(d) === "overdue").length} c="text-red-700" /><InsightKpi l="لم تتم زيارتهم بعد" v={rows.filter(d => health(d) === "never").length} />
         <InsightKpi l="نسبة الاهتمام" v={pres ? `${Math.round((intr / pres) * 100)}%` : "—"} s={`${pres} مرة شرح`} />
       </div>
       <div className="grid lg:grid-cols-2 gap-3">
         <div className="rounded-3xl border border-[var(--border)] bg-white p-4"><div className="font-bold mb-3">التغطية حسب الفئة</div>
           <div className="space-y-3">{byClass.map(x => <button key={x.c} onClick={() => onSeg("overdue", x.c)} className="w-full text-right group">
-            <div className="flex items-center justify-between text-sm mb-1"><span className="font-bold">فئة {x.c} <span className="text-[var(--muted)] font-normal">({x.total})</span></span><span className="text-xs"><span className="text-emerald-700 font-bold">{x.onTime} في الميعاد</span> · <span className="text-red-700 font-bold group-hover:underline">{x.overdue} محتاجين زيارة</span></span></div>
+            <div className="flex items-center justify-between text-sm mb-1"><span className="font-bold">فئة {x.c} <span className="text-[var(--muted)] font-normal">({x.total})</span></span><span className="text-xs"><span className="text-emerald-700 font-bold">{x.onTime} في الموعد</span> · <span className="text-red-700 font-bold group-hover:underline">{x.overdue} يحتاجون إلى زيارة</span></span></div>
             <div className="flex h-3 rounded-full overflow-hidden bg-[var(--bg)]"><i className="bg-emerald-500" style={{ width: `${x.total ? (x.onTime / x.total) * 100 : 0}%` }} /><i className="bg-red-400" style={{ width: `${x.total ? (x.overdue / x.total) * 100 : 0}%` }} /></div>
           </button>)}</div>
         </div>
         <div className="rounded-3xl border border-[var(--border)] bg-white p-4"><div className="font-bold mb-3">حسب المدينة</div>
-          <table className="w-full text-sm"><thead className="text-xs text-[var(--muted)]"><tr><th className="text-right pb-2">المدينة</th><th className="pb-2">أطباء</th><th className="pb-2">اتزاروا</th><th className="pb-2">زيارات</th><th className="pb-2 w-28">تغطية</th></tr></thead>
+          <table className="w-full text-sm"><thead className="text-xs text-[var(--muted)]"><tr><th className="text-right pb-2">المدينة</th><th className="pb-2">أطباء</th><th className="pb-2">تمت زيارتهم</th><th className="pb-2">زيارات</th><th className="pb-2 w-28">تغطية</th></tr></thead>
             <tbody>{byCity.map(x => { const p = x.total ? Math.round((x.covered / x.total) * 100) : 0; return <tr key={x.c} className="border-t border-[var(--border)]"><td className="py-2 font-bold">{x.c}</td><td className="text-center">{x.total}</td><td className="text-center">{x.covered}</td><td className="text-center">{x.visits}</td><td><div className="h-2 rounded-full bg-[var(--bg)]"><div className="h-full rounded-full bg-[var(--navy)]" style={{ width: `${p}%` }} /></div></td></tr>; })}</tbody></table>
         </div>
       </div>
       <div className="grid lg:grid-cols-3 gap-3">
-        <InsightList onOpen={onOpen} title="⚠ أطباء A و B محتاجين زيارة" list={cold} metric={d => d.days_since === null ? "ما اتزارش" : `${d.days_since} يوم`} empty="كله في الميعاد 👌" />
-        <InsightList onOpen={onOpen} title="🔥 الأكثر اهتماماً" list={hot} metric={d => `${interestPct(d)}%`} empty="لسه مفيش شرح كفاية" />
-        <InsightList onOpen={onOpen} title="🏆 الأكثر زيارة" list={top} metric={d => `${d.visits} زيارة`} empty="مفيش زيارات في الفترة" />
+        <InsightList onOpen={onOpen} title="⚠ أطباء A و B يحتاجون إلى زيارة" list={cold} metric={d => d.days_since === null ? "لم تتم زيارته" : `${d.days_since} يوم`} empty="الجميع في الموعد 👌" />
+        <InsightList onOpen={onOpen} title="🔥 الأكثر اهتماماً" list={hot} metric={d => `${interestPct(d)}%`} empty="لا يوجد شرح كافٍ بعد" />
+        <InsightList onOpen={onOpen} title="🏆 الأكثر زيارة" list={top} metric={d => `${d.visits} زيارة`} empty="لا توجد زيارات في الفترة" />
       </div>
     </div>
   );
@@ -537,9 +537,9 @@ function Insights({ rows, days, onSeg, onOpen }: { rows: HubDoctor[]; days: numb
 function MyRequests() {
   const [rows, setRows] = useState<Array<{ id: string; kind: string; status: string; payload: { name?: string }; admin_note: string; created_at: string }> | null>(null);
   useEffect(() => { fetch("/api/doctor-requests", { cache: "no-store" }).then(r => r.json()).then(j => setRows(j.requests || [])).catch(() => setRows([])); }, []);
-  const S: Record<string, [string, string]> = { pending: ["معلق عند الأدمن", "bg-amber-50 text-amber-800"], approved: ["اتوافق عليه", "bg-emerald-50 text-emerald-700"], rejected: ["مرفوض", "bg-red-50 text-red-700"] };
+  const S: Record<string, [string, string]> = { pending: ["معلّق لدى المدير", "bg-amber-50 text-amber-800"], approved: ["تمت الموافقة", "bg-emerald-50 text-emerald-700"], rejected: ["مرفوض", "bg-red-50 text-red-700"] };
   if (!rows) return <div className="h-24 rounded-3xl bg-white animate-pulse" />;
-  if (!rows.length) return <div className="rounded-3xl border border-dashed border-[var(--border-strong)] bg-white p-10 text-center text-[var(--muted)]">مفيش طلبات</div>;
+  if (!rows.length) return <div className="rounded-3xl border border-dashed border-[var(--border-strong)] bg-white p-10 text-center text-[var(--muted)]">لا توجد طلبات</div>;
   return <div className="space-y-2">{rows.map(r => <div key={r.id} className="rounded-2xl border border-[var(--border)] bg-white p-3 flex items-center gap-3"><div className="flex-1"><div className="font-bold">{r.kind === "create" ? "إضافة" : "تعديل"}: {r.payload?.name}</div><div className="text-xs text-[var(--muted)]">{fmtD(r.created_at)}{r.admin_note ? ` — ${r.admin_note}` : ""}</div></div><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${S[r.status]?.[1] || ""}`}>{S[r.status]?.[0] || r.status}</span></div>)}</div>;
 }
 
@@ -551,15 +551,15 @@ function DoctorForm({ form, setForm, isAdmin, cities, clinics, onSave }: { form:
     <div className="fixed inset-0 z-50 bg-black/40 grid place-items-end sm:place-items-center" onClick={() => setForm(null)}>
       <div dir="rtl" onClick={e => e.stopPropagation()} className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white p-5 space-y-3">
         <div className="flex items-center justify-between"><div className="font-extrabold text-lg text-[var(--navy)]">{form.doc ? "تعديل طبيب" : "طبيب جديد"}</div><button onClick={() => setForm(null)} className="h-9 w-9 rounded-xl border border-[var(--border)]">✕</button></div>
-        {!isAdmin && <div className="rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-900">الطلب هيروح للأدمن للموافقة قبل ما يتنفذ</div>}
+        {!isAdmin && <div className="rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-900">سيُرسل الطلب إلى المدير للموافقة قبل تنفيذه</div>}
         <label className="block"><span className="text-xs font-bold text-[var(--muted)]">اسم الطبيب *</span><input value={form.f.name} onChange={e => set("name", e.target.value)} className={fld} /></label>
         <div className="grid grid-cols-2 gap-2">
           <label className="block"><span className="text-xs font-bold text-[var(--muted)]">العيادة</span><input list="hub-clinics" value={form.f.clinic_name} onChange={e => set("clinic_name", e.target.value)} className={fld} /><datalist id="hub-clinics">{clinics.map(c => <option key={c} value={c} />)}</datalist></label>
           <label className="block"><span className="text-xs font-bold text-[var(--muted)]">المدينة</span><input list="hub-cities" value={form.f.city} onChange={e => set("city", e.target.value)} className={fld} /><datalist id="hub-cities">{cities.map(c => <option key={c} value={c} />)}</datalist></label>
           <label className="block"><span className="text-xs font-bold text-[var(--muted)]">التخصص</span><input value={form.f.specialty} onChange={e => set("specialty", e.target.value)} className={fld} /></label>
           <div><span className="text-xs font-bold text-[var(--muted)]">الفئة</span><div className="grid grid-cols-3 gap-1">{["A", "B", "C"].map(c => <button key={c} type="button" onClick={() => set("classification", c)} className={`rounded-xl border py-2.5 text-sm font-bold ${form.f.classification === c ? "bg-[var(--navy)] text-white border-[var(--navy)]" : "border-[var(--border)]"}`}>{c}</button>)}</div></div>
-          <label className="block"><span className="text-xs font-bold text-[var(--muted)]">التليفون</span><input value={form.f.phone} onChange={e => set("phone", e.target.value)} className={fld} dir="ltr" /></label>
-          <label className="block"><span className="text-xs font-bold text-[var(--muted)]">الإيميل</span><input value={form.f.email} onChange={e => set("email", e.target.value)} className={fld} dir="ltr" /></label>
+          <label className="block"><span className="text-xs font-bold text-[var(--muted)]">الهاتف</span><input value={form.f.phone} onChange={e => set("phone", e.target.value)} className={fld} dir="ltr" /></label>
+          <label className="block"><span className="text-xs font-bold text-[var(--muted)]">البريد الإلكتروني</span><input value={form.f.email} onChange={e => set("email", e.target.value)} className={fld} dir="ltr" /></label>
         </div>
         <button onClick={onSave} disabled={!ok} className="w-full rounded-2xl bg-[var(--navy)] text-white py-3 font-bold disabled:opacity-40">{isAdmin ? "حفظ" : "إرسال الطلب"}</button>
       </div>

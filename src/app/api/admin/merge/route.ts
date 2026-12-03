@@ -21,7 +21,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, result });
   } catch (e) {
     if (e instanceof MergeError) return NextResponse.json({ error: e.message }, { status: 409 });
-    console.error("merge failed", e); return NextResponse.json({ error: "تعذر الدمج — مفيش حاجة اتغيرت" }, { status: 500 });
+    console.error("merge failed", e); return NextResponse.json({ error: "تعذر الدمج — لم يتغير شيء" }, { status: 500 });
   }
 }
 

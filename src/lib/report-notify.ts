@@ -23,7 +23,7 @@ export function reportText(title: string, s: Summary, team?: { done: number; pla
   const line = (id: string, label?: string) => { const x = k.get(id); if (!x) return null; const v = x.unit === "sar" ? sar(x.value) : x.unit === "pct" ? `${x.value}%` : `${x.value}`; return `• ${label || x.label} ${v}${ch(x.value, x.prev)}`; };
   return [title, line("sales"), line("net"), line("collected"),
     [line("visits"), team?.planned ? `تنفيذ الخطة ${Math.round(team.done / team.planned * 100)}%` : null].filter(Boolean).join(" · "),
-    line("a"), team?.top ? `• الأعلى تقييمًا ${team.top.name} (${team.top.score})${team.low ? ` · محتاج متابعة ${team.low.name} (${team.low.score}${team.low.weakest ? ` — ${team.low.weakest}` : ""})` : ""}` : null,
+    line("a"), team?.top ? `• الأعلى تقييمًا ${team.top.name} (${team.top.score})${team.low ? ` · يحتاج إلى متابعة ${team.low.name} (${team.low.score}${team.low.weakest ? ` — ${team.low.weakest}` : ""})` : ""}` : null,
     s.decisions[0] ? `⚡ أهم قرار: ${s.decisions[0].text}` : null].filter(Boolean).join("\n");
 }
 
@@ -64,7 +64,7 @@ export async function sendReports(today: string, force = false) {
       for (const mgr of [false, true]) {
         const who = ppl.filter(p => (p.role === "sales_manager") === mgr); if (!who.length) continue;
         const s = await hubSummary(f, today, mgr);
-        const msg = reportText(`🗓️ تقرير ${MONTHS[Number(to.slice(5, 7)) - 1]} — التقرير الشامل PDF في الرابط`, s);
+        const msg = reportText(`🗓️ تقرير ${MONTHS[Number(to.slice(5, 7)) - 1]} — التقرير الشامل بصيغة PDF في الرابط`, s);
         for (const p of who) sent += await put(p.id, "report_month", msg, `/admin/reports/print?view=summary&${qs(f)}`, today, force);
       }
     }
@@ -90,7 +90,7 @@ async function instantAlerts(today: string, ppl: Array<{ id: string; role: strin
     for (const x of big) {
       const seen = (await query("SELECT 1 FROM task_notifications WHERE kind='report_alert' AND message LIKE $1 AND notification_date > $2::date - 30 LIMIT 1", [`%${x.name}%`, today])).rowCount;
       if (seen) continue;
-      const msg = `🚨 ${x.name} بطّل يطلب من ${x.days_since} يوم — كان بيطلب بمتوسط ${sar(x.monthly_avg)} في الشهر${x.rep_name ? ` (${x.rep_name})` : ""}`;
+      const msg = `🚨 ${x.name} توقف عن الطلب منذ ${x.days_since} يوم — كان يطلب بمتوسط ${sar(x.monthly_avg)} في الشهر${x.rep_name ? ` (${x.rep_name})` : ""}`;
       for (const p of ppl) { await query("INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,notification_date) VALUES($1,NULL,'report_alert',$2,$3,$4::date)",
         [p.id, msg, x.doctor_id ? `/doctors/${x.doctor_id}` : "/admin/reports?view=market", today]); sent++; }
     }

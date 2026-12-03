@@ -45,7 +45,7 @@ export default function DoctorProfile({ doctor, summary, timeline, isAdmin, next
           <p className="mt-0.5 break-words text-sm text-[var(--muted)]" dir="auto">{[doctor.clinic_name, doctor.city, doctor.specialty].filter(Boolean).join(' · ') || '—'}</p>
           <div className="mt-2 flex flex-wrap gap-1.5 text-[11.5px] font-bold">
             {doctor.status !== 'active' && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{doctor.status === 'inactive' ? 'مؤرشف' : doctor.status}</span>}
-            {next?.paused && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">⏸ موقوف الشهر ده</span>}
+            {next?.paused && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">⏸ موقوف هذا الشهر</span>}
             <span className="rounded-full bg-white px-2.5 py-1 text-[var(--navy)] ring-1 ring-[var(--border)]">{summary.completed_visits} زيارة</span>
             <span className="rounded-full bg-white px-2.5 py-1 text-[var(--navy)] ring-1 ring-[var(--border)]">آخر زيارة {summary.last_visit_at ? date(summary.last_visit_at) : '—'}</span>
           </div>

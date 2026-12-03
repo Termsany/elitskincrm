@@ -35,7 +35,7 @@ async function candidates(repId: string, weekStart: string, weekEnd: string): Pr
   // visits planned last week and not done come first (unless the doctor is paused this month)
   return rows.filter(d => !d.paused && (d.prio.score >= 20 || missed.has(d.id)))
     .map(d => ({ id: d.id, name: d.name, city: d.city || "بدون مدينة", clinic: d.clinic_name || "", cls: (d.classification || "").toUpperCase(),
-      score: missed.has(d.id) ? Math.max(d.prio.score, 100) : d.prio.score, reason: missed.has(d.id) ? "اتأجلت من الأسبوع اللي فات" : d.prio.reason }))
+      score: missed.has(d.id) ? Math.max(d.prio.score, 100) : d.prio.score, reason: missed.has(d.id) ? "مؤجلة من الأسبوع الماضي" : d.prio.reason }))
     .sort((a, b) => b.score - a.score);
 }
 
@@ -56,22 +56,22 @@ export async function buildAutoPlans(today: string, opts: { repId?: string; week
   const created: Array<{ rep: string; plan_id: string; visits: number }> = [], skipped: Array<{ rep: string; why: string }> = [];
   for (const rep of reps) {
     const has = (await query("SELECT 1 FROM plans WHERE user_id=$1 AND status::text<>'rejected' AND period_start<=$3::date AND period_end>=$2::date LIMIT 1", [rep.id, weekStart, weekEnd])).rowCount;
-    if (has) { skipped.push({ rep: rep.name, why: "عنده خطة للأسبوع ده" }); continue; }
+    if (has) { skipped.push({ rep: rep.name, why: "لديه خطة لهذا الأسبوع" }); continue; }
     const leave = (await query<{ s: string; e: string }>("SELECT start_date::text s, end_date::text e FROM service_requests WHERE requester_id=$1 AND kind='leave' AND status IN ('approved','completed','closed','pending') AND start_date<=$3::date AND end_date>=$2::date", [rep.id, weekStart, weekEnd]).catch(() => ({ rows: [] }))).rows;
     const free = days.filter(d => !leave.some(l => l.s <= d && l.e >= d));
-    if (!free.length) { skipped.push({ rep: rep.name, why: "في إجازة الأسبوع كله" }); continue; }
+    if (!free.length) { skipped.push({ rep: rep.name, why: "في إجازة طوال الأسبوع" }); continue; }
     const picked = (await candidates(rep.id, weekStart, weekEnd)).slice(0, Math.min(50, free.length * PER_DAY));
-    if (!picked.length) { skipped.push({ rep: rep.name, why: "مفيش أطباء محتاجين زيارة" }); continue; }
+    if (!picked.length) { skipped.push({ rep: rep.name, why: "لا يوجد أطباء يحتاجون إلى زيارة" }); continue; }
     const items = distribute(picked, free);
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      const p = await client.query<{ id: string }>(`INSERT INTO plans(user_id, period, period_start, period_end, status, target_visits, admin_note) VALUES($1,'weekly',$2,$3,'draft',$4,'مسودة تلقائية — راجعها وابعتها')
+      const p = await client.query<{ id: string }>(`INSERT INTO plans(user_id, period, period_start, period_end, status, target_visits, admin_note) VALUES($1,'weekly',$2,$3,'draft',$4,'مسودة تلقائية — راجعها وأرسلها')
         RETURNING id`, [rep.id, weekStart, weekEnd, items.length]);
       for (let i = 0; i < items.length; i++) await client.query("INSERT INTO plan_items(plan_id, doctor_id, planned_date, note, priority, sort_order) VALUES($1,$2,$3,$4,$5,$6)",
         [p.rows[0].id, items[i].id, items[i].date, items[i].reason, items[i].score >= 80 ? "high" : "medium", i]);
       await client.query("INSERT INTO task_notifications(user_id, task_id, plan_id, kind, message, action_url) VALUES($1,NULL,$2,'plan_draft',$3,$4)",
-        [rep.id, p.rows[0].id, `🗓️ خطة الأسبوع الجاي جاهزة كمسودة: ${items.length} زيارة — راجعها وابعتها`, `/plans?planId=${p.rows[0].id}`]);
+        [rep.id, p.rows[0].id, `🗓️ خطة الأسبوع القادم جاهزة كمسودة: ${items.length} زيارة — راجعها وأرسلها`, `/plans?planId=${p.rows[0].id}`]);
       await client.query("COMMIT");
       created.push({ rep: rep.name, plan_id: p.rows[0].id, visits: items.length });
     } catch (e) { await client.query("ROLLBACK"); console.error("auto plan", rep.name, e); skipped.push({ rep: rep.name, why: "خطأ" }); } finally { client.release(); }

@@ -17,20 +17,20 @@ export default function VoiceNote({ onText, compact = false }: { onText: (t: str
     r.lang = "ar-SA"; r.continuous = true; r.interimResults = false;
     r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) { const t = e.results[i][0].transcript.trim(); if (t) onText(t); } };
     r.onend = () => setOn(false);
-    r.onerror = e => { setOn(false); setErr(e.error === "not-allowed" ? "اسمح للمايك من إعدادات المتصفح" : "ما قدرتش أسمع — جرب تاني"); setTimeout(() => setErr(""), 3500); };
+    r.onerror = e => { setOn(false); setErr(e.error === "not-allowed" ? "اسمح باستخدام الميكروفون من إعدادات المتصفح" : "تعذّر الاستماع — حاول مرة أخرى"); setTimeout(() => setErr(""), 3500); };
     rec.current = r; setErr(""); r.start(); setOn(true);
   }
   if (compact) return <span className="relative inline-flex">
-    <button type="button" onClick={toggle} aria-pressed={on} aria-label={on ? "إيقاف التسجيل" : "اتكلم وأنا أكتب"} title={on ? "إيقاف التسجيل" : "اتكلم وأنا أكتب"}
+    <button type="button" onClick={toggle} aria-pressed={on} aria-label={on ? "إيقاف التسجيل" : "تحدّث وسأكتب"} title={on ? "إيقاف التسجيل" : "تحدّث وسأكتب"}
       className={`grid h-11 w-11 place-items-center rounded-xl text-lg transition ${on ? "animate-pulse bg-red-600 text-white shadow-lg" : "bg-teal-50 text-[var(--navy)] hover:bg-teal-100"}`}>🎤</button>
-    {on && <span className="absolute -top-7 left-0 whitespace-nowrap rounded-lg bg-red-600 px-2 py-0.5 text-[10.5px] font-bold text-white">بسمعك…</span>}
+    {on && <span className="absolute -top-7 left-0 whitespace-nowrap rounded-lg bg-red-600 px-2 py-0.5 text-[10.5px] font-bold text-white">جارٍ الاستماع…</span>}
     {err && <span className="absolute -top-7 left-0 whitespace-nowrap rounded-lg bg-white px-2 py-0.5 text-[10.5px] font-bold text-red-700 shadow">{err}</span>}
   </span>;
   return <span className="inline-flex items-center gap-2">
-    <button type="button" onClick={toggle} aria-pressed={on} title={on ? "إيقاف التسجيل" : "اتكلم وأنا أكتب"}
+    <button type="button" onClick={toggle} aria-pressed={on} title={on ? "إيقاف التسجيل" : "تحدّث وسأكتب"}
       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${on ? "bg-red-600 text-white shadow-lg" : "border border-[var(--border)] bg-white text-[var(--navy)] hover:border-[var(--navy)]"}`}>
       <span className={`relative flex h-2.5 w-2.5 ${on ? "" : "hidden"}`}><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" /></span>
-      🎤 {on ? "بسمعك… اضغط للإيقاف" : "اتكلم"}</button>
+      🎤 {on ? "جارٍ الاستماع… اضغط للإيقاف" : "تحدّث"}</button>
     {err && <span className="text-[11px] font-bold text-red-700">{err}</span>}
   </span>;
 }

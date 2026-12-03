@@ -54,16 +54,16 @@ export type Check = { ok: boolean; text: string };
 export function planChecks(items: CheckItem[], days: string[], aDue: number): Check[] {
   const out: Check[] = [];
   const aIn = new Set(items.filter(i => i.cls === "A").map(i => i.doctor_id)).size;
-  if (aDue > 0) out.push({ ok: aIn >= aDue, text: `دكاترة A ${aIn}/${aDue}` });
-  else out.push({ ok: true, text: `${aIn} دكاترة A` });
+  if (aDue > 0) out.push({ ok: aIn >= aDue, text: `أطباء A ${aIn}/${aDue}` });
+  else out.push({ ok: true, text: `${aIn} أطباء A` });
   const per = new Map<string, number>(); for (const i of items) per.set(i.doctor_id, (per.get(i.doctor_id) || 0) + 1);
   const cRep = items.filter(i => i.cls === "C" && (per.get(i.doctor_id) || 0) > 1).map(i => i.doctor_id);
-  if (new Set(cRep).size) out.push({ ok: false, text: `${new Set(cRep).size} أطباء C متكررين` });
+  if (new Set(cRep).size) out.push({ ok: false, text: `${new Set(cRep).size} أطباء C متكررون` });
   const empty = days.filter(d => !items.some(i => i.date === d));
-  if (empty.length) out.push({ ok: false, text: `${empty.map(d => DAY_AR[weekday(d)]).join(" و")} ${empty.length > 1 ? "فاضيين" : "فاضي"}` });
+  if (empty.length) out.push({ ok: false, text: `${empty.map(d => DAY_AR[weekday(d)]).join(" و")} ${empty.length > 1 ? "فارغة" : "فارغ"}` });
   const dup = items.some((i, k) => items.findIndex(j => j.doctor_id === i.doctor_id && j.date === i.date) !== k);
-  out.push(dup ? { ok: false, text: "طبيب متكرر في نفس اليوم" } : { ok: true, text: "مفيش تكرار في نفس اليوم" });
+  out.push(dup ? { ok: false, text: "طبيب متكرر في اليوم نفسه" } : { ok: true, text: "لا يوجد تكرار في اليوم نفسه" });
   const heavy = days.filter(d => items.filter(i => i.date === d).length > 10);
-  if (heavy.length) out.push({ ok: false, text: `${heavy.map(d => DAY_AR[weekday(d)]).join(" و")} فيه أكتر من 10 زيارات` });
+  if (heavy.length) out.push({ ok: false, text: `${heavy.map(d => DAY_AR[weekday(d)]).join(" و")} به أكثر من 10 زيارات` });
   return out;
 }

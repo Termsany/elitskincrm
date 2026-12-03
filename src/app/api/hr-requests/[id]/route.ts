@@ -9,7 +9,7 @@ const bad = (error: string, status = 400) => NextResponse.json({ error }, { stat
 const NEXT: Record<string, { to: string; from: string[]; label: string }> = {
   approve: { to: "approved", from: OPEN, label: "اعتمد" },
   reject: { to: "rejected", from: OPEN, label: "رفض" },
-  needs_info: { to: "needs_info", from: ["pending", "reopened", "in_progress"], label: "طلب توضيح في" },
+  needs_info: { to: "needs_info", from: ["pending", "reopened", "in_progress"], label: "طلب توضيحًا بشأن" },
   complete: { to: "completed", from: ["approved", "in_progress", ...OPEN], label: "سلّم" },
 };
 
@@ -29,10 +29,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const file = form.get("file");
   let doc: Buffer | null = null;
   if (file instanceof File && file.size > 0) {
-    if (action !== "complete") return bad("المستند بيترفع عند التسليم بس");
+    if (action !== "complete") return bad("يُرفع المستند عند التسليم فقط");
     if (file.size > 15 * 1024 * 1024) return bad("الحد الأقصى 15 ميجابايت");
     doc = Buffer.from(await file.arrayBuffer());
-    if (sniffUpload(doc)?.mime !== "application/pdf") return bad("المستند لازم يكون PDF");
+    if (sniffUpload(doc)?.mime !== "application/pdf") return bad("يجب أن يكون المستند PDF");
   }
   const client = await pool.connect();
   try {
@@ -40,8 +40,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const cur = (await client.query<{ requester_id: string; title: string; status: string; kind: string }>(
       "SELECT requester_id, title, status, kind FROM service_requests WHERE id=$1 AND kind = ANY($2::text[]) FOR UPDATE", [id, HR_KINDS])).rows[0];
     if (!cur) { await client.query("ROLLBACK"); return bad("الطلب غير موجود", 404); }
-    if (!step.from.includes(cur.status)) { await client.query("ROLLBACK"); return bad("حالة الطلب اتغيرت — حدّث الصفحة", 409); }
-    if (action === "complete" && !["exit_reentry", "salary_letter"].includes(cur.kind)) { await client.query("ROLLBACK"); return bad("التسليم للخطابات والتأشيرات بس", 409); }
+    if (!step.from.includes(cur.status)) { await client.query("ROLLBACK"); return bad("تغيّرت حالة الطلب — حدّث الصفحة", 409); }
+    if (action === "complete" && !["exit_reentry", "salary_letter"].includes(cur.kind)) { await client.query("ROLLBACK"); return bad("التسليم متاح للخطابات والتأشيرات فقط", 409); }
     const message = note || (action === "approve" ? "تم اعتماد الطلب" : action === "complete" ? "تم تجهيز المطلوب" : "");
     await client.query(
       `UPDATE service_requests SET status=$2, response=CASE WHEN $3<>'' THEN $3 ELSE response END,
@@ -53,7 +53,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     await client.query(
       "INSERT INTO service_request_events(request_id,actor_id,event_type,visibility,message,from_status,to_status) VALUES($1,$2,'status_changed','shared',$3,$4,$5)",
       [id, user.id, `${user.name} ${step.label} الطلب${message ? ` — ${message}` : ""}`, cur.status, step.to]);
-    const verdict = { approved: "اتعتمد ✓", rejected: "اترفض", needs_info: "محتاج توضيح", completed: "جاهز ✓" }[step.to] || "اتحدث";
+    const verdict = { approved: "اعتُمد ✓", rejected: "رُفض", needs_info: "يحتاج إلى توضيح", completed: "جاهز ✓" }[step.to] || "حُدّث";
     await client.query(
       "INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,entity_type,entity_id) VALUES($1,NULL,'service_request_updated',$2,$3,'service_request',$4)",
       [cur.requester_id, `طلبك ${verdict}: ${cur.title}`, `/work?hr=${id}`, id]);

@@ -19,11 +19,11 @@ export function Sales({ d, pickMonth, x, subdomain, ask }: { d: FinData; pickMon
       <MonthChart data={d.monthly} series={[{ key: "sales", label: "مبيعات (قبل الضريبة)", color: C.mint }]} onPick={pickMonth} />
     </Card>
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <Card title="أكتر المنتجات مبيعاً">
-        <Bars onPick={name => { const p = d.salesByProduct.find(x => x.name === name); if (p) ask(`حلّل لي منتج «${name}»: بعت منه ${p.qty} وحدة بـ ${Math.round(p.net).toLocaleString("en-US")} ريال . أزوّد مبيعاته إزاي ولمين؟`); }} rows={products.map(p => ({ label: p.name, value: p.net, sub: `${num(p.qty)} وحدة` }))} color={C.mint} />
+      <Card title="أكثر المنتجات مبيعاً">
+        <Bars onPick={name => { const p = d.salesByProduct.find(x => x.name === name); if (p) ask(`حلّل لي منتج «${name}»: بعتُ منه ${p.qty} وحدة بقيمة ${Math.round(p.net).toLocaleString("en-US")} ريال. كيف أزيد مبيعاته ولمن؟`); }} rows={products.map(p => ({ label: p.name, value: p.net, sub: `${num(p.qty)} وحدة` }))} color={C.mint} />
       </Card>
       <Card title="أكبر العملاء">
-        <Bars onPick={name => { const c = d.salesByClient.find(x => x.name === name); if (c) ask(`حلّل لي العميل «${name}»: اشترى بـ ${Math.round(c.net).toLocaleString("en-US")} ريال (${c.share}% من مبيعاتي) وآخر فاتورة ${c.last}. عليه مديونية؟ وأزوّد مبيعاتي له إزاي؟`); }} rows={d.salesByClient.slice(0, 12).map(c => ({ label: c.name, value: c.net, sub: `${c.share}% من مبيعاتك · ${c.n} فاتورة · آخر فاتورة ${c.last}` }))} color={C.blue} />
+        <Bars onPick={name => { const c = d.salesByClient.find(x => x.name === name); if (c) ask(`حلّل لي العميل «${name}»: اشترى بقيمة ${Math.round(c.net).toLocaleString("en-US")} ريال (${c.share}% من مبيعاتي) وآخر فاتورة ${c.last}. هل عليه مديونية؟ وكيف أزيد مبيعاتي له؟`); }} rows={d.salesByClient.slice(0, 12).map(c => ({ label: c.name, value: c.net, sub: `${c.share}% من مبيعاتك · ${c.n} فاتورة · آخر فاتورة ${c.last}` }))} color={C.blue} />
       </Card>
     </div>
     <Card title="فواتير البيع">

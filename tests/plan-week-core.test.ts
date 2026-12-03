@@ -21,7 +21,7 @@ describe("plan week", () => {
   it("plan checks flag missing A, repeated C, empty days and duplicates", () => {
     const days = ["2026-11-08", "2026-11-09"];
     const c = planChecks([{ doctor_id: "a", date: "2026-11-08", cls: "A" }, { doctor_id: "c", date: "2026-11-08", cls: "C" }, { doctor_id: "c", date: "2026-11-08", cls: "C" }], days, 3);
-    expect(c.map(x => `${x.ok ? "✓" : "!"}${x.text}`)).toEqual(["!دكاترة A 1/3", "!1 أطباء C متكررين", "!الاثنين فاضي", "!طبيب متكرر في نفس اليوم"]);
+    expect(c.map(x => `${x.ok ? "✓" : "!"}${x.text}`)).toEqual(["!أطباء A 1/3", "!1 أطباء C متكررون", "!الاثنين فارغ", "!طبيب متكرر في اليوم نفسه"]);
   });
   it("office time excuses its share of the day's plan and drops it from pace", () => {
     const items = ["a", "b", "c", "d"].map((id, i) => ({ id, date: "2026-11-08", done: i === 0 }));
