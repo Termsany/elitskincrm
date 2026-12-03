@@ -115,23 +115,23 @@ export async function teamWeek(start: string, today: string) {
     FROM plan_edit_requests r JOIN users u ON u.id=r.requested_by WHERE r.status='pending' ORDER BY r.created_at`)).rows.map(r => {
     const ops = r.proposed_items || [];
     const what = ops.some(o => o.op === "replace") ? `تعديل الخطة (${diffSummaryText(opsCounts(ops))})`
-      : ops.map(o => o.op === "move" ? `نقل ${o.doctor_name} من ${o.from} لـ ${o.to}` : o.op === "add" ? `إضافة ${o.doctor_name} يوم ${o.to}` : o.op === "remove" ? `شيل ${o.doctor_name || "زيارة"}${o.date ? ` (${o.date})` : ""}` : "").filter(Boolean).join("، ");
+      : ops.map(o => o.op === "move" ? `نقل ${o.doctor_name} من ${o.from} إلى ${o.to}` : o.op === "add" ? `إضافة ${o.doctor_name} يوم ${o.to}` : o.op === "remove" ? `إزالة ${o.doctor_name || "زيارة"}${o.date ? ` (${o.date})` : ""}` : "").filter(Boolean).join("، ");
     return { id: r.id, plan_id: r.plan_id, name: r.name, note: r.note, created_at: r.created_at, what };
   });
   // smart suggestions
   const smart: Array<{ kind: string; rep_id: string; rep: string; text: string; sub: string; action: string | null; doctors?: string[]; days?: string[]; date?: string }> = [];
   for (const { rep, w } of weeks) {
-    const lateA = w.suggestions.filter(s => s.cls === "A" && /متأخر|ما اتزارش/.test(s.reason));
-    if (lateA.length) smart.push({ kind: "late_a", rep_id: rep.id, rep: rep.name, text: `${rep.name}: ${lateA.length} دكاترة A محتاجين زيارة ومش في خطته`, sub: lateA.slice(0, 3).map(s => s.name).join("، "), action: "ضيفهم لخطته", doctors: lateA.map(s => s.doctor_id), days: lateA.map(s => s.day || addDays(start, 7)) });
+    const lateA = w.suggestions.filter(s => s.cls === "A" && /متأخر|لم يُزر/.test(s.reason));
+    if (lateA.length) smart.push({ kind: "late_a", rep_id: rep.id, rep: rep.name, text: `${rep.name}: ${lateA.length} أطباء A يحتاجون زيارة وليسوا في خطته`, sub: lateA.slice(0, 3).map(s => s.name).join("، "), action: "أضفهم إلى خطته", doctors: lateA.map(s => s.doctor_id), days: lateA.map(s => s.day || addDays(start, 7)) });
     const empty = w.days.filter(d => d.date >= today && d.count === 0);
-    if (empty.length && w.items.length) { const pick = w.suggestions.slice(0, 4); smart.push({ kind: "empty_day", rep_id: rep.id, rep: rep.name, text: `يوم ${new Intl.DateTimeFormat("ar-EG", { weekday: "long", timeZone: "UTC" }).format(new Date(`${empty[0].date}T12:00:00Z`))} فاضي عند ${rep.name}`, sub: pick.length ? `ممكن يتملى بـ ${pick.length} من المقترحين` : "مفيش مقترحين", action: pick.length ? "املاه" : null, doctors: pick.map(s => s.doctor_id), date: empty[0].date }); }
-    if (!w.plans.length) smart.push({ kind: "no_plan", rep_id: rep.id, rep: rep.name, text: `${rep.name} مالوش خطة الأسبوع ده`, sub: "اعمله مسودة من الدكاترة المحتاجين زيارة", action: null });
-    if (w.kpi.cancelRate >= 25 && w.kpi.cancelled >= 2) smart.push({ kind: "cancel", rep_id: rep.id, rep: rep.name, text: `${rep.name}: نسبة الإلغاء ${w.kpi.cancelRate}% الأسبوع ده`, sub: `${w.kpi.cancelled} زيارات اتلغت — راجع الأسباب`, action: null });
-    if (w.kpi.unplanned >= 3) smart.push({ kind: "unplanned", rep_id: rep.id, rep: rep.name, text: `${rep.name}: ${w.kpi.unplanned} زيارات من برّه الخطة`, sub: "يمكن الخطة محتاجة تتعدل على الواقع", action: null });
+    if (empty.length && w.items.length) { const pick = w.suggestions.slice(0, 4); smart.push({ kind: "empty_day", rep_id: rep.id, rep: rep.name, text: `يوم ${new Intl.DateTimeFormat("ar-EG", { weekday: "long", timeZone: "UTC" }).format(new Date(`${empty[0].date}T12:00:00Z`))} فارغ لدى ${rep.name}`, sub: pick.length ? `يمكن ملؤه بـ ${pick.length} من المقترحين` : "لا يوجد مقترحون", action: pick.length ? "املأه" : null, doctors: pick.map(s => s.doctor_id), date: empty[0].date }); }
+    if (!w.plans.length) smart.push({ kind: "no_plan", rep_id: rep.id, rep: rep.name, text: `${rep.name} ليس لديه خطة هذا الأسبوع`, sub: "أنشئ له مسودة من الأطباء الذين يحتاجون زيارة", action: null });
+    if (w.kpi.cancelRate >= 25 && w.kpi.cancelled >= 2) smart.push({ kind: "cancel", rep_id: rep.id, rep: rep.name, text: `${rep.name}: نسبة الإلغاء ${w.kpi.cancelRate}% هذا الأسبوع`, sub: `${w.kpi.cancelled} زيارات أُلغيت — راجع الأسباب`, action: null });
+    if (w.kpi.unplanned >= 3) smart.push({ kind: "unplanned", rep_id: rep.id, rep: rep.name, text: `${rep.name}: ${w.kpi.unplanned} زيارات من خارج الخطة`, sub: "ربما تحتاج الخطة إلى تعديل وفق الواقع", action: null });
   }
   const reorder = new Set<string>();
-  for (const { w } of weeks) for (const s of w.suggestions) if (s.reason.includes("ميعاد طلبها")) reorder.add(s.clinic);
-  if (reorder.size) smart.push({ kind: "reorder", rep_id: "", rep: "", text: `${reorder.size} عيادات جه ميعاد طلبها ومش في خطة حد`, sub: [...reorder].slice(0, 3).join("، "), action: null });
+  for (const { w } of weeks) for (const s of w.suggestions) if (s.reason.includes("موعد طلب")) reorder.add(s.clinic);
+  if (reorder.size) smart.push({ kind: "reorder", rep_id: "", rep: "", text: `${reorder.size} عيادات حان موعد طلبها وليست في خطة أحد`, sub: [...reorder].slice(0, 3).join("، "), action: null });
   // last 7 working days for the whole team
   const trend = (await query<{ day: string; planned: number; done: number }>(`SELECT pi.planned_date::text AS day, count(*)::int planned,
       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM visits v WHERE v.doctor_id=pi.doctor_id AND v.sales_rep_id=p.user_id AND v.status::text IN ('completed','follow_up') AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date=pi.planned_date))::int done

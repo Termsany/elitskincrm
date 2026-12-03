@@ -73,11 +73,11 @@ function ExpenseList({ mode, reps, onCount }: { mode: "review" | "all"; reps: Re
         <button type="button" disabled={busy} onClick={() => void act("reject")} className="rounded-xl bg-white/10 px-4 py-2 text-sm font-bold ring-1 ring-white/20">رفض</button></>}
       {canReimburse && <><input value={ref} onChange={e => setRef(e.target.value)} placeholder="مرجع التحويل / سند الصرف" className="min-w-40 flex-1 rounded-xl bg-white/10 px-3 py-2 text-sm placeholder:text-white/50 !outline-none" />
         <button type="button" disabled={busy} onClick={() => void act("reimburse")} className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold">تسجيل الصرف</button></>}
-      {!canDecide && !canReimburse && <span className="text-xs text-white/70">اختار مصروفات بنفس الحالة (معلّقة للاعتماد، أو معتمدة للصرف)</span>}
+      {!canDecide && !canReimburse && <span className="text-xs text-white/70">اختر مصروفات بالحالة نفسها (معلّقة للاعتماد، أو معتمدة للصرف)</span>}
       <button type="button" onClick={() => setSel([])} className="mr-auto rounded-xl px-3 py-2 text-xs text-white/70 hover:bg-white/10">إلغاء</button>
     </div>}
 
-    {rows === null ? <div className="h-48 animate-pulse rounded-2xl bg-white" /> : !rows.length ? <div className="rounded-2xl border border-[var(--border)] bg-white p-10 text-center"><div className="es-pop mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600"><Icon name="sparkle" size={28} /></div><div className="mt-3 font-extrabold text-[var(--navy)]">{mode === "review" ? "مفيش مصروفات مستنية اعتماد" : "مفيش مصروفات في الفترة دي"}</div></div>
+    {rows === null ? <div className="h-48 animate-pulse rounded-2xl bg-white" /> : !rows.length ? <div className="rounded-2xl border border-[var(--border)] bg-white p-10 text-center"><div className="es-pop mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600"><Icon name="sparkle" size={28} /></div><div className="mt-3 font-extrabold text-[var(--navy)]">{mode === "review" ? "لا توجد مصروفات بانتظار الاعتماد" : "لا توجد مصروفات في هذه الفترة"}</div></div>
       : <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-white">
         <label className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--bg)] px-4 py-2 text-xs font-bold text-[var(--muted)]"><input type="checkbox" className="h-4 w-4 accent-[var(--sky)]" checked={sel.length === rows.length} onChange={e => setSel(e.target.checked ? rows.map(r => r.id) : [])} />تحديد الكل</label>
         <div className="divide-y divide-[var(--border)]">{rows.map(e => <div key={e.id} className={`flex gap-3 p-4 transition ${sel.includes(e.id) ? "bg-[var(--sky-light)]" : ""}`}>
@@ -116,12 +116,12 @@ function Pnl({ reps }: { reps: Rep[] }) {
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-white p-3">
       <div className="flex items-center gap-1 rounded-xl bg-[var(--bg)] p-1"><button type="button" onClick={() => setYear(year - 1)} className="rounded-lg px-2 py-1.5 hover:bg-white">›</button><b className="px-2">{year}</b><button type="button" onClick={() => setYear(year + 1)} className="rounded-lg px-2 py-1.5 hover:bg-white">‹</button></div>
-      <select value={repId} onChange={e => setRepId(e.target.value)} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm"><option value="">كل المناديب</option>{reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+      <select value={repId} onChange={e => setRepId(e.target.value)} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm"><option value="">كل المندوبين</option>{reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
       <span className="mr-auto max-w-md text-[11px] leading-5 text-[var(--muted)]">الإيراد = المبيعات المعتمدة (صافي المرتجعات). المصروف = المعتمد والمصروف فعلاً. المساهمة قبل تكلفة البضاعة والرواتب.</span>
     </div>
     {!d ? <div className="h-64 animate-pulse rounded-2xl bg-white" /> : <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {([["الإيراد", sar(T.rev), "sales", "#1aa865", ""], ["المصروفات", sar(T.exp), "wallet", "#e16201", T.pend ? `+ ${sar(T.pend)} بانتظار الاعتماد` : ""], ["مساهمة المناديب", sar(T.rev - T.exp), "trophy", "#15646a", `هامش ${pct(T.rev - T.exp, T.rev)}`], ["نسبة المصروف للمبيعات", pct(T.exp, T.rev), "coverage", "#3b90e8", T.vis ? `${sar(Math.round(T.exp / T.vis))} لكل زيارة` : ""]] as const).map(([l, v, i, c, s]) =>
+        {([["الإيراد", sar(T.rev), "sales", "#1aa865", ""], ["المصروفات", sar(T.exp), "wallet", "#e16201", T.pend ? `+ ${sar(T.pend)} بانتظار الاعتماد` : ""], ["مساهمة المندوبين", sar(T.rev - T.exp), "trophy", "#15646a", `هامش ${pct(T.rev - T.exp, T.rev)}`], ["نسبة المصروف للمبيعات", pct(T.exp, T.rev), "coverage", "#3b90e8", T.vis ? `${sar(Math.round(T.exp / T.vis))} لكل زيارة` : ""]] as const).map(([l, v, i, c, s]) =>
           <div key={l} className="rounded-2xl border border-[var(--border)] bg-white p-4"><div className="flex items-center justify-between"><span className="text-xs font-semibold text-[var(--muted)]">{l}</span><span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ color: c, background: `${c}1f` }}><Icon name={i} size={18} /></span></div><div className="mt-2 text-xl font-extrabold text-[var(--navy)] sm:text-2xl">{v}</div>{s && <div className="mt-0.5 text-[11px] text-[var(--muted)]">{s}</div>}</div>)}
       </div>
       <div className="rounded-2xl border border-[var(--border)] bg-white p-4">
@@ -135,7 +135,7 @@ function Pnl({ reps }: { reps: Rep[] }) {
         <div className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-white lg:col-span-2">
           <table className="w-full min-w-[560px] text-sm"><thead className="bg-[var(--bg)] text-xs text-[var(--muted)]"><tr><th className="p-3 text-right">المندوب</th><th className="p-3">الإيراد</th><th className="p-3">المصروف</th><th className="p-3">المساهمة</th><th className="p-3">الهامش</th><th className="p-3">مصروف/زيارة</th></tr></thead>
             <tbody className="divide-y divide-[var(--border)]">{per.map(x => { const c = x.rev - x.exp; return <tr key={x.name}><td className="p-3 font-bold">{x.name}{x.pend > 0 && <div className="text-[10.5px] font-normal text-amber-700">+ {sar(x.pend)} بانتظار الاعتماد</div>}</td><td className="p-3 text-center">{sar(x.rev)}</td><td className="p-3 text-center">{sar(x.exp)}</td><td className={`p-3 text-center font-extrabold ${c < 0 ? "text-red-700" : "text-emerald-700"}`}>{sar(c)}</td><td className="p-3 text-center">{pct(c, x.rev)}</td><td className="p-3 text-center">{x.vis ? sar(Math.round(x.exp / x.vis)) : "—"}</td></tr>; })}
-              {!per.length && <tr><td colSpan={6} className="p-6 text-center text-[var(--muted)]">مفيش بيانات للسنة دي</td></tr>}</tbody></table>
+              {!per.length && <tr><td colSpan={6} className="p-6 text-center text-[var(--muted)]">لا توجد بيانات لهذه السنة</td></tr>}</tbody></table>
         </div>
         <div className="space-y-4">
           <div className="rounded-2xl border border-[var(--border)] bg-white p-4"><h3 className="mb-3 font-extrabold text-[var(--navy)]">المصروف حسب البند</h3>
@@ -153,7 +153,7 @@ function Settings() {
   const [cats, setCats] = useState<Cat[] | null>(null);
   const load = useCallback(() => fetch("/api/admin/expenses/categories").then(r => r.json()).then(j => setCats(j.categories)).catch(() => setCats([])), []);
   useEffect(() => { void load(); }, [load]);
-  const save = async (c: Cat) => { const r = await fetch("/api/admin/expenses/categories", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: c.id, monthly_cap: c.monthly_cap, receipt_required_above: c.receipt_required_above, active: c.active }) }); toast(r.ok ? `اتحفظ: ${c.name}` : "تعذر الحفظ", r.ok ? "success" : "error"); };
+  const save = async (c: Cat) => { const r = await fetch("/api/admin/expenses/categories", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: c.id, monthly_cap: c.monthly_cap, receipt_required_above: c.receipt_required_above, active: c.active }) }); toast(r.ok ? `تم الحفظ: ${c.name}` : "تعذر الحفظ", r.ok ? "success" : "error"); };
   const set = (id: string, patch: Partial<Cat>) => setCats(cs => (cs || []).map(c => c.id === id ? { ...c, ...patch } : c));
   if (!cats) return <div className="h-48 animate-pulse rounded-2xl bg-white" />;
   return <div className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-white">
@@ -165,6 +165,6 @@ function Settings() {
         <td className="p-3 text-center"><input type="checkbox" checked={c.active} onChange={e => set(c.id, { active: e.target.checked })} className="h-5 w-5 accent-[var(--sky)]" /></td>
         <td className="p-3"><button type="button" onClick={() => void save(c)} className="rounded-xl bg-[var(--navy)] px-4 py-1.5 text-xs font-bold text-white">حفظ</button></td>
       </tr>)}</tbody></table>
-    <p className="p-3 text-[11px] text-[var(--muted)]">السقف يُحسب لكل مندوب في الشهر. لو اتعدّى، المصروف يظهر للمراجعة بتنبيه — مش بيترفض تلقائياً. الإيصال: لو المبلغ أعلى من الرقم ده لازم صورة الإيصال (0 = دايماً).</p>
+    <p className="p-3 text-[11px] text-[var(--muted)]">السقف يُحسب لكل مندوب في الشهر. عند تجاوزه يظهر المصروف للمراجعة مع تنبيه — ولا يُرفض تلقائيًا. الإيصال: إذا تجاوز المبلغ هذا الرقم تلزم صورة الإيصال (0 = دائمًا).</p>
   </div>;
 }

@@ -10,7 +10,7 @@ type Folder = { folder: string; n: number };
 type Coll = { key: string; label: string; icon: string; n: number };
 type SignReq = { id: string; src: string; item_id: string; file_name: string; note: string; want: string; status: string; admin_note: string; created_at: string; decided_at: string | null; signed_file_id: string | null; requested_by: string; requested_by_name: string; decided_by_name: string | null; ref: string | null };
 const WANT: Record<string, string> = { signature: "توقيع", stamp: "ختم", both: "توقيع وختم" };
-const REQ_ST: Record<string, [string, string]> = { pending: ["مستني", "bg-amber-100 text-amber-800"], signed: ["اتوقّع ✓", "bg-emerald-100 text-emerald-800"], rejected: ["مرفوض", "bg-red-100 text-red-700"], cancelled: ["اتلغى", "bg-slate-100 text-slate-600"] };
+const REQ_ST: Record<string, [string, string]> = { pending: ["قيد الانتظار", "bg-amber-100 text-amber-800"], signed: ["تم التوقيع ✓", "bg-emerald-100 text-emerald-800"], rejected: ["مرفوض", "bg-red-100 text-red-700"], cancelled: ["ملغى", "bg-slate-100 text-slate-600"] };
 type TrashItem = { id: string; src: string; item_id: string; name: string; mime: string; size_bytes: string; ctx: string; deleted_at: string; deleted_by_name: string; deleted_by: string; days_left: number; src_label: string };
 const card = "rounded-3xl border border-[var(--border)] bg-white";
 const btn = "inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-bold transition disabled:opacity-50";
@@ -31,7 +31,7 @@ function PdfPages({ f }: { f: LFile }) {
   if (pages === -1) return <div className="rounded-2xl border border-dashed p-6 text-center text-sm text-[var(--muted)]">تعذر عرض المعاينة — نزّل الملف</div>;
   return <div ref={box} className="space-y-2">{pages === 0 && <div className="h-64 animate-pulse rounded-2xl bg-[var(--bg)]" />}
     {Array.from({ length: Math.min(pages, limit) }, (_, i) => <canvas key={i} className="w-full rounded-xl border border-[var(--border)] bg-white shadow-sm" />)}
-    {pages > limit && <button onClick={() => setLimit(l => l + 6)} className={`${ghost} w-full`}>اعرض صفحات أكتر ({pages - limit} باقي)</button>}
+    {pages > limit && <button onClick={() => setLimit(l => l + 6)} className={`${ghost} w-full`}>عرض المزيد من الصفحات ({pages - limit} متبقية)</button>}
   </div>;
 }
 
@@ -68,13 +68,13 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
     const r = await fetch("/api/library/sign-requests", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ items: list, note, want }) });
     const j = await r.json().catch(() => null);
     if (!r.ok) { if (!quiet) toast(j?.results?.[0]?.error || j?.error || "تعذر إرسال الطلب", "error"); return false; }
-    toast(`اتبعت طلب ${WANT[want] || "التوقيع"} للمدير ✓${j.created < list.length ? ` (${list.length - j.created} ملف مش مدعوم)` : ""}`, "success"); void loadReqs(); return true;
+    toast(`أُرسل طلب ${WANT[want] || "التوقيع"} للمدير ✓${j.created < list.length ? ` (${list.length - j.created} ملف غير مدعوم)` : ""}`, "success"); void loadReqs(); return true;
   }
   async function decideReq(r: SignReq, action: "reject" | "cancel", note = "") {
     const resp = await fetch(`/api/library/sign-requests/${r.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, note }) });
     const j = await resp.json().catch(() => null);
     if (!resp.ok) { toast(j?.error || "فشل", "error"); return; }
-    toast(action === "reject" ? "اترفض الطلب واتبلغ المندوب" : "اتلغى الطلب", "success"); setRejectFor(null); setRejectNote(""); void loadReqs();
+    toast(action === "reject" ? "رُفض الطلب وأُبلغ المندوب" : "أُلغي الطلب", "success"); setRejectFor(null); setRejectNote(""); void loadReqs();
   }
   const reqFile = (r: SignReq): LFile => ({ src: r.src, id: r.item_id, name: r.file_name, mime: /\.(png)$/i.test(r.file_name) ? "image/png" : /\.(jpe?g)$/i.test(r.file_name) ? "image/jpeg" : "application/pdf", size: 0, created_at: r.created_at, owner_id: r.requested_by, owner_name: r.requested_by_name, folder: "", description: "", visibility: "private", signed: false, source_kind: null, source_id: null, ctx: "", ctx_url: null });
   const load = useCallback(async () => {
@@ -116,7 +116,7 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
 
   function pickFiles(list: FileList | File[] | null) {
     const arr = Array.from(list || []).slice(0, 10); if (!arr.length) return;
-    const big = arr.filter(f => f.size > 15 * 1048576); if (big.length) toast(`${big.length} ملف أكبر من 15MB واتشال`, "error");
+    const big = arr.filter(f => f.size > 15 * 1048576); if (big.length) toast(`${big.length} ملف أكبر من 15MB وتمت إزالته`, "error");
     setUpFiles(arr.filter(f => f.size <= 15 * 1048576)); if (coll.startsWith("folder:")) setUpFolder(coll.slice(7));
   }
   function upload() {
@@ -127,7 +127,7 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
     x.onload = () => {
       setProgress(null); let j: any = null; try { j = JSON.parse(x.responseText); } catch { /* ignore */ }
       if (x.status >= 400 && !j?.created?.length) { toast(j?.rejected?.map((r: any) => `${r.name}: ${r.error}`).join("\n") || j?.error || "فشل الرفع", "error"); return; }
-      toast(`اترفع ${j.created.length} ملف ✓${j.rejected?.length ? ` — اترفض ${j.rejected.length}` : ""}`, "success");
+      toast(`تم رفع ${j.created.length} ملف ✓${j.rejected?.length ? ` — رُفض ${j.rejected.length}` : ""}`, "success");
       if (upAskSign && j.created?.length) { void sendSignRequest(j.created.map((c: { id: string }) => ({ src: "lib", id: c.id })), upDesc, "signature", true); setUpAskSign(false); }
       setUpFiles([]); setUpDesc(""); void load();
     };
@@ -138,7 +138,7 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
     if (!sel || !edit) return;
     const r = await fetch(`/api/library/${sel.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(edit) });
     if (!r.ok) { const j = await r.json().catch(() => null); toast(j?.error || "فشل الحفظ", "error"); return; }
-    toast("اتحفظ ✓", "success"); setSel({ ...sel, name: edit.name, folder: edit.folder, description: edit.description }); setEdit(null); void load();
+    toast("تم الحفظ ✓", "success"); setSel({ ...sel, name: edit.name, folder: edit.folder, description: edit.description }); setEdit(null); void load();
   }
   async function setVisibility(v: "team" | "private") {
     if (!sel) return; await fetch(`/api/library/${sel.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ visibility: v }) });
@@ -154,7 +154,7 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
       const r = await fetch("/api/library/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ items: list.map(f => ({ src: f.src, id: f.id })) }) });
       const j = await r.json().catch(() => null);
       if (!j?.deleted?.length) { toast(j?.failed?.[0]?.error || j?.error || "تعذر الحذف", "error"); return; }
-      toast(`اتنقل ${j.deleted.length} ملف لسلة المحذوفات${j.failed?.length ? ` — ${j.failed.length} مش مسموح` : ""}`, "success");
+      toast(`نُقل ${j.deleted.length} ملف إلى سلة المحذوفات${j.failed?.length ? ` — ${j.failed.length} غير مسموح` : ""}`, "success");
       const gone = new Set<string>(j.deleted); setFiles(fs => fs.filter(f => !gone.has(keyOf(f))));
       if (sel && gone.has(keyOf(sel))) setSel(null);
       setPicked(new Set()); setSelecting(false); setConfirmDel(null); void load(); void loadTrash();
@@ -163,13 +163,13 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
   async function restore(t: TrashItem) {
     const r = await fetch(`/api/library/trash/${t.id}`, { method: "POST" }); const j = await r.json().catch(() => null);
     if (!r.ok) { toast(j?.error || "تعذر الاسترجاع", "error"); return; }
-    toast(`اترجع «${t.name}» لمكانه ✓`, "success"); void loadTrash(); void fetch(`/api/library?${new URLSearchParams()}`).then(r => r.json()).then(j => { setCounts(j.counts || []); setFolders(j.folders || []); }).catch(() => {});
+    toast(`أُعيد «${t.name}» إلى مكانه ✓`, "success"); void loadTrash(); void fetch(`/api/library?${new URLSearchParams()}`).then(r => r.json()).then(j => { setCounts(j.counts || []); setFolders(j.folders || []); }).catch(() => {});
   }
   async function purge(t: TrashItem) {
-    if (!confirm(`حذف «${t.name}» نهائيًا؟ مش هتقدر ترجعه بعد كده.`)) return;
+    if (!confirm(`حذف «${t.name}» نهائيًا؟ لن تتمكن من استرجاعه بعد ذلك.`)) return;
     const r = await fetch(`/api/library/trash/${t.id}`, { method: "DELETE" });
-    if (!r.ok) { toast("مسموح للي حذفه أو المدير فقط", "error"); return; }
-    toast("اتحذف نهائيًا", "success"); void loadTrash();
+    if (!r.ok) { toast("مسموح لمن حذفه أو للمدير فقط", "error"); return; }
+    toast("تم الحذف نهائيًا", "success"); void loadTrash();
   }
 
   const sidebar = <nav className="space-y-1">
@@ -234,7 +234,7 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
   return <div className="mt-4 space-y-3 pb-20 lg:pb-0" onDragOver={e => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragOver(true); } }} onDragLeave={e => { if (e.currentTarget === e.target) setDragOver(false); }} onDrop={e => { e.preventDefault(); setDragOver(false); pickFiles(e.dataTransfer.files); }}>
     <datalist id="lib-folders">{["عام", "عقود", "فواتير", "عروض أسعار", "تسجيلات وتراخيص", "مستندات الأطباء", ...folders.map(f => f.folder)].filter((v, i, a) => a.indexOf(v) === i).map(f => <option key={f} value={f} />)}</datalist>
     <div className={`${card} flex flex-wrap items-center gap-2 p-2.5 shadow-sm`}>
-      <input value={q} onChange={e => { setQ(e.target.value); if (qTimer.current) clearTimeout(qTimer.current); const v = e.target.value; qTimer.current = setTimeout(() => setQLive(v.trim()), 300); }} placeholder="🔎 دوّر باسم الملف أو الطبيب أو المهمة أو صاحب الملف" className={`${field} min-w-[200px] flex-1`} />
+      <input value={q} onChange={e => { setQ(e.target.value); if (qTimer.current) clearTimeout(qTimer.current); const v = e.target.value; qTimer.current = setTimeout(() => setQLive(v.trim()), 300); }} placeholder="🔎 ابحث باسم الملف أو الطبيب أو المهمة أو صاحب الملف" className={`${field} min-w-[200px] flex-1`} />
       <div className="flex rounded-xl bg-[var(--bg)] p-1 text-sm font-bold">{[["", "الكل"], ["pdf", "PDF"], ["image", "صور"], ["office", "Office"]].map(([k, l]) => <button key={k} onClick={() => setType(k)} className={`rounded-lg px-3 py-1.5 ${type === k ? "bg-white text-[var(--navy)] shadow" : "text-[var(--muted)]"}`}>{l}</button>)}</div>
       <select value={sort} onChange={e => setSort(e.target.value)} className={`${field} !w-auto`}><option value="new">الأحدث</option><option value="old">الأقدم</option><option value="name">الاسم</option><option value="size">الأكبر</option></select>
       <div className="hidden rounded-xl bg-[var(--bg)] p-1 sm:flex">{(["grid", "list"] as const).map(v => <button key={v} onClick={() => setView(v)} className={`rounded-lg px-2.5 py-1.5 text-sm ${view === v ? "bg-white shadow" : "text-[var(--muted)]"}`} title={v === "grid" ? "شبكة" : "قائمة"}>{v === "grid" ? "▦" : "☰"}</button>)}</div>
@@ -246,14 +246,14 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
     <div className={device === "desktop" ? `grid items-start gap-3 ${sel ? "grid-cols-[230px_1fr_400px]" : "grid-cols-[230px_1fr]"}` : ""}>
       {device === "desktop" && <aside className="sticky top-3">{sidebar}</aside>}
       <main className="min-w-0 space-y-3">
-        <div className="flex items-center justify-between px-1"><div className="font-extrabold text-[var(--navy)]">{collLabel} <span className="text-sm font-normal text-[var(--muted)]">· {coll === "trash" ? `${trash.length} ملف` : coll === "signreq" ? `${pendingReqs.length} مستني` : `${files.length} ملف`}</span></div>{loading && <span className="text-xs text-[var(--muted)]">جاري التحميل…</span>}</div>
+        <div className="flex items-center justify-between px-1"><div className="font-extrabold text-[var(--navy)]">{collLabel} <span className="text-sm font-normal text-[var(--muted)]">· {coll === "trash" ? `${trash.length} ملف` : coll === "signreq" ? `${pendingReqs.length} قيد الانتظار` : `${files.length} ملف`}</span></div>{loading && <span className="text-xs text-[var(--muted)]">جاري التحميل…</span>}</div>
         {coll === "signreq" ? <div className="space-y-2">
-          <div className="rounded-2xl border border-[var(--sky-border)] bg-[var(--sky-light)] p-3 text-sm text-[var(--navy)]">{isAdmin ? "📨 المستندات اللي المناديب طالبين توقيعك أو ختمك عليها — اضغط «وقّع الآن» وهتتبعت النسخة الموقعة للمندوب تلقائيًا." : "📨 طلباتك للمدير بتوقيع أو ختم مستندات — من أي ملف اضغط «اطلب توقيع / ختم المدير»."}</div>
+          <div className="rounded-2xl border border-[var(--sky-border)] bg-[var(--sky-light)] p-3 text-sm text-[var(--navy)]">{isAdmin ? "📨 المستندات التي يطلب المندوبون توقيعك أو ختمك عليها — اضغط «وقّع الآن» وستُرسل النسخة الموقعة إلى المندوب تلقائيًا." : "📨 طلباتك إلى المدير لتوقيع مستندات أو ختمها — من أي ملف اضغط «اطلب توقيع / ختم المدير»."}</div>
           {reqs.map(r => <div key={r.id} className={`rounded-2xl border bg-white p-3 ${r.status === "pending" ? "border-amber-200" : "border-[var(--border)]"}`}>
             <div className="flex flex-wrap items-center gap-3">
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-[10px] font-extrabold ${typeMeta(reqFile(r).mime, r.file_name).tone}`}>{typeMeta(reqFile(r).mime, r.file_name).label}</span>
               <div className="min-w-0 flex-1"><button onClick={() => openFile(reqFile(r))} className="block max-w-full truncate text-right font-bold hover:underline" dir="auto">{shortName(r.file_name)}</button>
-                <div className="truncate text-[11px] text-[var(--muted)]">{isAdmin ? `${r.requested_by_name} · ` : ""}طالب {WANT[r.want]} · {fmtDate(r.created_at, true)}</div></div>
+                <div className="truncate text-[11px] text-[var(--muted)]">{isAdmin ? `${r.requested_by_name} · ` : ""}يطلب {WANT[r.want]} · {fmtDate(r.created_at, true)}</div></div>
               <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${REQ_ST[r.status]?.[1]}`}>{REQ_ST[r.status]?.[0]}</span>
               <div className="flex gap-1.5">
                 {isAdmin && r.status === "pending" && <><button onClick={() => { setSignReq(r); setSigning(reqFile(r)); }} className={`${btn} bg-emerald-600 text-white`}>🖋️ وقّع الآن</button><button onClick={() => { setRejectFor(r); setRejectNote(""); }} className={`${btn} border border-red-200 bg-white text-red-600`}>رفض</button></>}
@@ -265,17 +265,17 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
             {r.status === "rejected" && r.admin_note && <div className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-800">سبب الرفض: {r.admin_note}</div>}
             {r.status === "signed" && <div className="mt-2 text-[11px] text-[var(--muted)]">وقّعه {r.decided_by_name} {r.decided_at ? fmtDate(r.decided_at, true) : ""}{r.ref ? <> · <span className="font-mono">Ref {r.ref}</span></> : null}</div>}
           </div>)}
-          {!reqs.length && <div className={`${card} flex flex-col items-center gap-2 border-dashed p-12 text-center`}><div className="text-5xl">📨</div><div className="font-extrabold text-[var(--navy)]">مفيش طلبات توقيع</div></div>}
+          {!reqs.length && <div className={`${card} flex flex-col items-center gap-2 border-dashed p-12 text-center`}><div className="text-5xl">📨</div><div className="font-extrabold text-[var(--navy)]">لا توجد طلبات توقيع</div></div>}
         </div> : coll === "trash" ? <div className="space-y-2">
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">🗑️ الملفات المحذوفة بتفضل هنا {trashDays} يوم تقدر ترجّعها لمكانها الأصلي، وبعدها بتتمسح نهائي تلقائيًا.</div>
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">🗑️ تبقى الملفات المحذوفة هنا {trashDays} يومًا يمكنك خلالها استرجاعها إلى مكانها الأصلي، ثم تُحذف نهائيًا تلقائيًا.</div>
           {trash.map(t => { const m = typeMeta(t.mime, t.name); return <div key={t.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--border)] bg-white p-3">
             <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-[10px] font-extrabold ${m.tone}`}>{m.label}</span>
             <div className="min-w-0 flex-1"><div className="truncate font-bold" dir="auto">{shortName(t.name)}</div><div className="truncate text-[11px] text-[var(--muted)]">{t.src_label} · {t.ctx} · حذفه {t.deleted_by_name} {fmtDate(t.deleted_at, true)}</div></div>
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${t.days_left <= 3 ? "bg-red-100 text-red-700" : "bg-[var(--bg)] text-[var(--muted)]"}`}>باقي {t.days_left} يوم</span>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${t.days_left <= 3 ? "bg-red-100 text-red-700" : "bg-[var(--bg)] text-[var(--muted)]"}`}>متبقٍ {t.days_left} يوم</span>
             <div className="flex gap-1.5"><button onClick={() => void restore(t)} className={`${btn} bg-emerald-600 text-white`}>↩ استرجاع</button>{(isAdmin || t.deleted_by === userId) && <button onClick={() => void purge(t)} className={`${btn} border border-red-200 bg-white text-red-600`}>حذف نهائي</button>}</div>
           </div>; })}
-          {!trash.length && <div className={`${card} flex flex-col items-center gap-2 border-dashed p-12 text-center`}><div className="text-5xl">🗑️</div><div className="font-extrabold text-[var(--navy)]">السلة فاضية</div></div>}
-        </div> : !loading && !files.length ? <div className={`${card} flex flex-col items-center gap-2 border-dashed p-12 text-center`}><div className="text-5xl">🗂️</div><div className="font-extrabold text-[var(--navy)]">مفيش ملفات هنا</div><div className="text-sm text-[var(--muted)]">اسحب ملفات وأفلتها في أي مكان في الصفحة، أو استخدم «رفع ملفات»</div></div>
+          {!trash.length && <div className={`${card} flex flex-col items-center gap-2 border-dashed p-12 text-center`}><div className="text-5xl">🗑️</div><div className="font-extrabold text-[var(--navy)]">السلة فارغة</div></div>}
+        </div> : !loading && !files.length ? <div className={`${card} flex flex-col items-center gap-2 border-dashed p-12 text-center`}><div className="text-5xl">🗂️</div><div className="font-extrabold text-[var(--navy)]">لا توجد ملفات هنا</div><div className="text-sm text-[var(--muted)]">اسحب الملفات وأفلتها في أي مكان في الصفحة، أو استخدم «رفع ملفات»</div></div>
           : view === "grid" ? <div className={`grid gap-3 ${sel && device === "desktop" ? "grid-cols-2 2xl:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5"}`}>{loading && !files.length ? Array.from({ length: 8 }, (_, i) => <div key={i} className="h-60 animate-pulse rounded-2xl bg-white" />) : files.map(fileCard)}</div>
             : <div className={`${card} overflow-hidden`}><table className="w-full text-sm"><thead className="bg-[var(--bg)] text-xs text-[var(--muted)]"><tr><th className="p-3 text-right">الملف</th>{device !== "phone" && <th className="p-3 text-right">صاحبه</th>}{device !== "phone" && <th className="p-3 text-right">الحجم</th>}<th className="p-3 text-right">التاريخ</th><th className="p-3" /></tr></thead><tbody>{files.map(fileRow)}</tbody></table></div>}
       </main>
@@ -290,11 +290,11 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
       <div className="flex items-center justify-between"><div className="text-lg font-extrabold text-[var(--navy)]">رفع {upFiles.length} ملف</div><button disabled={progress !== null} onClick={() => setUpFiles([])} className="h-9 w-9 rounded-full border text-lg">×</button></div>
       <div className="max-h-48 space-y-1.5 overflow-auto">{upFiles.map((f, i) => <div key={i} className="flex items-center gap-2 rounded-xl bg-[var(--bg)] px-3 py-2 text-sm"><span className={`rounded-md border px-1.5 text-[10px] font-extrabold ${typeMeta(f.type, f.name).tone}`}>{typeMeta(f.type, f.name).label}</span><span className="min-w-0 flex-1 truncate" dir="auto">{f.name}</span><span className="text-[11px] text-[var(--muted)]">{fmtSize(f.size)}</span>{progress === null && <button onClick={() => setUpFiles(l => l.filter((_, j) => j !== i))} className="text-red-500">×</button>}</div>)}</div>
       <div className="grid gap-2 sm:grid-cols-2"><div><div className="mb-1 text-xs font-bold text-[var(--muted)]">المجلد</div><input value={upFolder} onChange={e => setUpFolder(e.target.value)} list="lib-folders" className={field} /></div>
-        <div><div className="mb-1 text-xs font-bold text-[var(--muted)]">مين يشوفه</div><div className="flex h-11 rounded-xl bg-[var(--bg)] p-1 text-sm font-bold">{(["team", "private"] as const).map(v => <button key={v} onClick={() => setUpVis(v)} className={`flex-1 rounded-lg ${upVis === v ? "bg-white text-[var(--navy)] shadow" : "text-[var(--muted)]"}`}>{v === "team" ? "👥 الفريق" : "🔒 أنا فقط"}</button>)}</div></div></div>
+        <div><div className="mb-1 text-xs font-bold text-[var(--muted)]">من يمكنه رؤيته</div><div className="flex h-11 rounded-xl bg-[var(--bg)] p-1 text-sm font-bold">{(["team", "private"] as const).map(v => <button key={v} onClick={() => setUpVis(v)} className={`flex-1 rounded-lg ${upVis === v ? "bg-white text-[var(--navy)] shadow" : "text-[var(--muted)]"}`}>{v === "team" ? "👥 الفريق" : "🔒 أنا فقط"}</button>)}</div></div></div>
       <input value={upDesc} onChange={e => setUpDesc(e.target.value)} placeholder="وصف (اختياري) — مثال: عقد توريد مستشفى الحبيب 2026" className={field} />
-      {!isAdmin && <label className="flex items-center gap-2 rounded-xl bg-[var(--sky-light)] p-3 text-sm font-bold text-[var(--navy)]"><input type="checkbox" checked={upAskSign} onChange={e => setUpAskSign(e.target.checked)} className="h-4 w-4 accent-[var(--navy)]" />📨 اطلب من المدير يوقّع / يختم الملفات دي</label>}
+      {!isAdmin && <label className="flex items-center gap-2 rounded-xl bg-[var(--sky-light)] p-3 text-sm font-bold text-[var(--navy)]"><input type="checkbox" checked={upAskSign} onChange={e => setUpAskSign(e.target.checked)} className="h-4 w-4 accent-[var(--navy)]" />📨 اطلب من المدير توقيع / ختم هذه الملفات</label>}
       {progress !== null && <div><div className="h-2 overflow-hidden rounded-full bg-[var(--bg)]"><div className="h-full bg-[var(--navy)] transition-all" style={{ width: `${progress}%` }} /></div><div className="mt-1 text-center text-xs text-[var(--muted)]">{progress < 100 ? `جاري الرفع ${progress}%` : "جاري الحفظ…"}</div></div>}
-      <button disabled={progress !== null} onClick={upload} className={`${primary} w-full py-3`}>⬆ ارفع للمكتبة</button>
+      <button disabled={progress !== null} onClick={upload} className={`${primary} w-full py-3`}>⬆ رفع إلى المكتبة</button>
     </div></div>}
 
     {assetsOpen && <div className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/40 sm:items-center sm:p-4" onClick={() => setAssetsOpen(false)}><div onClick={e => e.stopPropagation()} className="max-h-[90vh] w-full max-w-xl overflow-auto rounded-t-3xl bg-[var(--bg)] p-5 sm:rounded-3xl">
@@ -310,28 +310,28 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
     </div></div>}
 
     {confirmDel && <div className="fixed inset-0 z-[65] flex items-end justify-center bg-slate-950/50 sm:items-center sm:p-4" onClick={() => !deleting && setConfirmDel(null)}><div onClick={e => e.stopPropagation()} className="w-full max-w-md space-y-3 rounded-t-3xl bg-white p-5 sm:rounded-3xl">
-      <div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-2xl">🗑️</span><div><div className="text-lg font-extrabold text-[var(--navy)]">{confirmDel.length === 1 ? "حذف الملف؟" : `حذف ${confirmDel.length} ملف؟`}</div><div className="text-xs text-[var(--muted)]">هيتنقل لسلة المحذوفات وتقدر ترجعه خلال {trashDays} يوم</div></div></div>
-      {confirmDel.length <= 4 ? <div className="space-y-1">{confirmDel.map(f => <div key={keyOf(f)} className="truncate rounded-xl bg-[var(--bg)] px-3 py-2 text-sm" dir="auto">{shortName(f.name)}</div>)}</div> : <div className="rounded-xl bg-[var(--bg)] px-3 py-2 text-sm">{confirmDel.slice(0, 3).map(f => shortName(f.name)).join("، ")} و{confirmDel.length - 3} كمان</div>}
+      <div className="flex items-center gap-3"><span className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-2xl">🗑️</span><div><div className="text-lg font-extrabold text-[var(--navy)]">{confirmDel.length === 1 ? "حذف الملف؟" : `حذف ${confirmDel.length} ملف؟`}</div><div className="text-xs text-[var(--muted)]">سيُنقل إلى سلة المحذوفات ويمكنك استرجاعه خلال {trashDays} يوم</div></div></div>
+      {confirmDel.length <= 4 ? <div className="space-y-1">{confirmDel.map(f => <div key={keyOf(f)} className="truncate rounded-xl bg-[var(--bg)] px-3 py-2 text-sm" dir="auto">{shortName(f.name)}</div>)}</div> : <div className="rounded-xl bg-[var(--bg)] px-3 py-2 text-sm">{confirmDel.slice(0, 3).map(f => shortName(f.name)).join("، ")} و{confirmDel.length - 3} أخرى</div>}
       {(() => { const w: string[] = []; const has = (s: string) => confirmDel.some(f => f.src === s);
-        if (has("visit")) w.push("مرفقات الزيارات هتتشال من الزيارة نفسها كمان");
-        if (has("task")) w.push("مرفقات المهام هتتشال من المهمة نفسها");
-        if (has("brochure")) w.push("البروشور هيختفي من صفحة المنتجات وعرض المنتج للمناديب");
-        if (has("request") || has("request_signed")) w.push("الملف هيتشال من الطلب المرتبط بيه");
+        if (has("visit")) w.push("ستُزال مرفقات الزيارات من الزيارة نفسها أيضًا");
+        if (has("task")) w.push("ستُزال مرفقات المهام من المهمة نفسها");
+        if (has("brochure")) w.push("سيختفي البروشور من صفحة المنتجات ومن عرض المنتج للمندوبين");
+        if (has("request") || has("request_signed")) w.push("سيُزال الملف من الطلب المرتبط به");
         return w.length ? <ul className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{w.map(x => <li key={x}>⚠️ {x}</li>)}</ul> : null; })()}
-      <div className="flex gap-2"><button disabled={deleting} onClick={() => setConfirmDel(null)} className={`${ghost} flex-1`}>إلغاء</button><button disabled={deleting} onClick={() => void doDelete(confirmDel)} className={`${btn} flex-1 bg-red-600 text-white`}>{deleting ? "جاري الحذف…" : "احذف"}</button></div>
+      <div className="flex gap-2"><button disabled={deleting} onClick={() => setConfirmDel(null)} className={`${ghost} flex-1`}>إلغاء</button><button disabled={deleting} onClick={() => void doDelete(confirmDel)} className={`${btn} flex-1 bg-red-600 text-white`}>{deleting ? "جاري الحذف…" : "حذف"}</button></div>
     </div></div>}
 
     {reqFor && <div className="fixed inset-0 z-[65] flex items-end justify-center bg-slate-950/50 sm:items-center sm:p-4" onClick={() => !reqBusy && setReqFor(null)}><div onClick={e => e.stopPropagation()} className="w-full max-w-md space-y-3 rounded-t-3xl bg-white p-5 sm:rounded-3xl">
       <div><div className="text-lg font-extrabold text-[var(--navy)]">📨 اطلب توقيع المدير</div><div className="truncate text-xs text-[var(--muted)]" dir="auto">{shortName(reqFor.name)}</div></div>
-      <div><div className="mb-1 text-xs font-bold text-[var(--muted)]">محتاج إيه؟</div><div className="flex h-11 rounded-xl bg-[var(--bg)] p-1 text-sm font-bold">{Object.entries(WANT).map(([k, v]) => <button key={k} onClick={() => setReqWant(k)} className={`flex-1 rounded-lg ${reqWant === k ? "bg-white text-[var(--navy)] shadow" : "text-[var(--muted)]"}`}>{v}</button>)}</div></div>
-      <textarea value={reqNote} onChange={e => setReqNote(e.target.value)} rows={3} placeholder="ملاحظة للمدير — مثال: عقد مستشفى الحبيب، محتاج الختم في الصفحة الأخيرة قبل الخميس" className="w-full rounded-xl border border-[var(--border)] p-3 text-sm" />
-      <div className="flex gap-2"><button disabled={reqBusy} onClick={() => setReqFor(null)} className={`${ghost} flex-1`}>إلغاء</button><button disabled={reqBusy} onClick={async () => { setReqBusy(true); try { if (await sendSignRequest([{ src: reqFor.src, id: reqFor.id }], reqNote, reqWant)) setReqFor(null); } finally { setReqBusy(false); } }} className={`${primary} flex-1`}>{reqBusy ? "جاري…" : "ابعت الطلب"}</button></div>
+      <div><div className="mb-1 text-xs font-bold text-[var(--muted)]">ما المطلوب؟</div><div className="flex h-11 rounded-xl bg-[var(--bg)] p-1 text-sm font-bold">{Object.entries(WANT).map(([k, v]) => <button key={k} onClick={() => setReqWant(k)} className={`flex-1 rounded-lg ${reqWant === k ? "bg-white text-[var(--navy)] shadow" : "text-[var(--muted)]"}`}>{v}</button>)}</div></div>
+      <textarea value={reqNote} onChange={e => setReqNote(e.target.value)} rows={3} placeholder="ملاحظة للمدير — مثال: عقد مستشفى الحبيب، مطلوب الختم في الصفحة الأخيرة قبل الخميس" className="w-full rounded-xl border border-[var(--border)] p-3 text-sm" />
+      <div className="flex gap-2"><button disabled={reqBusy} onClick={() => setReqFor(null)} className={`${ghost} flex-1`}>إلغاء</button><button disabled={reqBusy} onClick={async () => { setReqBusy(true); try { if (await sendSignRequest([{ src: reqFor.src, id: reqFor.id }], reqNote, reqWant)) setReqFor(null); } finally { setReqBusy(false); } }} className={`${primary} flex-1`}>{reqBusy ? "جاري…" : "إرسال الطلب"}</button></div>
     </div></div>}
 
     {rejectFor && <div className="fixed inset-0 z-[65] flex items-end justify-center bg-slate-950/50 sm:items-center sm:p-4" onClick={() => setRejectFor(null)}><div onClick={e => e.stopPropagation()} className="w-full max-w-md space-y-3 rounded-t-3xl bg-white p-5 sm:rounded-3xl">
       <div className="text-lg font-extrabold text-[var(--navy)]">رفض طلب التوقيع</div><div className="truncate text-xs text-[var(--muted)]" dir="auto">{rejectFor.requested_by_name} · {shortName(rejectFor.file_name)}</div>
-      <textarea autoFocus value={rejectNote} onChange={e => setRejectNote(e.target.value)} rows={3} placeholder="سبب الرفض — هيوصل للمندوب" className="w-full rounded-xl border border-[var(--border)] p-3 text-sm" />
-      <div className="flex gap-2"><button onClick={() => setRejectFor(null)} className={`${ghost} flex-1`}>إلغاء</button><button onClick={() => void decideReq(rejectFor, "reject", rejectNote)} className={`${btn} flex-1 bg-red-600 text-white`}>ارفض</button></div>
+      <textarea autoFocus value={rejectNote} onChange={e => setRejectNote(e.target.value)} rows={3} placeholder="سبب الرفض — سيصل إلى المندوب" className="w-full rounded-xl border border-[var(--border)] p-3 text-sm" />
+      <div className="flex gap-2"><button onClick={() => setRejectFor(null)} className={`${ghost} flex-1`}>إلغاء</button><button onClick={() => void decideReq(rejectFor, "reject", rejectNote)} className={`${btn} flex-1 bg-red-600 text-white`}>رفض</button></div>
     </div></div>}
 
     {signing && <SignStudio file={signing} requestId={signReq?.id} requestNote={signReq?.note} onClose={() => { setSigning(null); setSignReq(null); }} onDone={() => { void load(); void loadReqs(); }} />}

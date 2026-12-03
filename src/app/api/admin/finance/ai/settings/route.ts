@@ -10,12 +10,12 @@ type Body = { provider?: unknown; base_url?: unknown; api_key?: unknown; model?:
 
 /** Provider + key from the request; an empty key means "the one already saved" (same provider only). */
 async function fromBody(b: Body | null) {
-  if (!b || !isProvider(b.provider)) return { err: "اختار المزوّد" };
+  if (!b || !isProvider(b.provider)) return { err: "اختر المزوّد" };
   const base = resolveBase(b.provider, String(b.base_url || ""));
-  if (base === null) return { err: "عنوان المزوّد لازم يبدأ بـ https:// ويكون عنوان عام" };
+  if (base === null) return { err: "يجب أن يبدأ عنوان المزوّد بـ https:// وأن يكون عنوانًا عامًا" };
   let key = String(b.api_key || "").trim();
   if (!key) { const cur = await loadAi(); if (cur && cur.provider === b.provider && cur.base_url === base) key = cur.api_key; }
-  if (key.length < 8 || key.length > 400) return { err: "اكتب مفتاح الـ API" };
+  if (key.length < 8 || key.length > 400) return { err: "اكتب مفتاح API" };
   return { provider: b.provider, base_url: base, api_key: key };
 }
 
@@ -41,7 +41,7 @@ export async function PUT(req: Request) {
   const c = await fromBody(b);
   if ("err" in c) return NextResponse.json({ error: c.err }, { status: 400 });
   const model = String(b?.model || "").trim();
-  if (!model || model.length > 120) return NextResponse.json({ error: "اختار الموديل" }, { status: 400 });
+  if (!model || model.length > 120) return NextResponse.json({ error: "اختر النموذج" }, { status: 400 });
   await query(`INSERT INTO ai_settings(id, provider, base_url, model, api_key_enc, key_hint, updated_by, updated_at) VALUES(1,$1,$2,$3,$4,$5,$6,now())
     ON CONFLICT (id) DO UPDATE SET provider=$1, base_url=$2, model=$3, api_key_enc=$4, key_hint=$5, updated_by=$6, updated_at=now()`,
     [c.provider, c.base_url, model, encryptKey(c.api_key), `…${c.api_key.slice(-4)}`, u.id]);

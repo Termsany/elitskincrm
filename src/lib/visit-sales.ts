@@ -66,7 +66,7 @@ export async function productVoice(from: string, to: string) {
   }
   return [...by.values()].sort((a, b) => b.n - a.n).map(g => {
     const top = Object.entries(g.objections).filter(([k]) => k !== "busy").sort((a, b) => b[1] - a[1])[0], interested = g.reactions.interested || 0;
-    const summary = [`${g.n} شرح`, g.n ? `${Math.round(interested / g.n * 100)}% مهتمين` : null, top ? `أكتر اعتراض: ${OBJECTIONS[top[0]] || top[0]} (${Math.round(top[1] / g.n * 100)}%)` : "مفيش اعتراضات متكررة"].filter(Boolean).join(" · ");
+    const summary = [`${g.n} شرح`, g.n ? `${Math.round(interested / g.n * 100)}% مهتمون` : null, top ? `أكثر اعتراض: ${OBJECTIONS[top[0]] || top[0]} (${Math.round(top[1] / g.n * 100)}%)` : "لا توجد اعتراضات متكررة"].filter(Boolean).join(" · ");
     return { ...g, summary, objections: Object.entries(g.objections).sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ key: k, label: OBJECTIONS[k] || k, n })),
       positives: Object.entries(g.positives).sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ key: k, label: POSITIVES[k] || k, n })) };
   });

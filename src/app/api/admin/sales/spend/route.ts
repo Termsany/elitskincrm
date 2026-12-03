@@ -28,7 +28,7 @@ export async function GET(req: Request) {
   const to = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
 
   if (!SHARED_KEY)
-    return NextResponse.json({ error: "الربط مع المالية مش متضبط" }, { status: 500 });
+    return NextResponse.json({ error: "الربط مع «المالية» غير مُعدّ" }, { status: 500 });
 
   const [finRes, sampleRows] = await Promise.all([
     fetch(`${FINANCE_URL}/api/shared/samples-promo?month=${month}&details=true`, {

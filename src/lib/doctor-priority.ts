@@ -42,18 +42,18 @@ export function priority(d: PDoctor, b: PBal, today: string): Prio {
   if (d.in_plan_next) score -= 25;
   if (d.paused) score -= 200;
 
-  const extra = [b?.due ? "العيادة جه ميعاد طلبها" : ""].filter(Boolean);
+  const extra = [b?.due ? "حان موعد طلب العيادة" : ""].filter(Boolean);
   const join = (main: string, more: string[] = extra) => [main, ...more].join(" · ");
   let r: Omit<Prio, "score" | "tags">;
-  if (d.paused) r = { icon: "⏸", tone: "slate", reason: "Inactive الشهر ده — مش في حساب التغطية" };
-  else if (fuDue) r = { icon: "↻", tone: "amber", reason: join(`متابعة ${d.next_follow_up!.slice(0, 10) < today ? `من ${short(d.next_follow_up!)}` : "النهارده"}${d.follow_up_note ? `: ${d.follow_up_note}` : ""}`) };
+  if (d.paused) r = { icon: "⏸", tone: "slate", reason: "Inactive هذا الشهر — غير محتسب في التغطية" };
+  else if (fuDue) r = { icon: "↻", tone: "amber", reason: join(`متابعة ${d.next_follow_up!.slice(0, 10) < today ? `منذ ${short(d.next_follow_up!)}` : "اليوم"}${d.follow_up_note ? `: ${d.follow_up_note}` : ""}`) };
   else if (late && cls === "A") r = { icon: "⚠️", tone: "red", reason: join(`A · متأخر ${lateBy} يوم`) };
-  else if (d.hot_product) r = { icon: "🔥", tone: "teal", reason: join(`مهتم بـ ${d.hot_product} ومفيش طلب من العيادة لسه`, extra.filter(x => !x.includes("ميعاد"))) };
+  else if (d.hot_product) r = { icon: "🔥", tone: "teal", reason: join(`مهتم بـ ${d.hot_product} ولم تطلب العيادة بعد`, extra.filter(x => !x.includes("موعد"))) };
   else if (late) r = { icon: "⏰", tone: "red", reason: join(`${cls || "—"} · متأخر ${lateBy} يوم`) };
-  else if (b?.due) r = { icon: "📦", tone: "gold", reason: b.overdue > 0 ? "العيادة جه ميعاد طلبها — اسأل عن السداد الأول قبل أي طلب جديد" : "العيادة جه ميعاد طلبها — فرصة طلب" };
-  else if (never) r = { icon: "✨", tone: "slate", reason: join("ما اتزارش خالص — فرصة جديدة") };
+  else if (b?.due) r = { icon: "📦", tone: "gold", reason: b.overdue > 0 ? "حان موعد طلب العيادة — اسأل عن السداد أولًا قبل أي طلب جديد" : "حان موعد طلب العيادة — فرصة طلب" };
+  else if (never) r = { icon: "✨", tone: "slate", reason: join("لم يُزر إطلاقًا — فرصة جديدة") };
   else if (d.in_plan_next) r = { icon: "🗓", tone: "navy", reason: `في خطتك يوم ${short(d.in_plan_next)}` };
-  else r = { icon: "✓", tone: "green", reason: join(`في الميعاد${d.gap_days && d.days_since !== null ? ` · الزيارة الجاية بعد ${Math.max(0, d.gap_days - d.days_since)} يوم` : ""}`) };
+  else r = { icon: "✓", tone: "green", reason: join(`في الموعد${d.gap_days && d.days_since !== null ? ` · الزيارة التالية بعد ${Math.max(0, d.gap_days - d.days_since)} يوم` : ""}`) };
   if (d.in_plan_next && !d.paused && r.tone !== "navy") r = { ...r, reason: `${r.reason} · 🗓 في الخطة ${short(d.in_plan_next)}` };
   return { score: Math.round(score * 10) / 10, tags, ...r };
 }

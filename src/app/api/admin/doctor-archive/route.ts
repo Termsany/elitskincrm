@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   const u = await admin(); if (!u) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const b = await req.json().catch(() => null) as { ids?: unknown } | null;
   const ids = Array.isArray(b?.ids) ? b!.ids.filter((x): x is string => typeof x === "string" && UUID_RE.test(x)).slice(0, 2000) : [];
-  if (!ids.length) return NextResponse.json({ error: "اختار طبيب" }, { status: 400 });
+  if (!ids.length) return NextResponse.json({ error: "اختر طبيبًا" }, { status: 400 });
   const r = await query("UPDATE doctors SET status='active' WHERE id=ANY($1::uuid[]) AND status='inactive' AND merged_into IS NULL RETURNING id", [ids]);
   await query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'restore','doctors','archive',$2)", [u.id, JSON.stringify({ ids: r.rows.map(x => x.id) })]);
   return NextResponse.json({ ok: true, restored: r.rowCount || 0 });

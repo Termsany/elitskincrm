@@ -9,10 +9,10 @@ const short = (n: number) => Math.abs(n) >= 1e6 ? `${(n / 1e6).toFixed(2)}م` : 
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 const mName = (m: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-15T12:00:00Z`));
 const TONE: Record<PaceRep["status"], { bg: string; txt: string; label: string; dot: string }> = {
-  good: { bg: "bg-emerald-50 ring-emerald-200", txt: "text-emerald-700", label: "🟢 هيحقق", dot: "bg-emerald-500" },
+  good: { bg: "bg-emerald-50 ring-emerald-200", txt: "text-emerald-700", label: "🟢 سيحقق", dot: "bg-emerald-500" },
   warn: { bg: "bg-amber-50 ring-amber-200", txt: "text-amber-700", label: "🟡 في خطر", dot: "bg-amber-500" },
-  bad: { bg: "bg-red-50 ring-red-200", txt: "text-red-700", label: "🔴 مش هيحقق", dot: "bg-red-500" },
-  none: { bg: "bg-slate-50 ring-slate-200", txt: "text-slate-600", label: "مفيش هدف", dot: "bg-slate-300" },
+  bad: { bg: "bg-red-50 ring-red-200", txt: "text-red-700", label: "🔴 لن يحقق", dot: "bg-red-500" },
+  none: { bg: "bg-slate-50 ring-slate-200", txt: "text-slate-600", label: "لا يوجد هدف", dot: "bg-slate-300" },
 };
 
 /** Sparkline: cumulative actual (solid) vs target line (dashed). */
@@ -53,11 +53,11 @@ export default function PaceBoard({ ask }: Props) {
   async function sendPlan(r: PaceRep) {
     setBusy(r.rep_id);
     const srcs = r.sources.map(s => `${s.label}: ${money(s.value)}${s.n ? ` (${s.n})` : ""}`).join(" · ");
-    const msg = `📊 متابعة ${mName(p!.month)}: مبيعاتك ${money(r.actual)} من ${money(r.target)} (${r.pct}%). محتاج ${money(r.required_per_day)} في اليوم × ${r.days_left} يوم باقي${srcs ? " · " + srcs : ""}`;
+    const msg = `📊 متابعة ${mName(p!.month)}: مبيعاتك ${money(r.actual)} من ${money(r.target)} (${r.pct}%). المطلوب ${money(r.required_per_day)} يوميًا × ${r.days_left} يوم متبقٍ${srcs ? " · " + srcs : ""}`;
     const res = await fetch("/api/admin/sales/pace-notify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rep_id: r.rep_id, message: msg }) }).catch(() => null);
     setBusy("");
     if (!res?.ok) { toast("تعذر الإرسال", "error"); return; }
-    toast(`اتبعت لـ ${r.name} ✓`, "success");
+    toast(`أُرسل إلى ${r.name} ✓`, "success");
   }
 
   return <div className="space-y-4">
@@ -66,16 +66,16 @@ export default function PaceBoard({ ask }: Props) {
       <div className="flex flex-wrap items-baseline gap-3">
         <h3 className="text-base font-extrabold text-[var(--navy)]">متابعة {mName(p.month)}</h3>
         <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${TONE[tt].txt}`}>{TONE[tt].label}</span>
-        <span className="mr-auto text-[11.5px] text-[var(--muted)]">{p.days_passed} يوم شغل عدّى · {p.days_left} باقي</span>
+        <span className="mr-auto text-[11.5px] text-[var(--muted)]">{p.days_passed} يوم عمل مضى · {p.days_left} متبقٍ</span>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
         <div><div className="text-[11px] text-[var(--muted)]">الهدف</div><div className="text-xl font-extrabold text-[var(--navy)]">{money(t.target)}</div></div>
-        <div><div className="text-[11px] text-[var(--muted)]">اتباع لحد النهارده</div><div className={`text-xl font-extrabold ${t.actual >= t.expected_today ? "text-emerald-700" : "text-amber-700"}`}>{money(t.actual)}</div><div className="text-[10.5px] text-[var(--muted)]">المفروض {money(t.expected_today)}</div></div>
+        <div><div className="text-[11px] text-[var(--muted)]">المبيع حتى اليوم</div><div className={`text-xl font-extrabold ${t.actual >= t.expected_today ? "text-emerald-700" : "text-amber-700"}`}>{money(t.actual)}</div><div className="text-[10.5px] text-[var(--muted)]">المطلوب {money(t.expected_today)}</div></div>
         <div><div className="text-[11px] text-[var(--muted)]">متوقع آخر الشهر</div><div className={`text-xl font-extrabold ${t.projected >= t.target ? "text-emerald-700" : "text-red-700"}`}>{money(t.projected)}</div><div className="text-[10.5px] text-[var(--muted)]">فرق {money(t.gap)}</div></div>
-        <div><div className="text-[11px] text-[var(--muted)]">محتاج في اليوم</div><div className="text-xl font-extrabold text-[var(--navy)]">{money(t.required_per_day)}</div></div>
+        <div><div className="text-[11px] text-[var(--muted)]">المطلوب يوميًا</div><div className="text-xl font-extrabold text-[var(--navy)]">{money(t.required_per_day)}</div></div>
         <div><div className="text-[11px] text-[var(--muted)]">النسبة</div><div className={`text-xl font-extrabold ${TONE[tt].txt}`}>{t.pct ?? "—"}%</div><div className="mt-1"><Bar v={t.actual} t={t.target} exp={t.expected_today} /></div></div>
       </div>
-      <button type="button" onClick={() => ask(`راجع متابعة ${mName(p.month)}: مين هيقفل الشهر ومين لأ، والإجراءات العاجلة لكل مندوب.`)} className="mt-3 rounded-xl bg-[var(--navy)] px-4 py-2 text-xs font-bold text-white">✨ اسأل المستشار</button>
+      <button type="button" onClick={() => ask(`راجع متابعة ${mName(p.month)}: من سيحقق هدف الشهر ومن لن يحققه، والإجراءات العاجلة لكل مندوب.`)} className="mt-3 rounded-xl bg-[var(--navy)] px-4 py-2 text-xs font-bold text-white">✨ اسأل المستشار</button>
     </section>
 
     {/* rep cards */}
@@ -86,25 +86,25 @@ export default function PaceBoard({ ask }: Props) {
             <div className="mt-1 text-[11.5px] text-[var(--muted)]">{money(r.actual)} من {money(r.target)} · {r.pct ?? "—"}% · متوقع {money(r.projected)}</div>
             <div className="mt-1.5"><Bar v={r.actual} t={r.target} exp={r.expected_today} /></div>
             <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[var(--muted)]">
-              <span>محتاج <b className="text-[var(--navy)]">{money(r.required_per_day)}</b> كل يوم × {r.days_left} يوم</span>
+              <span>المطلوب <b className="text-[var(--navy)]">{money(r.required_per_day)}</b> يوميًا × {r.days_left} يوم</span>
               <span>متوسطه <b className="text-[var(--navy)]">{money(r.daily_avg)}</b></span>
-              {r.last_sale_day ? <span>آخر بيع {dm(r.last_sale_day)}{r.idle_days > 0 ? ` · ${r.idle_days} يوم من غير بيع` : ""}</span> : <span className="font-bold text-red-600">ما باعش الشهر ده</span>}
+              {r.last_sale_day ? <span>آخر بيع {dm(r.last_sale_day)}{r.idle_days > 0 ? ` · ${r.idle_days} يوم بلا مبيعات` : ""}</span> : <span className="font-bold text-red-600">لم يبع هذا الشهر</span>}
             </div>
           </div>
           <div className="shrink-0 w-28"><Spark r={r} /></div>
         </button>
         {isOpen && <div className="es-pop mt-3 space-y-3 border-t border-[var(--border)] pt-3">
-          {r.sources.length > 0 && <div><div className="mb-1.5 text-[11.5px] font-bold text-[var(--navy)]">📦 الفرق ممكن يقفل من ({money(r.sources_total)}):</div>
+          {r.sources.length > 0 && <div><div className="mb-1.5 text-[11.5px] font-bold text-[var(--navy)]">📦 يمكن سد الفرق من ({money(r.sources_total)}):</div>
             <ul className="space-y-1.5">{r.sources.map(s => <li key={s.kind} className="flex items-baseline justify-between gap-2 rounded-xl bg-white px-3 py-2 text-[12.5px]"><span>{s.label}{s.n ? <span className="text-[var(--muted)]"> · {s.n}</span> : null}</span><b className="text-[var(--navy)]">{money(s.value)}</b></li>)}</ul>
-            <div className={`mt-2 rounded-xl px-3 py-2 text-[12px] font-bold ${r.sources_total >= r.gap ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>{r.sources_total >= r.gap ? `✓ المتاح ${money(r.sources_total)} يغطي فرق ${money(r.gap)}` : `المتاح ${money(r.sources_total)} ما يكفيش فرق ${money(r.gap)} — محتاج عملاء جداد`}</div>
+            <div className={`mt-2 rounded-xl px-3 py-2 text-[12px] font-bold ${r.sources_total >= r.gap ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>{r.sources_total >= r.gap ? `✓ المتاح ${money(r.sources_total)} يغطي فرق ${money(r.gap)}` : `المتاح ${money(r.sources_total)} لا يكفي لسد فرق ${money(r.gap)} — يلزم عملاء جدد`}</div>
           </div>}
           {r.byProduct.length > 0 && <div><div className="mb-1.5 text-[11.5px] font-bold text-[var(--navy)]">الأصناف</div>
             <div className="grid gap-1.5">{r.byProduct.slice(0, 6).map(p => <div key={p.name} className="flex items-center gap-2 text-[12px]"><span className="min-w-0 flex-1 truncate" dir="auto">{p.name}</span><b className={p.target && p.actual >= p.target ? "text-emerald-700" : "text-[var(--navy)]"}>{short(p.actual)}{p.target ? ` / ${short(p.target)}` : ""}</b></div>)}</div>
           </div>}
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={!!busy} onClick={() => void sendPlan(r)} className="rounded-xl bg-[var(--navy)] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50">📨 ابعت له خطته</button>
+            <button type="button" disabled={!!busy} onClick={() => void sendPlan(r)} className="rounded-xl bg-[var(--navy)] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50">📨 أرسل له خطته</button>
             <Link href={`/admin/reports?view=reps&repId=${r.rep_id}`} className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[var(--navy)] ring-1 ring-[var(--border)]">📊 تقرير المندوب</Link>
-            <button type="button" onClick={() => ask(`ليه ${r.name} متأخر عن تارجته (${r.pct}%)، وإيه أفضل خطة النهارده؟`)} className="rounded-xl bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-800">✨ اسأل عنه</button>
+            <button type="button" onClick={() => ask(`لماذا ${r.name} متأخر عن هدفه (${r.pct}%)، وما أفضل خطة لليوم؟`)} className="rounded-xl bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-800">✨ اسأل عنه</button>
           </div>
         </div>}
       </section>

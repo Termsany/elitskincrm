@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
   const r = await query<{ user_id: string }>("SELECT user_id FROM password_reset_requests WHERE id=$1 AND handled_at IS NULL", [id]);
   const row = r.rows[0];
-  if (!row) return NextResponse.json({ error: "الطلب اتقفل قبل كده" }, { status: 404 });
+  if (!row) return NextResponse.json({ error: "أُغلق الطلب مسبقًا" }, { status: 404 });
   if (body?.action === "dismiss") {
     await query("UPDATE password_reset_requests SET handled_at=now(), handled_by=$2, outcome='dismissed' WHERE id=$1", [id, user.id]);
     return NextResponse.json({ ok: true });

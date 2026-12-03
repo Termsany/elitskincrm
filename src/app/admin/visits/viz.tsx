@@ -9,10 +9,10 @@ export const BAND: Record<string, { label: string; ring: string; chip: string; b
 export const REACT: Record<string, { label: string; icon: string; tone: string }> = {
   interested: { label: "مهتم", icon: "😊", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" },
   neutral: { label: "محايد", icon: "😐", tone: "bg-slate-50 text-slate-700 border-slate-200" },
-  not_interested: { label: "مش مهتم", icon: "🙁", tone: "bg-red-50 text-red-700 border-red-200" },
+  not_interested: { label: "غير مهتم", icon: "🙁", tone: "bg-red-50 text-red-700 border-red-200" },
 };
 export const fd = (d: string, o: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString(L, o);
-export const ago = (min: number | null) => min === null ? "—" : min < 1 ? "دلوقتي" : min < 60 ? `من ${min} د` : min < 1440 ? `من ${Math.floor(min / 60)} س${min % 60 ? ` و${min % 60} د` : ""}` : `من ${Math.floor(min / 1440)} يوم`;
+export const ago = (min: number | null) => min === null ? "—" : min < 1 ? "الآن" : min < 60 ? `منذ ${min} د` : min < 1440 ? `منذ ${Math.floor(min / 60)} س${min % 60 ? ` و${min % 60} د` : ""}` : `منذ ${Math.floor(min / 1440)} يوم`;
 export const secs = (s: number) => s < 60 ? `${s} ث` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} د`;
 
 export function Ring({ value, size = 44, stroke = 5, band, label }: { value: number | null; size?: number; stroke?: number; band?: string | null; label?: string }) {

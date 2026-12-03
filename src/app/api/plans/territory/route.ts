@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const u = await getCurrentUser(); if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const q = new URL(req.url).searchParams.get("repId") || "";
   const id = u.role === "admin" ? q : u.id;
-  if (!UUID_RE.test(id) || (u.role === "admin" && !(await rep(id)))) return NextResponse.json({ error: "اختار مندوب" }, { status: 400 });
+  if (!UUID_RE.test(id) || (u.role === "admin" && !(await rep(id)))) return NextResponse.json({ error: "اختر مندوبًا" }, { status: 400 });
   return NextResponse.json(await territory(id, riyadhToday()));
 }
 

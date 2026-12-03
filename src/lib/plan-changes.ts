@@ -41,25 +41,25 @@ export async function submitPlanChange(u: Who, planId: string, raw: unknown, not
   const p = (await query(`SELECT id, user_id::text user_id, status::text status, period_start::text ps, period_end::text pe FROM plans WHERE id=$1`, [planId])).rows[0] as Record<string, string> | undefined;
   if (!p) return { status: 404, error: "الخطة غير موجودة" };
   if (p.user_id !== u.id) return { status: 403, error: "Forbidden" };
-  if (p.status !== "approved") return { status: 400, error: "الخطة مش معتمدة — عدّلها مباشرة" };
+  if (p.status !== "approved") return { status: 400, error: "الخطة غير معتمدة — عدّلها مباشرة" };
   const note = String(noteRaw || "").trim();
-  if (note.length < 5) return { status: 400, error: "اكتب سبب التعديل عشان المدير يفهم (5 أحرف على الأقل)" };
-  if (!Array.isArray(raw) || !raw.length) return { status: 400, error: "الخطة لازم يكون فيها زيارة واحدة على الأقل" };
+  if (note.length < 5) return { status: 400, error: "اكتب سبب التعديل ليتضح للمدير (5 أحرف على الأقل)" };
+  if (!Array.isArray(raw) || !raw.length) return { status: 400, error: "يجب أن تتضمن الخطة زيارة واحدة على الأقل" };
   if (raw.length > 50) return { status: 400, error: "الحد 50 زيارة" };
   const items: PlanItemLike[] = [];
   for (const r of raw as Array<Record<string, unknown>>) {
     const it = { doctor_id: String(r.doctor_id || ""), planned_date: String(r.planned_date || "").slice(0, 10), product_id: UUID.test(String(r.product_id || "")) ? String(r.product_id) : null, priority: PRIORITIES.has(String(r.priority)) ? String(r.priority) : "medium", note: String(r.note || "").slice(0, 300) };
     if (!UUID.test(it.doctor_id) || !DAY.test(it.planned_date)) return { status: 400, error: "بيانات زيارة غير صحيحة" };
-    if (it.planned_date < p.ps || it.planned_date > p.pe) return { status: 400, error: `كل الزيارات لازم تكون داخل فترة الخطة (${p.ps} → ${p.pe})` };
+    if (it.planned_date < p.ps || it.planned_date > p.pe) return { status: 400, error: `يجب أن تكون جميع الزيارات داخل فترة الخطة (${p.ps} → ${p.pe})` };
     items.push(it);
   }
   const { items: named, missingDoctor } = await enrich(items);
-  if (missingDoctor) return { status: 400, error: "فيه طبيب غير موجود" };
+  if (missingDoctor) return { status: 400, error: "يوجد طبيب غير موجود" };
   const cur = await planItemsNow({ query }, planId);
   const t = today();
-  if (dayKeys(cur, t) !== dayKeys(named, t)) return { status: 400, error: "الأيام اللي فاتت مينفعش تتعدل — التعديل من النهارده وطالع" };
+  if (dayKeys(cur, t) !== dayKeys(named, t)) return { status: 400, error: "لا يمكن تعديل الأيام الماضية — التعديل من اليوم فصاعدًا" };
   const counts = diffCounts(diffPlanItems(cur, named));
-  if (!counts.total) return { status: 400, error: "مفيش أي تغيير عن الخطة المعتمدة" };
+  if (!counts.total) return { status: 400, error: "لا يوجد أي تغيير عن الخطة المعتمدة" };
   const ops = [{ op: "replace", items: named, summary: { added: counts.added, removed: counts.removed, moved: counts.moved, changed: counts.changed } }];
   const original = cur.map(x => ({ item_id: x.id, doctor_id: x.doctor_id, doctor_name: x.doctor_name, planned_date: x.planned_date, product_id: x.product_id, priority: x.priority, note: x.note }));
   const client = await pool.connect();
@@ -124,6 +124,6 @@ export async function planRequests(planId: string, current: PlanItemLike[]) {
 
 export async function cancelRequest(u: Who, id: string) {
   const r = await query(`UPDATE plan_edit_requests SET status='cancelled', reviewed_at=now(), admin_note='سحبه المندوب' WHERE id=$1 AND requested_by=$2 AND status='pending' RETURNING plan_id`, [id, u.id]);
-  if (!r.rowCount) return { status: 404, error: "الطلب غير موجود أو اتخذ فيه قرار" };
+  if (!r.rowCount) return { status: 404, error: "الطلب غير موجود أو اتُّخذ فيه قرار" };
   return { status: 200, ok: true };
 }

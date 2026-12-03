@@ -141,10 +141,10 @@ export async function salesPace(today: string, repId: string | null = null): Pro
     const byProductOut = [...allProducts].map(n => ({ name: n, target: r0(prodTarget.get(n) || 0), actual: r0(prodActual.get(n) || 0) })).sort((a, b) => (b.target || b.actual) - (a.target || a.actual));
     const reo = reorderMap.get(r.id), fc = fcMap.get(r.id), ord = orderMap.get(r.id), dec = declMap.get(r.id);
     const sources: GapSource[] = [];
-    if (reo && reo.v > 0) sources.push({ kind: "reorder", label: "عيادات جه ميعاد طلبها", value: r0(reo.v), n: reo.n });
-    if (fc && fc.v > 0) sources.push({ kind: "forecast", label: "توقعات معتمدة ما اتفوترتش", value: r0(fc.v), n: fc.n });
-    if (ord && ord.v > 0) sources.push({ kind: "order", label: "طلبات زيارات مستنية الاعتماد", value: r0(ord.v), n: ord.n });
-    if (dec && dec.v > 0) sources.push({ kind: "declining", label: "عيادات وقفت أو قلّت", value: r0(dec.v), n: dec.n });
+    if (reo && reo.v > 0) sources.push({ kind: "reorder", label: "عيادات حان موعد طلبها", value: r0(reo.v), n: reo.n });
+    if (fc && fc.v > 0) sources.push({ kind: "forecast", label: "توقعات معتمدة لم تُفوتَر", value: r0(fc.v), n: fc.n });
+    if (ord && ord.v > 0) sources.push({ kind: "order", label: "طلبات زيارات بانتظار الاعتماد", value: r0(ord.v), n: ord.n });
+    if (dec && dec.v > 0) sources.push({ kind: "declining", label: "عيادات توقفت أو انخفضت طلباتها", value: r0(dec.v), n: dec.n });
     const sources_total = sources.reduce((a, s) => a + s.value, 0);
     const status: PaceRep["status"] = target === 0 ? "none" : pct! >= 95 ? "good" : pct! >= 85 ? "warn" : "bad";
     return { rep_id: r.id, name: r.name, target: r0(target), actual: r0(actual), expected_today: r0(expectedToday), projected: r0(projected), gap: r0(gap), pct,
