@@ -64,7 +64,7 @@ export async function PATCH(req: Request, {params}:{params:Promise<{id:string}>}
         await client.query("COMMIT"); return NextResponse.json({ok:true});
       }catch(error){await client.query("ROLLBACK");throw error}finally{client.release()}
     }
-    if(body.items||body.period_start||body.period_end) return NextResponse.json({error:"الخطة يعملها المندوب نفسه — تقدر تعتمدها أو ترجّعها له بملاحظة"},{status:403});
+    if(body.items||body.period_start||body.period_end) return NextResponse.json({error:"يُعدّ المندوب الخطة بنفسه — يمكنك اعتمادها أو إعادتها إليه بملاحظة"},{status:403});
     const nextStart=planDateOnly(body.period_start||plan.period_start),nextEnd=planDateOnly(body.period_end||plan.period_end);
     if(!nextStart||!nextEnd)return NextResponse.json({error:"تواريخ الخطة غير صحيحة"},{status:400});
     if(String(plan.status)==="approved"&&(body.period_start||body.period_end||body.items)){
@@ -104,7 +104,7 @@ export async function PATCH(req: Request, {params}:{params:Promise<{id:string}>}
   if(String(plan.status)==="draft" && body.submit===true){
     await query(`UPDATE plans SET status='pending', admin_note='', updated_at=now() WHERE id=$1 AND status='draft'`,[id]);
     const admins=await query(`SELECT id FROM users WHERE role IN ('admin','sales_manager') AND active`);
-    for(const a of admins.rows as Record<string,unknown>[]) await query(`INSERT INTO task_notifications(user_id, task_id, plan_id, kind, message) VALUES($1,NULL,$2,'plan_pending',$3)`,[a.id, id, `${user.name} بعت خطة للاعتماد`]);
+    for(const a of admins.rows as Record<string,unknown>[]) await query(`INSERT INTO task_notifications(user_id, task_id, plan_id, kind, message) VALUES($1,NULL,$2,'plan_pending',$3)`,[a.id, id, `${user.name} أرسل خطة للاعتماد`]);
     return NextResponse.json({ok:true});
   }
   if(String(plan.status)==="approved"){

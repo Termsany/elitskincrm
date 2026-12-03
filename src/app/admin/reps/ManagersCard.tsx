@@ -10,11 +10,11 @@ export default function ManagersCard({ initial, canEdit }: { initial: M[]; canEd
   const [name, setName] = useState(""), [email, setEmail] = useState(""), [password, setPassword] = useState(""), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
   async function add(e: React.FormEvent) {
     e.preventDefault(); setMsg("");
-    if (name.trim().length < 2 || !email.includes("@") || password.length < 8) { setMsg("اكتب الاسم والبريد وكلمة مرور 8 حروف على الأقل"); return; }
+    if (name.trim().length < 2 || !email.includes("@") || password.length < 8) { setMsg("أدخل الاسم والبريد وكلمة مرور من 8 أحرف على الأقل"); return; }
     setBusy(true);
     const r = await fetch("/api/admin/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: name.trim(), email: email.trim(), role: "sales_manager", job_title: "SALES MANAGER", assigned_product_id: null, password, active: true }) }).catch(() => null);
     const j = await r?.json().catch(() => null); setBusy(false);
-    if (!r?.ok) { setMsg(typeof j?.error === "string" ? j.error : "تعذر إضافة المدير — يمكن البريد مستخدم قبل كده"); return; }
+    if (!r?.ok) { setMsg(typeof j?.error === "string" ? j.error : "تعذر إضافة المدير — ربما يكون البريد مستخدمًا من قبل"); return; }
     window.location.reload();
   }
   async function toggle(m: M) {
@@ -22,8 +22,8 @@ export default function ManagersCard({ initial, canEdit }: { initial: M[]; canEd
     if (r?.ok) setRows(x => x.map(y => y.id === m.id ? { ...y, active: !m.active } : y)); else setMsg("تعذر تحديث الحساب");
   }
   return <Card className="p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><div><div className="font-extrabold text-[var(--navy)]">مديرين المبيعات ({rows.filter(r => r.active).length})</div>
-      <div className="mt-1 text-xs text-[var(--muted)]">بيشوفوا كل المناديب والزيارات والأطباء والخطط والفوركاست والتقارير ويعتمدوها — من غير حسابات الشركة (دفترة، الأرباح، المصروفات، الأسعار والمستخدمين).</div></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><div className="font-extrabold text-[var(--navy)]">مديرو المبيعات ({rows.filter(r => r.active).length})</div>
+      <div className="mt-1 text-xs text-[var(--muted)]">يطّلعون على جميع المناديب والزيارات والأطباء والخطط والتوقعات والتقارير ويعتمدونها — دون حسابات الشركة (دفترة، الأرباح، المصروفات، الأسعار والمستخدمين).</div></div>
       {canEdit && <Button type="button" variant="outline" onClick={() => setOpen(!open)}>{open ? "إلغاء" : "+ مدير مبيعات"}</Button>}</div>
     {msg && <div role="alert" className="mt-3 rounded-xl bg-red-50 p-2 text-sm text-red-700">{msg}</div>}
     {open && <form onSubmit={add} className="mt-3 grid gap-3 sm:grid-cols-4">

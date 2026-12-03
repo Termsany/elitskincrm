@@ -60,7 +60,7 @@ export default function HrAdminBoard({ focus }: { focus?: string }) {
     const res = await fetch(`/api/hr-requests/${r.id}`, { method: "PATCH", body: fd }); const j = await res.json().catch(() => null);
     setBusy("");
     if (!res.ok) { toast(j?.error || "تعذر الحفظ", "error"); return; }
-    toast(action === "approve" ? `اتعتمد طلب ${r.requester_name} ✓` : action === "complete" ? "اتسلّم ✓" : action === "reject" ? "اترفض الطلب" : "اتبعت سؤالك للمندوب", "success");
+    toast(action === "approve" ? `تم اعتماد طلب ${r.requester_name} ✓` : action === "complete" ? "تم التسليم ✓" : action === "reject" ? "تم رفض الطلب" : "تم إرسال استفسارك إلى المندوب", "success");
     setGone(g => [...g, r.id]); setAct(null); setNote(""); setDoc(null);
     setTimeout(() => void load(month), 450);
   }
@@ -69,8 +69,8 @@ export default function HrAdminBoard({ focus }: { focus?: string }) {
     const k = kindOf(r.kind), bal = d!.balances[r.requester_id], sal = salaryOf[r.requester_id] || 0;
     const ctx: Array<[string, string]> = [];
     if (r.kind === "leave" && r.hr_type === "annual" && bal) { const after = bal.remaining - (r.days || 0); ctx.push([after < 0 ? "bad" : "ok", `الرصيد ${bal.remaining} يوم ← بعد الموافقة ${after} يوم`]); }
-    if (r.kind === "leave" && r.hr_type === "unpaid") ctx.push(["warn", sal ? `هيتخصم ${sar(sal / 30 * (r.days || 0), 2)} من الراتب (${sar(sal)} ÷ 30 × ${r.days})` : "الراتب مش متسجل في ملف المندوب — الخصم هيبقى صفر لحد ما يتسجل"]);
-    if (r.kind === "leave" && r.hr_type === "sick") ctx.push([r.file_name ? "ok" : "bad", r.file_name ? "التقرير الطبي مرفق" : "مفيش تقرير طبي مرفق"]);
+    if (r.kind === "leave" && r.hr_type === "unpaid") ctx.push(["warn", sal ? `سيُخصم ${sar(sal / 30 * (r.days || 0), 2)} من الراتب (${sar(sal)} ÷ 30 × ${r.days})` : "الراتب غير مسجّل في ملف المندوب — سيكون الخصم صفرًا حتى يُسجَّل"]);
+    if (r.kind === "leave" && r.hr_type === "sick") ctx.push([r.file_name ? "ok" : "bad", r.file_name ? "التقرير الطبي مرفق" : "لا يوجد تقرير طبي مرفق"]);
     if (r.kind === "advance" && r.amount) { const each = r.amount / (r.installments || 1); ctx.push([sal && each > sal * 0.5 ? "warn" : "ok", `قسط ${sar(each, 2)}/شهر${sal ? ` = ${Math.round(each / sal * 100)}% من الراتب` : ""}`]); }
     const mine = act?.id === r.id;
     return <article key={r.id} id={`hra-${r.id}`} style={{ animationDelay: `${i * 60}ms` }}
@@ -89,16 +89,16 @@ export default function HrAdminBoard({ focus }: { focus?: string }) {
         </div>
       </div>
       {mine && act.action !== "approve" && <div className="es-card-in mt-3 space-y-2">
-        <textarea autoFocus rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder={act.action === "reject" ? "سبب الرفض (هيوصل للمندوب)" : act.action === "needs_info" ? "محتاج توضيح إيه؟" : "رسالة للمندوب (اختياري)"} className="w-full rounded-xl border border-[var(--border)] px-3 py-2 text-sm" />
-        {act.action === "complete" && <><button type="button" onClick={() => docRef.current?.click()} className={`flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 py-3 text-sm font-bold ${doc ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-[var(--border-strong)]"}`}><Icon name={doc ? "check" : "upload"} size={16} />{doc ? doc.name : r.kind === "salary_letter" ? "ارفع الخطاب PDF" : "ارفع التأشيرة PDF"}</button>
+        <textarea autoFocus rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder={act.action === "reject" ? "سبب الرفض (سيصل إلى المندوب)" : act.action === "needs_info" ? "ما التوضيح المطلوب؟" : "رسالة للمندوب (اختياري)"} className="w-full rounded-xl border border-[var(--border)] px-3 py-2 text-sm" />
+        {act.action === "complete" && <><button type="button" onClick={() => docRef.current?.click()} className={`flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed px-3 py-3 text-sm font-bold ${doc ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-[var(--border-strong)]"}`}><Icon name={doc ? "check" : "upload"} size={16} />{doc ? doc.name : r.kind === "salary_letter" ? "رفع الخطاب PDF" : "رفع التأشيرة PDF"}</button>
           <input ref={docRef} type="file" accept="application/pdf" className="hidden" onChange={e => setDoc(e.target.files?.[0] || null)} /></>}
       </div>}
       <div className="mt-3 flex flex-wrap gap-2">
         {issue ? <>
           {mine ? <button type="button" disabled={busy === r.id} onClick={() => void decide(r, "complete")} className="flex-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-60">تسليم للمندوب ✓</button>
-            : <button type="button" onClick={() => { setAct({ id: r.id, action: "complete" }); setNote(""); setDoc(null); }} className="flex-1 rounded-xl bg-[var(--navy)] px-4 py-2.5 text-sm font-extrabold text-white">ارفع المستند وسلّم</button>}
+            : <button type="button" onClick={() => { setAct({ id: r.id, action: "complete" }); setNote(""); setDoc(null); }} className="flex-1 rounded-xl bg-[var(--navy)] px-4 py-2.5 text-sm font-extrabold text-white">رفع المستند والتسليم</button>}
         </> : mine && act.action !== "approve" ? <>
-          <button type="button" disabled={busy === r.id} onClick={() => void decide(r, act.action)} className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-60 ${act.action === "reject" ? "bg-red-600" : "bg-[var(--navy)]"}`}>{act.action === "reject" ? "تأكيد الرفض" : "ابعت السؤال"}</button>
+          <button type="button" disabled={busy === r.id} onClick={() => void decide(r, act.action)} className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-60 ${act.action === "reject" ? "bg-red-600" : "bg-[var(--navy)]"}`}>{act.action === "reject" ? "تأكيد الرفض" : "إرسال الاستفسار"}</button>
           <button type="button" onClick={() => setAct(null)} className="rounded-xl border border-[var(--border)] px-4 py-2.5 text-sm font-bold">رجوع</button>
         </> : <>
           <button type="button" disabled={busy === r.id} onClick={() => { setNote(""); void decide(r, "approve"); }} className="es-hr-approve flex-1 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-700 disabled:opacity-60">{busy === r.id ? "…" : "✓ اعتماد"}</button>
@@ -110,16 +110,16 @@ export default function HrAdminBoard({ focus }: { focus?: string }) {
   }
 
   const kpis: Array<[string, number, string, string, Tab]> = [
-    ["محتاج قرارك", open.length + toIssue.length, "#e99608", "alert", "decide"],
-    ["في إجازة النهارده", awayNow.length, "#33b3a6", "calendar", "away"],
+    ["بانتظار قرارك", open.length + toIssue.length, "#e99608", "alert", "decide"],
+    ["في إجازة اليوم", awayNow.length, "#33b3a6", "calendar", "away"],
     ["إجازات خلال أسبوعين", soon.length, "#3b90e8", "travel", "away"],
     [`خصومات ${mlabel(d.month)}`, Math.round(payTotal), "#ef4b4e", "wallet", "pay"],
   ];
-  const tabs: Array<[Tab, string, number?]> = [["decide", "محتاج قرارك", open.length + toIssue.length], ["away", "مين في إجازة"], ["log", "السجل"], ["pay", "الرواتب والخصومات"]];
+  const tabs: Array<[Tab, string, number?]> = [["decide", "بانتظار قرارك", open.length + toIssue.length], ["away", "من في إجازة"], ["log", "السجل"], ["pay", "الرواتب والخصومات"]];
 
   return <section id="hr" className="scroll-mt-24 space-y-4" aria-labelledby="hr-admin-title">
     <div className="flex flex-wrap items-end justify-between gap-2"><div><h2 id="hr-admin-title" className="text-xl font-extrabold text-[var(--navy)]">طلبات الموظفين</h2>
-      <p className="text-[12.5px] text-[var(--muted)]">إجازات · خروج وعودة · سلف · تعريف بالراتب — اعتمد من هنا مباشرة</p></div></div>
+      <p className="text-[12.5px] text-[var(--muted)]">إجازات · خروج وعودة · سلف · تعريف بالراتب — اعتمدها من هنا مباشرة</p></div></div>
 
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{kpis.map(([l, v, c, ic, t], i) =>
       <button key={l} type="button" onClick={() => setTab(t)} style={{ animationDelay: `${i * 70}ms`, borderTopColor: c }}
@@ -134,22 +134,22 @@ export default function HrAdminBoard({ focus }: { focus?: string }) {
       <button key={t} type="button" onClick={() => setTab(t)} className={`shrink-0 rounded-xl px-4 py-2 text-sm font-bold transition ${tab === t ? "bg-[var(--navy)] text-white shadow" : "text-[var(--muted)] hover:text-[var(--navy)]"}`}>{l}{n ? <span className={`mr-1.5 rounded-full px-1.5 text-[11px] ${tab === t ? "bg-white/20" : "bg-amber-100 text-amber-800"}`}>{n}</span> : null}</button>)}</div>
 
     {tab === "decide" && (open.length + toIssue.length === 0
-      ? <div className="es-card-in rounded-2xl border border-[var(--border)] bg-white p-10 text-center"><div className="es-pop mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600"><Icon name="sparkle" size={30} /></div><div className="mt-2 font-extrabold text-[var(--navy)]">مفيش طلبات مستنياك</div><div className="text-sm text-[var(--muted)]">أي طلب إجازة أو سلفة جديد هيظهر هنا وفي الرئيسية</div></div>
+      ? <div className="es-card-in rounded-2xl border border-[var(--border)] bg-white p-10 text-center"><div className="es-pop mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600"><Icon name="sparkle" size={30} /></div><div className="mt-2 font-extrabold text-[var(--navy)]">لا توجد طلبات بانتظارك</div><div className="text-sm text-[var(--muted)]">سيظهر أي طلب إجازة أو سلفة جديد هنا وفي الرئيسية</div></div>
       : <div className="space-y-3">
         {open.length > 0 && <div className="grid gap-3 xl:grid-cols-2">{open.map((r, i) => card(r, i))}</div>}
-        {toIssue.length > 0 && <><h3 className="pt-2 text-sm font-extrabold text-[var(--navy)]">معتمدة ومحتاجة تجهيز المستند ({toIssue.length})</h3>
+        {toIssue.length > 0 && <><h3 className="pt-2 text-sm font-extrabold text-[var(--navy)]">معتمدة وتحتاج إلى تجهيز المستند ({toIssue.length})</h3>
           <div className="grid gap-3 xl:grid-cols-2">{toIssue.map((r, i) => card(r, i, true))}</div></>}
       </div>)}
 
-    {tab === "away" && <div className="grid gap-3 lg:grid-cols-2">{([["في إجازة دلوقتي", awayNow], ["جاية خلال أسبوعين", soon]] as Array<[string, HrRow[]]>).map(([t, rows], gi) =>
+    {tab === "away" && <div className="grid gap-3 lg:grid-cols-2">{([["في إجازة الآن", awayNow], ["قادمة خلال أسبوعين", soon]] as Array<[string, HrRow[]]>).map(([t, rows], gi) =>
       <div key={t} className="es-card-in rounded-2xl border border-[var(--border)] bg-white p-4" style={{ animationDelay: `${gi * 80}ms` }}><h3 className="mb-2 font-extrabold text-[var(--navy)]">{t} ({rows.length})</h3>
-        {!rows.length ? <p className="py-4 text-center text-sm text-[var(--muted)]">مفيش</p> : <ul className="space-y-2">{rows.map(r => { const left = Math.round((Date.parse(`${r.end_date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 864e5) + 1, inN = Math.round((Date.parse(`${r.start_date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 864e5);
+        {!rows.length ? <p className="py-4 text-center text-sm text-[var(--muted)]">لا يوجد</p> : <ul className="space-y-2">{rows.map(r => { const left = Math.round((Date.parse(`${r.end_date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 864e5) + 1, inN = Math.round((Date.parse(`${r.start_date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 864e5);
           return <li key={r.id} className="flex items-center gap-3 rounded-xl bg-[var(--bg)] p-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--navy)] text-[11px] font-extrabold text-white">{initials(r.requester_name)}</span>
             <div className="min-w-0 flex-1"><b className="text-sm">{r.requester_name}</b><div className="text-[11.5px] text-[var(--muted)]">{facts(r).join(" · ")}</div></div>
-            <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--navy)]">{gi === 0 ? `باقي ${left} يوم` : inN === 1 ? "بكرة" : `بعد ${inN} يوم`}</span></li>; })}</ul>}
+            <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--navy)]">{gi === 0 ? `باقي ${left} يوم` : inN === 1 ? "غدًا" : `بعد ${inN} يوم`}</span></li>; })}</ul>}
       </div>)}</div>}
 
-    {tab === "log" && <div className="es-card-in overflow-hidden rounded-2xl border border-[var(--border)] bg-white">{!log.length ? <p className="p-8 text-center text-sm text-[var(--muted)]">لسه مفيش سجل</p> :
+    {tab === "log" && <div className="es-card-in overflow-hidden rounded-2xl border border-[var(--border)] bg-white">{!log.length ? <p className="p-8 text-center text-sm text-[var(--muted)]">لا يوجد سجل بعد</p> :
       <ul className="divide-y divide-[var(--border)]">{log.slice(0, 60).map(r => { const k = kindOf(r.kind); return <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `${k.color}1f`, color: k.color }}><Icon name={k.icon} size={16} /></span>
         <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b className="text-sm">{r.requester_name}</b><span className="text-[12px] text-[var(--muted)]">{k.label}</span><StatusPill s={r.status} /></div>
@@ -167,7 +167,7 @@ function PayTab({ d, month, setMonth, reload }: { d: Data; month: string; setMon
   const tot = d.payroll.reduce((a, p) => ({ s: a.s + p.salary, u: a.u + p.unpaid, v: a.v + p.advance, n: a.n + p.net }), { s: 0, u: 0, v: 0, n: 0 });
   async function save(id: string) {
     const e = edit[id]; const r = await fetch("/api/hr-requests", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ rep_id: id, annual_leave_days: e.o === "" ? null : Number(e.o), leave_carryover: Number(e.c || 0) }) });
-    const j = await r.json().catch(() => null); if (!r.ok) toast(j?.error || "تعذر الحفظ", "error"); else { toast("اتحفظ الرصيد", "success"); setEdit(x => { const y = { ...x }; delete y[id]; return y; }); await reload(); }
+    const j = await r.json().catch(() => null); if (!r.ok) toast(j?.error || "تعذر الحفظ", "error"); else { toast("تم حفظ الرصيد", "success"); setEdit(x => { const y = { ...x }; delete y[id]; return y; }); await reload(); }
   }
   return <div className="space-y-4">
     <div className="es-card-in overflow-hidden rounded-2xl border border-[var(--border)] bg-white">
@@ -175,15 +175,15 @@ function PayTab({ d, month, setMonth, reload }: { d: Data; month: string; setMon
         <div className="flex items-center gap-1"><button type="button" onClick={() => setMonth(addM(month, -1))} className="rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-sm">‹</button><span className="min-w-28 text-center text-sm font-bold">{mlabel(month)}</span><button type="button" onClick={() => setMonth(addM(month, 1))} className="rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-sm">›</button></div></div>
       <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead className="bg-[var(--bg)] text-xs text-[var(--muted)]"><tr><th className="p-3 text-right">المندوب</th><th className="p-3">الراتب</th><th className="p-3">بدون راتب</th><th className="p-3">خصم الإجازة</th><th className="p-3">قسط سلفة</th><th className="p-3">الصافي</th></tr></thead>
         <tbody className="divide-y divide-[var(--border)]">{d.payroll.map(p => <tr key={p.rep_id} className={p.unpaid || p.advance ? "bg-red-50/40" : ""}><td className="p-3 font-bold">{p.name}{p.items.length > 0 && <div className="text-[11px] font-normal text-[var(--muted)]">{p.items.map(i => `${i.label}: ${sar(i.amount, 2)}`).join(" · ")}</div>}</td>
-          <td className="p-3 text-center">{p.salary ? sar(p.salary) : <span className="text-[11px] text-amber-700">مش متسجل</span>}</td><td className="p-3 text-center">{p.unpaid_days || "—"}</td>
+          <td className="p-3 text-center">{p.salary ? sar(p.salary) : <span className="text-[11px] text-amber-700">غير مسجّل</span>}</td><td className="p-3 text-center">{p.unpaid_days || "—"}</td>
           <td className="p-3 text-center text-red-700">{p.unpaid ? sar(p.unpaid, 2) : "—"}</td><td className="p-3 text-center text-red-700">{p.advance ? sar(p.advance, 2) : "—"}</td><td className="p-3 text-center font-extrabold text-[var(--navy)]">{sar(p.net, 2)}</td></tr>)}</tbody>
         <tfoot className="bg-[var(--bg)] font-extrabold"><tr><td className="p-3">الإجمالي</td><td className="p-3 text-center">{sar(tot.s)}</td><td /><td className="p-3 text-center text-red-700">{sar(tot.u, 2)}</td><td className="p-3 text-center text-red-700">{sar(tot.v, 2)}</td><td className="p-3 text-center">{sar(tot.n, 2)}</td></tr></tfoot></table></div>
     </div>
     <div className="es-card-in overflow-hidden rounded-2xl border border-[var(--border)] bg-white" style={{ animationDelay: "100ms" }}>
-      <div className="border-b border-[var(--border)] p-4"><h3 className="font-extrabold text-[var(--navy)]">أرصدة الإجازة السنوية {Object.values(d.balances)[0]?.year || ""}</h3><p className="text-[11.5px] text-[var(--muted)]">حسب نظام العمل: 21 يوم، و30 بعد 5 سنين من تاريخ التعيين (ومتناسبة في سنة التعيين). تقدر تغيّر الرصيد أو تضيف أيام مرحّلة.</p></div>
-      <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead className="bg-[var(--bg)] text-xs text-[var(--muted)]"><tr><th className="p-3 text-right">المندوب</th><th className="p-3">تاريخ التعيين</th><th className="p-3">الرصيد السنوي</th><th className="p-3">مرحّل</th><th className="p-3">مستخدم</th><th className="p-3">مستني</th><th className="p-3">المتبقي</th><th className="p-3" /></tr></thead>
+      <div className="border-b border-[var(--border)] p-4"><h3 className="font-extrabold text-[var(--navy)]">أرصدة الإجازة السنوية {Object.values(d.balances)[0]?.year || ""}</h3><p className="text-[11.5px] text-[var(--muted)]">حسب نظام العمل: 21 يومًا، و30 بعد 5 سنوات من تاريخ التعيين (ومتناسبة في سنة التعيين). يمكنك تغيير الرصيد أو إضافة أيام مرحّلة.</p></div>
+      <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead className="bg-[var(--bg)] text-xs text-[var(--muted)]"><tr><th className="p-3 text-right">المندوب</th><th className="p-3">تاريخ التعيين</th><th className="p-3">الرصيد السنوي</th><th className="p-3">مرحّل</th><th className="p-3">مستخدم</th><th className="p-3">معلّق</th><th className="p-3">المتبقي</th><th className="p-3" /></tr></thead>
         <tbody className="divide-y divide-[var(--border)]">{d.reps.map(rep => { const b = d.balances[rep.id]; if (!b) return null; const e = edit[rep.id];
-          return <tr key={rep.id}><td className="p-3 font-bold">{rep.name}</td><td className="p-3 text-center text-xs">{rep.hire_date ? dshort(rep.hire_date) + " " + rep.hire_date.slice(0, 4) : <span className="text-amber-700">مش متسجل</span>}</td>
+          return <tr key={rep.id}><td className="p-3 font-bold">{rep.name}</td><td className="p-3 text-center text-xs">{rep.hire_date ? dshort(rep.hire_date) + " " + rep.hire_date.slice(0, 4) : <span className="text-amber-700">غير مسجّل</span>}</td>
             <td className="p-3 text-center">{e ? <input value={e.o} onChange={x => setEdit(s => ({ ...s, [rep.id]: { ...e, o: x.target.value.replace(/\D/g, "") } }))} placeholder="بالنظام" className="w-20 rounded-lg border border-[var(--border)] px-2 py-1 text-center" /> : <>{b.entitled}{b.override !== null && <span className="mr-1 text-[10px] text-[var(--muted)]">(يدوي)</span>}</>}</td>
             <td className="p-3 text-center">{e ? <input value={e.c} onChange={x => setEdit(s => ({ ...s, [rep.id]: { ...e, c: x.target.value.replace(/[^\d-]/g, "") } }))} className="w-16 rounded-lg border border-[var(--border)] px-2 py-1 text-center" /> : b.carryover || "—"}</td>
             <td className="p-3 text-center">{b.used}</td><td className="p-3 text-center">{b.pending || "—"}</td><td className={`p-3 text-center font-extrabold ${b.remaining < 0 ? "text-red-700" : "text-emerald-700"}`}>{b.remaining}</td>

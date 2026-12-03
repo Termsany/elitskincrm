@@ -40,7 +40,7 @@ export function clinicPairs(cs: MClinic[]): Pair[] {
     if (!kx || !ky || !sameCity(x.city, y.city)) continue;
     if (x.clients.length && y.clients.length && !x.clients.some(k => y.clients.includes(k))) continue;
     const d = kx === ky ? 0 : Math.min(kx.length, ky.length) >= 7 ? lev(kx, ky, 2) : 9;
-    if (d <= 2) out.push({ a: x.id, b: y.id, strength: d === 0 ? "strong" : "possible", why: d === 0 ? "نفس الاسم بكتابة مختلفة" : "الاسم متشابه جداً (غلطة كتابة)" });
+    if (d <= 2) out.push({ a: x.id, b: y.id, strength: d === 0 ? "strong" : "possible", why: d === 0 ? "نفس الاسم بكتابة مختلفة" : "الاسم متشابه جدًا (خطأ إملائي)" });
   }
   return out;
 }
@@ -56,8 +56,8 @@ export function doctorPairs(ds: MDoctor[]): Pair[] {
     if (!same && !near) continue;
     const phone = px.length >= 8 && px === py, clinic = !!x.clinic_id && x.clinic_id === y.clinic_id;
     if (near && !phone && !clinic) continue;
-    out.push(phone || clinic ? { a: x.id, b: y.id, strength: "strong", why: phone ? "نفس الاسم ونفس التليفون" : same ? "نفس الاسم في نفس العيادة" : "الاسم متشابه جداً في نفس العيادة" }
-      : { a: x.id, b: y.id, strength: "possible", why: "نفس الاسم في عيادتين — ممكن يكون بيشتغل في الاتنين" });
+    out.push(phone || clinic ? { a: x.id, b: y.id, strength: "strong", why: phone ? "نفس الاسم ونفس رقم الهاتف" : same ? "نفس الاسم في نفس العيادة" : "الاسم متشابه جداً في نفس العيادة" }
+      : { a: x.id, b: y.id, strength: "possible", why: "نفس الاسم في عيادتين — قد يعمل في كلتيهما" });
   }
   return out;
 }

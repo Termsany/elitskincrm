@@ -27,13 +27,13 @@ function preset(id: string): [string, string] {
     default: return [m1, t];
   }
 }
-const PRESETS: Array<[string, string]> = [["week", "الأسبوع ده"], ["lastWeek", "الأسبوع اللي فات"], ["month", "الشهر ده"], ["lastMonth", "الشهر اللي فات"], ["q", "آخر 90 يوم"], ["year", "السنة دي"]];
-const DEFAULT_CHIP = "اشرح لي الملخص: إيه أهم 3 حاجات لازم أعملها الأسبوع ده وليه؟";
+const PRESETS: Array<[string, string]> = [["week", "هذا الأسبوع"], ["lastWeek", "الأسبوع الماضي"], ["month", "هذا الشهر"], ["lastMonth", "الشهر الماضي"], ["q", "آخر 90 يوم"], ["year", "هذه السنة"]];
+const DEFAULT_CHIP = "اشرح لي الملخص: ما أهم 3 أمور يجب أن أقوم بها هذا الأسبوع، ولماذا؟";
 const CHIPS: Record<string, string> = {
   summary: DEFAULT_CHIP,
-  reps: "اشرح لي أداء المناديب: مين محتاج متابعة وفي إيه بالظبط؟",
-  market: "اشرح لي السوق: أنهي عملاء ومدن محتاجة تحرك سريع ومين يتحرك؟",
-  products: "حلّل لي المنتجات: أنهي المنتجات بتتعرض كتير بس ما بتتباعش وليه؟ وأنهي فيها فجوة بين العرض والبيع؟",
+  reps: "اشرح لي أداء المناديب: من يحتاج إلى متابعة، وفي ماذا تحديدًا؟",
+  market: "اشرح لي السوق: أي العملاء والمدن تحتاج إلى تحرك سريع، ومن يتولى ذلك؟",
+  products: "حلّل لي المنتجات: أي المنتجات تُعرض كثيرًا ولا تُباع، ولماذا؟ وأيها فيه فجوة بين العرض والبيع؟",
 };
 
 type SavedView = { name: string; tab: Tab; f: F };
@@ -106,12 +106,12 @@ export default function ReportsHub({ reps, products, cities, manager, ai, aiSetu
           <div className="relative">
             <button type="button" onClick={() => setShowSaved(x => !x)} className="flex h-10 items-center rounded-xl border border-[var(--border)] px-3 text-sm font-bold text-[var(--navy)]">{saved.length ? `📌 ${saved.length}` : "📌"}</button>
             {showSaved && <div className="absolute left-0 top-full z-20 mt-1 min-w-[200px] rounded-xl border border-[var(--border)] bg-white p-2 shadow-lg">
-              <button type="button" onClick={saveView} className="mb-1 w-full rounded-lg bg-[var(--navy)] px-3 py-2 text-xs font-bold text-white">+ احفظ العرض الحالي</button>
+              <button type="button" onClick={saveView} className="mb-1 w-full rounded-lg bg-[var(--navy)] px-3 py-2 text-xs font-bold text-white">+ حفظ العرض الحالي</button>
               {saved.map(s => <div key={s.name} className="flex items-center gap-1 rounded-lg p-1.5 text-xs hover:bg-[var(--bg)]">
                 <button type="button" onClick={() => applySaved(s)} className="flex-1 text-right font-bold text-[var(--navy)]">{s.name}</button>
                 <button type="button" onClick={() => deleteSaved(s.name)} className="text-red-400 hover:text-red-600">✕</button>
               </div>)}
-              {!saved.length && <p className="p-2 text-center text-[11px] text-[var(--muted)]">احفظ فلتر معين عشان ترجعله بسرعة</p>}
+              {!saved.length && <p className="p-2 text-center text-[11px] text-[var(--muted)]">احفظ فلترًا معينًا للرجوع إليه بسرعة</p>}
             </div>}
           </div>
         </div>
@@ -142,7 +142,7 @@ export default function ReportsHub({ reps, products, cities, manager, ai, aiSetu
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
             {ai || aiSetup ? <AiAdvisor d={{ ai }} reload={() => location.reload()} chips={tab === "tables" ? [] : [CHIPS[tab] || DEFAULT_CHIP]} ask={asked} endpoint="/api/admin/reports/ai" canSetup={aiSetup}
               extra={{ view: tab === "tables" ? "summary" : tab, from: f.from, to: f.to, repId: f.repId, city: f.city }} placeholder="اسأل عن أي رقم في التقرير…" />
-              : <p className="p-6 text-center text-sm text-[var(--muted)]">المستشار الذكي مش متوصل — المدير يربطه من التقارير</p>}
+              : <p className="p-6 text-center text-sm text-[var(--muted)]">المستشار الذكي غير متصل — يمكن للمدير ربطه من التقارير</p>}
           </div>
         </section>
       </div>, document.body)}

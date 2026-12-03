@@ -105,7 +105,7 @@ export default function TasksClient({ isAdmin, reps, currentUserId }: { isAdmin:
       <div className="grid grid-cols-2 md:grid-cols-5 gap-2">{[["كل المهام","all","bg-[var(--navy)] text-white"],["لم تبدأ","pending","bg-amber-50 text-amber-800"],["قيد التنفيذ","in_progress","bg-sky-50 text-sky-800"],["مكتملة","completed","bg-emerald-50 text-emerald-800"],["متأخرة","overdue","bg-red-50 text-red-800"]].map(([label,key,style])=><button key={key} onClick={()=>setFilter(key==="all"?"":key)} className={`rounded-2xl border border-[var(--border)] p-3 text-right ${style}`}><div className="text-xs opacity-80">{label}</div><div className="text-2xl font-extrabold">{taskCounts[key as keyof typeof taskCounts]}</div></button>)}</div>
       {isAdmin && (
         <Card className="p-5">
-          <div className="font-bold mb-3">إنشاء مهمة — لكذا مندوب</div>
+          <div className="font-bold mb-3">إنشاء مهمة — لعدة مناديب</div>
           <form onSubmit={createTask} className="space-y-3">
             <div className="space-y-1.5"><Label>عنوان المهمة *</Label><Input value={title} onChange={e=>setTitle(e.target.value)} placeholder="مثال: زيارة عيادة X وعرض المنتج" required /></div>
             <div className="space-y-1.5"><Label>التفاصيل</Label><Textarea value={desc} onChange={e=>setDesc(e.target.value)} rows={2} placeholder="اشرح المطلوب..." /></div>

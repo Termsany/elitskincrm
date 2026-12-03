@@ -65,7 +65,7 @@ export async function GET(req: Request) {
   const s1 = wb.addWorksheet("ملخص", { views: [{ rightToLeft: true, state: "frozen", ySplit: 3 }] });
   s1.addRow([`تقرير الزيارات: ${title}`]).font = { bold: true, size: 14 };
   s1.addRow([`تاريخ الإصدار: ${new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh" })}`]);
-  const h1 = s1.addRow(["اليوم", "إجمالي الزيارات", "مكتملة", "ملغاة", "أخرى", "أطباء مختلفون", "عينات (قطع)", "أوردرات (قطع)"]);
+  const h1 = s1.addRow(["اليوم", "إجمالي الزيارات", "مكتملة", "ملغاة", "أخرى", "أطباء مختلفون", "عينات (قطع)", "طلبيات (قطع)"]);
   h1.eachCell(c => { c.font = HEAD.font; c.fill = HEAD.fill; });
   const byDay = new Map<string, Row[]>();
   for (const x of rows) (byDay.get(x.day) || byDay.set(x.day, []).get(x.day)!).push(x);
@@ -82,7 +82,7 @@ export async function GET(req: Request) {
   // Sheet 2: every visit
   const s2 = wb.addWorksheet("الزيارات", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
   const cols = ["التاريخ", "الوقت", "المندوب", "الطبيب", "الفئة", "التخصص", "العيادة", "المدينة", "الحالة",
-    "المنتجات المعروضة", "العينات", "الأوردرات", "الملاحظات", "المتابعة القادمة", "وقت التسجيل", "تسجيل متأخر", "الموقع"];
+    "المنتجات المعروضة", "العينات", "الطلبيات", "الملاحظات", "المتابعة القادمة", "وقت التسجيل", "تسجيل متأخر", "الموقع"];
   const h2 = s2.addRow(cols); h2.eachCell(c => { c.font = HEAD.font; c.fill = HEAD.fill; c.alignment = { vertical: "middle" }; });
   for (const x of rows) {
     const late = new Date(x.created_at).getTime() - new Date(x.visited_at).getTime() > 2 * 3600 * 1000;

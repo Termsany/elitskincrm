@@ -20,16 +20,16 @@ export type TargetLineIn = { product_id: string; mode: "amount" | "units"; value
 /** amount mode: units = floor(amount ÷ price); units mode: amount = units × price. */
 export function priceTarget(lines: TargetLineIn[], prices: Map<string, number>) {
   return lines.filter(l => Number(l.value) > 0).map(l => {
-    const price = prices.get(l.product_id); if (!price || price <= 0) throw new Error("حدد سعر المنتج الأول");
+    const price = prices.get(l.product_id); if (!price || price <= 0) throw new Error("حدد سعر المنتج أولًا");
     if (l.mode === "units") { const q = Math.round(Number(l.value)); return { ...l, quantity: q, unit_price: price, amount: r2(q * price) }; }
     const amt = r2(Number(l.value)); return { ...l, quantity: Math.floor(amt / price + 1e-9), unit_price: price, amount: amt };
   });
 }
 
 const ERR: Record<string, string> = {
-  "Distribution already submitted; annual target locked": "المندوب بعت توزيع الهدف السنوي — اعتمده أو ارفضه الأول عشان تقدر تغيّر الهدف",
-  "Annual target required": "حدد الهدف السنوي للمندوب الأول",
-  "Overrides exceed annual target": "أهداف الشهور اللي حددتها أكبر من الهدف السنوي",
+  "Distribution already submitted; annual target locked": "أرسل المندوب توزيع الهدف السنوي — اعتمده أو ارفضه أولًا لتتمكن من تغيير الهدف",
+  "Annual target required": "حدد الهدف السنوي للمندوب أولًا",
+  "Overrides exceed annual target": "أهداف الأشهر التي حددتها أكبر من الهدف السنوي",
 };
 export const arabicError = (e: unknown) => { const m = e instanceof Error ? e.message : String(e); const k = Object.keys(ERR).find(x => m.startsWith(x.split(";")[0])); return k ? ERR[k] : m; };
 

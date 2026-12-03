@@ -38,7 +38,7 @@ export default async function PlansPage({searchParams}:{searchParams:Promise<{st
   const doctors = await query("SELECT id, name, clinic_name, city, classification FROM doctors WHERE status='active' ORDER BY name");
   const products = await query(isAdmin ? "SELECT id, name FROM products ORDER BY name" : "SELECT id, name FROM products WHERE active=true ORDER BY name");
   return shell(isAdmin ? "team" : "week", <>
-    <Link href="/plans" className="mb-2 inline-block text-xs font-bold text-teal-700">→ {isAdmin ? "خطط الفريق الأسبوع ده" : "خطتي الأسبوع ده"}</Link>
+    <Link href="/plans" className="mb-2 inline-block text-xs font-bold text-teal-700">→ {isAdmin ? "خطط الفريق هذا الأسبوع" : "خطتي هذا الأسبوع"}</Link>
     <h1 className="text-2xl font-extrabold text-[var(--navy)]">الخطط والاعتماد</h1>
     <PlansClient isAdmin={isAdmin} reps={reps.rows as any} doctors={doctors.rows as any} products={products.rows as any} currentUserId={user.id} initialStatus={sp.status||""} initialPeriod={sp.period||""} initialPlanId={sp.planId||""} initialRepId={sp.repId||""} />
   </>);

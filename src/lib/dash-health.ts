@@ -19,12 +19,12 @@ export function healthScore(i: HealthIn) {
   const tot = i.coverage.reduce((s, c) => s + c.total, 0);
   if (tot > 0) { const v = clamp(i.coverage.reduce((s, c) => s + c.visited, 0) / tot * 100); chips.push({ key: "visits", label: NAME.visits, value: v, score: v }); }
   if (i.quality !== null) chips.push({ key: "quality", label: NAME.quality, value: clamp(i.quality), score: clamp(i.quality) });
-  if (!chips.length) return { score: null as number | null, chips, weakest: null as Chip | null, headline: "لسه مفيش بيانات كفاية", note: "ابدأ سجّل زيارات وفواتير وهتظهر الصورة" };
+  if (!chips.length) return { score: null as number | null, chips, weakest: null as Chip | null, headline: "لا توجد بيانات كافية بعد", note: "ابدأ بتسجيل الزيارات والفواتير لتظهر الصورة" };
   const w = chips.reduce((s, c) => s + W[c.key], 0);
   const score = clamp(chips.reduce((s, c) => s + c.score * W[c.key], 0) / w);
   const weakest = [...chips].sort((a, b) => a.score - b.score)[0];
-  const headline = score >= 80 ? "الصورة الكبيرة ممتازة" : score >= 60 ? "الصورة الكبيرة كويسة" : score >= 40 ? "محتاجين نشتغل على كام حاجة" : "في حاجات مهمة محتاجة تدخل";
-  const note = weakest.score < 70 ? `محتاج انتباه في ${weakest.label}` : "كل المؤشرات ماشية كويس";
+  const headline = score >= 80 ? "الصورة العامة ممتازة" : score >= 60 ? "الصورة العامة جيدة" : score >= 40 ? "هناك بعض الجوانب تحتاج إلى عمل" : "هناك أمور مهمة تحتاج إلى تدخل";
+  const note = weakest.score < 70 ? `يحتاج إلى انتباه: ${weakest.label}` : "جميع المؤشرات تسير بشكل جيد";
   return { score, chips, weakest, headline, note };
 }
 export const toneOf = (s: number) => s >= 75 ? "#1aa865" : s >= 50 ? "#e9a23b" : "#d64545";
@@ -41,9 +41,9 @@ export function startActions(i: ActionIn): Action[] {
   const out: Action[] = [];
   const red = i.insights.find(x => x.tone === "red");
   if (red) out.push({ id: "red", icon: "flag", tone: "red", prio: 95, title: red.title, sub: red.text, cta: "راجعها", href: red.href });
-  if (i.withPlan !== null && i.reps > 0 && i.withPlan < i.reps) { const m = i.reps - i.withPlan; out.push({ id: "plans", icon: "plans", tone: "amber", prio: 90, title: `${m} ${m === 1 ? "مندوب" : "مناديب"} مفيش عندهم خطة الأسبوع الجاي`, sub: "كل مندوب بيرتّب خطته ويبعتها لك تعتمدها", cta: "ذكّرهم", run: "remind" }); }
+  if (i.withPlan !== null && i.reps > 0 && i.withPlan < i.reps) { const m = i.reps - i.withPlan; out.push({ id: "plans", icon: "plans", tone: "amber", prio: 90, title: `${m} ${m === 1 ? "مندوب" : "مناديب"} بلا خطة للأسبوع القادم`, sub: "يُعدّ كل مندوب خطته ويرسلها إليك لاعتمادها", cta: "ذكّرهم", run: "remind" }); }
   const m = i.morning;
-  if (m?.visits.idle.length) out.push({ id: "idle", icon: "reps", tone: "amber", prio: 60, title: `${m.visits.idle.length} من غير زيارات إمبارح`, sub: m.visits.idle.join("، "), cta: "المناديب", href: "/visits" });
-  if (m && m.followupsToday > 0) out.push({ id: "fu", icon: "time", tone: "blue", prio: 50, title: `${m.followupsToday} متابعة مع أطباء النهارده`, sub: "مواعيد متابعة اتحددت في زيارات", cta: "افتحها", href: "/visits?tab=visits" });
+  if (m?.visits.idle.length) out.push({ id: "idle", icon: "reps", tone: "amber", prio: 60, title: `${m.visits.idle.length} بلا زيارات أمس`, sub: m.visits.idle.join("، "), cta: "المناديب", href: "/visits" });
+  if (m && m.followupsToday > 0) out.push({ id: "fu", icon: "time", tone: "blue", prio: 50, title: `${m.followupsToday} متابعة مع أطباء اليوم`, sub: "مواعيد متابعة حُددت في الزيارات", cta: "فتح", href: "/visits?tab=visits" });
   return out.sort((a, b) => b.prio - a.prio).slice(0, 3);
 }

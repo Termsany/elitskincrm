@@ -70,7 +70,7 @@ export function readDoctorSheet(wb: ExcelJS.Workbook): { rows: SyncRow[]; skippe
       return { rows, skipped, sheet: ws.name, columns: [...cols.values()] };
     }
   }
-  throw new SheetError("مالقيتش عمود «اسم الطبيب» في أول 10 صفوف من أي شيت — حط عناوين الأعمدة في أول صف");
+  throw new SheetError("لم يُعثر على عمود «اسم الطبيب» في أول 10 صفوف من أي ورقة — ضع عناوين الأعمدة في الصف الأول");
 }
 
 export type Plan = {

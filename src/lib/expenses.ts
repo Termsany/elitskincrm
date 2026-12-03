@@ -32,20 +32,20 @@ export function parseExpense(body: unknown, cats: Category[], today = riyadhDate
   const cat = cats.find(c => c.id === b.category_id && c.active);
   if (!cat) throw new ExpenseError("اختر بند المصروف");
   const amount = money(b.amount);
-  if (!(amount > 0) || amount > 100000) throw new ExpenseError("المبلغ لازم يكون أكبر من صفر وأقل من 100,000");
+  if (!(amount > 0) || amount > 100000) throw new ExpenseError("يجب أن يكون المبلغ أكبر من صفر وأقل من 100,000");
   const date = String(b.expense_date ?? "");
   if (!validDay(date)) throw new ExpenseError("تاريخ غير صحيح");
-  if (date > today) throw new ExpenseError("ما ينفع تسجل مصروف بتاريخ في المستقبل");
+  if (date > today) throw new ExpenseError("لا يمكن تسجيل مصروف بتاريخ مستقبلي");
   const age = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 864e5;
-  if (age > MAX_AGE_DAYS) throw new ExpenseError(`المصروفات الأقدم من ${MAX_AGE_DAYS} يوم ما تُقبل`);
+  if (age > MAX_AGE_DAYS) throw new ExpenseError(`لا تُقبل المصروفات الأقدم من ${MAX_AGE_DAYS} يومًا`);
   const taxInvoice = b.tax_invoice === true || b.tax_invoice === "true";
   const vat = taxInvoice ? Math.round((amount * VAT_RATE / (1 + VAT_RATE)) * 100) / 100 : 0;
   const merchant = String(b.merchant ?? "").trim().slice(0, 120);
   const description = String(b.description ?? "").trim().slice(0, 500);
-  if (description.length < 3) throw new ExpenseError("اكتب وصف بسيط للمصروف");
+  if (description.length < 3) throw new ExpenseError("اكتب وصفًا موجزًا للمصروف");
   let doctor: string | null = null;
   if (b.doctor_id) {
-    if (!cat.allows_doctor) throw new ExpenseError("هذا البند ما يرتبط بطبيب");
+    if (!cat.allows_doctor) throw new ExpenseError("هذا البند لا يرتبط بطبيب");
     if (typeof b.doctor_id !== "string" || !UUID_RE.test(b.doctor_id)) throw new ExpenseError("طبيب غير صحيح");
     doctor = b.doctor_id;
   }
@@ -83,7 +83,7 @@ export async function listExpenses(f: ListFilter): Promise<ExpenseRow[]> {
   return (r.rows as Array<ExpenseRow & { receipt_required_above: number; monthly_cap: number | null; month_used: number; dup: boolean }>).map(x => {
     const flags: string[] = [];
     if (!x.receipts.length && x.amount > x.receipt_required_above) flags.push("بدون إيصال");
-    if (x.monthly_cap !== null && x.month_used > x.monthly_cap) flags.push(`تعدّى سقف البند (${Math.round(x.month_used)} / ${Math.round(x.monthly_cap)})`);
+    if (x.monthly_cap !== null && x.month_used > x.monthly_cap) flags.push(`تجاوز سقف البند (${Math.round(x.month_used)} / ${Math.round(x.monthly_cap)})`);
     if (x.dup) flags.push("مكرر محتمل");
     const { receipt_required_above: _a, monthly_cap: _b, month_used: _c, dup: _d, ...row } = x; void _a; void _b; void _c; void _d;
     return { ...row, flags };

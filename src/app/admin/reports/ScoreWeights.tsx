@@ -15,7 +15,7 @@ export default function ScoreWeights({ onSaved }: { onSaved?: () => void }) {
   async function save() {
     const r = await fetch("/api/plans/score", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(w) });
     const j = await r.json().catch(() => null); if (!r.ok) { toast(j?.error || "تعذر الحفظ", "error"); return; }
-    toast("اتحفظت الأوزان ✓", "success"); setOpen(false); onSaved?.();
+    toast("تم حفظ الأوزان ✓", "success"); setOpen(false); onSaved?.();
   }
   return <div>
     <button type="button" onClick={() => setOpen(x => !x)} aria-expanded={open} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-xs font-bold text-[var(--navy)]">⚖ أوزان التقييم</button>

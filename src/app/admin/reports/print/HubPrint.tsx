@@ -15,7 +15,7 @@ export default async function HubPrint({ sp, manager }: { sp: URLSearchParams; m
   const rep = f.repId ? (await query<{ name: string }>("SELECT name FROM users WHERE id=$1", [f.repId])).rows[0]?.name : "";
   const filters = [`${fmtDate(f.from)} — ${fmtDate(f.to)}`, rep, f.city].filter(Boolean).join(" · ");
   const body = (v: View) => {
-    const d = data[v]; if (!d) return <p className="text-sm text-[var(--muted)]">تعذر تحميل الجزء ده</p>;
+    const d = data[v]; if (!d) return <p className="text-sm text-[var(--muted)]">تعذر تحميل هذا الجزء</p>;
     switch (v) {
       case "summary": return <SummaryView d={d as HubData["summary"]} print />;
       case "reps": return <RepsView d={d as HubData["reps"]} print />;
@@ -40,7 +40,7 @@ export default async function HubPrint({ sp, manager }: { sp: URLSearchParams; m
       <AutoPrint />
       <header className="mb-5 flex items-end justify-between gap-4 border-b-2 border-[var(--navy)] pb-3">
         <div><div className="text-[12px] font-bold tracking-wide text-teal-700">eliteSkin</div><h1 className="text-[24px] font-black text-[var(--navy)]">{TITLE[view] || "التقرير"}</h1><div className="text-[12.5px] text-[var(--muted)]">{filters}</div></div>
-        <div className="text-left text-[11px] text-[var(--muted)]">اتعمل {fmtDate(today)}<br />مقارنة بالفترة اللي قبلها بنفس الطول</div>
+        <div className="text-left text-[11px] text-[var(--muted)]">أُعدّ في {fmtDate(today)}<br />مقارنة بالفترة السابقة بالطول نفسه</div>
       </header>
       {views.map((v, i) => <div key={v} className={i ? "page pt-2" : ""}>
         {view === "summary" && <h2 className="mb-3 mt-1 flex items-center gap-2 text-[18px] font-extrabold text-[var(--navy)]"><span className="grid h-7 w-7 place-items-center rounded-full bg-[var(--navy)] text-[12px] text-white">{i + 1}</span>{v === "summary" ? "الملخص والقرارات" : TITLE[v]}</h2>}

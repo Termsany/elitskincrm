@@ -15,19 +15,19 @@ const mName = (m: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month:
 const tone = (s: number | null) => s === null ? "text-slate-400" : s >= 80 ? "text-emerald-600" : s >= 60 ? "text-amber-600" : "text-red-600";
 const bg = (v: number | null) => v === null ? "bg-slate-200" : v >= 0.8 ? "bg-teal-500" : v >= 0.6 ? "bg-amber-400" : "bg-red-400";
 const initials = (n: string) => n.split(/\s+/).map(x => x[0]).slice(0, 2).join("").toUpperCase();
-const CHIPS = ["مين أحسن مندوب الشهر ده وليه؟", "مين محتاج متابعة ومحتاج يعمل إيه بالظبط؟", "إيه أكتر حاجة بتنزّل تقييم الفريق؟", "اقترح خطة الأسبوع الجاي لكل مندوب"];
+const CHIPS = ["من أفضل مندوب هذا الشهر ولماذا؟", "من يحتاج إلى متابعة، وما المطلوب منه تحديدًا؟", "ما أكثر ما يخفض تقييم الفريق؟", "اقترح خطة الأسبوع القادم لكل مندوب"];
 
 /** What each part is made of, in numbers. */
 function detail(k: Part, r: Row["raw"]) {
   switch (k) {
-    case "plan": return r.planned ? `${r.planDone} من ${r.planned} زيارة في الخطة اتعملت` : "مفيش خطة الشهر ده";
-    case "coverage": return r.required ? `${r.covered} من ${Math.round(r.required)} زيارة مطلوبة${r.aRequired ? ` · A ${r.aCovered}/${Math.round(r.aRequired)}` : ""}` : "مفيش أطباء في المنطقة";
-    case "sales": return r.expected ? `${money(r.mtd)} من ${money(r.expected)} المفروض لحد النهارده` : "مفيش تارجت الشهر ده";
-    case "quality": return r.completed ? `${r.productive} من ${r.completed} زيارة ليها نتيجة` : "مفيش زيارات";
-    case "discipline": return `${r.cancelled} إلغاء من ${r.total} · ${r.idleDays} يوم من غير شغل من ${r.workDays}`;
+    case "plan": return r.planned ? `${r.planDone} من ${r.planned} زيارة منفذة من الخطة` : "لا توجد خطة لهذا الشهر";
+    case "coverage": return r.required ? `${r.covered} من ${Math.round(r.required)} زيارة مطلوبة${r.aRequired ? ` · A ${r.aCovered}/${Math.round(r.aRequired)}` : ""}` : "لا يوجد أطباء في المنطقة";
+    case "sales": return r.expected ? `${money(r.mtd)} من ${money(r.expected)} المتوقع حتى اليوم` : "لا يوجد هدف لهذا الشهر";
+    case "quality": return r.completed ? `${r.productive} من ${r.completed} زيارة لها نتيجة` : "لا توجد زيارات";
+    case "discipline": return `${r.cancelled} إلغاء من ${r.total} · ${r.idleDays} يوم دون عمل من ${r.workDays}`;
   }
 }
-const TIP: Record<Part, string> = { plan: "نفّذ زيارات الخطة في أسبوعها", coverage: "زور المتأخرين في «منطقتي» — A الأول", sales: "ركّز على العيادات اللي جه ميعاد طلبها", quality: "سجّل نتيجة كل زيارة: عرض، عينة، طلب أو متابعة", discipline: "قلل الإلغاء وسجّل الوقت المكتبي" };
+const TIP: Record<Part, string> = { plan: "نفّذ زيارات الخطة في أسبوعها", coverage: "زُر المتأخرين في «منطقتي» — فئة A أولًا", sales: "ركّز على العيادات التي حان موعد طلبها", quality: "سجّل نتيجة كل زيارة: عرض، عينة، طلب أو متابعة", discipline: "قلل الإلغاء وسجّل الوقت المكتبي" };
 
 function Parts({ r }: { r: Row }) {
   return <div className="space-y-2.5">{PARTS.map(k => { const v = r.parts[k]; return <div key={k}>
@@ -37,8 +37,8 @@ function Parts({ r }: { r: Row }) {
 }
 function Trend({ r }: { r: Row }) {
   if (r.score === null || r.prev === null) return null;
-  const d = r.score - r.prev; if (!d) return <span className="text-[11px] text-[var(--muted)]">= الشهر اللي فات</span>;
-  return <span className={`text-[11px] font-bold ${d > 0 ? "text-emerald-600" : "text-red-600"}`}>{d > 0 ? "▲" : "▼"} {Math.abs(d)} عن الشهر اللي فات</span>;
+  const d = r.score - r.prev; if (!d) return <span className="text-[11px] text-[var(--muted)]">= الشهر الماضي</span>;
+  return <span className={`text-[11px] font-bold ${d > 0 ? "text-emerald-600" : "text-red-600"}`}>{d > 0 ? "▲" : "▼"} {Math.abs(d)} عن الشهر الماضي</span>;
 }
 
 /** Monthly rep score: the admin ranks the team and opens any rep; a rep sees their own score and what would lift it most. */
@@ -56,7 +56,7 @@ export default function ScoreBoard({ isAdmin, ai, aiSetup }: { isAdmin: boolean;
   async function saveW() {
     const r = await fetch("/api/plans/score", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(w) });
     const j = await r.json().catch(() => null); if (!r.ok) { toast(j?.error || "تعذر الحفظ", "error"); return; }
-    toast("اتحفظت الأوزان ✓", "success"); setShowW(false); load();
+    toast("تم حفظ الأوزان ✓", "success"); setShowW(false); load();
   }
 
   if (!s) return <div className="space-y-3">{[0, 1, 2].map(i => <div key={i} className="es-shimmer h-28 rounded-[26px]" />)}</div>;
@@ -64,19 +64,19 @@ export default function ScoreBoard({ isAdmin, ai, aiSetup }: { isAdmin: boolean;
   const nav = <div className="flex flex-wrap items-center gap-2">
     <h2 className="text-xl font-extrabold text-[var(--navy)]">{isAdmin ? "تقييم المناديب" : "تقييمي"}</h2>
     <div className="mr-auto flex items-center rounded-2xl border border-[var(--border)] bg-white">
-      <button type="button" aria-label="الشهر اللي فات" onClick={() => setMonth(shiftM(s.month, -1))} className="grid h-10 w-10 place-items-center">›</button>
+      <button type="button" aria-label="الشهر الماضي" onClick={() => setMonth(shiftM(s.month, -1))} className="grid h-10 w-10 place-items-center">›</button>
       <span className="px-2 text-sm font-bold">{mName(s.month)}</span>
-      <button type="button" aria-label="الشهر الجاي" disabled={s.month >= nowM} onClick={() => setMonth(shiftM(s.month, 1))} className="grid h-10 w-10 place-items-center disabled:opacity-30">‹</button></div>
+      <button type="button" aria-label="الشهر القادم" disabled={s.month >= nowM} onClick={() => setMonth(shiftM(s.month, 1))} className="grid h-10 w-10 place-items-center disabled:opacity-30">‹</button></div>
     {isAdmin && <button type="button" onClick={() => setShowW(x => !x)} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-xs font-bold">⚖ الأوزان</button>}
   </div>;
 
   if (!isAdmin) {
     const r = s.rows[0];
-    if (!r) return <div className="space-y-4">{nav}<p className="rounded-[26px] bg-white p-8 text-center text-sm text-[var(--muted)]">مفيش بيانات للشهر ده</p></div>;
+    if (!r) return <div className="space-y-4">{nav}<p className="rounded-[26px] bg-white p-8 text-center text-sm text-[var(--muted)]">لا توجد بيانات لهذا الشهر</p></div>;
     return <div className="space-y-4">{nav}
       <section className="grid gap-4 rounded-[26px] border border-[var(--border)] bg-white p-5 shadow-sm md:grid-cols-[200px_1fr]">
         <div className="flex flex-col items-center justify-center gap-1 text-center"><div className={`text-6xl font-black ${tone(r.score)}`}>{r.score ?? "—"}</div><div className="text-xs text-[var(--muted)]">من 100</div><Trend r={r} />
-          {r.lift && <div className="mt-3 rounded-2xl bg-amber-50 p-3 text-xs font-bold leading-5 text-amber-900">⬆ {PART_AR[r.lift]} ممكن تزوّدك {r.liftPts} درجة: {TIP[r.lift]}</div>}</div>
+          {r.lift && <div className="mt-3 rounded-2xl bg-amber-50 p-3 text-xs font-bold leading-5 text-amber-900">⬆ {PART_AR[r.lift]} يمكن أن يرفع تقييمك {r.liftPts} درجة: {TIP[r.lift]}</div>}</div>
         <Parts r={r} />
       </section>
     </div>;
@@ -110,11 +110,11 @@ export default function ScoreBoard({ isAdmin, ai, aiSetup }: { isAdmin: boolean;
             </div>
           </div>}
         </li>)}</ul>
-        {!s.rows.length && <p className="p-8 text-center text-sm text-[var(--muted)]">مفيش مناديب</p>}
+        {!s.rows.length && <p className="p-8 text-center text-sm text-[var(--muted)]">لا يوجد مناديب</p>}
       </section>
       <div className="space-y-4">
         {aiOn ? <AiAdvisor d={{ ai }} reload={() => location.reload()} chips={CHIPS} ask={null} endpoint="/api/plans/ai" placeholder="اسأل عن المناديب، التغطية، الخطط…" canSetup={aiSetup} />
-          : aiSetup && <button type="button" onClick={() => setAiOn(true)} className="w-full rounded-[26px] border border-dashed border-[var(--border-strong)] bg-white p-4 text-sm font-bold text-[var(--navy)]">✨ اربط المستشار الذكي</button>}
+          : aiSetup && <button type="button" onClick={() => setAiOn(true)} className="w-full rounded-[26px] border border-dashed border-[var(--border-strong)] bg-white p-4 text-sm font-bold text-[var(--navy)]">✨ ربط المستشار الذكي</button>}
       </div>
     </div>
 

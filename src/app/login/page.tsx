@@ -30,7 +30,7 @@ export default function LoginPage() {
     const j = await res.json().catch(()=>null);
     setLoading(false);
     if (!res.ok) { setErr(typeof j?.error === "string" ? j.error : "تعذر إرسال الطلب"); return; }
-    setSent(j?.message || "وصل الطلب للأدمن.");
+    setSent(j?.message || "تم إرسال الطلب إلى المدير.");
   }
 
   return (
@@ -38,7 +38,7 @@ export default function LoginPage() {
       <div className="w-full max-w-[420px]">
         <div className="text-center mb-6">
           <Logo variant="full" tone="onLight" markSize={170} className="mb-2 h-auto w-[230px] sm:w-[260px]" />
-          <h1 className="text-xl font-bold mt-4">{forgot ? "نسيت كلمة السر" : "تسجيل الدخول"}</h1>
+          <h1 className="text-xl font-bold mt-4">{forgot ? "نسيت كلمة المرور" : "تسجيل الدخول"}</h1>
           <p className="text-sm text-[var(--muted)] mt-1">منصّة إدارة المبيعات والعلاقات الطبية</p>
         </div>
         <Card className="p-6">
@@ -46,18 +46,18 @@ export default function LoginPage() {
             sent ? (
               <div className="space-y-4 text-center">
                 <div className="rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm p-3">{sent}</div>
-                <Button type="button" variant="outline" className="w-full" onClick={()=>{ setForgot(false); setSent(null); }}>رجوع لتسجيل الدخول</Button>
+                <Button type="button" variant="outline" className="w-full" onClick={()=>{ setForgot(false); setSent(null); }}>العودة إلى تسجيل الدخول</Button>
               </div>
             ) : (
               <form onSubmit={onForgot} className="space-y-4">
-                <p className="text-sm text-[var(--muted)]">اكتب بريدك الإلكتروني وهيوصل طلب للأدمن يعيّنلك كلمة سر جديدة.</p>
+                <p className="text-sm text-[var(--muted)]">أدخل بريدك الإلكتروني، وسيُرسل طلب إلى المدير لتعيين كلمة مرور جديدة لك.</p>
                 <div className="space-y-1.5">
                   <Label>البريد الإلكتروني</Label>
                   <Input value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@eliteskinsa.com" type="email" required autoComplete="email" />
                 </div>
                 {err && <div className="rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm p-3">{err}</div>}
                 <Button type="submit" disabled={loading} className="w-full">{loading ? "جاري الإرسال..." : "إرسال الطلب"}</Button>
-                <button type="button" onClick={()=>{ setForgot(false); setErr(null); }} className="block w-full text-center text-sm text-[var(--muted)] hover:underline">رجوع لتسجيل الدخول</button>
+                <button type="button" onClick={()=>{ setForgot(false); setErr(null); }} className="block w-full text-center text-sm text-[var(--muted)] hover:underline">العودة إلى تسجيل الدخول</button>
               </form>
             )
           ) : (
@@ -72,7 +72,7 @@ export default function LoginPage() {
             </div>
             {err && <div className="rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm p-3">{err}</div>}
             <Button type="submit" disabled={loading} className="w-full">{loading ? "جاري التحميل..." : "دخول"}</Button>
-            <button type="button" onClick={()=>{ setForgot(true); setErr(null); setSent(null); }} className="block w-full text-center text-sm font-semibold text-[var(--teal,#0f766e)] hover:underline">نسيت كلمة السر؟</button>
+            <button type="button" onClick={()=>{ setForgot(true); setErr(null); setSent(null); }} className="block w-full text-center text-sm font-semibold text-[var(--teal,#0f766e)] hover:underline">نسيت كلمة المرور؟</button>
           </form>
           )}
         </Card>

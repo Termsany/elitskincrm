@@ -53,8 +53,8 @@ export async function POST(req: Request) {
   const u = await getCurrentUser(); if (!u || u.role !== "admin") return forbid();
   const b = await req.json().catch(() => null) as { action?: string; year?: unknown } | null;
   const year = Number(b?.year); if (b?.action !== "distribute" || !(year >= 2024 && year <= 2100)) return NextResponse.json({ error: "طلب غير صحيح" }, { status: 400 });
-  const g = await loadGoals(year); if (!g) return NextResponse.json({ error: "احفظ هدف الشركة للسنة دي الأول" }, { status: 400 });
-  const { reps } = await repTargets(year); if (!reps.length) return NextResponse.json({ error: "مفيش مناديب نشطين" }, { status: 400 });
+  const g = await loadGoals(year); if (!g) return NextResponse.json({ error: "احفظ هدف الشركة لهذه السنة أولًا" }, { status: 400 });
+  const { reps } = await repTargets(year); if (!reps.length) return NextResponse.json({ error: "لا يوجد مناديب نشطون" }, { status: 400 });
   const plan = splitGoal(g.sales, reps), done: string[] = [], failed: string[] = [];
   for (const p of plan) { try { await setAnnual(u.id, { year, rep_id: p.id, amount: p.amount }); done.push(p.id); } catch { failed.push(reps.find(r => r.id === p.id)?.name || p.id); } }
   return NextResponse.json({ ok: true, updated: done.length, failed, locked: reps.filter(r => r.locked).map(r => r.name) });

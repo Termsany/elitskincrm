@@ -20,17 +20,17 @@ export function last6(today: string) {
 
 export type TileDef = { tag: Tag; label: string; sub: string; icon: string; tone: string; on: string };
 export const TILES: TileDef[] = [
-  { tag: "a_late", label: "A متأخرين", sub: "عدّى ميعادهم", icon: "⚠️", tone: "text-red-600", on: "bg-red-600 text-white border-red-600" },
-  { tag: "followup", label: "متابعات مستحقة", sub: "النهارده أو فاتت", icon: "↻", tone: "text-amber-700", on: "bg-amber-600 text-white border-amber-600" },
-  { tag: "hot", label: "مهتمين وما اشتروش", sub: "اتشرح لهم ومفيش طلب", icon: "🔥", tone: "text-teal-700", on: "bg-teal-600 text-white border-teal-600" },
-  { tag: "reorder", label: "عيادات جه ميعاد طلبها", sub: "حسب عادتها في دفترة", icon: "📦", tone: "text-amber-700", on: "bg-[#c9a24a] text-white border-[#c9a24a]" },
-  { tag: "never", label: "ما اتزاروش خالص", sub: "فرص جديدة", icon: "✨", tone: "text-slate-600", on: "bg-slate-700 text-white border-slate-700" },
+  { tag: "a_late", label: "A المتأخرون", sub: "تجاوزوا موعدهم", icon: "⚠️", tone: "text-red-600", on: "bg-red-600 text-white border-red-600" },
+  { tag: "followup", label: "متابعات مستحقة", sub: "اليوم أو فات موعدها", icon: "↻", tone: "text-amber-700", on: "bg-amber-600 text-white border-amber-600" },
+  { tag: "hot", label: "مهتمون لم يشتروا", sub: "عُرض عليهم دون طلب", icon: "🔥", tone: "text-teal-700", on: "bg-teal-600 text-white border-teal-600" },
+  { tag: "reorder", label: "عيادات حان موعد طلبها", sub: "حسب عادتها في دفترة", icon: "📦", tone: "text-amber-700", on: "bg-[#c9a24a] text-white border-[#c9a24a]" },
+  { tag: "never", label: "لم تتم زيارتهم إطلاقًا", sub: "فرص جديدة", icon: "✨", tone: "text-slate-600", on: "bg-slate-700 text-white border-slate-700" },
 ];
 
 export function SmartTiles({ counts, active, onPick, loading }: { counts: Record<string, number>; active: Tag | ""; onPick: (t: Tag | "") => void; loading: boolean }) {
   return (
-    <section aria-label="النهارده" className="-mx-1">
-      <div className="mb-2 flex items-baseline gap-2 px-1"><h2 className="text-base font-extrabold text-[var(--navy)]">النهارده</h2>
+    <section aria-label="اليوم" className="-mx-1">
+      <div className="mb-2 flex items-baseline gap-2 px-1"><h2 className="text-base font-extrabold text-[var(--navy)]">اليوم</h2>
         {active && <button type="button" onClick={() => onPick("")} className="mr-auto text-xs font-bold text-[var(--navy)] underline-offset-2 hover:underline">مسح الفلتر ✕</button>}</div>
       <div className="flex snap-x gap-2 overflow-x-auto px-1 pb-1">
         {TILES.map((t, i) => { const on = active === t.tag; const n = counts[t.tag] ?? 0; return (
@@ -53,7 +53,7 @@ export function SmartCard({ d, p, b, months, today, fav, toggleFav, onOpen, sele
   const seen = new Set(d.months6 || []);
   const line = !b ? null : clinicLines({ due: b.due, days_since: b.last_order ? Math.max(0, Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${b.last_order}T12:00:00Z`)) / 864e5)) : null })[0] || null;
   // the priority line already says "reorder due" — don't say it twice
-  const orderLine = line && !(line.text === "العيادة جه ميعاد طلبها" && p.tags.includes("reorder")) ? [LINE_TEXT[line.tone], line.text] : null;
+  const orderLine = line && !(line.tone === "warn" && p.tags.includes("reorder")) ? [LINE_TEXT[line.tone], line.text] : null;
   return (
     <article className={`rounded-[26px] border bg-white shadow-sm transition ${selected ? "border-teal-400 ring-2 ring-teal-100" : "border-[var(--border)] hover:shadow-md"} ${d.paused ? "opacity-60" : ""}`}>
       <div className="flex items-start gap-3 p-4 pb-3">
@@ -70,8 +70,8 @@ export function SmartCard({ d, p, b, months, today, fav, toggleFav, onOpen, sele
           <div className={`mt-2 text-[13px] font-bold leading-6 ${TONE[p.tone]}`}>{p.icon} {p.reason}</div>
           {d.last_note && <div className="mt-1 line-clamp-1 text-[12px] text-[var(--ink-soft)]" dir="auto">«{d.last_note}»</div>}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <span className="flex items-center gap-1" aria-label="زيارات آخر 6 شهور">{months.map((m, i) => { const on = seen.has(m); const cur = i === months.length - 1; return <span key={m} title={m} className={`h-2.5 w-2.5 rounded-full ${on ? "bg-teal-500" : cur ? "bg-slate-200" : d.days_since === null ? "bg-slate-200" : "bg-white ring-2 ring-red-300"}`} />; })}</span>
-            <span className="text-[11px] text-[var(--muted)]">{d.days_since === null ? "لم تتم زيارة" : d.days_since === 0 ? "اتزار النهارده" : `آخر زيارة من ${d.days_since} يوم`}</span>
+            <span className="flex items-center gap-1" aria-label="زيارات آخر 6 أشهر">{months.map((m, i) => { const on = seen.has(m); const cur = i === months.length - 1; return <span key={m} title={m} className={`h-2.5 w-2.5 rounded-full ${on ? "bg-teal-500" : cur ? "bg-slate-200" : d.days_since === null ? "bg-slate-200" : "bg-white ring-2 ring-red-300"}`} />; })}</span>
+            <span className="text-[11px] text-[var(--muted)]">{d.days_since === null ? "لم تتم زيارة" : d.days_since === 0 ? "تمت زيارته اليوم" : `آخر زيارة منذ ${d.days_since} يوم`}</span>
           </div>
           {(d.reactions?.length > 0 || orderLine) && <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {(d.reactions || []).slice(0, 3).map(r => { const [ic, c] = RX[r.reaction] || RX.neutral; return <span key={r.name} className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${c}`} dir="auto">{ic} {r.name}</span>; })}
@@ -80,19 +80,19 @@ export function SmartCard({ d, p, b, months, today, fav, toggleFav, onOpen, sele
         </button>
       </div>
       <div className="flex items-center gap-2 border-t border-[var(--border)] px-3 py-2.5">
-        {!isAdmin ? <Link href={`/visits/new?doctorId=${d.id}`} className="flex min-h-10 items-center rounded-xl bg-[var(--navy)] px-4 text-sm font-bold text-white">▶ سجل زيارة</Link>
+        {!isAdmin ? <Link href={`/visits/new?doctorId=${d.id}`} className="flex min-h-10 items-center rounded-xl bg-[var(--navy)] px-4 text-sm font-bold text-white">▶ تسجيل زيارة</Link>
           : <Link href={`/doctors/${d.id}`} className="flex min-h-10 items-center rounded-xl bg-[var(--navy)] px-4 text-sm font-bold text-white">الملف</Link>}
-        <button type="button" onClick={() => setPick(x => !x)} disabled={added} className={`flex min-h-10 items-center rounded-xl border px-3 text-sm font-bold transition ${added ? "es-pop border-emerald-200 bg-emerald-50 text-emerald-700" : "border-[var(--border)] text-[var(--navy)] hover:border-teal-400"}`}>{added ? "✓ اتضاف للخطة" : "＋ للخطة"}</button>
+        <button type="button" onClick={() => setPick(x => !x)} disabled={added} className={`flex min-h-10 items-center rounded-xl border px-3 text-sm font-bold transition ${added ? "es-pop border-emerald-200 bg-emerald-50 text-emerald-700" : "border-[var(--border)] text-[var(--navy)] hover:border-teal-400"}`}>{added ? "✓ أُضيف إلى الخطة" : "＋ إلى الخطة"}</button>
         {phone && <a href={`tel:${phone}`} aria-label="اتصال" className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)]">📞</a>}
-        {d.email && <a href={`mailto:${d.email}`} aria-label={`إيميل ${d.email}`} title={d.email} className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)]">✉️</a>}
-        <button type="button" onClick={() => setMore(x => !x)} aria-expanded={more} aria-label="خيارات أكتر" className="mr-auto grid h-10 w-10 place-items-center rounded-xl text-lg text-[var(--muted)] hover:bg-[var(--bg)]">⋯</button>
+        {d.email && <a href={`mailto:${d.email}`} aria-label={`بريد إلكتروني ${d.email}`} title={d.email} className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)]">✉️</a>}
+        <button type="button" onClick={() => setMore(x => !x)} aria-expanded={more} aria-label="خيارات أخرى" className="mr-auto grid h-10 w-10 place-items-center rounded-xl text-lg text-[var(--muted)] hover:bg-[var(--bg)]">⋯</button>
       </div>
       {pick && !added && <div className="es-pop flex flex-wrap gap-1.5 border-t border-[var(--border)] bg-[var(--sky-light)] px-3 py-2.5">
-        {planDays(today).map(day => <button key={day} type="button" onClick={() => { setPick(false); onTomorrow(day); }} className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-[var(--navy)]">{day === today ? "النهارده" : day === addDays(today, 1) ? "بكرة" : DAY_AR[weekday(day)]} <span className="font-normal text-[var(--muted)]">{Number(day.slice(8, 10))}/{Number(day.slice(5, 7))}</span></button>)}
+        {planDays(today).map(day => <button key={day} type="button" onClick={() => { setPick(false); onTomorrow(day); }} className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-[var(--navy)]">{day === today ? "اليوم" : day === addDays(today, 1) ? "غدًا" : DAY_AR[weekday(day)]} <span className="font-normal text-[var(--muted)]">{Number(day.slice(8, 10))}/{Number(day.slice(5, 7))}</span></button>)}
       </div>}
       {more && <div className="es-pop flex flex-wrap gap-1.5 border-t border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-xs font-bold">
-        <button type="button" onClick={toggleFav} className="rounded-lg bg-white px-3 py-2">{fav ? "★ شيل من المفضلة" : "☆ أضف للمفضلة"}</button>
-        {onPause && <button type="button" onClick={() => onPause(!d.paused)} className="rounded-lg bg-white px-3 py-2">{d.paused ? `▶ رجّعه لشهر ${monthName}` : `⏸ وقّفه لشهر ${monthName}`}</button>}
+        <button type="button" onClick={toggleFav} className="rounded-lg bg-white px-3 py-2">{fav ? "★ إزالة من المفضلة" : "☆ إضافة إلى المفضلة"}</button>
+        {onPause && <button type="button" onClick={() => onPause(!d.paused)} className="rounded-lg bg-white px-3 py-2">{d.paused ? `▶ إعادة تفعيله لشهر ${monthName}` : `⏸ إيقافه لشهر ${monthName}`}</button>}
         <button type="button" onClick={onEdit} className="rounded-lg bg-white px-3 py-2">{isAdmin ? "تعديل البيانات" : "طلب تعديل"}</button>
         <Link href={`/doctors/${d.id}`} className="rounded-lg bg-white px-3 py-2">الملف الكامل</Link>
       </div>}
@@ -109,17 +109,17 @@ export function PlanWeekCard({ list, prio }: { list: HubDoctor[]; prio: Map<stri
   async function run() {
     setBusy(true); setMsg("");
     const r = await fetch("/api/plans/auto", { method: "POST" }); const j = await r.json().catch(() => null); setBusy(false);
-    if (!r.ok) { setMsg(j?.error || "تعذر عمل الخطة"); return; }
+    if (!r.ok) { setMsg(j?.error || "تعذر إنشاء الخطة"); return; }
     const made = Array.isArray(j?.created) ? j.created.length : Number(j?.created || 0);
-    setMsg(made ? "✓ اتعملت مسودة خطة الأسبوع الجاي — راجعها وابعتها للاعتماد" : "عندك خطة للأسبوع الجاي بالفعل — افتحها وعدّل عليها");
+    setMsg(made ? "✓ تم إنشاء مسودة خطة الأسبوع القادم — راجعها وأرسلها للاعتماد" : "لديك خطة للأسبوع القادم بالفعل — افتحها وعدّل عليها");
   }
   return (
     <section className="es-card-in rounded-[26px] border border-[var(--border)] bg-gradient-to-l from-[var(--sky-light)] to-white p-4 shadow-sm">
       <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-lg shadow-sm">🎯</span>
         <div className="min-w-0 flex-1"><div className="font-extrabold text-[var(--navy)]">خطط أسبوعك</div>
-          <div className="mt-0.5 text-xs leading-5 text-[var(--muted)]">عندك <b className="text-[var(--navy)]">{cand.length}</b> طبيب محتاجين زيارة ومش في خطتك: {byCity.map(([c, n]) => `${n} في ${c}`).join("، ")}</div></div></div>
-      {msg ? <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--navy)]">{msg}<Link href="/plans" className="rounded-lg bg-[var(--navy)] px-3 py-1.5 text-white">افتح الخطة ‹</Link></div>
-        : <button type="button" onClick={() => void run()} disabled={busy} className="mt-3 min-h-10 w-full rounded-xl bg-[var(--navy)] text-sm font-bold text-white disabled:opacity-50">{busy ? "بيرتّب…" : "رتّبهم على أيام الأسبوع الجاي ←"}</button>}
+          <div className="mt-0.5 text-xs leading-5 text-[var(--muted)]">لديك <b className="text-[var(--navy)]">{cand.length}</b> طبيب يحتاجون إلى زيارة وليسوا في خطتك: {byCity.map(([c, n]) => `${n} في ${c}`).join("، ")}</div></div></div>
+      {msg ? <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--navy)]">{msg}<Link href="/plans" className="rounded-lg bg-[var(--navy)] px-3 py-1.5 text-white">فتح الخطة ‹</Link></div>
+        : <button type="button" onClick={() => void run()} disabled={busy} className="mt-3 min-h-10 w-full rounded-xl bg-[var(--navy)] text-sm font-bold text-white disabled:opacity-50">{busy ? "جارٍ الترتيب…" : "رتّبهم على أيام الأسبوع القادم ←"}</button>}
     </section>
   );
 }

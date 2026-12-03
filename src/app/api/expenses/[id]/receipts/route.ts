@@ -19,10 +19,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const e = await query("SELECT rep_id, status FROM expenses WHERE id=$1", [id]);
   if (!e.rows[0]) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
   if (e.rows[0].rep_id !== user.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  if (e.rows[0].status !== "pending") return NextResponse.json({ error: "المصروف اتراجع بالفعل" }, { status: 409 });
+  if (e.rows[0].status !== "pending") return NextResponse.json({ error: "تمت مراجعة المصروف بالفعل" }, { status: 409 });
   const form = await req.formData().catch(() => null); const file = form?.get("file");
   if (!(file instanceof File) || file.size <= 0) return NextResponse.json({ error: "الملف مطلوب" }, { status: 400 });
-  if (file.size > MAX_BYTES) return NextResponse.json({ error: "الملف كبير (10MB max)" }, { status: 400 });
+  if (file.size > MAX_BYTES) return NextResponse.json({ error: "حجم الملف كبير (الحد الأقصى 10MB)" }, { status: 400 });
   const buf = Buffer.from(await file.arrayBuffer()); const kind = sniffUpload(buf);
   if (!kind) return NextResponse.json({ error: "المسموح: صور (JPG/PNG/HEIC/WEBP) أو PDF" }, { status: 415 });
   const n = await query("SELECT count(*)::int n FROM expense_receipts WHERE expense_id=$1", [id]);
