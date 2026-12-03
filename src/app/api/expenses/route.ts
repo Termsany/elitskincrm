@@ -5,7 +5,7 @@ import { UUID_RE } from "@/lib/ids";
 import { categories, listExpenses, parseExpense, ExpenseError } from "@/lib/expenses";
 
 const DAY = /^20\d\d-\d\d-\d\d$/;
-const err = (e: unknown) => e instanceof ExpenseError ? NextResponse.json({ error: e.message }, { status: e.status }) : (console.error("expenses", e), NextResponse.json({ error: "حدث خطأ، حاول مرة ثانية" }, { status: 500 }));
+const err = (e: unknown) => e instanceof ExpenseError ? NextResponse.json({ error: e.message }, { status: e.status }) : (console.error("expenses", e), NextResponse.json({ error: "حدث خطأ، حاول مرة أخرى" }, { status: 500 }));
 
 /** Rep: own expenses. Admin: everyone's, with filters. */
 export async function GET(req: Request) {
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
       VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, [user.id, x.category_id, x.expense_date, x.amount, x.vat_amount, x.merchant, x.description, x.doctor_id]);
     const id = r.rows[0].id as string;
     const admins = await query("SELECT id FROM users WHERE role='admin' AND active=true");
-    for (const a of admins.rows) await query("INSERT INTO task_notifications(user_id, kind, message, action_url, entity_type, entity_id) VALUES($1,'expense_pending',$2,'/expenses','expense',$3)", [a.id, `${user.name} سجّل مصروف ${x.amount.toLocaleString("en-US")} ريال ويحتاج اعتماد`, id]);
+    for (const a of admins.rows) await query("INSERT INTO task_notifications(user_id, kind, message, action_url, entity_type, entity_id) VALUES($1,'expense_pending',$2,'/expenses','expense',$3)", [a.id, `${user.name} سجّل مصروفًا بقيمة ${x.amount.toLocaleString("en-US")} ريال ويحتاج إلى اعتماد`, id]);
     return NextResponse.json({ id }, { status: 201 });
   } catch (e) { return err(e); }
 }

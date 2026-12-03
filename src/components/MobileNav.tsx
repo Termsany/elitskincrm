@@ -66,7 +66,7 @@ export default function MobileNav({ items, active, name, role }: { items: Item[]
         <nav aria-label="التنقل الرئيسي" className="es-nav mt-4 flex flex-col gap-1">
           {items.map((item, k) => <Link key={item.href} href={item.href} onClick={() => setOpen(false)} data-on={isOn(item.href) ? "1" : undefined} style={{ animationDelay: `${k * 30}ms` }} className={`es-link es-stagger ${isOn(item.href) ? "es-link-solid" : ""}`}><span className="es-ibox"><Icon name={item.icon} size={20} /></span><span className="es-label">{item.label}</span></Link>)}
         </nav>
-        <div className="mt-auto border-t border-white/10 pt-4"><button type="button" disabled={loggingOut} onClick={() => void logout()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-red-500/90 px-4 text-sm font-extrabold text-white disabled:opacity-60">{loggingOut ? "جارٍ تسجيل الخروج…" : "تسجيل خروج"}<span aria-hidden="true">↪</span></button></div>
+        <div className="mt-auto border-t border-white/10 pt-4"><button type="button" disabled={loggingOut} onClick={() => void logout()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-red-500/90 px-4 text-sm font-extrabold text-white disabled:opacity-60">{loggingOut ? "جارٍ تسجيل الخروج…" : "تسجيل الخروج"}<span aria-hidden="true">↪</span></button></div>
       </aside>
     </div>}
   </>;

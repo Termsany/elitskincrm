@@ -38,11 +38,11 @@ export async function morningSummary(today: string, pending: number, opts: { man
 export function morningText(m: Morning) {
   const k = (n: number) => Math.round(n).toLocaleString("en-US");
   return [
-    `☀️ إمبارح ${m.visits.total} زيارة`,
-    m.visits.idle.length ? `${m.visits.idle.length} من غير زيارات` : null,
+    `☀️ أمس ${m.visits.total} زيارة`,
+    m.visits.idle.length ? `${m.visits.idle.length} بلا زيارات` : null,
     m.salesYesterday ? `مبيعات ${k(m.salesYesterday)} ر.س` : null,
-    m.pending ? `${m.pending} مستني قرارك` : null,
-    m.behind?.length ? `متأخر عن الهدف: ${m.behind.join("، ")}` : null,
+    m.pending ? `${m.pending} بانتظار قرارك` : null,
+    m.behind?.length ? `متأخرون عن الهدف: ${m.behind.join("، ")}` : null,
     m.onLeave.length ? `في إجازة: ${m.onLeave.join("، ")}` : null,
   ].filter(Boolean).join(" · ");
 }

@@ -57,8 +57,8 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
           <div className="es-hide min-w-0 flex-1"><div className="truncate text-sm font-bold">{name}</div><div className="truncate text-[11px] text-[var(--sky)]">{manager?"مدير المبيعات":isAdmin?"مدير النظام":(jobTitle||"مندوب")}</div>{!isAdmin&&productName&&<div className="truncate text-[10px] text-white/55">{productName}</div>}</div>
         </div>
         <div className="es-hide mt-1 truncate px-1 text-[10px] text-white/45" dir="ltr">{email}</div>
-        <div className="es-hide mt-2 flex gap-1.5"><a href="/account" className="block flex-1 rounded-full bg-white/10 py-2 text-center text-xs font-bold transition hover:bg-white/20">الإعدادات والباسورد</a><ThemeToggle className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-2 text-xs font-bold transition hover:bg-white/20" /></div>
-        <form action="/api/auth/logout" method="post" className="es-hide mt-2"><button formAction={async()=>{"use server";const{destroySession}=await import("@/lib/session");await destroySession();}} className="w-full rounded-full bg-white/10 py-2 text-xs font-bold transition hover:bg-white/20">تسجيل خروج</button></form>
+        <div className="es-hide mt-2 flex gap-1.5"><a href="/account" className="block flex-1 rounded-full bg-white/10 py-2 text-center text-xs font-bold transition hover:bg-white/20">الإعدادات وكلمة المرور</a><ThemeToggle className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-2 text-xs font-bold transition hover:bg-white/20" /></div>
+        <form action="/api/auth/logout" method="post" className="es-hide mt-2"><button formAction={async()=>{"use server";const{destroySession}=await import("@/lib/session");await destroySession();}} className="w-full rounded-full bg-white/10 py-2 text-xs font-bold transition hover:bg-white/20">تسجيل الخروج</button></form>
       </div>
     </aside>
     <div className="flex min-w-0 flex-1 flex-col"><MobileNav items={items} active={active} name={name} role={role}/><main className="es-page flex-1 p-4 pb-28 sm:p-5 sm:pb-28 lg:p-8 lg:pb-8">{children}</main></div>

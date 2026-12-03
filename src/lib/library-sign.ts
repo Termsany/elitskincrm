@@ -82,7 +82,7 @@ export async function signDocument(u: Who, src: string, id: string, placements: 
     const r = await client.query(`INSERT INTO library_files(owner_id,name,folder,description,mime,size_bytes,data,sha256,visibility,signed,source_kind,source_id,sign_meta,shared_with)
       VALUES($1,$2,'المستندات الموقعة',$3,'application/pdf',$4,$5,$6,$7,true,$8,$9,$10,$11) RETURNING id`,
       [u.id, name, `${placements.some(p => assets.find(a => a.id === p.asset_id)?.kind === "stamp") ? "مختوم" : "موقّع"} بواسطة ${u.name} · Ref ${ref}`, out.length, out, hash, opts.visibility === "team" ? "team" : "private", src, id, JSON.stringify(meta), file.ownerId && file.ownerId !== u.id ? file.ownerId : null]);
-    if (opts.requestId && !(await fulfillInTx(client, u, opts.requestId, src, id, r.rows[0].id))) { await client.query("ROLLBACK"); return { status: 409, error: "طلب التوقيع اتقفل أو مش مطابق للملف" }; }
+    if (opts.requestId && !(await fulfillInTx(client, u, opts.requestId, src, id, r.rows[0].id))) { await client.query("ROLLBACK"); return { status: 409, error: "طلب التوقيع مغلق أو غير مطابق للملف" }; }
     await client.query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'sign','library_file',$2,$3)`, [u.id, r.rows[0].id, JSON.stringify({ ref, src, id, sha256: hash, placements: placements.length })]);
     if (!opts.requestId && file.ownerId && file.ownerId !== u.id) await client.query(`INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,entity_type,entity_id) VALUES($1,NULL,'document_signed',$2,$3,'library_file',$4)`, [file.ownerId, `${u.name} وقّع/ختم مستند: ${file.name}`, `/library?file=${r.rows[0].id}`, r.rows[0].id]);
     await client.query("COMMIT");

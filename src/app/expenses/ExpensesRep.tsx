@@ -49,24 +49,24 @@ export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
       const id = form.id || j.id;
       let failed = 0;
       for (const f of form.files) { const fd = new FormData(); fd.append("file", f); const u = await fetch(`/api/expenses/${id}/receipts`, { method: "POST", body: fd }); if (!u.ok) failed++; }
-      toast(failed ? `اتسجل المصروف، لكن ${failed} إيصال ما اترفع` : form.id ? "اتعدّل المصروف" : "اتسجل المصروف وراح للاعتماد", failed ? "error" : "success");
+      toast(failed ? `تم تسجيل المصروف، لكن تعذّر رفع ${failed} إيصال` : form.id ? "تم تعديل المصروف" : "تم تسجيل المصروف وإرساله للاعتماد", failed ? "error" : "success");
       setForm(null); await load();
     } finally { setBusy(false); }
   }
   async function remove(e: Exp) {
     if (!window.confirm(`حذف مصروف ${sar(e.amount)}؟`)) return;
     const r = await fetch(`/api/expenses/${e.id}`, { method: "DELETE" }); const j = await r.json().catch(() => null);
-    if (!r.ok) toast(j?.error || "تعذر الحذف", "error"); else { toast("اتحذف", "success"); setOpen(null); await load(); }
+    if (!r.ok) toast(j?.error || "تعذر الحذف", "error"); else { toast("تم الحذف", "success"); setOpen(null); await load(); }
   }
   const edit = (e: Exp) => setForm({ id: e.id, category_id: e.category_id, amount: String(e.amount), expense_date: e.expense_date, merchant: e.merchant, description: e.description, tax_invoice: e.vat_amount > 0, doctor_id: e.doctor_id || "", doctorQ: e.doctor_name || "", files: [] });
 
   return <div className="mt-5 space-y-4">
     <section className="grid grid-cols-3 gap-2.5">
-      {([["الشهر ده", sum(["pending", "approved", "reimbursed"]), "text-[var(--navy)]"], ["بانتظار الاعتماد", sum(["pending"]), "text-amber-700"], ["تم صرفه", sum(["reimbursed"]), "text-emerald-700"]] as const).map(([l, v, c]) =>
+      {([["هذا الشهر", sum(["pending", "approved", "reimbursed"]), "text-[var(--navy)]"], ["بانتظار الاعتماد", sum(["pending"]), "text-amber-700"], ["تم صرفه", sum(["reimbursed"]), "text-emerald-700"]] as const).map(([l, v, c]) =>
         <div key={l} className="rounded-2xl border border-[var(--border)] bg-white p-3.5"><div className="text-[11px] font-semibold text-[var(--muted)]">{l}</div><div className={`mt-1 text-lg font-extrabold sm:text-2xl ${c}`}>{sar(v)}</div></div>)}
     </section>
     {caps.length > 0 && <section className="rounded-2xl border border-[var(--border)] bg-white p-4">
-      <div className="mb-3 text-sm font-extrabold text-[var(--navy)]">سقف البنود الشهر ده</div>
+      <div className="mb-3 text-sm font-extrabold text-[var(--navy)]">سقف البنود هذا الشهر</div>
       <div className="space-y-3">{caps.map(({ c, used }) => { const pct = Math.min(100, used / (c.monthly_cap || 1) * 100), over = used > (c.monthly_cap || 0); return <div key={c.id}>
         <div className="mb-1 flex justify-between text-xs"><span className="font-bold">{c.name}</span><span className={over ? "font-bold text-red-700" : "text-[var(--muted)]"}>{sar(used)} من {sar(c.monthly_cap || 0)}</span></div>
         <div className="h-2 overflow-hidden rounded-full bg-[var(--bg)]"><div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${pct}%`, background: over ? "var(--color-red-500)" : pct > 80 ? "var(--color-amber-500)" : tone(c.code) }} /></div>
@@ -75,7 +75,7 @@ export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
 
     <button type="button" onClick={() => setForm(blank())} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[var(--sky)] to-[var(--navy)] py-4 text-base font-extrabold text-white shadow-lg shadow-[var(--sky)]/25 transition active:scale-[.98]"><Icon name="new-visit" size={22} />تسجيل مصروف جديد</button>
 
-    {items === null ? <div className="h-40 animate-pulse rounded-2xl bg-white" /> : !items.length ? <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-white p-10 text-center"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--sky-soft)] text-[var(--navy)]"><Icon name="wallet" size={28} /></div><div className="mt-3 font-extrabold text-[var(--navy)]">لسه ما سجلتش مصروفات</div><div className="text-sm text-[var(--muted)]">صوّر الإيصال وسجّله في أقل من دقيقة</div></div>
+    {items === null ? <div className="h-40 animate-pulse rounded-2xl bg-white" /> : !items.length ? <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-white p-10 text-center"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--sky-soft)] text-[var(--navy)]"><Icon name="wallet" size={28} /></div><div className="mt-3 font-extrabold text-[var(--navy)]">لم تسجّل أي مصروفات بعد</div><div className="text-sm text-[var(--muted)]">صوّر الإيصال وسجّله في أقل من دقيقة</div></div>
       : groups.map(([k, list]) => <section key={k}>
         <div className="mb-2 flex items-baseline justify-between px-1"><h2 className="text-sm font-extrabold text-[var(--navy)]">{monthLabel(k)}</h2><span className="text-xs text-[var(--muted)]">{sar(list.filter(e => e.status !== "rejected").reduce((a, e) => a + e.amount, 0))}</span></div>
         <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-white">{list.map(e => <div key={e.id}>
@@ -111,11 +111,11 @@ export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
           <label className="text-xs font-bold text-[var(--muted)]">الجهة / المحل<input value={form.merchant} onChange={e => setForm({ ...form, merchant: e.target.value })} placeholder="مثلاً: محطة ساسكو" className="mt-1 w-full rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm text-[var(--ink)]" /></label>
         </div>
         <label className="mt-2.5 block text-xs font-bold text-[var(--muted)]">الوصف<input value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="مثلاً: غداء مع د. أحمد لشرح المنتج" className="mt-1 w-full rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm text-[var(--ink)]" /></label>
-        {cat?.allows_doctor && <div className="relative mt-2.5"><label className="block text-xs font-bold text-[var(--muted)]">الطبيب (اختياري — يحسب العائد على الطبيب)
+        {cat?.allows_doctor && <div className="relative mt-2.5"><label className="block text-xs font-bold text-[var(--muted)]">الطبيب (اختياري — لاحتساب العائد على الطبيب)
           <input value={form.doctorQ} onChange={e => setForm({ ...form, doctorQ: e.target.value, doctor_id: "" })} placeholder="ابحث باسم الطبيب أو العيادة" className="mt-1 w-full rounded-xl border border-[var(--border)] px-3 py-2.5 text-sm text-[var(--ink)]" /></label>
           {docMatches.length > 0 && <div className="absolute inset-x-0 z-10 mt-1 overflow-hidden rounded-xl border border-[var(--border)] bg-white shadow-xl">{docMatches.map(d => <button key={d.id} type="button" onClick={() => setForm({ ...form, doctor_id: d.id, doctorQ: d.name })} className="block w-full px-3 py-2 text-right text-sm hover:bg-[var(--sky-light)]"><b>{d.name}</b><span className="text-[11px] text-[var(--muted)]"> · {d.clinic_name || ""} {d.city || ""}</span></button>)}</div>}
         </div>}
-        <label className="mt-3 flex items-center justify-between rounded-xl bg-[var(--bg)] px-3 py-2.5 text-sm font-bold"><span>فاتورة ضريبية (فيها رقم ضريبي)</span><input type="checkbox" checked={form.tax_invoice} onChange={e => setForm({ ...form, tax_invoice: e.target.checked })} className="h-5 w-5 accent-[var(--sky)]" /></label>
+        <label className="mt-3 flex items-center justify-between rounded-xl bg-[var(--bg)] px-3 py-2.5 text-sm font-bold"><span>فاتورة ضريبية (تتضمن رقمًا ضريبيًا)</span><input type="checkbox" checked={form.tax_invoice} onChange={e => setForm({ ...form, tax_invoice: e.target.checked })} className="h-5 w-5 accent-[var(--sky)]" /></label>
         {vat > 0 && <div className="mt-1 px-1 text-[11px] text-[var(--muted)]">الضريبة 15%: <b>{sar(vat)}</b> · قبل الضريبة: <b>{sar(Math.round((amountNum - vat) * 100) / 100)}</b></div>}
         <ReceiptPicker files={form.files} onChange={files => setForm({ ...form, files })} required={needsReceipt} editing={!!form.id} />
         <button type="button" disabled={busy || !form.category_id || !(amountNum > 0) || form.description.trim().length < 3} onClick={() => void save()} className="mt-4 w-full rounded-2xl bg-[var(--navy)] py-3.5 text-base font-extrabold text-white transition active:scale-[.98] disabled:opacity-40">{busy ? "جارٍ الحفظ…" : form.id ? "حفظ التعديل" : "إرسال للاعتماد"}</button>
@@ -129,7 +129,7 @@ function ReceiptPicker({ files, onChange, required, editing }: { files: File[]; 
   return <div className="mt-3">
     <input ref={input} type="file" accept="image/*,application/pdf" capture="environment" multiple hidden onChange={e => { onChange([...files, ...Array.from(e.target.files || [])].slice(0, 5)); e.target.value = ""; }} />
     <button type="button" onClick={() => input.current?.click()} className={`flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed py-4 text-sm font-bold transition ${required && !files.length ? "border-amber-300 bg-amber-50 text-amber-800" : "border-[var(--border-strong)] text-[var(--navy)] hover:border-[var(--sky)]"}`}>
-      <Icon name="file" size={20} />{files.length ? `${files.length} إيصال — أضف كمان` : editing ? "إضافة إيصال" : required ? "صوّر الإيصال (مطلوب)" : "صوّر الإيصال"}
+      <Icon name="file" size={20} />{files.length ? `${files.length} إيصال — أضف المزيد` : editing ? "إضافة إيصال" : required ? "صوّر الإيصال (مطلوب)" : "صوّر الإيصال"}
     </button>
     {files.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{files.map((f, i) => <span key={i} className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg)] px-2 py-1 text-[11px]">{f.name.slice(0, 22)}<button type="button" aria-label="إزالة" onClick={() => onChange(files.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button></span>)}</div>}
   </div>;

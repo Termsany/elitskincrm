@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     const r = await query("INSERT INTO doctors(name, clinic_name, city, specialty, classification, phone, email, status) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id", [String(body.name).trim(), String(body.clinic_name||body.clinicName||"").trim(), String(body.city||"").trim(), String(body.specialty||"").trim(), String(body.classification||"").trim(), String(body.phone||"").trim(), String(body.email||"").trim(), status]);
     return NextResponse.json({ id: r.rows[0].id }, { status: 201 });
   } catch (e) {
-    if ((e as { code?: string }).code === "23505") return NextResponse.json({ error: "الطبيب ده موجود قبل كده بنفس الاسم والعيادة والتليفون" }, { status: 409 });
+    if ((e as { code?: string }).code === "23505") return NextResponse.json({ error: "هذا الطبيب مسجّل مسبقًا بالاسم والعيادة والهاتف نفسها" }, { status: 409 });
     throw e;
   }
 }

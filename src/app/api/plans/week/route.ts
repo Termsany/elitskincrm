@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const u = await getCurrentUser(); if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const sp = new URL(req.url).searchParams; const today = riyadhToday();
   const rep = u.role === "admin" ? sp.get("repId") || "" : u.id;
-  if (!UUID_RE.test(rep)) return NextResponse.json({ error: "اختار المندوب" }, { status: 400 });
+  if (!UUID_RE.test(rep)) return NextResponse.json({ error: "اختر المندوب" }, { status: 400 });
   const s = sp.get("start") || ""; const start = DAY_RE.test(s) && weekday(s) === 0 ? s : currentWeekStart(today);
   return NextResponse.json(await repWeek(rep, start, today));
 }

@@ -37,7 +37,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const file = form.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "الملف مطلوب" }, { status: 400 });
   if (file.size <= 0) return NextResponse.json({ error: "الملف فارغ" }, { status: 400 });
-  if (file.size > MAX_BYTES) return NextResponse.json({ error: "الملف كبير (10MB max)" }, { status: 400 });
+  if (file.size > MAX_BYTES) return NextResponse.json({ error: "حجم الملف كبير (الحد الأقصى 10MB)" }, { status: 400 });
 
   const buf = Buffer.from(await file.arrayBuffer());
   const kind = sniffUpload(buf);

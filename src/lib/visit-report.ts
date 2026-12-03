@@ -29,9 +29,9 @@ export async function buildWorkbook(d: Awaited<ReturnType<typeof reportData>>) {
   s1.addRow([`الفترة: ${d.from} ← ${d.to}${d.repName ? ` · المندوب: ${d.repName}` : " · كل الفريق"}`]).font = { color: { argb: "FF64748B" } };
   s1.addRow([]);
   const k = d.kpi;
-  const rows: Array<[string, string | number]> = [["عدد الزيارات", k.visits], ["أطباء مختلفين", k.doctors], ["عيادات مختلفة", k.clinics], ["متوسط جودة الزيارة (من 100)", k.avgQuality],
+  const rows: Array<[string, string | number]> = [["عدد الزيارات", k.visits], ["عدد الأطباء", k.doctors], ["عدد العيادات", k.clinics], ["متوسط جودة الزيارة (من 100)", k.avgQuality],
     ["زيارات ممتازة / جيدة / ضعيفة", `${d.bands.excellent} / ${d.bands.good} / ${d.bands.weak}`], ["الالتزام بالخطة المعتمدة", planned ? `${done}/${planned} (${Math.round(done / planned * 100)}%)` : "—"],
-    ["زيارات من ضمن الخطة", `${k.plannedPct}%`], ["تنبيهات مهمة (موقع / تسجيل جماعي)", k.redFlags], ["منتجات اتعرضت", k.presented], ["نسبة الاهتمام بالمنتجات", `${k.positivePct}%`],
+    ["زيارات ضمن الخطة", `${k.plannedPct}%`], ["تنبيهات مهمة (موقع / تسجيل جماعي)", k.redFlags], ["منتجات معروضة", k.presented], ["نسبة الاهتمام بالمنتجات", `${k.positivePct}%`],
     ["دقائق عرض البروشورات", k.detailMin], ["عينات", k.samples], ["طلبات", k.orders], ["زيارات فيها متابعة", k.followups], ["زيارات ملغاة", k.cancelled]];
   for (const [a, b] of rows) { const r = s1.addRow([a, b]); r.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: LIGHT } }; r.getCell(1).font = { bold: true }; r.getCell(2).alignment = { horizontal: "center" }; }
   const s2 = wb.addWorksheet("المناديب", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
@@ -53,7 +53,7 @@ export async function buildWorkbook(d: Awaited<ReturnType<typeof reportData>>) {
   const s5 = wb.addWorksheet("التنبيهات", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
   head(s5, [["التاريخ", 12], ["الوقت", 8], ["المندوب", 18], ["الطبيب", 22], ["العيادة", 22], ["التنبيه", 60]]);
   for (const v of flagged) s5.addRow([v.day, v.hm, v.rep_name, v.doctor_name, v.clinic_name, v.flags.filter(f => f.tone === "red").map(f => f.label).join(" · ")]);
-  if (!flagged.length) s5.addRow(["مفيش تنبيهات مهمة في الفترة دي ✓"]);
+  if (!flagged.length) s5.addRow(["لا توجد تنبيهات مهمة في هذه الفترة ✓"]);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 

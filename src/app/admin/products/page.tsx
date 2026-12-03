@@ -9,7 +9,7 @@ export default async function AdminProductsPage() {
   if (user.role !== "admin") redirect("/");
   return <AppShell role={user.role} email={user.email} name={user.name} jobTitle={user.job_title} productName={user.product_name} active="/admin/products">
     <h1 className="text-2xl font-extrabold text-[var(--navy)]">إدارة المنتجات</h1>
-    <p className="text-sm text-[var(--muted)] mt-1">بيانات المنتج، البروشورات، نقاط الشرح، والأداء — وكل تعديل بيوصل للمناديب فوراً</p>
+    <p className="text-sm text-[var(--muted)] mt-1">بيانات المنتج، البروشورات، نقاط الشرح، والأداء — ويصل كل تعديل إلى المناديب فورًا</p>
     <ProductsStudio />
   </AppShell>;
 }

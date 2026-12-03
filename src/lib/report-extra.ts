@@ -94,11 +94,11 @@ const typed = (cols: Array<{ key: string; label: string }>): Col[] => cols.map(c
 const BASE: Array<{ id: ReportType; group: ReportDef["group"]; hint: string }> = [
   { id: "reps", group: "reps", hint: "زيارات وأطباء وعينات وأوردرات كل مندوب في الفترة" },
   { id: "visits", group: "visits", hint: "كل زيارة بتفاصيلها" },
-  { id: "compliance", group: "reps", hint: "زيارات الخطة المعتمدة اللي اتنفذت في ميعادها" },
+  { id: "compliance", group: "reps", hint: "زيارات الخطة المعتمدة التي نُفّذت في موعدها" },
   { id: "coverage", group: "doctors", hint: "المطلوب شهرياً حسب الفئة مقابل المنفذ" },
   { id: "products", group: "products", hint: "شرح المنتجات وردود الفعل والعينات" },
-  { id: "samples", group: "products", hint: "كل عينة اتوزعت ولمين" },
-  { id: "sampleDoctors", group: "doctors", hint: "الأطباء اللي أخدوا عينات" },
+  { id: "samples", group: "products", hint: "كل عينة وُزّعت والجهة التي تسلّمتها" },
+  { id: "sampleDoctors", group: "doctors", hint: "الأطباء الذين تسلّموا عينات" },
   { id: "sales", group: "sales", hint: "الهدف السنوي مقابل المبيعات الفعلية من دفترة (سنة بداية الفترة)" },
 ];
 const EXTRA: ReportDef[] = [
@@ -106,21 +106,21 @@ const EXTRA: ReportDef[] = [
     { key: "day", label: "اليوم" }, { key: "rep_name", label: "المندوب" }, { key: "first_visit", label: "أول زيارة" }, { key: "last_visit_time", label: "آخر زيارة" },
     { key: "visits", label: "الزيارات" }, { key: "completed", label: "المكتملة" }, { key: "cancelled", label: "الملغاة" }, { key: "doctors", label: "الأطباء" },
     { key: "samples", label: "العينات" }, { key: "orders", label: "الأوردر" }]) },
-  { id: "overdue", label: "أطباء متأخرين", group: "doctors", hint: "أطباء عدّى ميعاد زيارتهم حسب الفئة (حتى اليوم)", columns: typed([
+  { id: "overdue", label: "أطباء متأخرة زياراتهم", group: "doctors", hint: "أطباء تجاوزوا موعد زيارتهم حسب الفئة (حتى اليوم)", columns: typed([
     { key: "doctor_name", label: "الطبيب" }, { key: "classification", label: "الفئة" }, { key: "specialty", label: "التخصص" }, { key: "clinic_name", label: "العيادة" },
-    { key: "city", label: "المدينة" }, { key: "gap_days", label: "كل كام يوم" }, { key: "last_visit", label: "آخر زيارة" }, { key: "days_since", label: "أيام من آخر زيارة" },
+    { key: "city", label: "المدينة" }, { key: "gap_days", label: "الفاصل بين الزيارات (أيام)" }, { key: "last_visit", label: "آخر زيارة" }, { key: "days_since", label: "أيام من آخر زيارة" },
     { key: "rep_name", label: "آخر مندوب" }]) },
   { id: "followups", label: "المتابعات", group: "doctors", hint: "المتابعات المستحقة في الفترة + المتأخرة المفتوحة", columns: typed([
-    { key: "due", label: "الميعاد" }, { key: "state", label: "الحالة" }, { key: "doctor_name", label: "الطبيب" }, { key: "clinic_name", label: "العيادة" },
+    { key: "due", label: "الموعد" }, { key: "state", label: "الحالة" }, { key: "doctor_name", label: "الطبيب" }, { key: "clinic_name", label: "العيادة" },
     { key: "city", label: "المدينة" }, { key: "rep_name", label: "المندوب" }, { key: "note", label: "المطلوب" }, { key: "source", label: "المصدر" }]) },
   { id: "orders", label: "الأوردرات", group: "products", hint: "كل أوردر وحالة الموافقة عليه", columns: typed([
     { key: "visited_at", label: "التاريخ" }, { key: "rep_name", label: "المندوب" }, { key: "doctor_name", label: "الطبيب" }, { key: "clinic_name", label: "العيادة" },
     { key: "city", label: "المدينة" }, { key: "product_name", label: "المنتج" }, { key: "quantity", label: "الكمية" }, { key: "approval_status", label: "الموافقة" },
     { key: "approval_note", label: "ملاحظة الموافقة" }, { key: "approved_at", label: "وقت الموافقة" }]) },
-  { id: "quality", label: "جودة التسجيل", group: "visits", hint: "زيارات اتسجلت متأخر، أو من غير موقع، أو ملاحظتها قصيرة", columns: typed([
+  { id: "quality", label: "جودة التسجيل", group: "visits", hint: "زيارات سُجّلت متأخرة، أو بلا موقع، أو ملاحظتها قصيرة", columns: typed([
     { key: "visited_at", label: "وقت الزيارة" }, { key: "created_at", label: "وقت التسجيل" }, { key: "delay_hours", label: "التأخير (ساعات)" },
     { key: "rep_name", label: "المندوب" }, { key: "doctor_name", label: "الطبيب" }, { key: "status", label: "الحالة" }, { key: "issues", label: "الملاحظات على التسجيل" }, { key: "notes", label: "نص الملاحظة" }]) },
-  { id: "repProduct", label: "المندوب × المنتج", group: "products", hint: "مين بيشرح أنهي منتج وردود الفعل", columns: typed([
+  { id: "repProduct", label: "المندوب × المنتج", group: "products", hint: "من يعرض أي منتج وردود الفعل", columns: typed([
     { key: "rep_name", label: "المندوب" }, { key: "product_name", label: "المنتج" }, { key: "presented", label: "مرات الشرح" }, { key: "interested", label: "مهتم" },
     { key: "neutral", label: "محايد" }, { key: "not_interested", label: "غير مهتم" }, { key: "interest_pct", label: "نسبة الاهتمام" }, { key: "samples", label: "العينات" }, { key: "orders", label: "الأوردر" }]) },
   { id: "cities", label: "المدن", group: "doctors", hint: "توزيع الزيارات حسب المدينة", columns: typed([

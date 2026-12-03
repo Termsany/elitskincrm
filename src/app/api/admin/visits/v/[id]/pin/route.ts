@@ -13,7 +13,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   if (!u || u.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params; const t = await target(id);
   if (!t) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (t.lat === null || t.lng === null) return NextResponse.json({ error: "الزيارة دي من غير موقع" }, { status: 400 });
+  if (t.lat === null || t.lng === null) return NextResponse.json({ error: "هذه الزيارة بلا موقع" }, { status: 400 });
   const key = clinicKey(t.clinic_id, t.clinic_name, t.doctor_id);
   await query(`INSERT INTO clinic_locations(clinic_key,lat,lng,set_by,from_visit) VALUES($1,$2,$3,$4,$5) ON CONFLICT (clinic_key) DO UPDATE SET lat=$2,lng=$3,set_by=$4,from_visit=$5,set_at=now()`, [key, t.lat, t.lng, u.id, id]);
   return NextResponse.json({ ok: true });

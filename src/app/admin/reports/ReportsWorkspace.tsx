@@ -116,9 +116,9 @@ export default function ReportsWorkspace({ reps, products, cities }: { reps: Opt
     if (v === null || v === undefined || v === "") return <span className="text-[var(--muted)]">—</span>;
     if (c.key === "rep_name" && r.rep_id) return <button onClick={() => setRepModal({ id: String(r.rep_id), name: String(v) })} className="font-bold text-[var(--navy)] hover:underline">{String(v)}</button>;
     if (c.key === "doctor_name" && r.doctor_id) return <Link href={`/doctors/${r.doctor_id}`} className="font-bold text-[var(--navy)] hover:underline">{String(v)}</Link>;
-    if (c.key === "product_name" && r.product_id) return <button onClick={() => set({ productId: String(r.product_id) })} title="فلترة على المنتج ده" className="font-bold text-[var(--navy)] hover:underline">{String(v)}</button>;
-    if (c.key === "city" && cities.includes(String(v))) return <button onClick={() => set({ city: String(v) })} title="فلترة على المدينة دي" className="hover:underline">{String(v)}</button>;
-    if (c.key === "day") return <button onClick={() => set({ from: String(v).slice(0, 10), to: String(v).slice(0, 10) })} title="عرض اليوم ده بس" className="font-bold hover:underline">{fmtDay(String(v))}</button>;
+    if (c.key === "product_name" && r.product_id) return <button onClick={() => set({ productId: String(r.product_id) })} title="فلترة حسب هذا المنتج" className="font-bold text-[var(--navy)] hover:underline">{String(v)}</button>;
+    if (c.key === "city" && cities.includes(String(v))) return <button onClick={() => set({ city: String(v) })} title="فلترة حسب هذه المدينة" className="hover:underline">{String(v)}</button>;
+    if (c.key === "day") return <button onClick={() => set({ from: String(v).slice(0, 10), to: String(v).slice(0, 10) })} title="عرض هذا اليوم فقط" className="font-bold hover:underline">{fmtDay(String(v))}</button>;
     if (c.key === "state") return pill(String(v), STATE[String(v)] || "");
     if (c.key === "classification") return pill(String(v), "bg-[var(--sky-soft)] text-[var(--navy)] border-[var(--sky-border)]");
     switch (c.type) {
@@ -154,14 +154,14 @@ export default function ReportsWorkspace({ reps, products, cities }: { reps: Opt
             <span className="text-[var(--muted)]">إلى</span><input type="date" value={f.to} min={f.from} onChange={e => e.target.value && set({ to: e.target.value })} className="min-w-0 flex-1 bg-transparent outline-none" />
           </div>
           <button type="button" onClick={() => setShowF(v => !v)} className={`rounded-xl border px-3 py-1.5 text-xs font-bold sm:hidden ${hasFilter ? "border-[var(--navy)] bg-[var(--sky-light)] text-[var(--navy)]" : "border-[var(--border)]"}`}>فلاتر{hasFilter ? " •" : ""} {showF ? "▴" : "▾"}</button>
-          <a href={xlsAll} className="hidden sm:inline-block mr-auto rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 text-sm font-bold shadow-sm">⬇ تحميل تقرير الفترة كامل (Excel)</a>
+          <a href={xlsAll} className="hidden sm:inline-block mr-auto rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 text-sm font-bold shadow-sm">⬇ تحميل تقرير الفترة كاملًا (Excel)</a>
         </div>
         <div className={`${showF ? "grid" : "hidden"} sm:grid grid-cols-2 md:grid-cols-5 gap-2`}>
-          <select value={f.repId} onChange={e => set({ repId: e.target.value })} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm"><option value="">كل المناديب</option>{reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
-          <select value={f.productId} onChange={e => set({ productId: e.target.value })} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm"><option value="">كل المنتجات</option>{products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-          <select value={f.city} onChange={e => set({ city: e.target.value })} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm"><option value="">كل المدن</option>{cities.map(c => <option key={c}>{c}</option>)}</select>
-          <select value={f.status} onChange={e => set({ status: e.target.value })} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm"><option value="">كل الحالات</option><option value="completed">مكتملة</option><option value="planned">مجدولة</option><option value="cancelled">ملغاة</option></select>
-          <a href={xlsAll} className="sm:hidden rounded-xl bg-emerald-700 px-3 py-2 text-center text-sm font-bold text-white">⬇ Excel الفترة كامل</a>
+          <select value={f.repId} onChange={e => set({ repId: e.target.value })} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm"><option value="">جميع المناديب</option>{reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+          <select value={f.productId} onChange={e => set({ productId: e.target.value })} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm"><option value="">جميع المنتجات</option>{products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <select value={f.city} onChange={e => set({ city: e.target.value })} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm"><option value="">جميع المدن</option>{cities.map(c => <option key={c}>{c}</option>)}</select>
+          <select value={f.status} onChange={e => set({ status: e.target.value })} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm"><option value="">جميع الحالات</option><option value="completed">مكتملة</option><option value="planned">مجدولة</option><option value="cancelled">ملغاة</option></select>
+          <a href={xlsAll} className="sm:hidden rounded-xl bg-emerald-700 px-3 py-2 text-center text-sm font-bold text-white">⬇ Excel الفترة كاملة</a>
           <button disabled={!hasFilter} onClick={() => set({ repId: "", productId: "", city: "", status: "" })} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-bold text-red-700 disabled:opacity-30">مسح الفلاتر</button>
         </div>
       </div>
@@ -169,7 +169,7 @@ export default function ReportsWorkspace({ reps, products, cities }: { reps: Opt
       <InsightPanels from={f.from} to={f.to} repId={f.repId} />
 
       {/* KPIs */}
-      <div className="flex items-center gap-2 pt-2"><h2 className="text-base font-extrabold text-[var(--navy)]">تفاصيل الزيارات في الفترة</h2><span className="text-[11px] text-[var(--muted)]">اضغط على أي يوم في الرسم عشان تفلتر عليه</span></div>
+      <div className="flex items-center gap-2 pt-2"><h2 className="text-base font-extrabold text-[var(--navy)]">تفاصيل الزيارات في الفترة</h2><span className="text-[11px] text-[var(--muted)]">اضغط على أي يوم في الرسم للتصفية حسبه</span></div>
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
         {KPIS.map(([k, label]) => {
           const a = summary?.current[k] ?? 0, b = summary?.previous[k] ?? 0, d = b ? Math.round(((a - b) / b) * 100) : null;
@@ -186,8 +186,8 @@ export default function ReportsWorkspace({ reps, products, cities }: { reps: Opt
       {/* Charts */}
       <div className="grid lg:grid-cols-5 gap-3">
         <div className="lg:col-span-3 rounded-2xl border border-[var(--border)] bg-white p-4">
-          <div className="flex items-center justify-between mb-3"><div className="font-extrabold text-[var(--navy)]">الزيارات يوم بيوم</div><div className="flex gap-3 text-[11px] text-[var(--muted)]"><span><i className="inline-block w-2.5 h-2.5 rounded-sm bg-[var(--navy)] ml-1" />مكتملة</span><span><i className="inline-block w-2.5 h-2.5 rounded-sm bg-[var(--sky-border)] ml-1" />أخرى</span></div></div>
-          {days.length > 120 ? <div className="text-sm text-[var(--muted)] py-10 text-center">الفترة طويلة — اختار 4 شهور أو أقل لعرض الرسم اليومي</div> :
+          <div className="flex items-center justify-between mb-3"><div className="font-extrabold text-[var(--navy)]">الزيارات يومًا بيوم</div><div className="flex gap-3 text-[11px] text-[var(--muted)]"><span><i className="inline-block w-2.5 h-2.5 rounded-sm bg-[var(--navy)] ml-1" />مكتملة</span><span><i className="inline-block w-2.5 h-2.5 rounded-sm bg-[var(--sky-border)] ml-1" />أخرى</span></div></div>
+          {days.length > 120 ? <div className="text-sm text-[var(--muted)] py-10 text-center">الفترة طويلة — اختر 4 أشهر أو أقل لعرض الرسم اليومي</div> :
             <div className="flex items-end gap-[2px] h-40" dir="ltr">
               {days.map(d => <button key={d.day} onClick={() => d.visits && set({ from: d.day, to: d.day })} title={`${d.day}: ${d.visits} زيارة · ${d.completed} مكتملة`} className={`group flex-1 min-w-[3px] h-full flex flex-col justify-end ${d.visits ? "cursor-pointer" : "cursor-default"}`}>
                 <div className="w-full rounded-t bg-[var(--sky-border)] group-hover:opacity-80" style={{ height: `${((d.visits - d.completed) / max) * 100}%` }} />
@@ -200,7 +200,7 @@ export default function ReportsWorkspace({ reps, products, cities }: { reps: Opt
           <div className="font-extrabold text-[var(--navy)] mb-3">ردود فعل الأطباء على المنتجات</div>
           {!summary?.reactions.length && <div className="text-sm text-[var(--muted)] py-8 text-center">لا يوجد شرح منتجات في الفترة</div>}
           <div className="space-y-2.5">{summary?.reactions.map(p => { const t = p.interested + p.neutral + p.not_interested || 1; return (
-            <button key={p.product_id} onClick={() => set({ productId: p.product_id })} className="w-full text-right group" title="فلترة على المنتج ده">
+            <button key={p.product_id} onClick={() => set({ productId: p.product_id })} className="w-full text-right group" title="فلترة حسب هذا المنتج">
               <div className="flex justify-between text-xs mb-1"><span className="font-bold group-hover:underline">{p.product_name}</span><span className="text-[var(--muted)]">{t} شرح · {Math.round((p.interested / t) * 100)}% مهتم</span></div>
               <div className="flex h-3 rounded-full overflow-hidden bg-[var(--bg)]"><i style={{ width: `${(p.interested / t) * 100}%` }} className="bg-emerald-600" /><i style={{ width: `${(p.neutral / t) * 100}%` }} className="bg-slate-300" /><i style={{ width: `${(p.not_interested / t) * 100}%` }} className="bg-red-500" /></div>
             </button>); })}</div>
@@ -221,7 +221,7 @@ export default function ReportsWorkspace({ reps, products, cities }: { reps: Opt
         <div className="flex flex-wrap items-center gap-2 justify-between p-4 border-b border-[var(--border)]">
           <div>
             <div className="font-extrabold text-[var(--navy)]">{table?.report.label || "…"} {table && <span className="text-sm font-normal text-[var(--muted)]">({rows.length}{table.limited ? ` من ${table.total}` : ""})</span>}</div>
-            <div className="text-xs text-[var(--muted)]">{table?.report.hint}{table?.limited ? " — الجدول بيعرض أول 1000 صف، وملف Excel فيه الكل" : ""}</div>
+            <div className="text-xs text-[var(--muted)]">{table?.report.hint}{table?.limited ? " — يعرض الجدول أول 1000 صف، ويتضمن ملف Excel جميع الصفوف" : ""}</div>
           </div>
           <div className="flex items-center gap-2">
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="بحث في الجدول…" className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm w-44" />

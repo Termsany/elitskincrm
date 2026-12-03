@@ -36,9 +36,9 @@ export default function ImportTab({ onChanged }: { onChanged: () => void }) {
     if (!r || !r.ok) { toast(j?.error || "تعذر رفع الملف", "error"); return; }
     if (apply) {
       const failed = j.failed?.length || 0;
-      toast(`اتحدثت قاعدة الأطباء ✓ — ${j.add - failed} جديد، ${j.update} اتعدل، ${j.archive + j.delete} اتشال`, "success");
+      toast(`تم تحديث قاعدة الأطباء ✓ — ${j.add - failed} جديد، ${j.update} معدَّل، ${j.archive + j.delete} محذوف`, "success");
       setRes(null); setFile(null); setOk(false); if (input.current) input.current.value = ""; changed();
-      if (failed) toast(`${failed} صف ماتحفظش لأنه متكرر مع طبيب تاني بنفس الاسم والعيادة والتليفون: ${j.failed.slice(0, 5).map((x: { name: string }) => x.name).join("، ")}`, "info");
+      if (failed) toast(`${failed} صف لم يُحفظ لتكراره مع طبيب آخر بالاسم والعيادة والهاتف نفسها: ${j.failed.slice(0, 5).map((x: { name: string }) => x.name).join("، ")}`, "info");
       return;
     }
     setRes(j); setOk(false); setOpen("");
@@ -56,39 +56,39 @@ export default function ImportTab({ onChanged }: { onChanged: () => void }) {
         <div className="flex flex-wrap items-center gap-2">
           <input ref={input} type="file" accept=".xlsx" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) { setFile(f); void send(f, false); } }} />
           <button type="button" onClick={() => input.current?.click()} disabled={!!busy} className="h-10 rounded-xl bg-[var(--navy)] px-4 text-sm font-bold text-white disabled:opacity-50">
-            {busy === "preview" ? "بقرا الملف…" : file ? "اختار ملف تاني" : "📤 اختار ملف الإكسيل"}
+            {busy === "preview" ? "جارٍ قراءة الملف…" : file ? "اختيار ملف آخر" : "📤 اختيار ملف إكسيل"}
           </button>
           {file && <span className="text-sm text-[var(--muted)] truncate max-w-full">{file.name}</span>}
         </div>
       </div>
 
       {res && file && <div className="rounded-3xl border border-[var(--border)] bg-white p-4 space-y-3">
-        <div className="text-sm text-[var(--muted)]">شيت «{res.sheet}»: {res.rows} طبيب في الملف · دلوقتي في النظام {res.activeNow} طبيب نشط</div>
+        <div className="text-sm text-[var(--muted)]">ورقة «{res.sheet}»: {res.rows} طبيب في الملف · حاليًا في النظام {res.activeNow} طبيب نشط</div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <Stat n={res.add} label="جديد هيتضاف" tone="bg-emerald-50 text-emerald-800" k="add" open={open} setOpen={setOpen} />
-          <Stat n={res.update} label="بياناته هتتحدث" tone="bg-sky-50 text-sky-800" k="update" open={open} setOpen={setOpen} />
-          <Stat n={res.same} label="زي ما هو" tone="bg-slate-50 text-slate-700" open={open} setOpen={setOpen} />
-          <Stat n={removing} label="هيتشال" tone="bg-red-50 text-red-800" k="remove" open={open} setOpen={setOpen} />
+          <Stat n={res.add} label="جديد سيُضاف" tone="bg-emerald-50 text-emerald-800" k="add" open={open} setOpen={setOpen} />
+          <Stat n={res.update} label="ستُحدَّث بياناته" tone="bg-sky-50 text-sky-800" k="update" open={open} setOpen={setOpen} />
+          <Stat n={res.same} label="دون تغيير" tone="bg-slate-50 text-slate-700" open={open} setOpen={setOpen} />
+          <Stat n={removing} label="سيُزال" tone="bg-red-50 text-red-800" k="remove" open={open} setOpen={setOpen} />
         </div>
         {removing > 0 && <p className="text-xs text-[var(--muted)]">{res.archive} أرشيف · {res.delete} مسح</p>}
 
         {open === "add" && <List items={res.sample.add.map(x => `${x.name} — ${x.clinic || "بدون عيادة"}${x.city ? ` · ${x.city}` : ""}`)} total={res.add} />}
-        {open === "update" && <List items={res.sample.update.map(x => `${x.name}: ${x.reactivate ? "يرجع نشط" : ""}${x.reactivate && Object.keys(x.changes).length ? " · " : ""}${Object.entries(x.changes).map(([f, [a, b]]) => `${FIELD[f] || f} «${a || "—"}» ← «${b}»`).join(" · ")}`)} total={res.update} />}
+        {open === "update" && <List items={res.sample.update.map(x => `${x.name}: ${x.reactivate ? "يعود نشطًا" : ""}${x.reactivate && Object.keys(x.changes).length ? " · " : ""}${Object.entries(x.changes).map(([f, [a, b]]) => `${FIELD[f] || f} «${a || "—"}» ← «${b}»`).join(" · ")}`)} total={res.update} />}
         {open === "remove" && <List items={res.sample.remove.map(x => `${x.name} — ${x.clinic || "بدون عيادة"}${x.archived ? " (أرشيف)" : " (مسح)"}`)} total={removing} />}
 
         {(res.duplicates.length > 0 || res.skipped.length > 0) && <div className="rounded-2xl bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
-          {res.duplicates.length > 0 && <div>⚠ {res.duplicates.length} صف متكرر (نفس الطبيب ونفس العيادة) واتاخد أول واحد بس: {res.duplicates.slice(0, 8).map(d => `صف ${d.line} = صف ${d.sameAs}`).join("، ")}</div>}
-          {res.skipped.length > 0 && <div>⚠ {res.skipped.length} صف من غير اسم طبيب اتجاهلوا: صفوف {res.skipped.slice(0, 15).join("، ")}</div>}
+          {res.duplicates.length > 0 && <div>⚠ {res.duplicates.length} صف مكرر (الطبيب نفسه والعيادة نفسها) وأُخذ الصف الأول فقط: {res.duplicates.slice(0, 8).map(d => `صف ${d.line} = صف ${d.sameAs}`).join("، ")}</div>}
+          {res.skipped.length > 0 && <div>⚠ {res.skipped.length} صف بلا اسم طبيب تم تجاهلها: الصفوف {res.skipped.slice(0, 15).join("، ")}</div>}
         </div>}
 
         {big && <label className="flex items-start gap-2 rounded-2xl bg-red-50 p-3 text-sm text-red-800">
           <input type="checkbox" checked={ok} onChange={e => setOk(e.target.checked)} className="mt-1" />
-          <span>الملف ده هيشيل {removing} طبيب من {res.activeNow} ({Math.round(removing / res.activeNow * 100)}%). اتأكد إنه الملف الكامل مش جزء منه. أنا متأكد، كمّل.</span>
+          <span>سيزيل هذا الملف {removing} طبيب من {res.activeNow} ({Math.round(removing / res.activeNow * 100)}%). تأكد أنه الملف الكامل وليس جزءًا منه. أنا متأكد، تابِع.</span>
         </label>}
 
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={!!busy || (big && !ok) || (!res.add && !res.update && !removing)} onClick={() => send(file, true)} className="h-10 rounded-xl bg-teal-700 px-4 text-sm font-bold text-white disabled:opacity-40">
-            {busy === "apply" ? "بحدّث…" : "✓ أكّد وحدّث قاعدة الأطباء"}
+            {busy === "apply" ? "جارٍ التحديث…" : "✓ تأكيد وتحديث قاعدة الأطباء"}
           </button>
           <button type="button" disabled={!!busy} onClick={() => { setRes(null); setFile(null); if (input.current) input.current.value = ""; }} className="h-10 rounded-xl border border-[var(--border)] px-4 text-sm font-bold">إلغاء</button>
         </div>
@@ -109,6 +109,6 @@ function Stat({ n, label, tone, k, open, setOpen }: { n: number; label: string; 
 function List({ items, total }: { items: string[]; total: number }) {
   return <div className="max-h-72 overflow-y-auto rounded-2xl border border-[var(--border)] p-2 text-sm">
     {items.map((t, i) => <div key={i} className="border-b border-[var(--border)] last:border-0 py-1.5 break-words">{t}</div>)}
-    {total > items.length && <div className="pt-1.5 text-xs text-[var(--muted)]">و {total - items.length} كمان…</div>}
+    {total > items.length && <div className="pt-1.5 text-xs text-[var(--muted)]">و {total - items.length} أخرى…</div>}
   </div>;
 }
