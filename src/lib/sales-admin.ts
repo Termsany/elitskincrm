@@ -1,16 +1,22 @@
 /** Admin sales console: Daftra customers as clinics, product list prices, and per-product targets (amount ⇄ units). */
-import { query } from "@/lib/db";
+import { pool, query } from "@/lib/db";
 import { setAnnual, setOverride, adminTargetView } from "@/lib/target-planning";
 import { adminView } from "@/lib/forecast";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-/** Upsert one clinic per Daftra customer seen in synced invoices (CRM only). */
+/**
+ * Upsert one clinic per Daftra customer seen in synced invoices (CRM only). A clinic merged into another is never
+ * touched (nor reactivated), and a customer already linked to some other clinic (e.g. after a merge) is not re-created.
+ */
 export async function syncDaftraClinics() {
   const r = await query(`INSERT INTO clinics(name, city, daftra_client_id, source_key)
-    SELECT DISTINCT ON (client_id) btrim(client_name), COALESCE(client_city, ''), client_id, 'daftra:' || client_id
-    FROM daftra_invoices WHERE client_id IS NOT NULL AND length(btrim(client_name)) > 0 ORDER BY client_id, invoice_date DESC
-    ON CONFLICT (source_key) DO UPDATE SET name = EXCLUDED.name, daftra_client_id = EXCLUDED.daftra_client_id, active = true RETURNING id`);
+    SELECT DISTINCT ON (i.client_id) btrim(i.client_name), COALESCE(i.client_city, ''), i.client_id, 'daftra:' || i.client_id
+    FROM daftra_invoices i WHERE i.client_id IS NOT NULL AND length(btrim(i.client_name)) > 0
+      AND NOT EXISTS (SELECT 1 FROM clinics x WHERE x.daftra_client_id = i.client_id AND x.source_key IS DISTINCT FROM 'daftra:' || i.client_id)
+    ORDER BY i.client_id, i.invoice_date DESC
+    ON CONFLICT (source_key) DO UPDATE SET name = EXCLUDED.name, daftra_client_id = EXCLUDED.daftra_client_id, active = true
+      WHERE clinics.merged_into IS NULL RETURNING id`);
   // keep the collections link pointing at the Daftra clinic
   await query(`UPDATE daftra_client_links l SET clinic_id = c.id FROM clinics c WHERE c.daftra_client_id = l.client_id AND l.clinic_id IS DISTINCT FROM c.id`);
   return r.rowCount ?? 0;
@@ -39,10 +45,18 @@ export async function setProductTarget(actor: string, b: { rep_id: string; perio
   const pr = await query<{ id: string; unit_price: number | null }>("SELECT id, unit_price::float8 unit_price FROM products WHERE active");
   const priced = priceTarget(b.lines.map(l => ({ product_id: String(l.product_id), mode: l.mode === "units" ? "units" : "amount", value: Number(l.value) })), new Map(pr.rows.map(p => [p.id, Number(p.unit_price || 0)])));
   const total = r2(priced.reduce((s, l) => s + l.amount, 0));
-  if (b.period.length === 4) await setAnnual(actor, { rep_id: b.rep_id, year: Number(b.period), amount: total });
-  else await setOverride(actor, { rep_id: b.rep_id, month: b.period, amount: total });
-  await query("DELETE FROM rep_target_products WHERE rep_id=$1 AND period=$2", [b.rep_id, b.period]);
-  for (const l of priced) await query(`INSERT INTO rep_target_products(rep_id, period, product_id, mode, quantity, unit_price, amount, set_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, [b.rep_id, b.period, l.product_id, l.mode, l.quantity, l.unit_price, l.amount, actor]);
+  // The product lines are written in one transaction that commits only after the target itself is saved, so a rejected
+  // target (locked distribution, overrides above the annual amount…) leaves the previous lines untouched.
+  // setAnnual/setOverride run their own transaction (target-planning.ts takes no client), hence the ordering.
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    await c.query("DELETE FROM rep_target_products WHERE rep_id=$1 AND period=$2", [b.rep_id, b.period]);
+    for (const l of priced) await c.query(`INSERT INTO rep_target_products(rep_id, period, product_id, mode, quantity, unit_price, amount, set_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, [b.rep_id, b.period, l.product_id, l.mode, l.quantity, l.unit_price, l.amount, actor]);
+    if (b.period.length === 4) await setAnnual(actor, { rep_id: b.rep_id, year: Number(b.period), amount: total });
+    else await setOverride(actor, { rep_id: b.rep_id, month: b.period, amount: total });
+    await c.query("COMMIT");
+  } catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; } finally { c.release(); }
   return { total, lines: priced };
 }
 

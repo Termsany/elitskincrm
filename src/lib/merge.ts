@@ -51,8 +51,8 @@ export const mergeDoctors = (keep: string, drop: string, by: string) => tx(c => 
 export function mergeClinics(keep: string, drop: string, by: string) {
   return tx(async c => {
     if (keep === drop) throw new MergeError("اختر عيادتين مختلفتين");
-    const r = await c.query<{ id: string; name: string; city: string; active: boolean; merged_into: string | null; daftra_client_id: string | null }>(
-      "SELECT id, name, city, active, merged_into, daftra_client_id FROM clinics WHERE id = ANY($1::uuid[]) FOR UPDATE", [[keep, drop]]);
+    const r = await c.query<{ id: string; name: string; city: string; active: boolean; merged_into: string | null; daftra_client_id: string | null; source_key: string | null }>(
+      "SELECT id, name, city, active, merged_into, daftra_client_id, source_key FROM clinics WHERE id = ANY($1::uuid[]) FOR UPDATE", [[keep, drop]]);
     const k = r.rows.find(x => x.id === keep), d = r.rows.find(x => x.id === drop);
     if (!k || !d) throw new MergeError("العيادة غير موجودة");
     if (k.merged_into || d.merged_into) throw new MergeError("إحداهما مدموجة مسبقًا");
@@ -71,6 +71,13 @@ export function mergeClinics(keep: string, drop: string, by: string) {
     if (d.daftra_client_id && !k.daftra_client_id) {
       await c.query("UPDATE clinics SET daftra_client_id=NULL WHERE id=$1", [drop]);
       await c.query("UPDATE clinics SET daftra_client_id=$1 WHERE id=$2", [d.daftra_client_id, keep]);
+    }
+    // The sync keys on source_key (e.g. 'daftra:<client>'): when the kept clinic has none it inherits the dropped one's,
+    // so the next sync updates the kept clinic. Otherwise the key stays on the dropped clinic, where the sync no longer
+    // touches it (merged clinics are skipped) — clearing it would make the sync create the clinic again.
+    if (d.source_key && !k.source_key) {
+      await c.query("UPDATE clinics SET source_key=NULL WHERE id=$1", [drop]);
+      await c.query("UPDATE clinics SET source_key=$1 WHERE id=$2", [d.source_key, keep]);
     }
     // planning tables: where both have a row for the same key, the kept clinic's row wins
     await c.query(`DELETE FROM forecast_prices p WHERE p.clinic_id=$2 AND EXISTS (SELECT 1 FROM forecast_prices q WHERE q.clinic_id=$1 AND q.month=p.month AND q.product_id=p.product_id)`, [keep, drop]);
