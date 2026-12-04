@@ -36,6 +36,29 @@ export function opsCounts(ops: Array<Record<string, unknown>>) {
   return { added: ops.filter(o => o.op === "add").length, removed: ops.filter(o => o.op === "remove").length, moved: ops.filter(o => o.op === "move").length, changed: 0 };
 }
 
+/** Pure: validate and normalise the visits a rep sends for a plan covering [ps, pe]. */
+export function normalizePlanItems(raw: unknown, ps: string, pe: string): { items: PlanItemLike[] } | { error: string } {
+  if (!Array.isArray(raw) || !raw.length) return { error: "يجب أن تتضمن الخطة زيارة واحدة على الأقل" };
+  if (raw.length > 50) return { error: "الحد 50 زيارة" };
+  const items: PlanItemLike[] = [];
+  for (const r of raw as Array<Record<string, unknown>>) {
+    if (!r || typeof r !== "object") return { error: "بيانات زيارة غير صحيحة" };
+    const it = { doctor_id: String(r.doctor_id || ""), planned_date: String(r.planned_date || "").slice(0, 10), product_id: UUID.test(String(r.product_id || "")) ? String(r.product_id) : null, priority: PRIORITIES.has(String(r.priority)) ? String(r.priority) : "medium", note: String(r.note || "").slice(0, 300) };
+    if (!UUID.test(it.doctor_id) || !DAY.test(it.planned_date)) return { error: "بيانات زيارة غير صحيحة" };
+    if (it.planned_date < ps || it.planned_date > pe) return { error: `يجب أن تكون جميع الزيارات داخل فترة الخطة (${ps} → ${pe})` };
+    items.push(it);
+  }
+  return { items };
+}
+
+/** True when every doctor id exists. */
+export async function doctorsExist(db: Q, items: Array<{ doctor_id: string }>) {
+  const ids = [...new Set(items.map(x => x.doctor_id))];
+  if (!ids.length) return true;
+  const r = await db.query(`SELECT count(*)::int n FROM doctors WHERE id = ANY($1::uuid[])`, [ids]);
+  return Number(r.rows[0]?.n) === ids.length;
+}
+
 /** Rep edits an APPROVED plan → stored as one pending request; the approved version stays active until the manager decides. */
 export async function submitPlanChange(u: Who, planId: string, raw: unknown, noteRaw: unknown) {
   const p = (await query(`SELECT id, user_id::text user_id, status::text status, period_start::text ps, period_end::text pe FROM plans WHERE id=$1`, [planId])).rows[0] as Record<string, string> | undefined;
@@ -44,15 +67,9 @@ export async function submitPlanChange(u: Who, planId: string, raw: unknown, not
   if (p.status !== "approved") return { status: 400, error: "الخطة غير معتمدة — عدّلها مباشرة" };
   const note = String(noteRaw || "").trim();
   if (note.length < 5) return { status: 400, error: "اكتب سبب التعديل ليتضح للمدير (5 أحرف على الأقل)" };
-  if (!Array.isArray(raw) || !raw.length) return { status: 400, error: "يجب أن تتضمن الخطة زيارة واحدة على الأقل" };
-  if (raw.length > 50) return { status: 400, error: "الحد 50 زيارة" };
-  const items: PlanItemLike[] = [];
-  for (const r of raw as Array<Record<string, unknown>>) {
-    const it = { doctor_id: String(r.doctor_id || ""), planned_date: String(r.planned_date || "").slice(0, 10), product_id: UUID.test(String(r.product_id || "")) ? String(r.product_id) : null, priority: PRIORITIES.has(String(r.priority)) ? String(r.priority) : "medium", note: String(r.note || "").slice(0, 300) };
-    if (!UUID.test(it.doctor_id) || !DAY.test(it.planned_date)) return { status: 400, error: "بيانات زيارة غير صحيحة" };
-    if (it.planned_date < p.ps || it.planned_date > p.pe) return { status: 400, error: `يجب أن تكون جميع الزيارات داخل فترة الخطة (${p.ps} → ${p.pe})` };
-    items.push(it);
-  }
+  const parsed = normalizePlanItems(raw, p.ps, p.pe);
+  if ("error" in parsed) return { status: 400, error: parsed.error };
+  const items = parsed.items;
   const { items: named, missingDoctor } = await enrich(items);
   if (missingDoctor) return { status: 400, error: "يوجد طبيب غير موجود" };
   const cur = await planItemsNow({ query }, planId);
@@ -66,6 +83,8 @@ export async function submitPlanChange(u: Who, planId: string, raw: unknown, not
   let replaced = false;
   try {
     await client.query("BEGIN");
+    const locked = await client.query(`SELECT status::text status FROM plans WHERE id=$1 FOR UPDATE`, [planId]);
+    if (locked.rows[0]?.status !== "approved") { await client.query("ROLLBACK"); return { status: 409, error: "تغيّرت حالة الخطة — حدّث الصفحة" }; }
     const ex = await client.query(`SELECT id FROM plan_edit_requests WHERE plan_id=$1 AND status='pending' FOR UPDATE`, [planId]);
     if (ex.rows[0]) { replaced = true; await client.query(`UPDATE plan_edit_requests SET proposed_items=$2, original_items=$3, note=$4, requested_by=$5, created_at=now() WHERE id=$1`, [ex.rows[0].id, JSON.stringify(ops), JSON.stringify(original), note, u.id]); }
     else await client.query(`INSERT INTO plan_edit_requests(plan_id, requested_by, note, proposed_items, original_items, status) VALUES($1,$2,$3,$4,$5,'pending')`, [planId, u.id, note, JSON.stringify(ops), JSON.stringify(original)]);
@@ -77,8 +96,18 @@ export async function submitPlanChange(u: Who, planId: string, raw: unknown, not
 }
 
 /** Called by the agenda (drag/move/add) when a request for the plan is already pending: fold the new op into it. */
-export async function mergeIntoPending(planId: string, op: Record<string, unknown>, original: Record<string, unknown> | null, note: string) {
-  const ex = (await query(`SELECT id, proposed_items, original_items FROM plan_edit_requests WHERE plan_id=$1 AND status='pending'`, [planId])).rows[0] as { id: string; proposed_items: Array<Record<string, unknown>>; original_items: Array<Record<string, unknown>> } | undefined;
+export async function mergeIntoPending(planId: string, op: Record<string, unknown>, original: Record<string, unknown> | null, note: string, db?: Q): Promise<boolean> {
+  if (!db) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const done: boolean = await mergeIntoPending(planId, op, original, note, client as unknown as Q);
+      await client.query("COMMIT");
+      return done;
+    } catch (e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
+  }
+  // lock the pending request so two quick edits cannot overwrite each other
+  const ex = (await db.query(`SELECT id, proposed_items, original_items FROM plan_edit_requests WHERE plan_id=$1 AND status='pending' ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [planId])).rows[0] as { id: string; proposed_items: Array<Record<string, unknown>>; original_items: Array<Record<string, unknown>> } | undefined;
   if (!ex) return false;
   const rep = ex.proposed_items.find(o => o.op === "replace");
   let ops: Array<Record<string, unknown>>;
@@ -87,11 +116,11 @@ export async function mergeIntoPending(planId: string, op: Record<string, unknow
     if (op.op === "move") { const i = items.findIndex(x => x.item_id === op.item_id || (x.doctor_id === op.doctor_id && x.planned_date === op.from)); if (i >= 0) items[i] = { ...items[i], planned_date: String(op.to) }; }
     if (op.op === "remove") { const i = items.findIndex(x => x.item_id === op.item_id || (x.doctor_id === op.doctor_id && x.planned_date === op.date)); if (i >= 0) items.splice(i, 1); }
     if (op.op === "add") items.push({ doctor_id: String(op.doctor_id), doctor_name: String(op.doctor_name || ""), planned_date: String(op.to), product_id: (op.product_id as string) || null, priority: "medium", note: String(op.note || "") });
-    const cur = await planItemsNow({ query }, planId);
+    const cur = await planItemsNow(db, planId);
     const c = diffCounts(diffPlanItems(cur, items));
     ops = [{ op: "replace", items, summary: { added: c.added, removed: c.removed, moved: c.moved, changed: c.changed } }];
   } else ops = [...ex.proposed_items, op];
-  await query(`UPDATE plan_edit_requests SET proposed_items=$2, original_items=$3, note=CASE WHEN $4<>'' AND position($4 in note)=0 THEN note||' · '||$4 ELSE note END, created_at=now() WHERE id=$1`,
+  await db.query(`UPDATE plan_edit_requests SET proposed_items=$2, original_items=$3, note=CASE WHEN $4<>'' AND position($4 in note)=0 THEN note||' · '||$4 ELSE note END, created_at=now() WHERE id=$1`,
     [ex.id, JSON.stringify(ops), JSON.stringify(original ? [...ex.original_items, original] : ex.original_items), note]);
   return true;
 }

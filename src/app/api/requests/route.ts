@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { pool, query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { defaultRequestDueAt } from "@/lib/request-workflow";
+import { sniffDocUpload } from "@/lib/upload-sniff";
 
 const priorities = new Set(["low", "normal", "high", "urgent"]);
 const categories = new Set(["general", "hr", "products", "documents", "support", "doctor", "visit", "plan", "samples"]);
@@ -82,17 +83,22 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "اكتب سبب أولوية الطلب العاجلة" }, { status: 400 });
   }
 
-  const file = form.get("file");
-  if (kind === "document_signature" && (!(file instanceof File) || file.size === 0 || file.type !== "application/pdf")) {
-    return NextResponse.json({ error: "ارفع ملف PDF المطلوب" }, { status: 400 });
-  }
-  if (file instanceof File && file.size > 15 * 1024 * 1024) {
+  const raw = form.get("file");
+  if (raw instanceof File && raw.size === 0 && raw.name) return NextResponse.json({ error: "الملف فارغ" }, { status: 400 });
+  const file = raw instanceof File && raw.size > 0 ? raw : null;
+  if (raw !== null && !(raw instanceof File) && String(raw) !== "") return NextResponse.json({ error: "ملف غير صالح" }, { status: 400 });
+  if (kind === "document_signature" && !file) return NextResponse.json({ error: "ارفع ملف PDF المطلوب" }, { status: 400 });
+  if (file && file.size > 15 * 1024 * 1024) {
     return NextResponse.json({ error: "الحد الأقصى لحجم الملف 15 ميجابايت" }, { status: 400 });
   }
-  const data = file instanceof File ? Buffer.from(await file.arrayBuffer()) : null;
-  if (kind === "document_signature" && data && !data.subarray(0, 5).equals(Buffer.from("%PDF-"))) {
+  const data = file ? Buffer.from(await file.arrayBuffer()) : null;
+  // the real type comes from the bytes, never from the browser's MIME or the file name
+  const sniffed = data && file ? sniffDocUpload(data, file.name || "") : null;
+  if (data && !sniffed) return NextResponse.json({ error: "نوع الملف غير مدعوم. المسموح: صور أو PDF أو ملفات Word وExcel وPowerPoint" }, { status: 415 });
+  if (kind === "document_signature" && sniffed?.mime !== "application/pdf") {
     return NextResponse.json({ error: "ملف PDF غير صالح" }, { status: 400 });
   }
+  const fileName = file ? (file.name || "attachment").replace(/[\\/\0\r\n]/g, "_").slice(0, 150) : null;
   const dueAt = defaultRequestDueAt(priority);
 
   const client = await pool.connect();
@@ -104,8 +110,7 @@ export async function POST(req: Request) {
         reference_type,reference_id,file_data,file_name,file_mime,last_action_at
        ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now()) RETURNING id`,
       [user.id, kind, title, body, priority, category, dueAt, urgentReason, referenceType, referenceId,
-        data, file instanceof File ? file.name : null,
-        file instanceof File ? (file.type || "application/octet-stream") : null],
+        data, fileName, sniffed?.mime ?? null],
     );
     const id = created.rows[0].id;
     await client.query(

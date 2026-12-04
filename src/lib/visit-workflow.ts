@@ -19,12 +19,13 @@ export function canEditVisit({
 }: {
   isAdmin: boolean;
   userId: string;
-  visit: { sales_rep_id: string; visited_at: string };
+  visit: { sales_rep_id: string; visited_at: string; created_at?: string };
   now?: number;
 }): boolean {
   if (isAdmin) return true;
   if (visit.sales_rep_id !== userId) return false;
-  const age = now - new Date(visit.visited_at).getTime();
+  // the server measures the 24h window from when the visit was recorded (visited_at can be back-dated)
+  const age = now - new Date(visit.created_at || visit.visited_at).getTime();
   return age >= 0 && age < 24 * 60 * 60 * 1000;
 }
 

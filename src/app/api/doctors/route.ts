@@ -9,6 +9,7 @@ export async function GET(req: Request) {
   const q = (searchParams.get("q") || "").trim();
   const city = (searchParams.get("city") || "").trim();
   const classification = (searchParams.get("classification") || "").trim();
+  if (Number(searchParams.get("limit")) < 0 || Number(searchParams.get("offset")) < 0) return NextResponse.json({ error: "قيمة غير صحيحة" }, { status: 400 });
   const limit = Math.min(parseInt(searchParams.get("limit") || "50", 10) || 50, 2000);
   const offset = Math.max(parseInt(searchParams.get("offset") || "0", 10) || 0, 0);
 

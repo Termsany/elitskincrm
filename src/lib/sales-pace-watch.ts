@@ -1,23 +1,20 @@
 import { query } from "@/lib/db";
 import { salesPace } from "@/lib/sales-pace";
+import { putDaily, type DailyKind } from "@/lib/daily-notify";
 
 /**
  * Daily morning nudge:
  * - Every rep with a target: their own one-line pace message.
  * - Admins on day 10/20/25 and in the last 5 days: a summary of reps below 85%.
- * One row per person per day via `notification_date`.
+ * One row per person per day (unique index on kind + notification_date, migration 077). This is the only pace message a rep gets.
  */
 const sar = (n: number) => `${Math.round(n || 0).toLocaleString("en-US")} ر.س`;
 
-async function put(uid: string, kind: string, msg: string, url: string, day: string, force = false) {
-  const has = (await query("SELECT 1 FROM task_notifications WHERE user_id=$1 AND kind=$2 AND notification_date=$3::date LIMIT 1", [uid, kind, day])).rowCount;
-  if (has && !force) return 0;
-  await query("INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,notification_date) VALUES($1,NULL,$2,$3,$4,$5::date)", [uid, kind, msg, url, day]); return 1;
-}
+const put = (uid: string, kind: DailyKind, msg: string, url: string, day: string, force = false) => putDaily(uid, kind, msg, url, day, { force });
 
 export async function sendPaceNudge(today: string, force = false) {
   try {
-    const p = await salesPace(today, null);
+    const p = await salesPace(today, null, { sources: false });
     const day = Number(today.slice(8, 10));
     let sent = 0;
     // every rep with a target and at least one work day passed

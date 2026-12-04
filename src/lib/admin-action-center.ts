@@ -1,3 +1,5 @@
+import { overdueFollowupsSql } from './followups-sql';
+
 export const ACTION_CARDS = [
   { key: 'pendingPlans', label: 'خطط بانتظار الموافقة', href: '/plans?status=pending', detail: 'الحالة: بانتظار الموافقة فقط', action: 'مراجعة الخطط' },
   { key: 'pendingDoctorRequests', label: 'طلبات الأطباء المعلقة', href: '/admin/requests', detail: 'طلبات الإضافة والتعديل بانتظار الموافقة', action: 'مراجعة طلبات الأطباء' },
@@ -41,6 +43,9 @@ WITH actions AS (
   SELECT t.id::text, 'overdueTasks', t.title, NULL::text, t.created_at
   FROM tasks t WHERE t.status::text=ANY($3::text[]) AND t.archived=false
     AND t.due_date < (CURRENT_TIMESTAMP AT TIME ZONE $4)::date
+  UNION ALL
+  SELECT o.source || '-' || o.id, 'overdueFollowups', 'متابعة ' || o.doctor || COALESCE(' · ' || NULLIF(o.clinic,''),''), o.rep_name, o.created_at
+  FROM (${overdueFollowupsSql('(CURRENT_TIMESTAMP AT TIME ZONE $4)::date')}) o
 ), recent AS (
   SELECT * FROM actions ORDER BY created_at DESC,kind,id LIMIT $5
 )

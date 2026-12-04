@@ -15,11 +15,13 @@ export async function GET(req: Request) {
       (SELECT visits_per_month FROM plan_frequencies f WHERE f.classification=d.classification) visits_per_month FROM doctors d WHERE id=$1`, [id])).rows[0];
   if (!doctor) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const history = (await query(`SELECT v.id, v.visited_at, v.status::text status, v.notes, u.name rep_name, v.sales_rep_id=$2 mine,
+  // a rep reads only his own visit notes; other reps' visits show date, products and samples without the notes
+  const admin = u.role === "admin";
+  const history = (await query(`SELECT v.id, v.visited_at, v.status::text status, CASE WHEN $3::boolean OR v.sales_rep_id=$2 THEN v.notes ELSE '' END notes, u.name rep_name, v.sales_rep_id=$2 mine,
       COALESCE((SELECT json_agg(json_build_object('product_id',pp.product_id,'name',p.name,'reaction',pp.reaction) ORDER BY p.name)
         FROM visit_presented_products pp JOIN products p ON p.id=pp.product_id WHERE pp.visit_id=v.id),'[]'::json) presented,
       COALESCE((SELECT sum(vi.quantity) FROM visit_items vi WHERE vi.visit_id=v.id AND vi.kind='sample'),0)::int samples
-    FROM visits v JOIN users u ON u.id=v.sales_rep_id WHERE v.doctor_id=$1 ORDER BY v.visited_at DESC LIMIT 5`, [id, u.id])).rows;
+    FROM visits v JOIN users u ON u.id=v.sales_rep_id WHERE v.doctor_id=$1 ORDER BY v.visited_at DESC LIMIT 5`, [id, u.id, admin])).rows;
 
   // open follow-ups with their id, so the visit form can close them
   const followups = (await openFollowups(u.id, id)).slice(0, 5).map(f => ({ id: f.id, source: f.source, due: f.due, note: f.note }));
@@ -39,7 +41,7 @@ export async function GET(req: Request) {
   const last = history[0] as Record<string, unknown> | undefined;
   const daysSince = last ? Math.floor((Date.now() - new Date(String(last.visited_at)).getTime()) / 864e5) : null;
   // one-line brief: what matters about this doctor before walking in
-  const ins = (await query<{ insights: { objections?: string[]; positives?: string[]; next?: string | null } | null }>("SELECT insights FROM visits WHERE doctor_id=$1 AND insights IS NOT NULL ORDER BY visited_at DESC LIMIT 1", [id])).rows[0]?.insights || null;
+  const ins = (await query<{ insights: { objections?: string[]; positives?: string[]; next?: string | null } | null }>("SELECT insights FROM visits WHERE doctor_id=$1 AND insights IS NOT NULL AND ($3::boolean OR sales_rep_id=$2) ORDER BY visited_at DESC LIMIT 1", [id, u.id, admin])).rows[0]?.insights || null;
   const OBJ: Record<string, string> = { price: "اعترض على السعر", competitor: "يتعامل مع منافس", stock: "لديه مشكلة مخزون", not_tried: "لم يجرّب بعد", side_effects: "قلق من النتيجة", no_interest: "غير مهتم", trust: "يحتاج دليلًا" };
   const likedNames = (await query<{ name: string }>(`SELECT DISTINCT p.name FROM visit_presented_products pp JOIN visits v ON v.id=pp.visit_id JOIN products p ON p.id=pp.product_id
     WHERE v.doctor_id=$1 AND pp.reaction='interested' AND v.visited_at > now() - interval '120 days' LIMIT 3`, [id])).rows.map(r => r.name);

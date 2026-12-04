@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
 import { pausedByTeamSql } from "@/lib/doctor-pauses";
+import { overdueFollowupsSql } from "@/lib/followups";
 import { enrichedVisits, summarize, todayBoard, riyadhToday, planAdherence } from "@/lib/visit-intel";
 import { salesHub } from "@/lib/sales-hub";
 import { dataGaps } from "@/lib/data-gaps";
@@ -62,8 +63,7 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
         UNION ALL SELECT 'signreq', s.created_at, u.name, 'طلب توقيع على ' || s.file_name, '/library?view=signreq' FROM sign_requests s JOIN users u ON u.id=s.requested_by
       ) x ORDER BY at DESC LIMIT 30`),
     planAdherence(weekStart, today),
-    query(`SELECT count(*)::int n FROM visits v WHERE v.follow_up_at IS NOT NULL AND v.follow_up_at < $1::date AND v.status::text<>'cancelled'
-        AND NOT EXISTS(SELECT 1 FROM visits v2 WHERE v2.doctor_id=v.doctor_id AND v2.visited_at > v.visited_at AND v2.status::text<>'cancelled')`, [today]),
+    query(`SELECT count(*)::int n FROM (${overdueFollowupsSql("$1::date")}) o`, [today]),
     query(`SELECT count(*)::int n FROM doctors d WHERE d.status='active' AND upper(d.classification)='A'
         AND NOT EXISTS(SELECT 1 FROM visits v WHERE v.doctor_id=d.id AND v.status::text<>'cancelled' AND v.visited_at > now() - interval '30 days')`),
   ]);

@@ -29,7 +29,7 @@ export async function GET(req: Request) {
 /** PUT {item, product_id|null} — map a Daftra item to a CRM product (null = back to automatic matching).
  *  PUT {action:"rep_product", rep_id, product_id, on} — put a rep on / take a rep off a product. */
 export async function PUT(req: Request) {
-  const u = await getCurrentUser(); if (!u || u.role !== "admin") return forbid();
+  const u = await getCurrentUser(); if (!u || u.role !== "admin" || u.manager) return forbid(); // master data: owner only
   const b = await req.json().catch(() => null) as { item?: unknown; product_id?: unknown; action?: unknown; rep_id?: unknown; on?: unknown } | null;
   if (b?.action === "rep_product") return repProduct(u.id, String(b.rep_id || ""), String(b.product_id || ""), b.on === true);
   const key = String(b?.item || "").trim().toLowerCase().slice(0, 300), pid = b?.product_id ? String(b.product_id) : null;

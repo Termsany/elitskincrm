@@ -6,11 +6,13 @@ const db = vi.hoisted(() => {
   return { client, connect: vi.fn(async () => client) };
 });
 vi.mock('@/lib/db', () => ({ pool: { connect: db.connect }, query: (...args: [string, ...unknown[]]) => db.client.query(...args) }));
-vi.mock('@/lib/session', () => ({ getCurrentUser: vi.fn(async () => ({ id: 'admin-1', role: 'admin' })) }));
+vi.mock('@/lib/session', () => ({ getCurrentUser: vi.fn(async () => ({ id: 'admin-1', role: 'admin' })), currentSessionHash: vi.fn(async () => 'h-current'),
+  revokeSessions: vi.fn(async (id: string, keep: string | null, c: { query: (s: string, p: unknown[]) => unknown }) => c.query('DELETE FROM sessions WHERE user_id=$1 AND ($2::text IS NULL OR token_hash<>$2)', [id, keep])) }));
 vi.mock('@/lib/auth', () => ({ hashPassword: vi.fn(async () => 'hash') }));
 import { PATCH, DELETE } from '@/app/api/admin/users/[id]/route';
 
-const params = { params: Promise.resolve({ id: 'rep-1' }) };
+const REP = '22222222-2222-4222-8222-222222222222';
+const params = { params: Promise.resolve({ id: REP }) };
 const request = (body: object) => new Request('http://localhost/api/admin/users/rep-1', { method: 'PATCH', body: JSON.stringify(body) });
 const statements = () => db.client.query.mock.calls.map(call => String(call[0]));
 beforeEach(() => {
@@ -47,6 +49,16 @@ describe('user route lifecycle guards', () => {
     const response = await PATCH(request({ role: 'admin' }), params);
     expect(response.status).toBe(200);
     expect(statements().join('\n')).toMatch(/DELETE FROM sessions WHERE user_id=/i);
+  });
+  it('signs the user out everywhere when the admin sets a new password or email', async () => {
+    expect((await PATCH(request({ password: 'NewPassw0rd!' }), params)).status).toBe(200);
+    expect(statements().join('\n')).toMatch(/DELETE FROM sessions WHERE user_id=/i);
+    db.client.query.mockClear();
+    expect((await PATCH(request({ email: 'new@example.com' }), params)).status).toBe(200);
+    expect(statements().join('\n')).toMatch(/DELETE FROM sessions WHERE user_id=/i);
+  });
+  it('rejects a malformed user id', async () => {
+    expect((await PATCH(request({ name: 'x y' }), { params: Promise.resolve({ id: 'rep-1' }) })).status).toBe(400);
   });
   it('preserves profile updates without revoking sessions', async () => {
     const response = await PATCH(request({ name: 'New Name' }), params);

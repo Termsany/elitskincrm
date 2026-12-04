@@ -6,6 +6,7 @@ import { UUID_RE } from "@/lib/fmt";
 export async function GET(req: Request) {
   const u = await getCurrentUser();
   if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (u.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 }); // the doctor list export is for the management only
   const sp = new URL(req.url).searchParams;
   const days = [30, 90, 180, 365].includes(Number(sp.get("days"))) ? Number(sp.get("days")) : 90;
   const rep = sp.get("repId");

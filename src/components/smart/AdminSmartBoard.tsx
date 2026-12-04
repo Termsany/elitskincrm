@@ -42,7 +42,7 @@ export default function AdminSmartBoard() {
             <div className="absolute inset-y-0 right-0 rounded-full transition-all duration-1000" style={{ width: `${Math.min(100, p.target ? p.mtd / p.target * 100 : 0)}%`, background: c }} /></div>
           {p.behind && <div className="mt-1 text-[11px] font-bold text-red-700">متأخر عن الهدف — {d.reorder.length ? "توجد عيادات اقترب موعد طلبها في «طلب قريب»" : "يحتاج متابعة"}</div>}</li>; })}
         {!d.pace.some(p => p.target > 0 || p.mtd > 0) && <li className="p-6 text-center text-sm text-[var(--muted)]">حدّد أهدافًا شهرية للمناديب لعرض السرعة</li>}
-        <li className="px-5 py-2 text-[10.5px] text-[var(--muted)]">اليوم {d.pace[0]?.day || 0} من {d.pace[0]?.days || 30} — المتوقع = المحقق ÷ الأيام الماضية × أيام الشهر</li></ul>}
+        <li className="px-5 py-2 text-[10.5px] text-[var(--muted)]">يوم العمل {d.pace[0]?.day || 0} من {d.pace[0]?.days || 22} — المتوقع = المحقق ÷ أيام العمل الماضية × أيام العمل في الشهر</li></ul>}
       {tab === "reorder" && <ul className="divide-y divide-[var(--border)]">{list(d.reorder).map(r => <li key={r.clinic_id} className="flex items-center gap-3 px-5 py-3">
         <span className={`shrink-0 rounded-lg px-2 py-1 text-[11px] font-extrabold ${r.days_to < 0 ? "bg-red-50 text-red-700" : "bg-sky-50 text-sky-800"}`}>{r.days_to < 0 ? `متأخر ${-r.days_to}` : r.days_to === 0 ? "اليوم" : `بعد ${r.days_to}`} يوم</span>
         <div className="min-w-0 flex-1"><b className="block truncate text-sm">{r.clinic_name}</b><span className="block truncate text-[11px] text-[var(--muted)]">كل {r.usual_gap} يوم · متوسط {k(r.monthly_avg)} ر.س/شهر{r.branches?.length ? ` · ${r.branches.length} فروع` : ""}{r.top.length ? ` · ${r.top.join("، ")}` : ""}</span></div>

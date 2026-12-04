@@ -11,3 +11,25 @@ export function sniffUpload(buf: Buffer): SniffedUpload | null {
   if (buf.length >= 12 && buf.subarray(4, 8).toString("latin1") === "ftyp" && HEIC_BRANDS.includes(buf.subarray(8, 12).toString("latin1"))) return { mime: "image/heic", ext: "heic" };
   return null;
 }
+
+const OFFICE: Record<string, { zip: boolean; mime: string }> = {
+  docx: { zip: true, mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+  xlsx: { zip: true, mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+  pptx: { zip: true, mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation" },
+  doc: { zip: false, mime: "application/msword" },
+  xls: { zip: false, mime: "application/vnd.ms-excel" },
+  ppt: { zip: false, mime: "application/vnd.ms-powerpoint" },
+};
+
+/** Images and PDF as in sniffUpload, plus Word/Excel/PowerPoint when the bytes match the file's extension
+ *  (OOXML is a ZIP container, legacy Office an OLE container). Such files are only ever served as downloads. */
+export function sniffDocUpload(buf: Buffer, fileName: string): SniffedUpload | null {
+  const base = sniffUpload(buf);
+  if (base) return base;
+  const ext = (fileName.split(".").pop() || "").toLowerCase();
+  const o = OFFICE[ext];
+  if (!o) return null;
+  const zip = buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04;
+  const ole = buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+  return (o.zip ? zip : ole) ? { mime: o.mime, ext } : null;
+}

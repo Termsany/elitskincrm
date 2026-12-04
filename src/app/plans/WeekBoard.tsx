@@ -58,7 +58,7 @@ export default function WeekBoard({ repId, isAdmin = false, embedded = false, in
   async function add(doctorIds: string[], date: string) {
     setBusy(date + doctorIds[0]); let ok = 0, req = 0, fail = 0; let err = "";
     for (const id of doctorIds) {
-      const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, doctorId: id, repId: isAdmin ? repId : undefined }) });
+      const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, doctorId: id }) });
       if (r.status === 202) req++; else if (r.ok) ok++; else { fail++; err = (await r.json().catch(() => null))?.error || err; }
     }
     setBusy(""); toast([ok && `${ok} أُضيفوا إلى يوم ${dayName(date)}`, req && `${req} أُرسلوا كطلب إلى المدير`, fail && (err || `${fail} تعذرت إضافتهم`)].filter(Boolean).join(" · "), fail && !ok && !req ? "error" : "success"); load();
@@ -99,8 +99,9 @@ export default function WeekBoard({ repId, isAdmin = false, embedded = false, in
         <span className={`shrink-0 text-[11px] font-bold ${it.excused ? "text-amber-700" : it.state === "done" ? "text-emerald-700" : it.state === "missed" ? "text-red-600" : it.state === "today" ? "text-amber-700" : "text-[var(--muted)]"}`}>
           {it.excused ? "⏱ وقت مكتبي" : it.state === "done" ? (it.done_at ? `✓ تمت ${it.done_at}` : `✓ تمت ${it.done_on ? dayName(it.done_on) : ""}`) : it.state === "missed" ? "فائتة" : it.state === "today" ? "اليوم" : "لم تتم بعد"}</span>
       </div>
-      {it.state !== "done" && <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        {!isAdmin && <Link href={`/visits/new?doctorId=${it.doctor_id}${it.product_id ? `&productId=${it.product_id}` : ""}`} className="flex min-h-9 items-center rounded-xl bg-[var(--navy)] px-3 text-xs font-bold text-white">▶ تسجيل زيارة</Link>}
+      {/* the admin reviews the plan; only the rep changes its visits */}
+      {it.state !== "done" && !isAdmin && <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <Link href={`/visits/new?doctorId=${it.doctor_id}${it.product_id ? `&productId=${it.product_id}` : ""}`} className="flex min-h-9 items-center rounded-xl bg-[var(--navy)] px-3 text-xs font-bold text-white">▶ تسجيل زيارة</Link>
         {it.state === "missed" && todayIn && <button type="button" disabled={busy === it.id} onClick={() => void move(it, w.today)} className="min-h-9 rounded-xl bg-red-50 px-3 text-xs font-bold text-red-700">نقلها إلى اليوم</button>}
         {targets.length > 0 && <button type="button" onClick={() => setOpen(isOpen && open?.kind === "move" ? null : { id: it.id, kind: "move" })} className="min-h-9 rounded-xl border border-[var(--border)] px-3 text-xs font-bold">↷ تأجيل</button>}
         <button type="button" onClick={() => setOpen(isOpen && open?.kind === "remove" ? null : { id: it.id, kind: "remove" })} className="min-h-9 rounded-xl px-2 text-xs font-bold text-[var(--muted)] hover:text-red-600">✕ حذف</button>
@@ -113,14 +114,14 @@ export default function WeekBoard({ repId, isAdmin = false, embedded = false, in
   };
 
   const side = <>
-    {(w.fill || w.suggestions.length > 0) && <section className="es-card-in rounded-[26px] border border-[var(--border)] bg-white p-4 shadow-sm">
+    {((w.fill && !isAdmin) || w.suggestions.length > 0) && <section className="es-card-in rounded-[26px] border border-[var(--border)] bg-white p-4 shadow-sm">
       <div className="mb-3 flex items-center gap-2"><span className="grid h-8 w-8 place-items-center rounded-xl bg-amber-50">✨</span><div><h3 className="font-extrabold text-[var(--navy)]">اقتراحات ذكية</h3><p className="text-[11px] text-[var(--muted)]">أطباء يحتاجون إلى زيارة وليسوا في خطتك — في اليوم الذي تكون فيه بالمدينة نفسها</p></div></div>
-      {w.fill && <div className="mb-3 rounded-2xl bg-teal-50 p-3"><p className="text-xs font-bold leading-5 text-[var(--navy)]">يوم {dayName(w.fill.date)} به {w.fill.count} زيارات فقط — أضف {w.fill.doctors.length} من المقترحين{w.fill.city ? ` في ${w.fill.city}` : ""}؟</p>
+      {w.fill && !isAdmin && <div className="mb-3 rounded-2xl bg-teal-50 p-3"><p className="text-xs font-bold leading-5 text-[var(--navy)]">يوم {dayName(w.fill.date)} به {w.fill.count} زيارات فقط — أضف {w.fill.doctors.length} من المقترحين{w.fill.city ? ` في ${w.fill.city}` : ""}؟</p>
         <button type="button" disabled={!!busy} onClick={() => void add(w.fill!.doctors, w.fill!.date)} className="mt-2 min-h-9 w-full rounded-xl bg-white text-xs font-bold text-teal-800">إضافتهم جميعًا</button></div>}
       <ul className="space-y-2">{w.suggestions.map(s => <li key={s.doctor_id} className="flex items-center gap-2.5 rounded-2xl border border-[var(--border)] p-2.5">
         <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[11px] font-extrabold ${s.cls === "A" ? "bg-[var(--navy)] text-white" : "bg-[var(--sky-soft)] text-[var(--navy)]"}`}>{s.cls || "—"}</span>
         <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold" dir="auto">{s.name}</div><div className="truncate text-[11px] text-[var(--muted)]">{s.icon} {s.reason}</div>{s.day && <div className="text-[10.5px] font-bold text-teal-700">{s.city || "—"} — {dayName(s.day)}</div>}</div>
-        {s.day ? <button type="button" disabled={!!busy} onClick={() => void add([s.doctor_id], s.day!)} className="shrink-0 rounded-xl border border-[var(--border)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--navy)] hover:border-teal-400">＋ {dayName(s.day)}</button>
+        {isAdmin ? null : s.day ? <button type="button" disabled={!!busy} onClick={() => void add([s.doctor_id], s.day!)} className="shrink-0 rounded-xl border border-[var(--border)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--navy)] hover:border-teal-400">＋ {dayName(s.day)}</button>
           : <span className="text-[10.5px] text-[var(--muted)]">انتهى الأسبوع</span>}
       </li>)}</ul>
     </section>}

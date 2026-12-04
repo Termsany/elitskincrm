@@ -14,7 +14,7 @@ import VoiceNote from "./VoiceNote";
 import { OBJECTIONS, POSITIVES, ruleInsights } from "@/lib/visit-insights-rules";
 
 import { PURPOSE_LABELS, REACTION_LABELS, collectSampleItems, type Reaction, type SamplePurpose, type SampleRow } from "@/lib/visit-entry";
-import { classifyOfflineResponse, ensureIdempotencyKey } from "@/lib/idempotency-queue";
+import { ensureIdempotencyKey, flushVisits, queuedVisit, readList, QUEUE_KEY, FAILED_KEY, SESSION_EXPIRED, type QueuedVisit, type FailedVisit } from "@/lib/idempotency-queue";
 import { riyadhToday } from "@/lib/fmt";
 
 type Doctor = { id:string; name:string; clinic_name:string; city:string; classification?: string|null };
@@ -111,6 +111,8 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
   const [gpsLoading,setGpsLoading]=useState(false);
   const [followUpAt,setFollowUpAt]=useState(""); const [followUpNote,setFollowUpNote]=useState("");
   const [offlineQueued,setOfflineQueued]=useState(0);
+  const [failedVisits,setFailedVisits]=useState<FailedVisit[]>([]);
+  const [queueNote,setQueueNote]=useState<string|null>(null);
   const [files, setFiles] = useState<AttachItem[]>([]);
   const [savedVisitId, setSavedVisitId] = useState<string|null>(null);
   const [done, setDone] = useState(false);
@@ -118,7 +120,6 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
   const fileCounter = useRef(0);
   const filesRef = useRef<AttachItem[]>([]);
   const syncingQueue=useRef(false);
-  const QUEUE_KEY="elite_offline_visits";
 
   useEffect(() => { filesRef.current = files; }, [files]);
   useEffect(() => () => { filesRef.current.forEach((item) => { if (item.preview) URL.revokeObjectURL(item.preview); }); }, []);
@@ -151,42 +152,49 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
     }, (err)=> {setGpsStatus("فشل: " + err.message); setGpsLoading(false);}, { enableHighAccuracy:true, timeout:10000 });
   }
 
-  function queueOffline(payload:unknown){
-    const arr=JSON.parse(localStorage.getItem(QUEUE_KEY)||"[]");
-    arr.push({ payload, at: new Date().toISOString() });
+  const readQueue=()=>readList<QueuedVisit>(localStorage.getItem(QUEUE_KEY));
+  const readFailed=()=>readList<FailedVisit>(localStorage.getItem(FAILED_KEY));
+  function queueOffline(payload:Record<string,unknown>){
+    const arr=readQueue();
+    arr.push(queuedVisit(payload, new Date(), doctors.find(d=>d.id===payload.doctorId)?.name));
     localStorage.setItem(QUEUE_KEY, JSON.stringify(arr));
     setOfflineQueued(arr.length);
   }
   const flushQueue=useCallback(async()=>{
     if(syncingQueue.current)return;
-    let arr:Array<{payload:unknown}>;
-    try{arr=JSON.parse(localStorage.getItem(QUEUE_KEY)||"[]");}catch{setErr("تعذر قراءة الزيارات المحفوظة");return;}
+    const arr=readQueue();
     if(!arr.length){setOfflineQueued(0);return;}
     syncingQueue.current=true;
-    let ok=0;
+    let result;
     try{
-      for(const item of arr){
-        let response:Response;
-        try{response=await fetch("/api/visits",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(item.payload)});}catch{break;}
-        const classification = classifyOfflineResponse(response.status);
-        if (classification === "success") { ok++; continue; }
-        if (classification === "quarantine") {
-          const failed = JSON.parse(localStorage.getItem("elite_offline_failed_visits") || "[]");
-          failed.push({ payload: item.payload, at: new Date().toISOString(), status: response.status });
-          localStorage.setItem("elite_offline_failed_visits", JSON.stringify(failed.slice(-50)));
-          ok++;
-          continue;
-        }
-        break;
-      }
+      result=await flushVisits(arr, async(payload)=>{
+        const r=await fetch("/api/visits",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
+        return { status:r.status, redirected:r.redirected, body:await r.json().catch(()=>null) };
+      });
     }finally{syncingQueue.current=false;}
-    const remaining=arr.slice(ok);
+    // re-read: a visit may have been queued while this round was running
+    const sent=arr.length-result.remaining.length;
+    const remaining=readQueue().slice(sent);
     localStorage.setItem(QUEUE_KEY,JSON.stringify(remaining));
     setOfflineQueued(remaining.length);
-    if(ok)toast(`تمت مزامنة ${ok} زيارة`,"success");
-    if(ok>0&&remaining.length===0){router.push("/visits");router.refresh();}
+    if(result.failed.length){ const failed=[...readFailed(),...result.failed].slice(-50); localStorage.setItem(FAILED_KEY,JSON.stringify(failed)); setFailedVisits(failed); }
+    setQueueNote(result.stopped==="auth"?SESSION_EXPIRED:null);
+    if(result.synced)toast(`تمت مزامنة ${result.synced} زيارة`,"success");
+    if(result.failed.length)toast(`تعذر رفع ${result.failed.length} زيارة — راجع القائمة أعلى الصفحة`,"error");
+    if(result.stopped==="auth")toast(SESSION_EXPIRED,"error");
+    if(result.synced>0&&remaining.length===0&&!result.failed.length&&!readFailed().length){router.push("/visits");router.refresh();}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     },[router]);
-  useEffect(()=>{ try{ const arr=JSON.parse(localStorage.getItem(QUEUE_KEY)||"[]"); setOfflineQueued(arr.length);}catch{} },[]);
+  function retryFailed(i:number){
+    const failed=readFailed(); const item=failed[i]; if(!item)return;
+    failed.splice(i,1); localStorage.setItem(FAILED_KEY,JSON.stringify(failed)); setFailedVisits(failed);
+    const q=readQueue(); q.push({ payload:item.payload, at:item.at, ...(item.doctor?{doctor:item.doctor}:{}) }); localStorage.setItem(QUEUE_KEY,JSON.stringify(q)); setOfflineQueued(q.length);
+    void flushQueue();
+  }
+  function dropFailed(i:number){
+    const failed=readFailed(); failed.splice(i,1); localStorage.setItem(FAILED_KEY,JSON.stringify(failed)); setFailedVisits(failed);
+  }
+  useEffect(()=>{ try{ setOfflineQueued(readQueue().length); setFailedVisits(readFailed()); }catch{} if(navigator.onLine) void flushQueue(); },[flushQueue]);
   useEffect(()=>{const onOnline=()=>{void flushQueue()};window.addEventListener("online",onOnline);return()=>window.removeEventListener("online",onOnline)},[flushQueue]);
 
   function togglePresented(productId: string) {
@@ -546,7 +554,15 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
     </Card>
   );
   const banners = <>
-    {offlineQueued > 0 && <div className="flex items-center justify-between rounded-2xl border border-amber-300 bg-amber-50 p-3"><span className="text-sm font-bold text-amber-900">📴 {offlineQueued} زيارة محفوظة على الجهاز دون اتصال</span><button type="button" onClick={() => void flushQueue()} className="rounded-xl border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold">مزامنة الآن</button></div>}
+    {offlineQueued > 0 && <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3"><div className="flex items-center justify-between gap-2"><span className="text-sm font-bold text-amber-900">📴 {offlineQueued} زيارة محفوظة على الجهاز لم تُرسل بعد</span><button type="button" onClick={() => void flushQueue()} className="rounded-xl border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold">مزامنة الآن</button></div>
+      {queueNote && <div role="alert" className="mt-2 text-xs font-bold text-red-700">{queueNote}{queueNote === SESSION_EXPIRED && <> — <a href="/login" target="_blank" rel="noopener" className="underline">تسجيل الدخول</a></>}</div>}</div>}
+    {failedVisits.length > 0 && <div role="alert" className="rounded-2xl border border-red-300 bg-red-50 p-3">
+      <div className="text-sm font-extrabold text-red-900">⚠ {failedVisits.length} زيارة لم تُحفظ على الخادم</div>
+      <ul className="mt-2 space-y-2">{failedVisits.map((f, i) => <li key={`${f.at}-${i}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-2 text-xs">
+        <div className="min-w-0"><div className="font-bold text-[var(--navy)]" dir="auto">{f.doctor || doctors.find(d => d.id === f.payload.doctorId)?.name || "طبيب"} · {new Date(f.at).toLocaleString("ar-SA-u-nu-latn-ca-gregory", { timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short" })}</div>
+          <div className="mt-0.5 text-red-700">{f.reason}</div></div>
+        <div className="flex gap-1.5"><button type="button" onClick={() => retryFailed(i)} className="rounded-lg border border-[var(--border)] px-2.5 py-1 font-bold">إعادة المحاولة</button>
+          <button type="button" onClick={() => { if (confirm("حذف هذه الزيارة من الجهاز نهائيًا؟")) dropFailed(i); }} className="rounded-lg border border-red-300 px-2.5 py-1 font-bold text-red-700">حذف</button></div></li>)}</ul></div>}
     {locked && <div role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 p-3 text-sm font-bold text-emerald-900">✓ تم حفظ الزيارة — يتبقى رفع الملفات فقط</div>}
   </>;
 

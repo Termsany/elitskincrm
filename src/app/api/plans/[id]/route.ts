@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { pool, query } from "@/lib/db";
 import { canAdminReviewPlan, planDateOnly } from "@/lib/plan-review";
-import { planItemsNow, planRequests, submitPlanChange } from "@/lib/plan-changes";
+import { doctorsExist, normalizePlanItems, planItemsNow, planRequests, submitPlanChange } from "@/lib/plan-changes";
 import { badId, validIds } from "@/lib/ids";
 
 export async function GET(_req: Request, {params}:{params:Promise<{id:string}>}){if(!validIds(await params))return badId();
@@ -64,45 +64,29 @@ export async function PATCH(req: Request, {params}:{params:Promise<{id:string}>}
         await client.query("COMMIT"); return NextResponse.json({ok:true});
       }catch(error){await client.query("ROLLBACK");throw error}finally{client.release()}
     }
-    if(body.items||body.period_start||body.period_end) return NextResponse.json({error:"يُعدّ المندوب الخطة بنفسه — يمكنك اعتمادها أو إعادتها إليه بملاحظة"},{status:403});
-    const nextStart=planDateOnly(body.period_start||plan.period_start),nextEnd=planDateOnly(body.period_end||plan.period_end);
-    if(!nextStart||!nextEnd)return NextResponse.json({error:"تواريخ الخطة غير صحيحة"},{status:400});
-    if(String(plan.status)==="approved"&&(body.period_start||body.period_end||body.items)){
-      const overlap=await query(`SELECT id FROM plans WHERE user_id=$1 AND id<>$2 AND status='approved' AND period_start<=$4::date AND period_end>=$3::date LIMIT 1`,[plan.user_id,id,nextStart,nextEnd]);
-      if(overlap.rows[0]) return NextResponse.json({error:"توجد خطة معتمدة أخرى لنفس المندوب في هذه التواريخ"},{status:409});
-    }
-    if(body.items && Array.isArray(body.items)){
-      await query(`DELETE FROM plan_items WHERE plan_id=$1`,[id]);
-      for(let idx=0; idx<(body.items as Array<Record<string,unknown>>).length; idx++){
-        const it=body.items[idx] as Record<string,unknown>;
-        await query(`INSERT INTO plan_items(plan_id, doctor_id, planned_date, product_id, note, priority, sort_order) VALUES($1,$2,$3,$4,$5,$6,$7)`,[id, it.doctor_id, it.planned_date, it.product_id||null, it.note||"", it.priority||"medium", idx]);
-      }
-      await query(`UPDATE plans SET updated_at=now() WHERE id=$1`,[id]);
-    }
-    // Rating
-    if(body.rating!==undefined){
-      await query(`UPDATE plans SET rating=$1 WHERE id=$2`,[body.rating, id]);
-    }
-    if(body.archived!==undefined){
-      await query(`UPDATE plans SET archived=$1 WHERE id=$2`,[!!body.archived, id]);
-    }
-    const sets:string[]=[]; const vals:unknown[]=[]; let i=1;
-    if(body.period_start) { sets.push(`period_start=$${i++}`); vals.push(String(body.period_start)); }
-    if(body.period_end) { sets.push(`period_end=$${i++}`); vals.push(String(body.period_end)); }
-    if(body.target_visits!==undefined) { sets.push(`target_visits=$${i++}`); vals.push(body.target_visits||null); }
-    if(sets.length){ vals.push(id); await query(`UPDATE plans SET ${sets.join(",")}, updated_at=now() WHERE id=$${i}`, vals); }
-    if((body.items && Array.isArray(body.items)) || sets.length){
-      await query(`INSERT INTO task_notifications(user_id,task_id,plan_id,kind,message) VALUES($1,NULL,$2,'plan_updated_by_admin',$3)`,[plan.user_id,id,`قام المدير بتعديل خطتك ${plan.period==="weekly"?"الأسبوعية":"الشهرية"}`]);
-      await query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'update','plan',$2,$3)`,[user.id,id,`admin edit status ${plan.status}`]);
+    if(body.items||body.period_start||body.period_end) return NextResponse.json({error:"يُعدّ المندوب الخطة بنفسه — يمكنك اعتمادها أو إعادتها إليه مع ملاحظة"},{status:403});
+    // the admin only reviews; besides the decision above he can rate, archive or set the visit target
+    if(body.rating!==undefined) await query(`UPDATE plans SET rating=$1 WHERE id=$2`,[body.rating, id]);
+    if(body.archived!==undefined) await query(`UPDATE plans SET archived=$1 WHERE id=$2`,[!!body.archived, id]);
+    if(body.target_visits!==undefined){
+      await query(`UPDATE plans SET target_visits=$1, updated_at=now() WHERE id=$2`,[body.target_visits||null, id]);
+      await query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'update','plan',$2,$3)`,[user.id,id,`target_visits ${String(body.target_visits||"")}`]);
     }
     return NextResponse.json({ok:true});
   }
 
-  // Rep: request revision
+  // Rep: only his own plan
   if(String(plan.user_id)!==user.id) return NextResponse.json({error:"Forbidden"},{status:403});
   // Rep: send an (auto-)draft for approval as it is
+  if(body.submit===true && String(plan.status)!=="draft") return NextResponse.json({error:"أُرسلت هذه الخطة بالفعل — حدّث الصفحة"},{status:409});
   if(String(plan.status)==="draft" && body.submit===true){
-    await query(`UPDATE plans SET status='pending', admin_note='', updated_at=now() WHERE id=$1 AND status='draft'`,[id]);
+    const sent=await query(`UPDATE plans SET status='pending', admin_note='', updated_at=now() WHERE id=$1 AND user_id=$2 AND status='draft' AND EXISTS(SELECT 1 FROM plan_items pi WHERE pi.plan_id=plans.id) RETURNING id`,[id,user.id]);
+    if(!sent.rowCount){
+      const now=await query(`SELECT status::text status, (SELECT count(*)::int FROM plan_items pi WHERE pi.plan_id=plans.id) n FROM plans WHERE id=$1`,[id]);
+      const cur=now.rows[0] as {status:string;n:number}|undefined;
+      if(cur?.status==="draft" && !cur.n) return NextResponse.json({error:"أضف زيارة واحدة على الأقل قبل الإرسال"},{status:400});
+      return NextResponse.json({error:"أُرسلت هذه الخطة بالفعل — حدّث الصفحة"},{status:409});
+    }
     const admins=await query(`SELECT id FROM users WHERE role IN ('admin','sales_manager') AND active`);
     for(const a of admins.rows as Record<string,unknown>[]) await query(`INSERT INTO task_notifications(user_id, task_id, plan_id, kind, message) VALUES($1,NULL,$2,'plan_pending',$3)`,[a.id, id, `${user.name} أرسل خطة للاعتماد`]);
     return NextResponse.json({ok:true});
@@ -111,17 +95,32 @@ export async function PATCH(req: Request, {params}:{params:Promise<{id:string}>}
     const r=await submitPlanChange(user, id, body.items, body.note);
     const { status, ...out } = r; return NextResponse.json(out, { status });
   }
-  if(body.items && Array.isArray(body.items)){
+  if(body.items!==undefined){
     const note=String(body.note|| body.admin_note || "طلب تعديل");
     if(note.trim().length<5) return NextResponse.json({error:"اكتب سبب التعديل (5+ أحرف)"},{status:400});
-    await query(`INSERT INTO plan_revisions(plan_id, requested_by, note, changes) VALUES($1,$2,$3,$4)`,[id, user.id, note, JSON.stringify(body.items).slice(0,5000)]);
-    await query(`DELETE FROM plan_items WHERE plan_id=$1`,[id]);
-    for(let idx=0; idx<(body.items as Array<Record<string,unknown>>).length; idx++){
-      const it=body.items[idx] as Record<string,unknown>;
-      await query(`INSERT INTO plan_items(plan_id, doctor_id, planned_date, product_id, note, priority, sort_order) VALUES($1,$2,$3,$4,$5,$6,$7)`,[id, it.doctor_id, it.planned_date, it.product_id||null, it.note||"", it.priority||"medium", idx]);
-    }
-    await query(`UPDATE plans SET status='pending', updated_at=now() WHERE id=$1`,[id]);
-    const admins=await query(`SELECT id FROM users WHERE role IN ('admin','sales_manager')`);
+    const ps=planDateOnly(plan.period_start),pe=planDateOnly(plan.period_end);
+    if(!ps||!pe) return NextResponse.json({error:"تواريخ الخطة غير صحيحة"},{status:400});
+    const parsed=normalizePlanItems(body.items,ps,pe);
+    if("error" in parsed) return NextResponse.json({error:parsed.error},{status:400});
+    const items=parsed.items;
+    if(!(await doctorsExist({query},items))) return NextResponse.json({error:"يوجد طبيب غير موجود"},{status:400});
+    const client=await pool.connect();
+    try{
+      await client.query("BEGIN");
+      const locked=await client.query(`SELECT status::text status, user_id::text user_id FROM plans WHERE id=$1 FOR UPDATE`,[id]);
+      const cur=locked.rows[0] as {status:string;user_id:string}|undefined;
+      if(!cur){await client.query("ROLLBACK");return NextResponse.json({error:"Not found"},{status:404});}
+      if(cur.user_id!==user.id||!["draft","pending","needs_revision"].includes(cur.status)){await client.query("ROLLBACK");return NextResponse.json({error:cur.status==="approved"?"اعتُمدت الخطة قبل حفظ تعديلك — أعد التعديل ليُرسل كطلب إلى المدير":"لا يمكن تعديل هذه الخطة في حالتها الحالية"},{status:409});}
+      await client.query(`INSERT INTO plan_revisions(plan_id, requested_by, note, changes) VALUES($1,$2,$3,$4)`,[id, user.id, note, JSON.stringify(items).slice(0,5000)]);
+      await client.query(`DELETE FROM plan_items WHERE plan_id=$1`,[id]);
+      for(let idx=0; idx<items.length; idx++){
+        const it=items[idx];
+        await client.query(`INSERT INTO plan_items(plan_id, doctor_id, planned_date, product_id, note, priority, sort_order) VALUES($1,$2,$3,$4,$5,$6,$7)`,[id, it.doctor_id, it.planned_date, it.product_id||null, it.note||"", it.priority||"medium", idx]);
+      }
+      await client.query(`UPDATE plans SET status='pending', updated_at=now() WHERE id=$1`,[id]);
+      await client.query("COMMIT");
+    }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
+    const admins=await query(`SELECT id FROM users WHERE role IN ('admin','sales_manager') AND active`);
     for(const a of admins.rows as Record<string,unknown>[]) await query(`INSERT INTO task_notifications(user_id, task_id, plan_id, kind, message) VALUES($1,NULL,$2,'plan_revision',$3)`,[a.id, id, `${user.name} طلب تعديل — ${note.slice(0,60)}`]);
     return NextResponse.json({ok:true});
   }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { analyzeVisit } from "@/lib/visit-insights";
 import { query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { visitSchema } from "@/lib/validation";
+import { visitSchema, visitedAtError } from "@/lib/validation";
 import { notifyAdminNewVisit } from "@/lib/notify";
 import { canCreateVisit } from "@/lib/permissions";
 import { validateVisitProducts } from "@/lib/visit-entry";
@@ -39,7 +39,7 @@ export async function GET(req: Request) {
   if (flag === "noresult") conds.push(`v.status::text IN ('completed','follow_up') AND v.follow_up_at IS NULL AND length(btrim(COALESCE(v.notes,''))) < 20 AND NOT EXISTS (SELECT 1 FROM visit_items x WHERE x.visit_id=v.id) AND NOT EXISTS (SELECT 1 FROM visit_presented_products x WHERE x.visit_id=v.id)`);
   const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
   const rows = await query(
-    `SELECT v.id, v.visited_at, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, v.notes, v.status, v.sales_rep_id, u.name rep_name, v.doctor_id, d.name doctor_name, d.clinic_name, d.city, NULLIF(upper(d.classification),'') cls,
+    `SELECT v.id, v.visited_at, v.created_at, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, v.notes, v.status, v.sales_rep_id, u.name rep_name, v.doctor_id, d.name doctor_name, d.clinic_name, d.city, NULLIF(upper(d.classification),'') cls,
             v.follow_up_at::text follow_up_at, COALESCE(v.follow_up_note,'') follow_up_note,
             (v.follow_up_at IS NOT NULL AND v.follow_up_done_at IS NULL AND NOT EXISTS (SELECT 1 FROM visits v2 WHERE v2.doctor_id=v.doctor_id AND v2.sales_rep_id=v.sales_rep_id AND v2.visited_at>v.visited_at AND v2.status::text IN ('completed','follow_up'))) follow_up_open,
             COALESCE(json_agg(json_build_object('id', vi.id, 'product_id', vi.product_id, 'product_name', p.name, 'kind', vi.kind, 'quantity', vi.quantity, 'approval_status', vi.approval_status, 'approval_note', vi.approval_note, 'sample_purpose', vi.sample_purpose) ORDER BY vi.kind) FILTER (WHERE vi.id IS NOT NULL), '[]'::json) items,
@@ -67,6 +67,7 @@ export async function POST(req: Request) {
   const parsed = visitSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   const { doctorId, notes, status, sampleItems, orderItems, visitedAt, presentedProducts, idempotencyKey } = parsed.data;
+  if (visitedAt) { const err = visitedAtError(visitedAt); if (err) return NextResponse.json({ error: err }, { status: 400 }); }
 
   if (presentedProducts !== undefined) {
     const rule = validateVisitProducts(presentedProducts.map((x) => x.productId), sampleItems.map((x) => x.productId));

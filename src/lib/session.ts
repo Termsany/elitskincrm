@@ -24,5 +24,11 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   if (!path) return { ...u, manager: true }; // no scope info → fail closed
   return managerDenied(path, method) ? { ...u, manager: true } : { ...u, role: 'admin', manager: true };
 });
+/** Hash of this request's session token (to keep the current session when revoking the others). */
+export async function currentSessionHash() { const token = (await cookies()).get(COOKIE)?.value; return token ? hashSessionToken(token) : null; }
+/** Signs the user out everywhere except, optionally, the session with this token hash. */
+export async function revokeSessions(userId: string, keepHash: string | null = null, db: { query: (sql: string, params: unknown[]) => Promise<unknown> } = { query }) {
+  await db.query('DELETE FROM sessions WHERE user_id=$1 AND ($2::text IS NULL OR token_hash<>$2)', [userId, keepHash]);
+}
 export async function requireUser() { const user = await getCurrentUser(); if (!user) redirect('/login'); return user; }
 export async function destroySession() { const store = await cookies(); const token=store.get(COOKIE)?.value; if(token) await query('DELETE FROM sessions WHERE token_hash=$1',[hashSessionToken(token)]); store.delete(COOKIE); }

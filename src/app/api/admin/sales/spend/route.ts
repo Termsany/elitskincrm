@@ -5,6 +5,7 @@ import { riyadhToday } from "@/lib/fmt";
 
 const FINANCE_URL = process.env.FINANCE_APP_URL || "https://finance.eliteskinsa.com";
 const SHARED_KEY = process.env.SHARED_API_KEY;
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 type DoctorSample = { doctor_id: string; doctor_name: string; clinic_name: string; product_name: string; total_units: number };
 type RepSpend = {
@@ -23,6 +24,7 @@ export async function GET(req: Request) {
 
   const sp = new URL(req.url).searchParams;
   const month = sp.get("month") || riyadhToday().slice(0, 7);
+  if (!MONTH_RE.test(month)) return NextResponse.json({ error: "شهر غير صحيح" }, { status: 400 });
   const [y, m] = month.split("-").map(Number);
   const from = `${y}-${String(m).padStart(2, "0")}-01`;
   const to = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
@@ -31,7 +33,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "الربط مع «المالية» غير مُعدّ" }, { status: 500 });
 
   const [finRes, sampleRows] = await Promise.all([
-    fetch(`${FINANCE_URL}/api/shared/samples-promo?month=${month}&details=true`, {
+    fetch(`${FINANCE_URL}/api/shared/samples-promo?${new URLSearchParams({ month, details: "true" })}`, {
       headers: { "x-api-key": SHARED_KEY },
       next: { revalidate: 300 },
     }).then(r => r.ok ? r.json() : null).catch(() => null),

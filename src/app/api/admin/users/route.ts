@@ -13,8 +13,9 @@ export async function GET() {
       (SELECT count(*)::int FROM visits v WHERE v.sales_rep_id=u.id) visits_count
     FROM users u LEFT JOIN products p ON p.id=u.assigned_product_id
     LEFT JOIN targets t ON t.user_id=u.id AND t.product_id=u.assigned_product_id
+    ${user.manager ? "WHERE u.role='sales_rep'" : ""}
     ORDER BY u.role DESC, u.name ASC
-  `);
+  `); // a sales manager sees the sales reps only, not admin/manager accounts
   return NextResponse.json({ users: r.rows });
 }
 

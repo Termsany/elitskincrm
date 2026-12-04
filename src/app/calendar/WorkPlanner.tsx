@@ -92,9 +92,9 @@ export default function WorkPlanner({ isAdmin, currentUserId, reps, doctors, pro
     const r = await fetch(`/api/calendar/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(s) });
     const j = await r.json().catch(() => ({})); toast(r.ok ? "تم نقل الموعد" : j.error || "تعذر النقل", r.ok ? "success" : "error"); refresh(); setSel(null);
   }
-  async function addVisit(doctorId: string, d: string, productId = "", note = "", rep = effRep) {
-    if (isAdmin && !rep) { toast("اختر المندوب أولًا من الأعلى", "info"); return false; }
-    const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date: d, doctorId, productId: productId || undefined, repId: rep || undefined, note }) });
+  async function addVisit(doctorId: string, d: string, productId = "", note = "") {
+    if (isAdmin) return false;
+    const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date: d, doctorId, productId: productId || undefined, note }) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 202) toast("الخطة معتمدة — أُرسل طلب الإضافة إلى المدير", "info");
     else if (r.ok) toast(j.newPlan && j.pending ? "أُنشئت خطة يومية جديدة — بانتظار موافقة المدير" : "تمت إضافة الزيارة للخطة", "success");
@@ -103,7 +103,7 @@ export default function WorkPlanner({ isAdmin, currentUserId, reps, doctors, pro
   }
   function onDrop(day: string) {
     setOver(null); if (!drag) return;
-    if (drag.type === "plan") void movePlan(drag.id, day); else if (drag.type === "event") void moveEvent(drag.id, day); else void addVisit(drag.id, day);
+    if (drag.type === "plan") void movePlan(drag.id, day); else if (drag.type === "event") void moveEvent(drag.id, day); else if (!isAdmin) void addVisit(drag.id, day);
     setDrag(null);
   }
   async function reviewChange(id: string, status: "approved" | "rejected") {
@@ -204,7 +204,8 @@ function Card({ i, compact, isAdmin, onClick, draggable, onDragStart }: { i: Ite
     </div>
   );
 }
-const canDragPlan = (i: Item, today: string, isAdmin: boolean) => i.kind === "plan" && !i.row.visit_id && (isAdmin || i.date >= today) && !i.row.change_pending;
+// only the rep changes his plan; the admin reviews it
+const canDragPlan = (i: Item, today: string, isAdmin: boolean) => i.kind === "plan" && !isAdmin && !i.row.visit_id && i.date >= today && !i.row.change_pending;
 
 // ───────────────────────── week ─────────────────────────
 function WeekBoard({ mode, isAdmin, from, byDay, today, onSelect, setDrag, over, setOver, onDrop, setAdd, loading }: {
@@ -383,14 +384,14 @@ function Sidebar({ isAdmin, currentUserId, date, setDate, byDay, layers, setLaye
     </div>}
     <div className="rounded-2xl border border-[var(--border)] bg-white p-3">
       <div className="font-bold text-sm">أطباء بحاجة إلى زيارة</div>
-      <div className="text-[11px] text-[var(--muted)] mb-2">{repSelected ? "اسحب الطبيب على يوم، أو اضغط + لإضافته للخطة" : "اختر مندوبًا من الأعلى لعرض أطبائه"}</div>
+      <div className="text-[11px] text-[var(--muted)] mb-2">{!repSelected ? "اختر مندوبًا من الأعلى لعرض أطبائه" : isAdmin ? "" : "اسحب الطبيب على يوم، أو اضغط + لإضافته للخطة"}</div>
       {repSelected && <>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 بحث" className="w-full rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm mb-2" />
         <div className="space-y-1 max-h-80 overflow-y-auto">
-          {s.map(x => <div key={x.doctor_id} draggable onDragStart={() => setDrag({ type: "doctor", id: x.doctor_id })} onDragEnd={() => setDrag(null)} className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-2 py-1.5 cursor-grab hover:bg-[var(--bg)]">
+          {s.map(x => <div key={x.doctor_id} draggable={!isAdmin} onDragStart={() => !isAdmin && setDrag({ type: "doctor", id: x.doctor_id })} onDragEnd={() => setDrag(null)} className={`flex items-center gap-2 rounded-lg border border-[var(--border)] px-2 py-1.5 ${isAdmin ? "" : "cursor-grab hover:bg-[var(--bg)]"}`}>
             <span className="rounded bg-[var(--sky-soft)] text-[var(--navy)] text-[10px] font-extrabold px-1.5">{x.classification}</span>
             <div className="min-w-0 flex-1"><div className="text-sm font-bold truncate">{x.doctor_name}</div><div className="text-[10px] text-[var(--muted)] truncate">{x.days_since === null ? "لم تتم زيارته من قبل" : `آخر زيارة منذ ${x.days_since} يوم`}</div></div>
-            <button onClick={() => onAddDoc(x.doctor_id)} className="h-7 w-7 rounded-lg bg-[var(--navy)] text-white text-sm shrink-0" title="إضافة للخطة">+</button>
+            {!isAdmin && <button onClick={() => onAddDoc(x.doctor_id)} className="h-7 w-7 rounded-lg bg-[var(--navy)] text-white text-sm shrink-0" title="إضافة للخطة">+</button>}
           </div>)}
           {!s.length && <div className="text-xs text-[var(--muted)] text-center py-3">جميع الأطباء في مواعيدهم 👌</div>}
         </div>
@@ -445,9 +446,9 @@ function Detail({ item: i, mode, isAdmin, today, onClose, onMove, onMoveEvent, o
         <div className="grid gap-2">
           {!r.visit_id && !isAdmin && r.date >= today && <Link href={`/visits/new?doctorId=${r.doctor_id}${r.product_id ? `&productId=${r.product_id}` : ""}`} className="rounded-xl bg-[var(--navy)] text-white py-3 text-center font-bold">▶ ابدأ الزيارة (وفيها عرض البروشور)</Link>}
           {r.visit_id && <Link href={isAdmin ? `/visits?repId=${r.rep_id}&day=${r.date}` : "/visits"} className="rounded-xl bg-emerald-600 text-white py-3 text-center font-bold">✓ تمت — عرض الزيارة</Link>}
-          {!r.visit_id && !r.change_pending && (isAdmin || r.date >= today) && <div className="rounded-xl border border-[var(--border)] p-2.5">
-            <div className="text-xs font-bold text-[var(--muted)] mb-1.5">نقل إلى يوم آخر {!isAdmin && r.plan_status === "approved" && <span className="font-normal">(الخطة معتمدة — سيُرسل طلب إلى المدير)</span>}</div>
-            <div className="flex gap-2"><input type="date" value={to} min={isAdmin ? r.period_start : (today > r.period_start ? today : r.period_start)} max={r.period_end} onChange={e => setTo(e.target.value)} className="flex-1 rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm" />
+          {!r.visit_id && !r.change_pending && !isAdmin && r.date >= today && <div className="rounded-xl border border-[var(--border)] p-2.5">
+            <div className="text-xs font-bold text-[var(--muted)] mb-1.5">نقل إلى يوم آخر {r.plan_status === "approved" && <span className="font-normal">(الخطة معتمدة — سيُرسل طلب إلى المدير)</span>}</div>
+            <div className="flex gap-2"><input type="date" value={to} min={today > r.period_start ? today : r.period_start} max={r.period_end} onChange={e => setTo(e.target.value)} className="flex-1 rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm" />
               <button onClick={() => onMove(r.id, to)} disabled={to === r.date} className="rounded-lg bg-[var(--navy)] text-white px-3 text-sm font-bold disabled:opacity-40">نقل</button></div>
             <div className="text-[10px] text-[var(--muted)] mt-1">فترة الخطة: {r.period_start} → {r.period_end}</div>
           </div>}
@@ -504,10 +505,10 @@ const Info = ({ l, v }: { l: string; v: React.ReactNode }) => <div className="ro
 // ───────────────────────── add dialog ─────────────────────────
 function AddDialog({ init, isAdmin, reps, repId, doctors, products, currentUserId, onClose, onAddVisit, onDone }: {
   init: { kind: AddKind; date: string; doctorId?: string }; isAdmin: boolean; reps: Opt[]; repId: string; doctors: Doc[]; products: Opt[]; currentUserId: string;
-  onClose: () => void; onAddVisit: (doctorId: string, d: string, productId: string, note: string, rep: string) => Promise<boolean>; onDone: () => void;
+  onClose: () => void; onAddVisit: (doctorId: string, d: string, productId: string, note: string) => Promise<boolean>; onDone: () => void;
 }) {
   const toast = useToast();
-  const [kind, setKind] = useState<AddKind>(init.kind);
+  const [kind, setKind] = useState<AddKind>(isAdmin && init.kind === "visit" ? "event" : init.kind);
   const [d, setD] = useState(init.date);
   const [rep, setRep] = useState(repId || (isAdmin ? "" : currentUserId));
   const [doc, setDoc] = useState(init.doctorId || ""); const [dq, setDq] = useState("");
@@ -520,7 +521,7 @@ function AddDialog({ init, isAdmin, reps, repId, doctors, products, currentUserI
   async function submit() {
     setBusy(true);
     try {
-      if (kind === "visit") { if (!doc) { toast("اختر الطبيب", "error"); return; } if (await onAddVisit(doc, d, prod, note, isAdmin ? rep : "")) onClose(); return; }
+      if (kind === "visit") { if (!doc) { toast("اختر الطبيب", "error"); return; } if (await onAddVisit(doc, d, prod, note)) onClose(); return; }
       if (kind === "event") {
         const r = await fetch("/api/calendar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, description: note, event_type: etype, owner_id: isAdmin ? rep || currentUserId : currentUserId, doctor_id: doc || null, starts_at: riyadhDateTime(d, start), ends_at: riyadhDateTime(d, end) }) });
         const j = await r.json().catch(() => ({})); if (!r.ok) { toast(j.error || "تعذر الإضافة", "error"); return; } toast("تمت إضافة الموعد — سيصلك تنبيه قبله", "success"); onDone(); return;
@@ -534,7 +535,7 @@ function AddDialog({ init, isAdmin, reps, repId, doctors, products, currentUserI
     <div className="fixed inset-0 z-50 bg-black/40 grid place-items-end sm:place-items-center" onClick={onClose}>
       <div dir="rtl" onClick={e => e.stopPropagation()} className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white p-5 space-y-3">
         <div className="flex items-center justify-between"><div className="font-extrabold text-lg text-[var(--navy)]">إضافة</div><button onClick={onClose} className="h-9 w-9 rounded-xl border border-[var(--border)]">✕</button></div>
-        <div className="grid grid-cols-3 rounded-xl bg-[var(--bg)] p-1 text-sm font-bold">{([["visit", "🩺 زيارة للخطة"], ["event", "🕑 موعد"], ["help", "🤝 طلب مساعدة"]] as Array<[AddKind, string]>).map(([k, l]) => <button key={k} onClick={() => setKind(k)} className={`rounded-lg py-2 ${kind === k ? "bg-white shadow text-[var(--navy)]" : "text-[var(--muted)]"}`}>{l}</button>)}</div>
+        <div className={`grid ${isAdmin ? "grid-cols-2" : "grid-cols-3"} rounded-xl bg-[var(--bg)] p-1 text-sm font-bold`}>{(([["visit", "🩺 زيارة للخطة"], ["event", "🕑 موعد"], ["help", "🤝 طلب مساعدة"]] as Array<[AddKind, string]>).filter(([k]) => !(isAdmin && k === "visit"))).map(([k, l]) => <button key={k} onClick={() => setKind(k)} className={`rounded-lg py-2 ${kind === k ? "bg-white shadow text-[var(--navy)]" : "text-[var(--muted)]"}`}>{l}</button>)}</div>
         <div className="grid grid-cols-2 gap-2">
           <label className="block"><span className="text-xs font-bold text-[var(--muted)]">اليوم</span><input type="date" value={d} onChange={e => setD(e.target.value)} className={f} /></label>
           {isAdmin && kind !== "help" ? <label className="block"><span className="text-xs font-bold text-[var(--muted)]">المندوب</span><select value={rep} onChange={e => setRep(e.target.value)} className={f}><option value="">اختر…</option>{reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label> : kind !== "visit" ? <div className="grid grid-cols-2 gap-1"><label><span className="text-xs font-bold text-[var(--muted)]">من</span><input type="time" value={start} onChange={e => setStart(e.target.value)} className={f} /></label><label><span className="text-xs font-bold text-[var(--muted)]">إلى</span><input type="time" value={end} onChange={e => setEnd(e.target.value)} className={f} /></label></div> : <div />}

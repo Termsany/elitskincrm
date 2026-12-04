@@ -4,6 +4,7 @@ import { riyadhToday } from "@/lib/fmt";
 
 const FINANCE_URL = process.env.FINANCE_APP_URL || "https://finance.eliteskinsa.com";
 const SHARED_KEY = process.env.SHARED_API_KEY;
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export async function GET(req: Request) {
   const u = await getCurrentUser();
@@ -13,9 +14,11 @@ export async function GET(req: Request) {
 
   const sp = new URL(req.url).searchParams;
   const month = sp.get("month") || riyadhToday().slice(0, 7);
+  if (!MONTH_RE.test(month)) return NextResponse.json({ error: "شهر غير صحيح" }, { status: 400 });
 
   try {
-    const res = await fetch(`${FINANCE_URL}/api/shared/samples-promo?month=${month}&rep=${encodeURIComponent(u.name)}`, {
+    const qs = new URLSearchParams({ month, rep: u.name });
+    const res = await fetch(`${FINANCE_URL}/api/shared/samples-promo?${qs}`, {
       headers: { "x-api-key": SHARED_KEY },
       next: { revalidate: 300 },
     });

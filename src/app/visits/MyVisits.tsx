@@ -8,7 +8,7 @@ import type { OpenFollowup } from "@/lib/followups";
 import { FollowupRow } from "@/components/FollowupRow";
 
 type Item = { id: string; product_id: string; product_name: string; kind: "sample" | "order"; quantity: number; approval_status: string | null };
-type V = { id: string; visited_at: string; day: string; notes: string; status: string; sales_rep_id: string; doctor_id: string; doctor_name: string; clinic_name: string | null; city: string | null; cls: string | null;
+type V = { id: string; visited_at: string; created_at?: string; day: string; notes: string; status: string; sales_rep_id: string; doctor_id: string; doctor_name: string; clinic_name: string | null; city: string | null; cls: string | null;
   follow_up_at: string | null; follow_up_note: string; follow_up_open: boolean; items: Item[]; presented: Array<{ product_id: string; product_name: string; reaction: string }>; attachments: Array<{ id: string; file_name: string }> };
 type Stats = { today: string; visits: number; result: number };
 type Flag = "" | "followup" | "order" | "sample" | "noresult" | "cancelled";

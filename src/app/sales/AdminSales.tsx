@@ -16,7 +16,7 @@ type Q = { id: string; rep_id: string; rep_name?: string; month?: string; year?:
 type Pending = { id: string; rep_id: string; rep_name: string; status: string; submitted_at?: string; reason?: string | null; lines: Array<{ clinic_id: string; product_id: string; quantity: number }> };
 type PSale = { id: string; rep_name: string; clinic_id: string; product_id: string; quantity: number; unit_price: string; kind: string; direction: number; reason?: string | null };
 type MonthView = { pending: Pending[]; pending_sales: PSale[]; team: Array<{ rep_id: string; rep_name: string; target: number; actual: number; target_value: number; actual_value: number; pending: number }>; targets: Array<{ rep_id: string; clinic_id: string; product_id: string; quantity: number; unit_price: string }>; approved_sales: Array<{ rep_id: string; clinic_id: string; product_id: string; quantity: number; unit_price: string; kind: string; direction: number }>; approved_forecasts: Array<{ rep_id: string; clinic_id: string; product_id: string; quantity: number }>; is_closed: boolean; prices: Array<{ clinic_id: string; product_id: string; price: number }> };
-type View = { year: number; month: string; plan: { reps: PlanRep[]; pending_year_allocations: Q[]; pending_breakdowns: Q[] }; monthView: MonthView; products: Product[]; clinics: Clinic[]; targetProducts: TP[]; specialPrices: Array<{ clinic_id: string; product_id: string; price: number; month: string }> };
+type View = { year: number; month: string; plan: { reps: PlanRep[]; pending_year_allocations: Q[]; pending_breakdowns: Q[] }; monthView: MonthView; products: Product[]; clinics: Clinic[]; targetProducts: TP[]; specialPrices: Array<{ clinic_id: string; product_id: string; price: number; month: string }>; manager?: boolean };
 type Hub = { unassigned?: number; team: Array<{ rep_id: string; rep_name: string; annual: number; ytd: number; month_target: number; month_actual: number; month_forecast: number; pending: number }> };
 export type Tab = "team" | "targets" | "approvals" | "spend" | "clinics-report" | "items" | "catalog" | "close";
 
@@ -65,7 +65,7 @@ export default function AdminSales({ only }: { only?: Tab[] } = {}) {
   const annualTotal = team.reduce((s, r) => s + r.annual, 0), ytd = team.reduce((s, r) => s + r.ytd, 0);
   const mT = team.reduce((s, r) => s + r.month_target, 0), mA = team.reduce((s, r) => s + r.month_actual, 0);
   const noPrice = v.products.filter(p => !p.unit_price).length;
-  const TABS = ([["team", "الفريق", "reps", 0, ""], ["targets", "الأهداف", "trophy", 0, ""], ["approvals", "الموافقات", "check", approvals, "bg-amber-500"], ["spend", "العينات والبرومو", "products", 0, ""], ["clinics-report", "تقرير العيادات", "doctors", 0, ""], ["items", "الأصناف والمناديب", "receipt", hub?.unassigned ? 1 : 0, "bg-amber-500"], ["catalog", "العيادات والأسعار", "products", noPrice, "bg-red-500"], ["close", "إقفال الشهر", "calendar", 0, ""]] as Array<[Tab, string, string, number, string]>).filter(x => !only || only.includes(x[0]));
+  const TABS = ([["team", "الفريق", "reps", 0, ""], ["targets", "الأهداف", "trophy", 0, ""], ["approvals", "الموافقات", "check", approvals, "bg-amber-500"], ["spend", "العينات والبرومو", "products", 0, ""], ["clinics-report", "تقرير العيادات", "doctors", 0, ""], ["items", "الأصناف والمناديب", "receipt", hub?.unassigned ? 1 : 0, "bg-amber-500"], ["catalog", "العيادات والأسعار", "products", noPrice, "bg-red-500"], ["close", "إقفال الشهر", "calendar", 0, ""]] as Array<[Tab, string, string, number, string]>).filter(x => (!only || only.includes(x[0])) && !(v.manager && (x[0] === "items" || x[0] === "close")));
 
   return <div className="mt-4 space-y-4 pb-24 lg:pb-6">
     <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--sky-border)] bg-[var(--sky-light)] px-4 py-3 text-[12.5px] text-[var(--navy)]"><Icon name="receipt" size={16} /><span className="min-w-0 flex-1">يُحتسب المحقق من <b>فواتير دفترة</b> فقط (بعد المرتجعات) — وتُحتسب أي عملية بيع لمنتج في أي عيادة <b>للمندوب المسؤول عن المنتج</b>.{hub?.unassigned ? <> توجد <b>{Math.round(hub.unassigned).toLocaleString("en-US")} ر.س</b> مبيعات هذا العام لأصناف غير مرتبطة بمنتج له مندوب.</> : null}</span>{hub?.unassigned ? <button type="button" onClick={() => go("items")} className="rounded-xl bg-[var(--navy)] px-3 py-1.5 text-xs font-bold text-white">ربط الأصناف ‹</button> : null}<ReportLink href="/admin/reports?type=sales" label="تقرير المبيعات" /></div>
@@ -92,9 +92,9 @@ export default function AdminSales({ only }: { only?: Tab[] } = {}) {
       {tab === "approvals" && <Approvals v={v} month={month} busy={busy} fAct={fAct} tAct={tAct} />}
       {tab === "spend" && <SpendTab month={month} />}
       {tab === "clinics-report" && <ClinicsReportTab month={month} />}
-      {tab === "items" && <ItemProductMap year={year} onChange={() => void load()} />}
-      {tab === "catalog" && <Catalog v={v} month={month} busy={busy} onPrice={(product_id, unit_price) => sAct({ action: "set_product_price", product_id, unit_price }, "تم حفظ السعر ✓")} onSync={() => sAct({ action: "sync_clinics" }, "تم تحديث العيادات من دفترة ✓")} onSpecial={b => fAct("set_price", { month, ...b }, "تم حفظ السعر الخاص ✓")} />}
-      {tab === "close" && <CloseTab v={v} month={month} busy={busy} fAct={fAct} />}
+      {tab === "items" && !v.manager && <ItemProductMap year={year} onChange={() => void load()} />}
+      {tab === "catalog" && <Catalog v={v} month={month} busy={busy} readOnly={!!v.manager} onPrice={(product_id, unit_price) => sAct({ action: "set_product_price", product_id, unit_price }, "تم حفظ السعر ✓")} onSync={() => sAct({ action: "sync_clinics" }, "تم تحديث العيادات من دفترة ✓")} onSpecial={b => fAct("set_price", { month, ...b }, "تم حفظ السعر الخاص ✓")} />}
+      {tab === "close" && !v.manager && <CloseTab v={v} month={month} busy={busy} fAct={fAct} />}
     </div>
   </div>;
 }
@@ -410,7 +410,7 @@ function ClinicsReportTab({ month }: { month: string }) {
 }
 
 /* ═════ العيادات (من دفترة) والأسعار ═════ */
-function Catalog({ v, month, busy, onPrice, onSync, onSpecial }: { v: View; month: string; busy: boolean; onPrice: (id: string, p: number) => void; onSync: () => void; onSpecial: (b: Record<string, unknown>) => void }) {
+function Catalog({ v, month, busy, readOnly, onPrice, onSync, onSpecial }: { v: View; month: string; busy: boolean; readOnly?: boolean; onPrice: (id: string, p: number) => void; onSync: () => void; onSpecial: (b: Record<string, unknown>) => void }) {
   const [edits, setEdits] = useState<Record<string, string>>({}); const [q, setQ] = useState(""); const [sp, setSp] = useState({ clinic_id: "", product_id: "", price: "" });
   const list = v.clinics.filter(c => !q.trim() || `${c.name} ${c.city}`.toLowerCase().includes(q.trim().toLowerCase()));
   return <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1.2fr]">
@@ -418,15 +418,15 @@ function Catalog({ v, month, busy, onPrice, onSync, onSpecial }: { v: View; mont
       <section className={card}>
         <h3 className="mb-1 font-extrabold text-[var(--navy)]">سعر المنتجات</h3><p className="mb-3 text-[11.5px] text-[var(--muted)]">يُستخدم هذا السعر في الأهداف (مبلغ ⇄ وحدات) وفي التوقعات والمبيعات لأي عيادة ليس لها سعر خاص.</p>
         <div className="space-y-2">{v.products.map(p => { const val = edits[p.id] ?? (p.unit_price ? String(p.unit_price) : ""); const dirty = edits[p.id] !== undefined && Number(edits[p.id]) !== Number(p.unit_price || 0); return <div key={p.id} className={`flex items-center gap-2 rounded-2xl border p-2.5 ${p.unit_price ? "border-[var(--border)]" : "border-red-200 bg-red-50/40"}`}>
-          <b className="flex-1">{p.name}</b><input type="number" min={0} inputMode="decimal" value={val} placeholder="السعر" onChange={e => setEdits(o => ({ ...o, [p.id]: e.target.value }))} className="h-10 w-32 rounded-xl border border-[var(--border)] px-3 text-center font-extrabold" /><span className="text-xs text-[var(--muted)]">ر.س</span>
-          <B k={dirty ? "ok" : "ghost"} disabled={busy || !dirty || !(Number(val) > 0)} onClick={() => { onPrice(p.id, Number(val)); setEdits(o => { const n = { ...o }; delete n[p.id]; return n; }); }}>حفظ</B></div>; })}</div>
+          <b className="flex-1">{p.name}</b><input type="number" min={0} inputMode="decimal" value={val} placeholder="السعر" readOnly={readOnly} onChange={e => setEdits(o => ({ ...o, [p.id]: e.target.value }))} className="h-10 w-32 rounded-xl border border-[var(--border)] px-3 text-center font-extrabold" /><span className="text-xs text-[var(--muted)]">ر.س</span>
+          {!readOnly && <B k={dirty ? "ok" : "ghost"} disabled={busy || !dirty || !(Number(val) > 0)} onClick={() => { onPrice(p.id, Number(val)); setEdits(o => { const n = { ...o }; delete n[p.id]; return n; }); }}>حفظ</B>}</div>; })}</div>
       </section>
-      <section className={card}>
+      {!readOnly && <section className={card}>
         <h3 className="mb-1 font-extrabold text-[var(--navy)]">سعر خاص لعيادة</h3><p className="mb-3 text-[11.5px] text-[var(--muted)]">اختياري — إذا كان للعيادة سعر مختلف، فيُطبَّق من {mName(month)} حتى تغيّره.</p>
         <div className="grid gap-2 sm:grid-cols-3"><select value={sp.clinic_id} onChange={e => setSp({ ...sp, clinic_id: e.target.value })} className="h-10 rounded-xl border border-[var(--border)] px-2 text-sm"><option value="">العيادة</option>{v.clinics.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select><select value={sp.product_id} onChange={e => setSp({ ...sp, product_id: e.target.value })} className="h-10 rounded-xl border border-[var(--border)] px-2 text-sm"><option value="">المنتج</option>{v.products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select><input type="number" min={0} value={sp.price} onChange={e => setSp({ ...sp, price: e.target.value })} placeholder="السعر" className="h-10 rounded-xl border border-[var(--border)] px-3 text-sm" /></div>
         <div className="mt-2 flex justify-end"><B k="primary" disabled={busy || !sp.clinic_id || !sp.product_id || !(Number(sp.price) > 0) || month !== riyadhMonth(new Date())} onClick={() => { onSpecial({ clinic_id: sp.clinic_id, product_id: sp.product_id, price: Number(sp.price) }); setSp({ clinic_id: "", product_id: "", price: "" }); }}>حفظ السعر الخاص</B></div>
         {v.specialPrices.length > 0 && <div className="mt-3 space-y-1">{v.specialPrices.map(s => <div key={`${s.clinic_id}${s.product_id}`} className="flex justify-between rounded-lg bg-[var(--bg)] px-3 py-1.5 text-xs"><span>{v.clinics.find(c => c.id === s.clinic_id)?.name || "عيادة قديمة"} · {v.products.find(p => p.id === s.product_id)?.name}</span><b>{money(s.price)} <span className="font-normal text-[var(--muted)]">من {mName(s.month.slice(0, 7), false)}</span></b></div>)}</div>}
-      </section>
+      </section>}
     </div>
     <section className={card}>
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2"><h3 className="font-extrabold text-[var(--navy)]">العيادات — من عملاء دفترة ({v.clinics.length})</h3><B k="ghost" disabled={busy} onClick={onSync}><Icon name="repeat" size={14} />تحديث من دفترة</B></div>

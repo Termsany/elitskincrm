@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { verify } from "@/lib/verify";
+import { getClientIp } from "@/lib/client-ip";
+import { hitRateLimitDb } from "@/lib/rate-limit";
 
-const hits = new Map<string, { n: number; t: number }>();
 export async function GET(req: Request) {
-  const ip = (req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "?").split(",")[0].trim();
-  const now = Date.now(); const h = hits.get(ip);
-  if (h && now - h.t < 60_000) { if (++h.n > 30) return NextResponse.json({ error: "محاولات كثيرة — حاول بعد دقيقة" }, { status: 429 }); } else hits.set(ip, { n: 1, t: now });
-  if (hits.size > 5000) hits.clear();
+  // shared across instances and keyed by the proxy-set client IP (not the client-controlled first X-Forwarded-For hop)
+  const rl = await hitRateLimitDb(`verify:ip:${getClientIp(req)}`, 30, 60_000);
+  if (!rl.allowed) return NextResponse.json({ error: "محاولات كثيرة — حاول بعد دقيقة" }, { status: 429, headers: { "Retry-After": String(Math.ceil(rl.retryAfterMs / 1000)) } });
   const sp = new URL(req.url).searchParams;
   const r = await verify(String(sp.get("ref") || "").slice(0, 20), String(sp.get("hash") || "").slice(0, 64));
   return NextResponse.json(r, { headers: { "cache-control": "no-store" } });

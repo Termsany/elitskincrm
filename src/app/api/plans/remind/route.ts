@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { nextWeekStart, workDays } from "@/lib/auto-plan";
 import { riyadhToday } from "@/lib/visit-intel";
+import { putDaily } from "@/lib/daily-notify";
 
 /** Admin: remind every active rep with no plan for next week to send one (once a day per rep). The admin never builds the plan. */
 export async function POST() {
@@ -14,11 +15,7 @@ export async function POST() {
     ORDER BY u.name`, [ws, we])).rows;
   const sent: string[] = [];
   for (const r of reps) {
-    const done = (await query("SELECT 1 FROM task_notifications WHERE user_id=$1 AND kind='plan_remind' AND notification_date=$2::date LIMIT 1", [r.id, today])).rowCount;
-    if (done) continue;
-    await query("INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,notification_date) VALUES($1,NULL,'plan_remind',$2,'/plans',$3::date)",
-      [r.id, `🗓️ المدير بانتظار خطتك للأسبوع القادم (من ${ws}) — رتّبها وأرسلها`, today]);
-    sent.push(r.name);
+    if (await putDaily(r.id, "plan_remind", `🗓️ المدير بانتظار خطتك للأسبوع القادم (من ${ws}) — رتّبها وأرسلها`, "/plans", today)) sent.push(r.name);
   }
   return NextResponse.json({ sent, missing: reps.map(r => r.name) });
 }

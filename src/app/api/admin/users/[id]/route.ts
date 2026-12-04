@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
-import { getCurrentUser } from "@/lib/session";
+import { currentSessionHash, getCurrentUser, revokeSessions } from "@/lib/session";
+import { badId, validIds } from "@/lib/ids";
 import { hashPassword } from "@/lib/auth";
 import { userUpsertSchema } from "@/lib/validation";
 import { validateUserAdminEdit } from "@/lib/user-admin";
@@ -8,6 +9,7 @@ import { validateUserAdminEdit } from "@/lib/user-admin";
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!validIds(await params)) return badId();
   const { id } = await params;
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: "Invalid body" }, { status: 400 });
@@ -23,7 +25,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (d.role !== undefined) { sets.push(`role=$${idx++}`); vals.push(d.role); if (d.role !== "sales_rep" && d.assigned_product_id === undefined) sets.push("assigned_product_id=NULL"); }
   if (d.assigned_product_id !== undefined) { sets.push(`assigned_product_id=$${idx++}`); vals.push(d.assigned_product_id || null); }
   if (d.active !== undefined) { sets.push(`active=$${idx++}`); vals.push(d.active); }
-  if (d.password && String(d.password).trim().length >= 8) {
+  const newPassword = !!(d.password && String(d.password).trim().length >= 8);
+  if (newPassword) {
     sets.push(`password_hash=$${idx++}`); vals.push(await hashPassword(String(d.password)));
   }
   if (sets.length === 0) return NextResponse.json({ error: "لا تغييرات" }, { status: 400 });
@@ -31,7 +34,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const current = await client.query("SELECT role,assigned_product_id,active FROM users WHERE id=$1 FOR UPDATE", [id]);
+    const current = await client.query("SELECT role,assigned_product_id,active,email FROM users WHERE id=$1 FOR UPDATE", [id]);
     if (!current.rows[0]) {
       await client.query("ROLLBACK");
       return NextResponse.json({ error: "المستخدم غير موجود" }, { status: 404 });
@@ -50,6 +53,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     // A role switch also invalidates credentials carrying the previous authorization role.
     if ((prior.active && !nextActive) || prior.role !== nextRole) {
       await client.query("DELETE FROM sessions WHERE user_id=$1", [id]);
+    } else if (newPassword || (d.email !== undefined && d.email.toLowerCase() !== String(prior.email).toLowerCase())) {
+      // new credentials: sign the user out everywhere (an admin editing himself keeps this session)
+      await revokeSessions(id, id === user.id ? await currentSessionHash() : null, client);
     }
     await client.query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'update','user',$2,$3)", [user.id, id, JSON.stringify({ role: nextRole, active: nextActive, assigned_product_id: nextRole === "sales_rep" ? nextProduct : null })]);
     await client.query("COMMIT");

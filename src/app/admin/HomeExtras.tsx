@@ -14,7 +14,7 @@ const rel = (d: string) => { const m = Math.round((Date.now() - new Date(d).getT
 /** "ملخص الصباح": yesterday in one glance, each number opens its page. */
 export function MorningCard({ m, mgr }: { m: Morning; mgr: boolean }) {
   const tiles: Array<[string, string, string, string, string]> = [
-    ["visits", "زيارات أمس", k(m.visits.total), m.visits.reps.map(r => `${r.name.split(" ")[0]} ${r.n}`).join(" · ") || "لا توجد زيارات", `/visits?tab=visits`],
+    ["visits", "زيارات آخر يوم عمل", k(m.visits.total), m.visits.reps.map(r => `${r.name.split(" ")[0]} ${r.n}`).join(" · ") || "لا توجد زيارات", `/visits?tab=visits`],
     ["reps", "بلا زيارات", String(m.visits.idle.length), m.visits.idle.join("، ") || "الجميع نشطون ✓", "/admin/reps"],
     ["check", "بانتظار قرارك", String(m.pending), m.pending ? "في قسم «بانتظار قرارك» أدناه" : "لا يوجد ✓", "#inbox"],
     ["time", "متابعات اليوم", String(m.followupsToday), "مواعيد متابعة مع أطباء", "/visits?tab=visits"],

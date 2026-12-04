@@ -3,7 +3,7 @@ import { pool, query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { sniffUpload } from "@/lib/upload-sniff";
 import { riyadhToday } from "@/lib/visit-intel";
-import { LEAVE_TYPES, LETTER_TYPES, OPEN, VISA_TYPES, addMonths, daysBetween, hrRequests, hrTitle, isDate, isHrKind, leaveBalances, payrollMonth } from "@/lib/hr";
+import { LEAVE_TYPES, LETTER_TYPES, OPEN, VISA_TYPES, addMonths, daysBetween, hrRequests, overlapDays, hrTitle, isDate, isHrKind, leaveBalances, payrollMonth } from "@/lib/hr";
 import { addDays } from "@/lib/fmt";
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -24,6 +24,26 @@ export async function GET(req: Request) {
     "SELECT id, name, hire_date::text hire_date, COALESCE(salary,0)::float8 salary FROM users WHERE role='sales_rep' AND active ORDER BY name")).rows;
   const [requests, balances, payroll] = await Promise.all([hrRequests({ since: addDays(today, -120) }), leaveBalances(reps.map(r => r.id), year), payrollMonth(m)]);
   return NextResponse.json({ today, month: m, requests, balances, payroll, reps });
+}
+
+type Run = (sql: string, vals: unknown[]) => Promise<{ rowCount: number | null }>;
+/** Overlap with another live leave, or not enough annual balance in any calendar year the leave touches. */
+async function leaveProblem(run: Run, userId: string, hrType: string, start: string, end: string): Promise<{ error: string; status: number } | null> {
+  const clash = await run("SELECT 1 FROM service_requests WHERE requester_id=$1 AND kind='leave' AND status = ANY($4::text[]) AND start_date <= $3::date AND end_date >= $2::date LIMIT 1",
+    [userId, start, end, ["approved", "completed", "closed", ...OPEN]]);
+  if (clash.rowCount) return { error: "لديك طلب إجازة آخر في الأيام نفسها", status: 409 };
+  if (hrType !== "annual") return null;
+  for (let y = Number(start.slice(0, 4)); y <= Number(end.slice(0, 4)); y++) {
+    const need = overlapDays(start, end, `${y}-01-01`, `${y}-12-31`);
+    if (!need) continue;
+    const b = (await leaveBalances([userId], y))[userId];
+    const free = b ? b.remaining - b.pending : 0;
+    if (need > free) {
+      const yr = start.slice(0, 4) !== end.slice(0, 4) ? ` في ${y}` : "";
+      return { error: `رصيدك المتاح${yr} ${Math.max(0, free)} يوم فقط${b?.pending ? ` (منها ${b.pending} يوم في طلبات قيد الانتظار)` : ""} — يمكنك أخذ الباقي بدون راتب`, status: 400 };
+    }
+  }
+  return null;
 }
 
 /** Rep creates an employee request (multipart form). */
@@ -57,14 +77,8 @@ export async function POST(req: Request) {
     days = daysBetween(start, end);
     if (days > 90) return bad("أقصى مدة للطلب الواحد 90 يومًا");
     if (hrType === "sick" && !fileData) return bad("يجب إرفاق التقرير الطبي مع الإجازة المرضية");
-    const clash = await query("SELECT 1 FROM service_requests WHERE requester_id=$1 AND kind='leave' AND status = ANY($4::text[]) AND start_date <= $3::date AND end_date >= $2::date LIMIT 1",
-      [user.id, start, end, ["approved", "completed", "closed", ...OPEN]]);
-    if (clash.rowCount) return bad("لديك طلب إجازة آخر في الأيام نفسها", 409);
-    if (hrType === "annual") {
-      const b = (await leaveBalances([user.id], Number(start.slice(0, 4))))[user.id];
-      const free = b ? b.remaining - b.pending : 0;
-      if (days > free) return bad(`رصيدك المتاح ${Math.max(0, free)} يوم فقط${b?.pending ? ` (منها ${b.pending} يوم في طلبات قيد الانتظار)` : ""} — يمكنك أخذ الباقي بدون راتب`);
-    }
+    const early = await leaveProblem(query, user.id, hrType, start, end);
+    if (early) return bad(early.error, early.status);
   } else if (kind === "exit_reentry") {
     if (!(hrType in VISA_TYPES)) return bad("اختر نوع التأشيرة");
     if (!isDate(start) || start < today) return bad("حدد تاريخ السفر");
@@ -96,6 +110,12 @@ export async function POST(req: Request) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    if (kind === "leave") {
+      // one leave request per rep at a time: re-check clash and balance under the lock so a double submit cannot pass both
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1::text))", ["hr-leave:" + user.id]);
+      const late = await leaveProblem((sql, vals) => client.query(sql, vals), user.id, hrType, start!, end!);
+      if (late) { await client.query("ROLLBACK"); return bad(late.error, late.status); }
+    }
     const created = await client.query<{ id: string }>(
       `INSERT INTO service_requests(requester_id, kind, title, body, priority, category, due_at, hr_type, start_date, end_date, days, amount, installments, hr_details,
          file_data, file_name, file_mime, last_action_at)

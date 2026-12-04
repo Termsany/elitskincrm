@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query, pool } from "@/lib/db";
+import { isIsoDate } from "@/lib/validation";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type Item = { productId: string; quantity: number; purpose?: string };
@@ -27,13 +28,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!user) return json({ error: "Unauthorized" }, 401);
   const { id } = await params;
   if (!UUID.test(id)) return json({ error: "معرّف غير صحيح" }, 400);
-  // Only admin can edit, or owner can edit own visit within 24h
-  const existing = await query("SELECT sales_rep_id, visited_at FROM visits WHERE id=$1", [id]);
+  // Only admin can edit, or owner can edit own visit within 24h of recording it (visited_at can be back-dated)
+  const existing = await query("SELECT sales_rep_id, created_at FROM visits WHERE id=$1", [id]);
   if (!existing.rows[0]) return json({ error: "Not found" }, 404);
-  const owner = existing.rows[0] as { sales_rep_id: string; visited_at: string };
+  const owner = existing.rows[0] as { sales_rep_id: string; created_at: string };
   const isAdmin = user.role === "admin";
   const isOwner = owner.sales_rep_id === user.id;
-  const within24h = (Date.now() - new Date(owner.visited_at).getTime()) < 24 * 60 * 60 * 1000;
+  const within24h = (Date.now() - new Date(owner.created_at).getTime()) < 24 * 60 * 60 * 1000;
   if (!isAdmin && !(isOwner && within24h)) return json({ error: "غير مسموح" }, 403);
 
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
@@ -44,14 +45,23 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (body.notes !== undefined) {
     const n = String(body.notes).trim();
     if (n.length < 10) return json({ error: "الملاحظات 10 أحرف على الأقل" }, 400);
+    if (n.length > 2000) return json({ error: "الملاحظات 2000 حرف كحد أقصى" }, 400);
     sets.push(`notes=$${idx++}`); vals.push(n);
   }
   if (body.status !== undefined) {
     if (!["planned", "completed", "cancelled"].includes(String(body.status))) return json({ error: "حالة غير صحيحة" }, 400);
     sets.push(`status=$${idx++}`); vals.push(body.status);
   }
-  if (body.follow_up_at !== undefined) { sets.push(`follow_up_at=$${idx++}`); vals.push(String(body.follow_up_at) || null); }
-  if (body.follow_up_note !== undefined) { sets.push(`follow_up_note=$${idx++}`); vals.push(String(body.follow_up_note)); }
+  if (body.follow_up_at !== undefined) {
+    const f = body.follow_up_at === null ? "" : String(body.follow_up_at);
+    if (f && !isIsoDate(f)) return json({ error: "تاريخ المتابعة غير صحيح" }, 400);
+    sets.push(`follow_up_at=$${idx++}`); vals.push(f || null);
+  }
+  if (body.follow_up_note !== undefined) {
+    const fn = body.follow_up_note === null ? "" : String(body.follow_up_note);
+    if (fn.length > 1000) return json({ error: "ملاحظة المتابعة 1000 حرف كحد أقصى" }, 400);
+    sets.push(`follow_up_note=$${idx++}`); vals.push(fn);
+  }
   // Doctor and GPS location are part of the visit's evidence: only an admin may correct them.
   if (body.doctorId !== undefined || body.lat !== undefined || body.lng !== undefined) {
     if (!isAdmin) return json({ error: "تعديل الطبيب أو الموقع للمدير فقط" }, 403);

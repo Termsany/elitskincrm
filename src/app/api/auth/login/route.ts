@@ -8,8 +8,8 @@ import { getClientIp } from "@/lib/client-ip";
 // Per-IP throttle: counts every attempt (brute-force / spam protection).
 const IP_LIMIT = 10;
 const IP_WINDOW_MS = 10 * 60 * 1000;
-// Per-account lockout: counts only failed password attempts for a real user;
-// reset on a successful login.
+// Per-account lockout, keyed by (account, IP): counts only failed password attempts for a real user from
+// that network, so an attacker elsewhere can't lock the rep out; reset on a successful login.
 const ACCT_LIMIT = 5;
 const ACCT_WINDOW_MS = 15 * 60 * 1000;
 
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
   const { email, password } = parsed.data;
-  const acctKey = `login:acct:${email.toLowerCase()}`;
+  const acctKey = `login:acct:${email.toLowerCase()}:${ip}`;
 
   // Already locked out? Reject before touching the password.
   const lockedMs = await peekBlockedDb(acctKey);

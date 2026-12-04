@@ -8,7 +8,7 @@ import { PATCH } from "@/app/api/visits/[id]/route";
 const id = "11111111-1111-4111-8111-111111111111";
 const productId = "22222222-2222-4222-8222-222222222222";
 const rep = "33333333-3333-4333-8333-333333333333";
-const visit = () => ({ sales_rep_id: rep, visited_at: new Date().toISOString() });
+const visit = () => ({ sales_rep_id: rep, created_at: new Date().toISOString() });
 const patch = (body: Record<string, unknown>) => PATCH(new Request(`http://localhost/api/visits/${id}`, { method: "PATCH", body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
 
 function database(status: "pending" | "approved" | "rejected" = "approved", gate?: { promise: Promise<void> }) {

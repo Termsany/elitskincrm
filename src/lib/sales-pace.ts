@@ -12,8 +12,10 @@ const SIGN = "(CASE WHEN fs.kind='return' THEN -1 ELSE fs.direction END)";
 const r0 = (n: number) => Math.round(n || 0);
 const daysInMonth = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
 /** Riyadh work week Sun–Thu. */
-const isWork = (d: string) => { const w = new Date(`${d}T12:00:00Z`).getUTCDay(); return w !== 5 && w !== 6; };
+export const isWork = (d: string) => { const w = new Date(`${d}T12:00:00Z`).getUTCDay(); return w !== 5 && w !== 6; };
 const monthDays = (m: string) => Array.from({ length: daysInMonth(m) }, (_, i) => `${m}-${String(i + 1).padStart(2, "0")}`);
+/** The last working day (Sun–Thu) before `d`: Sunday → Thursday. */
+export const lastWorkDay = (d: string) => { let x = addD(d, -1); while (!isWork(x)) x = addD(x, -1); return x; };
 const addD = (d: string, n: number) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 
 export type GapSource = { kind: "reorder" | "forecast" | "order" | "declining"; label: string; value: number; n: number };
@@ -51,16 +53,39 @@ async function leaveDays(ids: string[], m1: string, mEnd: string): Promise<Map<s
   return out;
 }
 
-export async function salesPace(today: string, repId: string | null = null): Promise<PaceOut> {
-  const month = today.slice(0, 7), m1 = `${month}-01`, mEnd = `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
-  const reps = await listReps(repId);
-  if (!reps.length) return { today, month, days: daysInMonth(month), work_days: 0, days_passed: 0, days_left: 0, team: { target: 0, actual: 0, expected_today: 0, projected: 0, gap: 0, pct: null, required_per_day: 0, daily: [] }, reps: [] };
-  const ids = reps.map(r => r.id);
-  const [dist, ovr, sales, daily, lastSale, byProduct, byProdTarget, reorderSales, forecasts, openOrders, declining] = await Promise.all([
+/**
+ * A rep's target for a month — the same precedence the sales hub uses: the approved annual distribution's month,
+ * then the rep's share of the month plan, then a manual override. No annual/12 guess: no target means 0.
+ */
+export async function monthTargets(ids: string[], month: string): Promise<Map<string, number>> {
+  const m1 = `${month}-01`;
+  const [dist, ovr] = await Promise.all([
     query<{ rep_id: string; amount: string }>(`SELECT v.rep_id, m.amount FROM rep_target_versions v JOIN rep_target_months m ON m.version_id=v.id
       WHERE v.level='annual' AND v.status='approved' AND v.rep_id = ANY($1::uuid[]) AND m.month=$2::date
         AND v.version=(SELECT max(version) FROM rep_target_versions x WHERE x.rep_id=v.rep_id AND x.year=EXTRACT(year FROM $2::date)::int AND x.level='annual' AND x.status='approved')`, [ids, m1]),
     query<{ rep_id: string; amount: string }>("SELECT rep_id, amount FROM rep_target_overrides WHERE rep_id = ANY($1::uuid[]) AND month=$2::date", [ids, m1]),
+  ]);
+  const out = new Map(ids.map(id => [id, 0]));
+  for (const r of dist.rows) out.set(r.rep_id, Number(r.amount));
+  const planT = await planTargets([month]).catch(() => new Map<string, Map<string, number>>());
+  const shares = planT.get(month); if (shares) for (const id of ids) if (shares.has(id)) out.set(id, shares.get(id)!);
+  for (const r of ovr.rows) out.set(r.rep_id, Number(r.amount));
+  return out;
+}
+
+/** Behind target: projected (by working days) under 85% of the month target, after the first 3 working days. */
+export const paceBehind = (r: Pick<PaceRep, "target" | "pct" | "days_passed">) => r.target > 0 && r.pct !== null && r.pct < 85 && r.days_passed >= 3;
+
+/** `sources: false` skips the "where the gap could come from" queries (for callers that only need the numbers). */
+export async function salesPace(today: string, repId: string | null = null, opts: { sources?: boolean } = {}): Promise<PaceOut> {
+  const withSources = opts.sources !== false;
+  const none = Promise.resolve({ rows: [] as never[] });
+  const month = today.slice(0, 7), m1 = `${month}-01`, mEnd = `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
+  const reps = await listReps(repId);
+  if (!reps.length) return { today, month, days: daysInMonth(month), work_days: 0, days_passed: 0, days_left: 0, team: { target: 0, actual: 0, expected_today: 0, projected: 0, gap: 0, pct: null, required_per_day: 0, daily: [] }, reps: [] };
+  const ids = reps.map(r => r.id);
+  const [monthMap, sales, daily, lastSale, byProduct, byProdTarget, reorderSales, forecasts, openOrders, declining] = await Promise.all([
+    monthTargets(ids, month),
     query<{ rep_id: string; v: string }>(`SELECT fs.rep_id, sum(${SIGN}*fs.quantity*fs.unit_price) v FROM daftra_sales_v fs
       WHERE fs.status='approved' AND fs.rep_id = ANY($1::uuid[]) AND fs.invoice_date BETWEEN $2::date AND $3::date GROUP BY 1`, [ids, m1, today]),
     query<{ rep_id: string; day: string; v: string }>(`SELECT fs.rep_id, fs.invoice_date::text AS day, sum(${SIGN}*fs.quantity*fs.unit_price) v FROM daftra_sales_v fs
@@ -71,7 +96,7 @@ export async function salesPace(today: string, repId: string | null = null): Pro
       WHERE fs.status='approved' AND fs.rep_id = ANY($1::uuid[]) AND fs.invoice_date BETWEEN $2::date AND $3::date GROUP BY 1, 2 ORDER BY 3 DESC`, [ids, m1, today]),
     query<{ rep_id: string; product: string; amount: string }>(`SELECT tp.rep_id, p.name product, tp.amount FROM rep_target_products tp JOIN products p ON p.id=tp.product_id
       WHERE tp.rep_id = ANY($1::uuid[]) AND tp.period=$2`, [ids, month]).catch(() => ({ rows: [] })),
-    query<{ rep_id: string; monthly_avg: string; n: number; clients: string }>(`
+    !withSources ? none : query<{ rep_id: string; monthly_avg: string; n: number; clients: string }>(`
       WITH mine AS (SELECT l.rep_id, l.client_id, l.clinic_id FROM daftra_client_links l WHERE l.rep_id = ANY($1::uuid[])),
       ord AS (SELECT i.client_id, max(i.invoice_date) last_order, count(DISTINCT i.invoice_date) n,
                 CASE WHEN count(DISTINCT i.invoice_date) >= 3 THEN (max(i.invoice_date) - min(i.invoice_date))::float8 / (count(DISTINCT i.invoice_date) - 1) END gap,
@@ -80,27 +105,22 @@ export async function salesPace(today: string, repId: string | null = null): Pro
       due AS (SELECT m.rep_id, m.client_id, c.name clinic_name, o.monthly_avg FROM mine m JOIN ord o ON o.client_id=m.client_id LEFT JOIN clinics c ON c.id=m.clinic_id
               WHERE o.last_order IS NOT NULL AND o.gap IS NOT NULL AND o.last_order + ceil(o.gap)::int <= $3::date + 10 AND o.last_order + ceil(o.gap)::int >= $3::date - 14)
       SELECT rep_id, sum(monthly_avg)::text monthly_avg, count(*)::int n, string_agg(DISTINCT COALESCE(clinic_name,''), '|') clients FROM due GROUP BY rep_id`, [ids, m1, today]).catch(() => ({ rows: [] })),
-    query<{ rep_id: string; v: string; n: number }>(`SELECT v.rep_id, sum(l.quantity * COALESCE(l.unit_price, 0))::text v, count(DISTINCT v.id)::int n
+    !withSources ? none : query<{ rep_id: string; v: string; n: number }>(`SELECT v.rep_id, sum(l.quantity * COALESCE(l.unit_price, 0))::text v, count(DISTINCT v.id)::int n
       FROM forecast_versions v JOIN forecast_lines l ON l.version_id=v.id
       WHERE v.status='approved' AND v.month=$2::date AND v.rep_id = ANY($1::uuid[])
         AND v.version=(SELECT max(version) FROM forecast_versions x WHERE x.rep_id=v.rep_id AND x.month=v.month AND x.status='approved')
       GROUP BY 1`, [ids, m1]).catch(() => ({ rows: [] })),
-    query<{ rep_id: string; v: string; n: number }>(`SELECT v.sales_rep_id rep_id, sum(vi.quantity * COALESCE(p.unit_price, 0))::text v, count(DISTINCT vi.id)::int n
+    !withSources ? none : query<{ rep_id: string; v: string; n: number }>(`SELECT v.sales_rep_id rep_id, sum(vi.quantity * COALESCE(p.unit_price, 0))::text v, count(DISTINCT vi.id)::int n
       FROM visit_items vi JOIN visits v ON v.id=vi.visit_id LEFT JOIN products p ON p.id=vi.product_id
       WHERE vi.kind='order' AND vi.approval_status='pending' AND v.sales_rep_id = ANY($1::uuid[]) AND v.visited_at > $2::date - interval '30 days'
       GROUP BY 1`, [ids, today]).catch(() => ({ rows: [] })),
-    query<{ rep_id: string; v: string; n: number }>(`
+    !withSources ? none : query<{ rep_id: string; v: string; n: number }>(`
       WITH mine AS (SELECT l.rep_id, l.client_id FROM daftra_client_links l WHERE l.rep_id = ANY($1::uuid[])),
       recent AS (SELECT m.rep_id, m.client_id, max(i.invoice_date) last, sum(i.net) / GREATEST(1, (max(i.invoice_date)-min(i.invoice_date))/30.0) monthly_avg,
                    count(DISTINCT i.invoice_date) n
                  FROM mine m JOIN daftra_invoices i ON i.client_id=m.client_id WHERE i.payment_status<>3 AND i.invoice_date > $2::date - 365 GROUP BY 1,2)
       SELECT rep_id, sum(monthly_avg)::text v, count(*)::int n FROM recent WHERE n >= 2 AND last < $2::date - 45 GROUP BY 1`, [ids, today]).catch(() => ({ rows: [] })),
   ]);
-  const monthMap = new Map(ids.map(id => [id, 0]));
-  for (const r of dist.rows) monthMap.set(r.rep_id, Number(r.amount));
-  const planT = await planTargets([month]).catch(() => new Map());
-  const shares = planT.get(month); if (shares) for (const id of ids) if (shares.has(id)) monthMap.set(id, shares.get(id)!);
-  for (const r of ovr.rows) monthMap.set(r.rep_id, Number(r.amount));
   const salesMap = new Map(sales.rows.map(r => [r.rep_id, Number(r.v)]));
   const lastSaleMap = new Map(lastSale.rows.map(r => [r.rep_id, r.last]));
   const leaves = await leaveDays(ids, m1, mEnd);

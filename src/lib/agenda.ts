@@ -64,106 +64,129 @@ export async function agenda(u: Who, from: string, to: string, repId: string | n
 }
 
 // ───────────── plan changes ─────────────
+type Db = { query: (sql: string, vals?: unknown[]) => Promise<{ rows: any[]; rowCount: number | null }> };
 async function notify(userIds: string[], planId: string | null, kind: string, message: string) {
   for (const id of userIds) await query("INSERT INTO task_notifications(user_id,task_id,plan_id,kind,message) VALUES($1,NULL,$2,$3,$4)", [id, planId, kind, message]);
 }
 async function adminIds() { return (await query<{ id: string }>("SELECT id FROM users WHERE role IN ('admin','sales_manager') AND active")).rows.map(r => r.id); }
 const EDITABLE = new Set(["draft", "pending", "needs_revision"]);
+/** Same wording as plan-permissions: the rep builds his plan, the admin only reviews it. */
+export const ADMIN_PLAN_EDIT_ERROR = "يُعدّ المندوب الخطة بنفسه — يمكنك اعتمادها أو إعادتها إليه مع ملاحظة";
 
-/** Move one planned visit to another day. Admin: direct. Rep: direct on unapproved plans, otherwise a change request. */
-export async function movePlanItem(u: Who, itemId: string, date: string, note: string) {
-  const r = await query(`SELECT pi.id, pi.planned_date::text date, pi.doctor_id, p.id plan_id, p.user_id, p.status::text status, p.period_start::text ps, p.period_end::text pe, d.name doctor_name
-    FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id WHERE pi.id=$1`, [itemId]);
-  const it = r.rows[0] as Record<string, string> | undefined;
-  if (!it) return { status: 404, error: "الزيارة غير موجودة" };
-  if (u.role !== "admin" && it.user_id !== u.id) return { status: 403, error: "Forbidden" };
-  if (it.date === date) return { status: 200, ok: true };
-  if (date < it.ps || date > it.pe) return { status: 400, error: `اليوم الجديد خارج فترة الخطة (${it.ps} → ${it.pe})` };
-  if (u.role !== "admin" && date < riyadhToday()) return { status: 400, error: "لا يمكن النقل إلى يوم مضى" };
-  if (u.role === "admin" || EDITABLE.has(it.status)) {
-    await query("UPDATE plan_items SET planned_date=$2 WHERE id=$1", [itemId, date]);
-    await query("UPDATE plans SET updated_at=now() WHERE id=$1", [it.plan_id]);
-    await query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'move','plan_item',$2,$3)", [u.id, itemId, JSON.stringify({ from: it.date, to: date })]);
-    if (u.role === "admin" && it.user_id !== u.id) await notify([it.user_id], it.plan_id, "plan_updated_by_admin", `المدير نقل زيارة ${it.doctor_name} من ${it.date} إلى ${date}`);
-    return { status: 200, ok: true };
-  }
-  const dup = await query("SELECT 1 FROM plan_edit_requests WHERE plan_id=$1 AND status='pending' AND proposed_items @> $2::jsonb", [it.plan_id, JSON.stringify([{ item_id: itemId }])]);
-  if (dup.rowCount) return { status: 409, error: "يوجد طلب تعديل على هذه الزيارة بانتظار رد المدير" };
-  const ops = [{ op: "move", item_id: itemId, doctor_id: it.doctor_id, doctor_name: it.doctor_name, from: it.date, to: date }];
-  if (await mergeIntoPending(it.plan_id, ops[0], { item_id: itemId, date: it.date }, note || "")) {
-    await notify(await adminIds(), it.plan_id, "plan_change_request", `${u.name} طلب نقل زيارة ${it.doctor_name} من ${it.date} إلى ${date}`);
-    return { status: 202, requested: true };
-  }
-  await query("INSERT INTO plan_edit_requests(plan_id, requested_by, note, proposed_items, original_items, status) VALUES($1,$2,$3,$4,$5,'pending')",
-    [it.plan_id, u.id, note || "نقل زيارة", JSON.stringify(ops), JSON.stringify([{ item_id: itemId, date: it.date }])]);
-  await notify(await adminIds(), it.plan_id, "plan_change_request", `${u.name} طلب نقل زيارة ${it.doctor_name} من ${it.date} إلى ${date}`);
-  return { status: 202, requested: true };
+/** Pure: may this user change items of a plan owned by `ownerId` through the agenda? */
+export function canEditPlanItems(u: { id: string; role: string }, ownerId: string) {
+  return ownerId === u.id;
 }
 
-/** Add a doctor visit on a day to the owner's plan (creating a daily plan if none covers that day). */
+async function tx<T>(fn: (db: Db) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const out = await fn(client as unknown as Db);
+    await client.query("COMMIT");
+    return out;
+  } catch (e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
+}
+
+/** Inside a transaction that holds the plan row: fold the op into the pending request, or open a new one. */
+async function requestChange(db: Db, planId: string, u: Who, op: Record<string, unknown>, original: Record<string, unknown> | null, note: string, fallbackNote: string) {
+  if (await mergeIntoPending(planId, op, original, note || "", db)) return;
+  await db.query("INSERT INTO plan_edit_requests(plan_id, requested_by, note, proposed_items, original_items, status) VALUES($1,$2,$3,$4,$5,'pending')",
+    [planId, u.id, note || fallbackNote, JSON.stringify([op]), JSON.stringify(original ? [original] : [])]);
+}
+
+const itemSql = `SELECT pi.id, pi.planned_date::text date, pi.doctor_id, p.id plan_id, p.user_id, p.status::text status, p.period_start::text ps, p.period_end::text pe, d.name doctor_name
+    FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id WHERE pi.id=$1`;
+
+/** Move one planned visit to another day (own plans only). Unapproved plan: direct; approved: a change request. */
+export async function movePlanItem(u: Who, itemId: string, date: string, note: string) {
+  const first = (await query(itemSql, [itemId])).rows[0] as Record<string, string> | undefined;
+  if (!first) return { status: 404, error: "الزيارة غير موجودة" };
+  if (!canEditPlanItems(u, first.user_id)) return { status: 403, error: u.role === "admin" ? ADMIN_PLAN_EDIT_ERROR : "Forbidden" };
+  const res = await tx(async db => {
+    await db.query("SELECT 1 FROM plans WHERE id=$1 FOR UPDATE", [first.plan_id]);
+    const it = (await db.query(itemSql, [itemId])).rows[0] as Record<string, string> | undefined;
+    if (!it) return { status: 404, error: "الزيارة غير موجودة" };
+    if (it.date === date) return { status: 200, ok: true };
+    if (date < it.ps || date > it.pe) return { status: 400, error: `اليوم الجديد خارج فترة الخطة (${it.ps} → ${it.pe})` };
+    if (date < riyadhToday()) return { status: 400, error: "لا يمكن النقل إلى يوم مضى" };
+    if (EDITABLE.has(it.status)) {
+      await db.query("UPDATE plan_items SET planned_date=$2 WHERE id=$1", [itemId, date]);
+      await db.query("UPDATE plans SET updated_at=now() WHERE id=$1", [it.plan_id]);
+      await db.query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'move','plan_item',$2,$3)", [u.id, itemId, JSON.stringify({ from: it.date, to: date })]);
+      return { status: 200, ok: true };
+    }
+    const dup = await db.query("SELECT 1 FROM plan_edit_requests WHERE plan_id=$1 AND status='pending' AND proposed_items @> $2::jsonb", [it.plan_id, JSON.stringify([{ item_id: itemId }])]);
+    if (dup.rowCount) return { status: 409, error: "يوجد طلب تعديل على هذه الزيارة بانتظار رد المدير" };
+    const op = { op: "move", item_id: itemId, doctor_id: it.doctor_id, doctor_name: it.doctor_name, from: it.date, to: date };
+    await requestChange(db, it.plan_id, u, op, { item_id: itemId, date: it.date }, note, "نقل زيارة");
+    return { status: 202, requested: true, notify: `${u.name} طلب نقل زيارة ${it.doctor_name} من ${it.date} إلى ${date}`, planId: it.plan_id };
+  });
+  if ("notify" in res && res.notify) { await notify(await adminIds(), res.planId, "plan_change_request", res.notify); return { status: 202, requested: true }; }
+  return res;
+}
+
+/** Add a doctor visit on a day to the rep's own plan (creating a pending daily plan if none covers that day). */
 export async function addPlanItem(u: Who, ownerId: string, date: string, doctorId: string, productId: string | null, note: string) {
-  if (u.role !== "admin" && date < riyadhToday()) return { status: 400, error: "لا يمكن الإضافة إلى يوم مضى" };
+  if (!canEditPlanItems(u, ownerId)) return { status: 403, error: u.role === "admin" ? ADMIN_PLAN_EDIT_ERROR : "Forbidden" };
+  if (date < riyadhToday()) return { status: 400, error: "لا يمكن الإضافة إلى يوم مضى" };
   const doc = (await query<{ name: string }>("SELECT name FROM doctors WHERE id=$1 AND status='active'", [doctorId])).rows[0];
   if (!doc) return { status: 400, error: "الطبيب غير موجود" };
-  if (u.role === "admin") {
-    const rep = await query("SELECT 1 FROM users WHERE id=$1 AND role='sales_rep' AND active", [ownerId]);
-    if (!rep.rowCount) return { status: 400, error: "اختر المندوب" };
-  }
-  const plans = (await query<{ id: string; status: string }>(`SELECT id, status::text status FROM plans WHERE user_id=$1 AND status::text<>'rejected'
-      AND period_start<=$2::date AND period_end>=$2::date ORDER BY CASE status::text WHEN 'approved' THEN 0 ELSE 1 END, period_start DESC`, [ownerId, date])).rows;
-  const target = u.role === "admin" ? plans[0] : (plans.find(p => EDITABLE.has(p.status)) || plans[0]);
-  const insert = async (planId: string) => {
-    await query(`INSERT INTO plan_items(plan_id, doctor_id, planned_date, product_id, note, priority, sort_order)
-      VALUES($1,$2,$3,$4,$5,'medium',COALESCE((SELECT max(sort_order)+1 FROM plan_items WHERE plan_id=$1),0))`, [planId, doctorId, date, productId, note]);
-    await query("UPDATE plans SET updated_at=now() WHERE id=$1", [planId]);
-  };
-  if (target && (u.role === "admin" || EDITABLE.has(target.status))) {
-    await insert(target.id);
-    if (u.role === "admin" && ownerId !== u.id) await notify([ownerId], target.id, "plan_updated_by_admin", `المدير أضاف زيارة ${doc.name} لخطتك يوم ${date}`);
-    return { status: 201, ok: true, planId: target.id };
-  }
-  if (target) { // approved plan → change request
-    const ops = [{ op: "add", doctor_id: doctorId, doctor_name: doc.name, product_id: productId, to: date, note }];
-    if (await mergeIntoPending(target.id, ops[0], null, note || "")) {
-      await notify(await adminIds(), target.id, "plan_change_request", `${u.name} طلب إضافة زيارة ${doc.name} يوم ${date}`);
-      return { status: 202, requested: true };
+  const res = await tx(async db => {
+    // same per-rep lock as plan creation/approval, so two taps cannot open two daily plans
+    await db.query("SELECT pg_advisory_xact_lock(hashtext($1::text))", [ownerId]);
+    const plans = (await db.query(`SELECT id, status::text status FROM plans WHERE user_id=$1 AND status::text<>'rejected'
+        AND period_start<=$2::date AND period_end>=$2::date ORDER BY CASE status::text WHEN 'approved' THEN 0 ELSE 1 END, period_start DESC FOR UPDATE`, [ownerId, date])).rows as Array<{ id: string; status: string }>;
+    const target = plans.find(p => EDITABLE.has(p.status)) || plans[0];
+    const insert = async (planId: string) => {
+      await db.query(`INSERT INTO plan_items(plan_id, doctor_id, planned_date, product_id, note, priority, sort_order)
+        VALUES($1,$2,$3,$4,$5,'medium',COALESCE((SELECT max(sort_order)+1 FROM plan_items WHERE plan_id=$1),0))`, [planId, doctorId, date, productId, note]);
+      await db.query("UPDATE plans SET updated_at=now() WHERE id=$1", [planId]);
+    };
+    if (target && EDITABLE.has(target.status)) { await insert(target.id); return { status: 201, ok: true, planId: target.id }; }
+    if (target) { // approved plan → change request
+      const op = { op: "add", doctor_id: doctorId, doctor_name: doc.name, product_id: productId, to: date, note };
+      await requestChange(db, target.id, u, op, null, note, "إضافة زيارة");
+      return { status: 202, requested: true, notify: { planId: target.id, kind: "plan_change_request", msg: `${u.name} طلب إضافة زيارة ${doc.name} يوم ${date}` } };
     }
-    await query("INSERT INTO plan_edit_requests(plan_id, requested_by, note, proposed_items, original_items, status) VALUES($1,$2,$3,$4,'[]','pending')", [target.id, u.id, note || "إضافة زيارة", JSON.stringify(ops)]);
-    await notify(await adminIds(), target.id, "plan_change_request", `${u.name} طلب إضافة زيارة ${doc.name} يوم ${date}`);
-    return { status: 202, requested: true };
+    // no plan covers the day → new daily plan awaiting approval
+    const p = await db.query(`INSERT INTO plans(user_id, period, period_start, period_end, status) VALUES($1,'daily',$2,$2,'pending') RETURNING id`, [ownerId, date]);
+    await insert(p.rows[0].id);
+    return { status: 201, ok: true, planId: p.rows[0].id as string, newPlan: true, pending: true, notify: { planId: p.rows[0].id as string, kind: "plan_submitted", msg: `${u.name} أضاف خطة يومية ${date} — بانتظار الموافقة` } };
+  });
+  if ("notify" in res && res.notify) {
+    const { notify: n, ...out } = res;
+    await notify(await adminIds(), n.planId, n.kind, n.msg);
+    return out.requested ? { status: 202, requested: true } : out;
   }
-  // no plan covers the day → new daily plan
-  const status = u.role === "admin" ? "approved" : "pending";
-  const p = await query<{ id: string }>(`INSERT INTO plans(user_id, period, period_start, period_end, status, approved_by, approved_at) VALUES($1,'daily',$2,$2,$3,$4,$5) RETURNING id`,
-    [ownerId, date, status, u.role === "admin" ? u.id : null, u.role === "admin" ? new Date() : null]);
-  await insert(p.rows[0].id);
-  if (u.role !== "admin") await notify(await adminIds(), p.rows[0].id, "plan_submitted", `${u.name} أضاف خطة يومية ${date} — بانتظار الموافقة`);
-  return { status: 201, ok: true, planId: p.rows[0].id, newPlan: true, pending: status === "pending" };
+  return res;
 }
 
-/** Take a visit out of the plan, with a reason. Admin / unapproved plan: removed now. Approved plan: a change request for the manager. */
+/** Take a visit out of the rep's own plan, with a reason. Unapproved plan: removed now. Approved plan: a change request for the manager. */
 export async function removePlanItem(u: Who, itemId: string, reason: string) {
-  const it = (await query(`SELECT pi.id, pi.planned_date::text date, pi.doctor_id, p.id plan_id, p.user_id, p.status::text status, d.name doctor_name
-    FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id WHERE pi.id=$1`, [itemId])).rows[0] as Record<string, string> | undefined;
-  if (!it) return { status: 404, error: "الزيارة غير موجودة" };
-  if (u.role !== "admin" && it.user_id !== u.id) return { status: 403, error: "Forbidden" };
-  if (u.role !== "admin" && it.date < riyadhToday()) return { status: 400, error: "لا يمكن تعديل الأيام الماضية" };
-  if (u.role === "admin" || EDITABLE.has(it.status)) {
-    await query("DELETE FROM plan_items WHERE id=$1", [itemId]);
-    await query("UPDATE plans SET updated_at=now() WHERE id=$1", [it.plan_id]);
-    await query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'remove','plan_item',$2,$3)", [u.id, itemId, JSON.stringify({ date: it.date, doctor: it.doctor_name, reason })]);
-    if (u.role === "admin" && it.user_id !== u.id) await notify([it.user_id], it.plan_id, "plan_updated_by_admin", `حذف المدير زيارة ${it.doctor_name} يوم ${it.date}${reason ? ` — ${reason}` : ""}`);
-    return { status: 200, ok: true };
-  }
-  const dup = await query("SELECT 1 FROM plan_edit_requests WHERE plan_id=$1 AND status='pending' AND proposed_items @> $2::jsonb", [it.plan_id, JSON.stringify([{ item_id: itemId }])]);
-  if (dup.rowCount) return { status: 409, error: "يوجد طلب تعديل على هذه الزيارة بانتظار رد المدير" };
-  const op = { op: "remove", item_id: itemId, doctor_id: it.doctor_id, doctor_name: it.doctor_name, date: it.date };
-  const note = reason ? `حذف ${it.doctor_name}: ${reason}` : `حذف ${it.doctor_name}`;
-  if (!(await mergeIntoPending(it.plan_id, op, { item_id: itemId, date: it.date }, note)))
-    await query("INSERT INTO plan_edit_requests(plan_id, requested_by, note, proposed_items, original_items, status) VALUES($1,$2,$3,$4,$5,'pending')",
-      [it.plan_id, u.id, note, JSON.stringify([op]), JSON.stringify([{ item_id: itemId, date: it.date }])]);
-  await notify(await adminIds(), it.plan_id, "plan_change_request", `${u.name} طلب حذف زيارة ${it.doctor_name} يوم ${it.date}${reason ? ` — ${reason}` : ""}`);
-  return { status: 202, requested: true };
+  const first = (await query(itemSql, [itemId])).rows[0] as Record<string, string> | undefined;
+  if (!first) return { status: 404, error: "الزيارة غير موجودة" };
+  if (!canEditPlanItems(u, first.user_id)) return { status: 403, error: u.role === "admin" ? ADMIN_PLAN_EDIT_ERROR : "Forbidden" };
+  const res = await tx(async db => {
+    await db.query("SELECT 1 FROM plans WHERE id=$1 FOR UPDATE", [first.plan_id]);
+    const it = (await db.query(itemSql, [itemId])).rows[0] as Record<string, string> | undefined;
+    if (!it) return { status: 404, error: "الزيارة غير موجودة" };
+    if (it.date < riyadhToday()) return { status: 400, error: "لا يمكن تعديل الأيام الماضية" };
+    if (EDITABLE.has(it.status)) {
+      await db.query("DELETE FROM plan_items WHERE id=$1", [itemId]);
+      await db.query("UPDATE plans SET updated_at=now() WHERE id=$1", [it.plan_id]);
+      await db.query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'remove','plan_item',$2,$3)", [u.id, itemId, JSON.stringify({ date: it.date, doctor: it.doctor_name, reason })]);
+      return { status: 200, ok: true };
+    }
+    const dup = await db.query("SELECT 1 FROM plan_edit_requests WHERE plan_id=$1 AND status='pending' AND proposed_items @> $2::jsonb", [it.plan_id, JSON.stringify([{ item_id: itemId }])]);
+    if (dup.rowCount) return { status: 409, error: "يوجد طلب تعديل على هذه الزيارة بانتظار رد المدير" };
+    const op = { op: "remove", item_id: itemId, doctor_id: it.doctor_id, doctor_name: it.doctor_name, date: it.date };
+    const n = reason ? `حذف ${it.doctor_name}: ${reason}` : `حذف ${it.doctor_name}`;
+    await requestChange(db, it.plan_id, u, op, { item_id: itemId, date: it.date }, n, n);
+    return { status: 202, requested: true, notify: `${u.name} طلب حذف زيارة ${it.doctor_name} يوم ${it.date}${reason ? ` — ${reason}` : ""}`, planId: it.plan_id };
+  });
+  if ("notify" in res && res.notify) { await notify(await adminIds(), res.planId, "plan_change_request", res.notify); return { status: 202, requested: true }; }
+  return res;
 }
 
 export async function listChangeRequests(u: Who) {

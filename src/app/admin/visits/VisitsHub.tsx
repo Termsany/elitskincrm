@@ -194,7 +194,7 @@ export default function VisitsHub({ reps, products, initialTab, initialVisit, in
     if (kind === "xlsx") { window.location.href = `/api/admin/visits/report?${rQs()}`; return; }
     setRBusy(kind);
     try {
-      const r = kind === "save" ? await fetch(`/api/admin/visits/report?${rQs()}`, { method: "POST" }) : await fetch(`/api/admin/visits/weekly-report?force=1`);
+      const r = kind === "save" ? await fetch(`/api/admin/visits/report?${rQs()}`, { method: "POST" }) : await fetch("/api/admin/visits/weekly-report", { method: "POST" });
       const j = await r.json().catch(() => null);
       if (!r.ok) { toast(j?.error || "فشل", "error"); return; }
       toast("تم حفظ التقرير في المكتبة ✓", "success"); void loadSaved();

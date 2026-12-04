@@ -184,7 +184,7 @@ export default function TasksClient({ isAdmin, reps, currentUserId }: { isAdmin:
                   </>
                 )}
                 <button onClick={()=>openDetail(t)} className="text-xs text-[var(--gold)] font-bold hover:underline">التفاصيل</button>
-                {isAdmin && <button onClick={async()=>{if(!confirm("حذف؟"))return; await fetch(`/api/tasks/${t.id}`,{method:"DELETE"}); load();}} className="text-xs text-red-600 hover:underline">حذف</button>}
+                {isAdmin && <button onClick={async()=>{if(!confirm("حذف؟"))return; const r=await fetch(`/api/tasks/${t.id}`,{method:"DELETE"}).catch(()=>null); if(!r?.ok){ const j=await r?.json().catch(()=>null); toast(j?.error||"تعذر حذف المهمة","error"); return; } toast("حُذفت المهمة","success"); load();}} className="text-xs text-red-600 hover:underline">حذف</button>}
               </div>
             </div>
           </Card>
@@ -285,7 +285,7 @@ export default function TasksClient({ isAdmin, reps, currentUserId }: { isAdmin:
                 <div>
                   <div className="font-bold text-sm mb-1">تقييم الأداء</div>
                   <div className="flex gap-1">
-                    {[1,2,3,4,5].map(n=> <button key={n} onClick={async()=>{setRating(n); await fetch(`/api/tasks/${String(detail.task.id)}`,{method:"PATCH", headers:{"content-type":"application/json"}, body:JSON.stringify({rating:n})}); const r=await fetch(`/api/tasks/${String(detail.task.id)}`).then(x=>x.json()); setDetail(r);}} className={`text-xl ${n<= (detail.task.rating as number||rating)? "":"opacity-30"}`}>⭐</button>)}
+                    {[1,2,3,4,5].map(n=> <button key={n} onClick={async()=>{const prev=rating; setRating(n); const res=await fetch(`/api/tasks/${String(detail.task.id)}`,{method:"PATCH", headers:{"content-type":"application/json"}, body:JSON.stringify({rating:n})}).catch(()=>null); if(!res?.ok){ setRating(prev); const j=await res?.json().catch(()=>null); toast(j?.error||"تعذر حفظ التقييم","error"); return; } const r=await fetch(`/api/tasks/${String(detail.task.id)}`).then(x=>x.ok?x.json():null).catch(()=>null); if(r) setDetail(r);}} className={`text-xl ${n<= (detail.task.rating as number||rating)? "":"opacity-30"}`}>⭐</button>)}
                   </div>
                 </div>
               )}
