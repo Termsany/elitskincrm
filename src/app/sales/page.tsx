@@ -5,7 +5,7 @@ import { daftraConfigured, syncIfStale } from "@/lib/daftra";
 import SalesHub from "./SalesHub";
 import FinanceHub from "../daftra-sales/FinanceHub";
 
-/** One sales page. The admin gets Daftra sales, team, goals, month plan, collection and settings together;
+/** One sales page. The admin gets Daftra sales, team, goals, month plan and settings together;
  *  the sales manager keeps the team console (no company money); a rep sees their own targets and sales. */
 export default async function SalesPage() {
   const user = await getCurrentUser();

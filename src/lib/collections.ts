@@ -52,4 +52,3 @@ export async function clientLinks(today: string) {
   };
 }
 
-/** Open invoices of the customers linked to one rep (or all linked customers for the admin). */
