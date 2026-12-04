@@ -6,7 +6,7 @@ export type NotificationLink = {
 };
 
 /** Top-level sections of the app a notification may link to ('' is the home page). */
-const APP_SECTIONS = new Set(['', 'admin', 'requests', 'plans', 'tasks', 'calendar', 'library', 'visits', 'expenses', 'doctors', 'daftra-sales', 'work', 'sales', 'products', 'forecast', 'account', 'my']);
+const APP_SECTIONS = new Set(['', 'admin', 'requests', 'plans', 'tasks', 'calendar', 'library', 'visits', 'expenses', 'doctors', 'daftra-sales', 'work', 'sales', 'products', 'forecast', 'account', 'my', 'reports']);
 
 export function notificationHref(notification: NotificationLink, role: string): string {
   const explicit = notification.action_url;

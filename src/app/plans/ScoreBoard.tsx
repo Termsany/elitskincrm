@@ -68,6 +68,7 @@ export default function ScoreBoard({ isAdmin, ai, aiSetup }: { isAdmin: boolean;
       <span className="px-2 text-sm font-bold">{mName(s.month)}</span>
       <button type="button" aria-label="الشهر القادم" disabled={s.month >= nowM} onClick={() => setMonth(shiftM(s.month, 1))} className="grid h-10 w-10 place-items-center disabled:opacity-30">‹</button></div>
     {isAdmin && <button type="button" onClick={() => setShowW(x => !x)} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-xs font-bold">⚖ الأوزان</button>}
+    {!isAdmin && <a href={`/reports/monthly?month=${s.month}`} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-xs font-bold text-[var(--navy)]">📄 التقرير الشهري</a>}
   </div>;
 
   if (!isAdmin) {
@@ -107,6 +108,7 @@ export default function ScoreBoard({ isAdmin, ai, aiSetup }: { isAdmin: boolean;
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setDrawer({ id: r.rep_id, name: r.name, kind: "week" })} className="min-h-9 rounded-xl bg-[var(--navy)] px-3 text-xs font-bold text-white">أسبوعه</button>
               <button type="button" onClick={() => setDrawer({ id: r.rep_id, name: r.name, kind: "area" })} className="min-h-9 rounded-xl border border-[var(--border)] bg-white px-3 text-xs font-bold">منطقته</button>
+              <a href={`/reports/monthly?rep=${r.rep_id}&month=${s.month}`} className="inline-flex min-h-9 items-center rounded-xl border border-[var(--border)] bg-white px-3 text-xs font-bold text-[var(--navy)]">التقرير الشهري</a>
             </div>
           </div>}
         </li>)}</ul>

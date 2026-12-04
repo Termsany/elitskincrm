@@ -16,6 +16,7 @@ const ACTIONS: R[] = [
   { kind: "action", icon: "🩺", title: "الأطباء والعيادات", sub: "التغطية والتحليلات", href: "/doctors" },
   { kind: "action", icon: "🧭", title: "مخطط العمل", sub: "تقويم الفريق", href: "/calendar" },
   { kind: "action", icon: "📑", title: "التقارير", sub: "كل تقارير النظام", href: "/admin/reports" },
+  { kind: "action", icon: "📄", title: "التقرير الشهري للمندوب", sub: "طباعة أو تحميل PDF", href: "/reports/monthly" },
   { kind: "action", icon: "👥", title: "المناديب", sub: "الحسابات والأهداف", href: "/admin/reps" },
 ];
 const GROUP: Record<string, string> = { action: "اختصارات", doctor: "أطباء", rep: "مناديب", product: "منتجات", file: "ملفات" };
@@ -37,7 +38,7 @@ export default function CommandPalette() {
     if (q.trim().length < 2) { setRes([]); return; }
     t.current = setTimeout(async () => { setBusy(true); const j = await fetch(`/api/admin/search?q=${encodeURIComponent(q.trim())}`).then(r => r.json()).catch(() => null); setRes(j?.results || []); setBusy(false); setI(0); }, 180);
   }, [q]);
-  const list = useMemo(() => { const s = q.trim().toLowerCase(); const acts = ACTIONS.filter(a => !s || `${a.title} ${a.sub}`.toLowerCase().includes(s)); return [...(s ? res : []), ...acts.slice(0, s ? 4 : 12)]; }, [q, res]);
+  const list = useMemo(() => { const s = q.trim().toLowerCase(); const acts = ACTIONS.filter(a => !s || `${a.title} ${a.sub}`.toLowerCase().includes(s)); return [...(s ? res : []), ...acts.slice(0, s ? 4 : ACTIONS.length)]; }, [q, res]);
   const go = (r?: R) => { if (!r) return; setOpen(false); router.push(r.href); };
   if (!open) return null;
   let last = "";

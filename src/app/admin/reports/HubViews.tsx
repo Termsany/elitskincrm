@@ -80,7 +80,7 @@ export function SummaryView({ d, pick, print }: P<"summary">) {
   </div>;
 }
 
-function RepCard({ r }: { r: { name: string; product: string | null; score: number | null; prev_score: number | null; sales: number; target: number; sales_pct: number | null; visits: number; planned: number; plan_done: number; plan_pct: number | null; a: string; quality: number | null; cancelled: number; idle: number; expenses: number; samples: number; rep_expenses: number; roi: number | null; weakest: string | null } }) {
+function RepCard({ r, month }: { month: string; r: { id: string; name: string; product: string | null; score: number | null; prev_score: number | null; sales: number; target: number; sales_pct: number | null; visits: number; planned: number; plan_done: number; plan_pct: number | null; a: string; quality: number | null; cancelled: number; idle: number; expenses: number; samples: number; rep_expenses: number; roi: number | null; weakest: string | null } }) {
   const tone = (s: number | null) => s === null ? "" : s >= 80 ? "text-emerald-700" : s >= 60 ? "text-amber-700" : "text-red-600";
   const pc = (v: number | null) => v === null ? "—" : <span className={tone(v)}>{v}%</span>;
   const effortCost = r.rep_expenses + r.expenses;
@@ -89,7 +89,8 @@ function RepCard({ r }: { r: { name: string; product: string | null; score: numb
     <div className="flex items-center gap-3">
       <div className={`grid h-12 w-12 place-items-center rounded-2xl text-xl font-black text-white ${(r.score ?? 0) >= 80 ? "bg-emerald-600" : (r.score ?? 0) >= 60 ? "bg-amber-500" : "bg-red-500"}`}>{r.score ?? "—"}</div>
       <div><b className="text-[var(--navy)]" dir="auto">{r.name}</b>{r.product && <div className="text-[11px] text-[var(--muted)]">{r.product}</div>}</div>
-      {r.prev_score !== null && r.score !== null && <div className="mr-auto"><Delta v={r.score - r.prev_score} /></div>}
+      <div className="ml-10 mr-auto flex items-center gap-2">{r.prev_score !== null && r.score !== null && <Delta v={r.score - r.prev_score} />}
+        <Link href={`/reports/monthly?rep=${r.id}&month=${month}`} className="rounded-xl border border-[var(--border)] bg-white px-3 py-1.5 text-[11.5px] font-bold text-[var(--navy)] hover:bg-[var(--sky-light)]">📄 التقرير الشهري</Link></div>
     </div>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {stat("المبيعات", sar(r.sales), r.target ? `${r.sales_pct ?? 0}% من ${sar(r.target)}` : undefined)}
@@ -117,7 +118,7 @@ export function RepsView({ d, pick, print }: P<"reps">) {
   const tone = (s: number | null) => s === null ? "" : s >= 80 ? "text-emerald-700" : s >= 60 ? "text-amber-700" : "text-red-600";
   const pc = (v: number | null) => v === null ? "—" : <span className={tone(v)}>{v}%</span>;
   return <div className="space-y-4">
-    {cardRow && !print && <div className="relative"><button type="button" onClick={() => setCard(null)} className="absolute left-2 top-2 z-10 grid h-8 w-8 place-items-center rounded-full bg-[var(--bg)] text-sm font-bold">✕</button><RepCard r={cardRow} /></div>}
+    {cardRow && !print && <div className="relative"><button type="button" onClick={() => setCard(null)} className="absolute left-2 top-2 z-10 grid h-8 w-8 place-items-center rounded-full bg-[var(--bg)] text-sm font-bold">✕</button><RepCard r={cardRow} month={d.month} /></div>}
     {pair.length === 2 && !print && <Section title="مقارنة" right={<button type="button" onClick={() => setCmp([])} className="text-xs font-bold text-[var(--muted)]">✕</button>}>
       <table className="w-full text-[13px]"><thead><tr className="text-[11px] text-[var(--muted)]"><th className="p-2 text-right" />{pair.map(r => <th key={r.id} className="p-2 text-center text-[var(--navy)]" dir="auto">{r.name}</th>)}</tr></thead>
         <tbody className="divide-y divide-[var(--border)]">{([["التقييم", (r: typeof pair[0]) => r.score ?? "—"], ["المبيعات", r => sar(r.sales)], ["من الهدف", r => pc(r.sales_pct)], ["الزيارات", r => n0(r.visits)], ["الالتزام بالخطة", r => pc(r.plan_pct)],

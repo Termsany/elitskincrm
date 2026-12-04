@@ -106,6 +106,7 @@ export default function RepHome() {
             {d.followups > 0 && <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-bold">{d.followups} متابعة مستحقة</span>}
             {d.lateA > 0 && <a href="#late-doctors" className="rounded-full border border-amber-300/40 bg-amber-300/15 px-2.5 py-1 text-[11px] font-bold text-amber-100">{d.lateA} طبيب فئة A متأخر</a>}
             <Link href="/my/office-time" className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition hover:bg-white/20 ${d.office ? "border-amber-300/40 bg-amber-300/15 text-amber-100" : "border-white/15 bg-white/5 text-white/80"}`}>{d.office ? `⏱ ${Math.round(d.office / 6) / 10} ساعة مكتبي` : "＋ وقت مكتبي / اجتماع"}</Link>
+            <Link href="/reports/monthly" className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-bold text-white/80 transition hover:bg-white/20">📄 تقريري الشهري</Link>
             {d.tasks.open > 0 && <Link href="/work" className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-bold">{d.tasks.open} مهمة{d.tasks.late ? ` · ${d.tasks.late} متأخرة` : ""}</Link>}
           </div>
         </div>
