@@ -23,7 +23,7 @@ function Bar({ v, max }: { v: number; max: number }) {
   return <div className="h-2 overflow-hidden rounded-full bg-[var(--bg)]"><div className={`h-full rounded-full transition-all duration-700 ${p >= 80 ? "bg-teal-500" : p >= 50 ? "bg-amber-400" : "bg-red-400"}`} style={{ width: `${p}%` }} /></div>;
 }
 
-/** The rep's area by city: what each city needs this month, who is late, own-product sales, with add-to-plan. */
+/** The rep's area by city: what each city needs this month, who is late, own-product sales. The rep adds doctors to his plan here; the admin only views. */
 export default function AreaBoard({ repId, isAdmin = false }: { repId?: string; isAdmin?: boolean }) {
   const toast = useToast();
   const [t, setT] = useState<Territory | null>(null);
@@ -44,7 +44,7 @@ export default function AreaBoard({ repId, isAdmin = false }: { repId?: string; 
   async function add(ids: string[], date: string) {
     setBusy(true); let ok = 0, req = 0, fail = 0, err = "";
     for (const id of ids) {
-      const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, doctorId: id, repId: isAdmin ? repId : undefined }) });
+      const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, doctorId: id }) });
       if (r.status === 202) req++; else if (r.ok) ok++; else { fail++; err = (await r.json().catch(() => null))?.error || err; }
     }
     setBusy(false); setPick(null);
@@ -64,10 +64,10 @@ export default function AreaBoard({ repId, isAdmin = false }: { repId?: string; 
       </div>
     </div>
     {d.in_plan ? <span className="shrink-0 rounded-xl bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700">✓ في الخطة {dm(d.in_plan)}</span>
-      : <button type="button" disabled={busy} onClick={() => setPick(pick?.[0] === d.id && pick.length === 1 ? null : [d.id])} className="shrink-0 rounded-xl border border-[var(--border)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--navy)] hover:border-teal-400">＋ للخطة</button>}
+      : !isAdmin && <button type="button" disabled={busy} onClick={() => setPick(pick?.[0] === d.id && pick.length === 1 ? null : [d.id])} className="shrink-0 rounded-xl border border-[var(--border)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--navy)] hover:border-teal-400">＋ للخطة</button>}
   </li>;
 
-  const picker = pick && <div className="es-pop flex flex-wrap items-center gap-1.5 rounded-2xl bg-[var(--sky-light)] p-2.5">
+  const picker = !isAdmin && pick && <div className="es-pop flex flex-wrap items-center gap-1.5 rounded-2xl bg-[var(--sky-light)] p-2.5">
     <span className="text-xs font-bold text-[var(--navy)]">{pick.length > 1 ? `${pick.length} أطباء` : t.doctors.find(d => d.id === pick[0])?.name} ←</span>
     {days.map(d => <button key={d} type="button" disabled={busy} onClick={() => void add(pick, d)} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[var(--navy)]">{dayLabel(d, t.today)} <span className="font-normal text-[var(--muted)]">{dm(d)}</span></button>)}
     <button type="button" onClick={() => setPick(null)} className="px-2 text-xs font-bold text-[var(--muted)]">إلغاء</button>
@@ -101,7 +101,7 @@ export default function AreaBoard({ repId, isAdmin = false }: { repId?: string; 
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h3 className="font-extrabold text-[var(--navy)]" dir="auto">{city || "كل المدن"} <span className="text-[11px] font-normal text-[var(--muted)]">({list.length})</span></h3>
             <div className="flex flex-wrap gap-1">{FILTERS.map(([k, l]) => <button key={k} type="button" onClick={() => setF(k)} className={`rounded-full px-3 py-1 text-xs font-bold ${f === k ? "bg-[var(--navy)] text-white" : "bg-[var(--bg)] text-[var(--muted)]"}`}>{l}</button>)}</div>
-            {lateIds.length > 0 && <button type="button" disabled={busy} onClick={() => setPick(lateIds.slice(0, 12))} className="mr-auto rounded-xl bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700">＋ أضف المتأخرين ({Math.min(12, lateIds.length)})</button>}
+            {!isAdmin && lateIds.length > 0 && <button type="button" disabled={busy} onClick={() => setPick(lateIds.slice(0, 12))} className="mr-auto rounded-xl bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700">＋ أضف المتأخرين ({Math.min(12, lateIds.length)})</button>}
           </div>
           {picker && <div className="mb-3">{picker}</div>}
           <ul className="space-y-2">{list.slice(0, 80).map(row)}</ul>

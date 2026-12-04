@@ -125,11 +125,11 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
     io.observe(el); return () => io.disconnect();
   }, [limit, list.length]);
 
+  // the rep adds doctors to his own plan; the admin only reviews plans
   async function addToPlan(ids: string[], date: string) {
-    if (isAdmin && !repId) { toast("اختر المندوب من الأعلى أولًا", "info"); return; }
     let ok = 0, req = 0, fail = 0;
     for (const id of ids) {
-      const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, doctorId: id, repId: isAdmin ? repId : undefined }) });
+      const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, doctorId: id }) });
       if (r.status === 202) req++; else if (r.ok) ok++; else fail++;
     }
     toast([ok && `${ok} أُضيفوا إلى الخطة`, req && `${req} أُرسلوا كطلب إلى المدير`, fail && `${fail} تعذرت إضافتهم`].filter(Boolean).join(" · ") || "تم", fail ? "error" : "success");
@@ -137,9 +137,8 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
   }
   const canPause = !isAdmin || !!repId;
   async function tomorrow(d: HubDoctor, day?: string) {
-    if (isAdmin && !repId) { toast("اختر المندوب من الأعلى أولًا", "info"); return; }
     const date = day || nextWorkDay(todayStr);
-    const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, doctorId: d.id, repId: isAdmin ? repId : undefined }) });
+    const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, doctorId: d.id }) });
     const j = await r.json().catch(() => null);
     if (!r.ok && r.status !== 202) { toast(j?.error || "تعذر الإضافة", "error"); return; }
     alertsChanged(); setAdded(a => [...a, d.id]); setRows(rs => rs && rs.map(x => x.id === d.id ? { ...x, in_plan_next: x.in_plan_next && x.in_plan_next < date ? x.in_plan_next : date } : x));
@@ -183,7 +182,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 mr-auto">
             {isAdmin && <select value={repId} onChange={e => setRepId(e.target.value)} className="h-10 rounded-xl border border-[var(--border)] px-2 text-sm"><option value="">كل الفريق</option>{reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>}
             <select value={days} onChange={e => setDays(Number(e.target.value))} className="h-10 rounded-xl border border-[var(--border)] px-2 text-sm" title="فترة الأرقام">{[30, 90, 180, 365].map(d => <option key={d} value={d}>آخر {d} يوم</option>)}</select>
-            <a href={exportUrl()} className="h-10 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 px-3 text-sm font-bold grid place-items-center">Excel</a>
+            {isAdmin && <a href={exportUrl()} className="h-10 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 px-3 text-sm font-bold grid place-items-center">Excel</a>}
             <button onClick={() => openForm(null)} className="h-10 rounded-xl bg-[var(--navy)] text-white px-3 text-sm font-bold whitespace-nowrap">+ طبيب</button>
           </div>
         </div>
@@ -215,7 +214,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
 
       {rows && tab === "doctors" && <>
         {canPause && mode !== "phone" && Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", day: "numeric" }).format(new Date())) <= 7 && !counts.paused && <div className="dz-in flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--sky-border)] bg-[var(--sky-light)] px-4 py-3 text-sm"><span className="text-lg">🗓️</span><span className="flex-1"><b className="text-[var(--navy)]">بداية شهر {monthName}:</b> حدد الأطباء الذين لن تزورهم هذا الشهر وأوقفهم.</span></div>}
-        {checked.length > 0 && <BulkBar n={checked.length} onPlan={d => void addToPlan(checked, d)} exportHref={exportUrl(checked)} onClear={() => setChecked([])} needRep={isAdmin && !repId} onPause={canPause ? (p => void setPaused(checked, p)) : undefined} />}
+        {checked.length > 0 && <BulkBar n={checked.length} onPlan={isAdmin ? undefined : d => void addToPlan(checked, d)} exportHref={isAdmin ? exportUrl(checked) : undefined} onClear={() => setChecked([])} onPause={canPause ? (p => void setPaused(checked, p)) : undefined} />}
         <SmartTiles counts={tileCounts} active={tag} onPick={t => { setTag(t); if (t) setSeg("all"); }} loading={!bal} />
         {effView === "table" ? <Table list={list} checked={checked} setChecked={setChecked} fav={fav} toggleFav={toggleFav} onOpen={setSel} sort={sort} setSort={setSort} />
           : <div className={mode === "desktop" ? "grid grid-cols-[minmax(0,1fr)_380px] items-start gap-4" : "space-y-3"}>
@@ -224,11 +223,11 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
               {list.length > 0 && <div className="flex items-baseline gap-2 px-1"><h2 className="text-base font-extrabold text-[var(--navy)]">{sort.k === "priority" ? "الأولوية للزيارة" : "الأطباء"}</h2><span className="rounded-full bg-[var(--bg)] px-2 py-0.5 text-[11px] font-bold">{list.length} من {all.length}</span></div>}
               {list.slice(0, limit).map((d, i) => <div key={d.id} className="es-card-in" style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}><SmartCard d={d} p={prio.get(d.id)!} b={balOf(d)} months={months} today={todayStr} fav={fav.includes(d.id)} toggleFav={() => toggleFav(d.id)}
                 onOpen={() => setSel(d)} selected={mode === "desktop" && sel?.id === d.id} isAdmin={isAdmin} checked={checked.includes(d.id)} onCheck={() => setChecked(x => x.includes(d.id) ? x.filter(y => y !== d.id) : [...x, d.id])}
-                onTomorrow={day => void tomorrow(d, day)} added={added.includes(d.id)} onPause={canPause ? (p => void setPaused([d.id], p)) : undefined} onEdit={() => openForm(d)} monthName={monthName} /></div>)}
+                onTomorrow={isAdmin ? undefined : day => void tomorrow(d, day)} added={added.includes(d.id)} onPause={canPause ? (p => void setPaused([d.id], p)) : undefined} onEdit={() => openForm(d)} monthName={monthName} /></div>)}
             </div>
             {mode === "desktop" && <aside className="sticky top-[9.5rem] space-y-3">
-              {sel ? <QuickView key={sel.id} inline d={sel} isAdmin={isAdmin} onClose={() => setSel(null)} onPlan={date => { void addToPlan([sel.id], date); }} onEdit={() => openForm(sel)} fav={fav.includes(sel.id)} toggleFav={() => toggleFav(sel.id)} sheet={false} onPause={canPause ? (p => { void setPaused([sel.id], p); setSel({ ...sel, paused: p }); }) : undefined} monthName={monthName} />
-                : <div className="rounded-[26px] border border-dashed border-[var(--border-strong)] bg-white p-5 text-center text-sm text-[var(--muted)]">اضغط على أي طبيب لعرض ملخصه هنا: آخر الزيارات وحساب العيادة وإضافته إلى الخطة</div>}
+              {sel ? <QuickView key={sel.id} inline d={sel} isAdmin={isAdmin} onClose={() => setSel(null)} onPlan={isAdmin ? undefined : date => { void addToPlan([sel.id], date); }} onEdit={() => openForm(sel)} fav={fav.includes(sel.id)} toggleFav={() => toggleFav(sel.id)} sheet={false} onPause={canPause ? (p => { void setPaused([sel.id], p); setSel({ ...sel, paused: p }); }) : undefined} monthName={monthName} />
+                : <div className="rounded-[26px] border border-dashed border-[var(--border-strong)] bg-white p-5 text-center text-sm text-[var(--muted)]">{isAdmin ? "اضغط على أي طبيب لعرض ملخصه هنا: آخر الزيارات وحساب العيادة" : "اضغط على أي طبيب لعرض ملخصه هنا: آخر الزيارات وحساب العيادة وإضافته إلى الخطة"}</div>}
               {!isAdmin && <PlanWeekCard list={all} prio={prio} />}
               {isAdmin && !repId && <TeamCoverage rows={all} reps={reps} />}
             </aside>}
@@ -242,7 +241,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
       {tab === "merge" && canLink && <MergeTab onChanged={() => { setReload(n => n + 1); setBal(null); }} />}
       {tab === "requests" && (isAdmin ? <div className="rounded-3xl border border-[var(--border)] bg-white p-3"><DoctorRequestsClient /></div> : <MyRequests />)}
 
-      {sel && !(mode === "desktop" && effView === "cards" && tab === "doctors") && <QuickView d={sel} isAdmin={isAdmin} onClose={() => setSel(null)} onPlan={date => { void addToPlan([sel.id], date); setSel(null); }} onEdit={() => { openForm(sel); setSel(null); }} fav={fav.includes(sel.id)} toggleFav={() => toggleFav(sel.id)} sheet={mode === "phone"} onPause={canPause ? (p => { void setPaused([sel.id], p); setSel({ ...sel, paused: p }); }) : undefined} monthName={monthName} />}
+      {sel && !(mode === "desktop" && effView === "cards" && tab === "doctors") && <QuickView d={sel} isAdmin={isAdmin} onClose={() => setSel(null)} onPlan={isAdmin ? undefined : date => { void addToPlan([sel.id], date); setSel(null); }} onEdit={() => { openForm(sel); setSel(null); }} fav={fav.includes(sel.id)} toggleFav={() => toggleFav(sel.id)} sheet={mode === "phone"} onPause={canPause ? (p => { void setPaused([sel.id], p); setSel({ ...sel, paused: p }); }) : undefined} monthName={monthName} />}
       {openClinic && <ClinicPanel g={openClinic} canLink={canLink} sheet={mode === "phone"} onClose={() => setOpenClinic(null)}
         onDoctor={d => { setOpenClinic(null); setSel(d); }} onFilter={() => { setClinic(openClinic.name); setTab("doctors"); setSeg("all"); setOpenClinic(null); }} />}
       {form && <DoctorForm form={form} setForm={setForm} isAdmin={isAdmin} cities={cities} clinics={clinics} onSave={() => void saveForm()} />}
@@ -291,18 +290,20 @@ function Table({ list, checked, setChecked, fav, toggleFav, onOpen, sort, setSor
   );
 }
 
-function BulkBar({ n, onPlan, exportHref, onClear, needRep, onPause }: { n: number; onPlan: (d: string) => void; exportHref: string; onClear: () => void; needRep: boolean; onPause?: (paused: boolean) => void }) {
+function BulkBar({ n, onPlan, exportHref, onClear, onPause }: { n: number; onPlan?: (d: string) => void; exportHref?: string; onClear: () => void; onPause?: (paused: boolean) => void }) {
   const [d, setD] = useState(addDays(today(), 1));
   return (
     <div className="rounded-2xl bg-[var(--navy)] text-white p-3 flex flex-wrap items-center gap-2 sticky top-[7.5rem] z-10 shadow-lg">
       <span className="font-bold">{n} طبيب محدد</span>
       <div className="flex items-center gap-1.5 mr-auto">
-        <span className="text-xs text-white/80">إضافة للخطة يوم</span>
-        <input type="date" value={d} min={today()} onChange={e => setD(e.target.value)} className="rounded-lg text-[var(--ink)] px-2 py-1.5 text-sm" />
-        <button onClick={() => onPlan(d)} disabled={needRep} title={needRep ? "اختر المندوب من الأعلى" : ""} className="rounded-lg bg-white text-[var(--navy)] px-3 py-1.5 text-sm font-bold disabled:opacity-40">إضافة</button>
+        {onPlan && <>
+          <span className="text-xs text-white/80">إضافة للخطة يوم</span>
+          <input type="date" value={d} min={today()} onChange={e => setD(e.target.value)} className="rounded-lg text-[var(--ink)] px-2 py-1.5 text-sm" />
+          <button onClick={() => onPlan(d)} className="rounded-lg bg-white text-[var(--navy)] px-3 py-1.5 text-sm font-bold">إضافة</button>
+        </>}
         {onPause && <button onClick={() => onPause(true)} className="rounded-lg bg-white/15 px-3 py-1.5 text-sm font-bold hover:bg-white/25" title="لن تزورهم هذا الشهر — يُستبعدون من حساب التغطية">⏸ إيقاف هذا الشهر</button>}
         {onPause && <button onClick={() => onPause(false)} className="rounded-lg bg-white/15 px-3 py-1.5 text-sm font-bold hover:bg-white/25">▶ إعادتهم</button>}
-        <a href={exportHref} className="rounded-lg border border-white/40 px-3 py-1.5 text-sm font-bold">Excel</a>
+        {exportHref && <a href={exportHref} className="rounded-lg border border-white/40 px-3 py-1.5 text-sm font-bold">Excel</a>}
         <button onClick={onClear} className="rounded-lg px-2 text-white/80">✕</button>
       </div>
     </div>
@@ -311,7 +312,7 @@ function BulkBar({ n, onPlan, exportHref, onClear, needRep, onPause }: { n: numb
 
 type Ctx = { history: Array<{ id: string; visited_at: string; status: string; notes: string; rep_name: string; presented: Array<{ product_id: string; name: string; reaction: string }> }>; followups: Array<{ due: string; note: string }>; plan: { product_name: string | null } | null };
 const RX: Record<string, string> = { interested: "👍", neutral: "😐", not_interested: "👎" };
-function QuickView({ d, isAdmin, onClose, onPlan, onEdit, fav, toggleFav, sheet, onPause, monthName, inline = false }: { inline?: boolean; d: HubDoctor; isAdmin: boolean; onClose: () => void; onPlan: (date: string) => void; onEdit: () => void; fav: boolean; toggleFav: () => void; sheet: boolean; onPause?: (paused: boolean) => void; monthName: string }) {
+function QuickView({ d, isAdmin, onClose, onPlan, onEdit, fav, toggleFav, sheet, onPause, monthName, inline = false }: { inline?: boolean; d: HubDoctor; isAdmin: boolean; onClose: () => void; onPlan?: (date: string) => void; onEdit: () => void; fav: boolean; toggleFav: () => void; sheet: boolean; onPause?: (paused: boolean) => void; monthName: string }) {
   const [ctx, setCtx] = useState<Ctx | null>(null);
   const [date, setDate] = useState(addDays(today(), 1));
   useEffect(() => { fetch(`/api/visits/context?doctorId=${d.id}`).then(r => r.ok ? r.json() : null).then(setCtx).catch(() => {}); }, [d.id]);
@@ -341,11 +342,11 @@ function QuickView({ d, isAdmin, onClose, onPlan, onEdit, fav, toggleFav, sheet,
           <button onClick={onEdit} className="rounded-xl border border-[var(--border)] py-2.5">{isAdmin ? "تعديل البيانات" : "طلب تعديل"}</button>
           {isAdmin && <Link href={`/admin/reports?type=visits&from=${addDays(today(), -89)}`} className="rounded-xl border border-[var(--border)] py-2.5 text-center">التقارير</Link>}
         </div>
-        <div className="rounded-2xl bg-[var(--sky-light)] p-3">
-          <div className="text-xs font-bold text-[var(--muted)] mb-1.5">إضافة لخطة {isAdmin ? "المندوب المختار" : "زياراتي"}</div>
+        {onPlan ? <div className="rounded-2xl bg-[var(--sky-light)] p-3">
+          <div className="text-xs font-bold text-[var(--muted)] mb-1.5">إضافة لخطة زياراتي</div>
           <div className="flex gap-2"><input type="date" value={date} min={today()} onChange={e => setDate(e.target.value)} className="flex-1 rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm bg-white" /><button onClick={() => onPlan(date)} className="rounded-lg bg-[var(--navy)] text-white px-4 text-sm font-bold">إضافة</button></div>
           {d.in_plan_next && <div className="text-[11px] text-[var(--navy)] mt-1">موجود في الخطة يوم {fmtD(d.in_plan_next)}</div>}
-        </div>
+        </div> : d.in_plan_next && <div className="rounded-2xl bg-[var(--sky-light)] p-3 text-[11px] text-[var(--navy)]">موجود في الخطة يوم {fmtD(d.in_plan_next)}</div>}
         <ClinicMini clinicId={d.clinic_id} clinicName={d.clinic_name} />
         {ctx?.followups?.length ? <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-sm space-y-1">{ctx.followups.map((f, i) => <div key={i}>↻ <b>{fmtD(f.due)}</b>{f.note ? ` — ${f.note}` : ""}</div>)}</div> : null}
         <div>

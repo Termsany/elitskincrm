@@ -2,23 +2,19 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useToast } from "@/components/Toast";
-import { planDays } from "./AreaBoard";
-import { addDays, DAY_AR, weekday } from "@/lib/plan-week-core";
 
 type Rep = { id: string; name: string; cities: string[]; assigned: boolean };
 type City = { city: string; doctors: number; a: number; owners: string[]; aUnseenCount: number; aUnseen: Array<{ id: string; name: string; clinic: string }>; cells: Record<string, { required: number; done: number }> };
 type Map_ = { month: string; reps: Rep[]; cities: City[] };
 const key = (c: string) => c.trim().toLowerCase();
 const cellTone = (c?: { required: number; done: number }) => !c ? "" : !c.required ? "bg-slate-50 text-slate-500" : c.done / c.required >= 0.8 ? "bg-emerald-50 text-emerald-700" : c.done / c.required >= 0.5 ? "bg-amber-50 text-amber-800" : "bg-red-50 text-red-700";
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
 
-/** Admin: city × rep coverage this month, each rep's cities, and A doctors nobody visited yet (one tap into a rep's plan). */
+/** Admin: city × rep coverage this month, each rep's cities, and A doctors nobody visited yet. */
 export default function MapBoard() {
   const toast = useToast();
   const [m, setM] = useState<Map_ | null>(null);
   const [edit, setEdit] = useState<{ id: string; cities: string[] } | null>(null);
   const [open, setOpen] = useState(""); const [busy, setBusy] = useState(false);
-  const [give, setGive] = useState<{ city: string; rep: string } | null>(null);
   const load = useCallback(() => { fetch("/api/plans/map").then(r => r.ok ? r.json() : null).then(j => j ? setM(j) : toast("تعذر تحميل التغطية", "error")).catch(() => toast("تعذر تحميل التغطية", "error")); }, [toast]);
   useEffect(() => { load(); }, [load]);
 
@@ -29,18 +25,10 @@ export default function MapBoard() {
     if (!r.ok) { toast(j?.error || "تعذر الحفظ", "error"); return; }
     toast("تم حفظ المدن ✓", "success"); setEdit(null); load();
   }
-  async function assign(c: City, repId: string, date: string) {
-    setBusy(true); let ok = 0, fail = 0;
-    for (const d of c.aUnseen) { const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, doctorId: d.id, repId }) }); if (r.ok) ok++; else fail++; }
-    setBusy(false); setGive(null);
-    toast(`${ok} أُضيفوا إلى خطة ${m?.reps.find(r => r.id === repId)?.name}${fail ? ` · ${fail} تعذرت إضافتهم` : ""}`, fail && !ok ? "error" : "success"); load();
-  }
 
   if (!m) return <div className="space-y-3">{[0, 1, 2].map(i => <div key={i} className="es-shimmer h-28 rounded-[26px]" />)}</div>;
   const orphan = m.cities.filter(c => c.doctors && !c.owners.length && !m.reps.some(r => r.cities.some(x => key(x) === key(c.city))));
-  const t = today(), days = planDays(t);
   const allCities = m.cities.map(c => c.city).filter(c => c !== "بدون مدينة");
-  const lbl = (d: string) => d === t ? "اليوم" : d === addDays(t, 1) ? "غدًا" : DAY_AR[weekday(d)];
 
   return <div className="space-y-4">
     <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
@@ -70,10 +58,6 @@ export default function MapBoard() {
         </tr>
         {open === c.city && <tr><td colSpan={m.reps.length + 3} className="bg-[var(--bg)]/60 p-3">
           <div className="flex flex-wrap gap-1.5">{c.aUnseen.map(d => <Link key={d.id} href={`/doctors/${d.id}`} className="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-[var(--navy)]" dir="auto">{d.name}{d.clinic ? ` · ${d.clinic}` : ""}</Link>)}</div>
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5"><span className="text-xs font-bold">إضافتهم إلى خطة:</span>
-            {[...m.reps].sort((a, b) => Number(c.owners.includes(b.id)) - Number(c.owners.includes(a.id))).map(r => <button key={r.id} type="button" onClick={() => setGive({ city: c.city, rep: r.id })}
-              className={`rounded-lg px-2.5 py-1 text-xs font-bold ${give?.city === c.city && give.rep === r.id ? "bg-[var(--navy)] text-white" : "bg-white"}`} dir="auto">{r.name}</button>)}</div>
-          {give?.city === c.city && <div className="es-pop mt-2 flex flex-wrap gap-1.5">{days.map(d => <button key={d} type="button" disabled={busy} onClick={() => void assign(c, give.rep, d)} className="rounded-lg bg-teal-50 px-2.5 py-1 text-xs font-bold text-teal-800">{lbl(d)} {Number(d.slice(8, 10))}/{Number(d.slice(5, 7))}</button>)}</div>}
         </td></tr>}</Fragment>)}</tbody>
       </table>
     </section>

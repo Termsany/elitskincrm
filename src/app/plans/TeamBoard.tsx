@@ -12,7 +12,7 @@ type Team = {
   board: Array<{ id: string; name: string; last: string | null; status: string; done: number; missed: number; planned: number; projected: number; rate: number; label: string; aPlanned: number; aDone: number; unplanned: number; cancelRate: number; officeMin?: number; excused?: number; heat: Array<{ date: string; planned: number; done: number; past: boolean }>; emptyDays: string[] }>;
   plansPending: Array<{ id: string; user_id: string; name: string; ps: string; pe: string; period: string; visits: number; checks: Array<{ ok: boolean; text: string }> }>;
   requests: Array<{ id: string; plan_id: string; name: string; note: string; what: string; created_at: string }>;
-  smart: Array<{ kind: string; rep_id: string; rep: string; text: string; sub: string; action: string | null; doctors?: string[]; days?: string[]; date?: string }>;
+  smart: Array<{ kind: string; rep_id: string; rep: string; text: string; sub: string }>;
   trend: Array<{ day: string; planned: number; done: number }>;
 };
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
@@ -51,16 +51,6 @@ export default function TeamBoard() {
     const j = await r.json().catch(() => null); setBusy("");
     if (r.ok) { toast(ok ? "تمت الموافقة على الطلب ✓" : "تم رفض الطلب", "success"); load(); } else toast(j?.error || "تعذر", "error");
   }
-  async function act(s: Team["smart"][number]) {
-    if (!s.doctors?.length) return; setBusy(s.text); let ok = 0, fail = 0;
-    for (let i = 0; i < s.doctors.length; i++) {
-      const date = s.date || s.days?.[i] || addDays(t!.start, 7);
-      const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, doctorId: s.doctors[i], repId: s.rep_id }) });
-      if (r.ok) ok++; else fail++;
-    }
-    setBusy(""); toast(`أُضيف ${ok} إلى خطة ${s.rep}${fail ? ` · فشل ${fail}` : ""}`, fail && !ok ? "error" : "success"); load();
-  }
-
   if (!t) return <div className="space-y-3">{[0, 1, 2].map(i => <div key={i} className="es-shimmer h-28 rounded-[26px]" />)}</div>;
   const k = t.kpi; const maxTrend = Math.max(1, ...t.trend.map(x => x.planned));
   return (
@@ -129,8 +119,7 @@ export default function TeamBoard() {
             {!t.smart.length && <p className="text-center text-sm text-[var(--muted)]">✓ لا توجد اقتراحات هذا الأسبوع</p>}
             <ul className="space-y-2">{t.smart.map(s => <li key={s.text} className="rounded-2xl border border-[var(--border)] p-3">
               <div className="flex items-start gap-2.5"><span>💡</span><div className="min-w-0 flex-1"><div className="text-xs font-bold leading-5 text-[var(--navy)]" dir="auto">{s.text}</div><div className="truncate text-[11px] text-[var(--muted)]" dir="auto">{s.sub}</div></div>
-                {s.action ? <button type="button" disabled={busy === s.text} onClick={() => void act(s)} className="shrink-0 rounded-xl bg-teal-50 px-2.5 py-1.5 text-[11px] font-bold text-teal-800">{busy === s.text ? "…" : s.action}</button>
-                  : s.rep_id ? <button type="button" onClick={() => setRep({ id: s.rep_id, name: s.rep })} className="shrink-0 rounded-xl bg-[var(--bg)] px-2.5 py-1.5 text-[11px] font-bold">عرض</button>
+                {s.rep_id ? <button type="button" onClick={() => setRep({ id: s.rep_id, name: s.rep })} className="shrink-0 rounded-xl bg-[var(--bg)] px-2.5 py-1.5 text-[11px] font-bold">عرض</button>
                   : s.kind === "reorder" ? <Link href="/doctors?tag=reorder" className="shrink-0 rounded-xl bg-[var(--bg)] px-2.5 py-1.5 text-[11px] font-bold">عرضهم</Link> : null}</div>
             </li>)}</ul>
           </section>

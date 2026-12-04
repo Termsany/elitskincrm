@@ -23,7 +23,7 @@ export default async function PlansPage({searchParams}:{searchParams:Promise<{st
   );
   // the week / team board is the default; the full plans list (build, edit, approve history) stays one tap away and opens for deep links
   if(sp.view!=="list" && !sp.planId && !sp.status && !sp.period){
-    if(sp.tab==="area") return shell("area", <AreaBoard />);
+    if(sp.tab==="area") return shell("area", <AreaBoard isAdmin={isAdmin} />);
     if(sp.tab==="map" && isAdmin) return shell("map", <MapBoard />);
     // the admin evaluates reps in one place: Reports → المناديب
     if(sp.tab==="score" && isAdmin) redirect("/admin/reports?view=reps");

@@ -46,7 +46,7 @@ export function SmartTiles({ counts, active, onPick, loading }: { counts: Record
 
 export function SmartCard({ d, p, b, months, today, fav, toggleFav, onOpen, selected, isAdmin, checked, onCheck, onTomorrow, added, onPause, onEdit, monthName }: {
   d: HubDoctor; p: Prio; b: ClinicBalance | null | undefined; months: string[]; today: string; fav: boolean; toggleFav: () => void; onOpen: () => void; selected: boolean; isAdmin: boolean;
-  checked: boolean; onCheck: () => void; onTomorrow: (date?: string) => void; added: boolean; onPause?: (v: boolean) => void; onEdit: () => void; monthName: string;
+  checked: boolean; onCheck: () => void; onTomorrow?: (date?: string) => void; added: boolean; onPause?: (v: boolean) => void; onEdit: () => void; monthName: string;
 }) {
   const [more, setMore] = useState(false); const [pick, setPick] = useState(false);
   const phone = (d.phone || "").replace(/\s/g, "");
@@ -82,12 +82,12 @@ export function SmartCard({ d, p, b, months, today, fav, toggleFav, onOpen, sele
       <div className="flex items-center gap-2 border-t border-[var(--border)] px-3 py-2.5">
         {!isAdmin ? <Link href={`/visits/new?doctorId=${d.id}`} className="flex min-h-10 items-center rounded-xl bg-[var(--navy)] px-4 text-sm font-bold text-white">▶ تسجيل زيارة</Link>
           : <Link href={`/doctors/${d.id}`} className="flex min-h-10 items-center rounded-xl bg-[var(--navy)] px-4 text-sm font-bold text-white">الملف</Link>}
-        <button type="button" onClick={() => setPick(x => !x)} disabled={added} className={`flex min-h-10 items-center rounded-xl border px-3 text-sm font-bold transition ${added ? "es-pop border-emerald-200 bg-emerald-50 text-emerald-700" : "border-[var(--border)] text-[var(--navy)] hover:border-teal-400"}`}>{added ? "✓ أُضيف إلى الخطة" : "＋ إلى الخطة"}</button>
+        {onTomorrow && <button type="button" onClick={() => setPick(x => !x)} disabled={added} className={`flex min-h-10 items-center rounded-xl border px-3 text-sm font-bold transition ${added ? "es-pop border-emerald-200 bg-emerald-50 text-emerald-700" : "border-[var(--border)] text-[var(--navy)] hover:border-teal-400"}`}>{added ? "✓ أُضيف إلى الخطة" : "＋ إلى الخطة"}</button>}
         {phone && <a href={`tel:${phone}`} aria-label="اتصال" className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)]">📞</a>}
         {d.email && <a href={`mailto:${d.email}`} aria-label={`بريد إلكتروني ${d.email}`} title={d.email} className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)]">✉️</a>}
         <button type="button" onClick={() => setMore(x => !x)} aria-expanded={more} aria-label="خيارات أخرى" className="mr-auto grid h-10 w-10 place-items-center rounded-xl text-lg text-[var(--muted)] hover:bg-[var(--bg)]">⋯</button>
       </div>
-      {pick && !added && <div className="es-pop flex flex-wrap gap-1.5 border-t border-[var(--border)] bg-[var(--sky-light)] px-3 py-2.5">
+      {pick && !added && onTomorrow && <div className="es-pop flex flex-wrap gap-1.5 border-t border-[var(--border)] bg-[var(--sky-light)] px-3 py-2.5">
         {planDays(today).map(day => <button key={day} type="button" onClick={() => { setPick(false); onTomorrow(day); }} className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-[var(--navy)]">{day === today ? "اليوم" : day === addDays(today, 1) ? "غدًا" : DAY_AR[weekday(day)]} <span className="font-normal text-[var(--muted)]">{Number(day.slice(8, 10))}/{Number(day.slice(5, 7))}</span></button>)}
       </div>}
       {more && <div className="es-pop flex flex-wrap gap-1.5 border-t border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-xs font-bold">
