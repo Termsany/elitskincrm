@@ -35,6 +35,7 @@ import {
   Maximize2,
   Ellipsis,
   ListFilter,
+  Settings,
   type LucideIcon,
 } from "lucide-react";
 
@@ -76,6 +77,7 @@ const ICONS: Record<string, LucideIcon> = {
   expand: Maximize2,
   dots: Ellipsis,
   filter: ListFilter,
+  settings: Settings,
 };
 
 /*

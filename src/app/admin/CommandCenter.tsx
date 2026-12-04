@@ -6,7 +6,9 @@ import type { DaftraPulse } from "@/lib/dash-daftra";
 import type { Gap } from "@/lib/data-gaps";
 import type { Morning } from "@/lib/morning-summary";
 import { GapsCard, InboxList } from "./HomeExtras";
-import { Delta, HealthHero, KpiTile, QuickFab, StartHere } from "./DashParts";
+import { CCard, Delta, HealthHero, Helix, KpiTile, QuickFab, SoftArea, StartHere } from "./DashParts";
+import { useAccent } from "@/lib/use-accent";
+import NotificationsBell from "@/components/NotificationsBell";
 import type { ActionIn, HealthIn } from "@/lib/dash-health";
 import AdminSmartBoard from "@/components/smart/AdminSmartBoard";
 import { UndoProvider } from "@/components/UndoToast";
@@ -24,7 +26,7 @@ type D = {
   activity: Array<{ kind: string; at: string; who: string; what: string; href: string }>;
 };
 const L = "ar-EG-u-nu-latn";
-const card = "rounded-[24px] bg-[var(--surface)]";
+const card = "es-cc-card rounded-[24px] bg-[var(--surface)]";
 const mgrFlag = (x: { manager?: boolean } | object) => !!(x as { manager?: boolean }).manager;
 const initialsOf = (n: string) => n.split(/\s+/).map(x => x[0]).slice(0, 2).join("").toUpperCase();
 const mins = (m: number) => m < 1 ? "الآن" : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.floor(m / 60)} س` : `منذ ${Math.floor(m / 1440)} يوم`;
@@ -94,6 +96,7 @@ function Dash() {
   useEffect(() => { void load(); const t = setInterval(() => { if (document.visibilityState === "visible") { void load(); if (!isMgrRef.current) void loadF(); } }, 120000); return () => clearInterval(t); }, []);
   useEffect(() => { if (d && (!grp || !d.inbox.some(g => g.key === grp))) setGrp(d.inbox[0]?.key || ""); }, [d]); // eslint-disable-line react-hooks/exhaustive-deps
   const [nx, setNx] = useState<number | null>(null);
+  const accent = useAccent(); const [ccSec, setCcSec] = useState("#dash-today");
   useEffect(() => { if (known) fetch("/api/smart", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => setNx(typeof j?.nextWeek?.withPlan === "number" ? j.nextWeek.withPlan : null)).catch(() => {}); }, [known]);
   const openPalette = () => window.dispatchEvent(new Event("open-command-palette"));
   if (err && !d) return <div className={`${card} mt-4 p-8 text-center`}><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-500"><Icon name="warn" size={28} /></div><div className="mt-2 font-bold">تعذر تحميل لوحة القيادة</div><button onClick={() => void load()} className="mt-3 rounded-xl bg-[var(--navy)] px-4 py-2 text-sm font-bold text-white">إعادة المحاولة</button></div>;
@@ -264,6 +267,67 @@ function Dash() {
     <ul className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)]">{d.team.map(t => <li key={t.rep_id}><button type="button" onClick={() => { setPop(""); setRep(t); }} className="flex w-full items-center gap-3 px-4 py-3 text-right hover:bg-[var(--sky-light)]">
       <span className={`h-2.5 w-2.5 rounded-full ${(STATE[t.state] || STATE.idle)[1]}`} /><span className="min-w-0 flex-1 truncate font-bold">{t.rep_name}</span><span className="text-[13px] text-[var(--muted)]">{t.visits} زيارة</span>{t.planned > 0 && <b className="text-[13px]">{t.done}/{t.planned}</b>}</button></li>)}</ul>
   </Sheet>;
+
+  /* ───────── option C ("aurora" preview): centred header, nav pills, breakdown cards ───────── */
+  if (accent === "aurora") {
+    const roleLabel = mgr ? "مدير المبيعات" : "مدير النظام";
+    const redIns = d.insights.filter(x => x.tone === "red").length, gapsN = d.gaps?.length || 0;
+    const cov = (cls: string) => { const c = p.coverage.find(x => x.cls === cls); return c ? `${c.visited}/${c.total}` : "—"; };
+    const salesN = f?.configured ? Math.round(f.mtd.sales) : null;
+    const pills: Array<[string, string, string]> = [["#dash-today", "اليوم", "dashboard"], ["#dash-visits", "الزيارات", "visits"], ...(!mgr ? [["#dash-money", "المبيعات", "sales"] as [string, string, string]] : []), ["#inbox", "القرارات", "tasks"], ["#dash-team", "الفريق", "reps"], ["/admin/reports", "التقارير", "reports"]];
+    const profile = <Link href="/account" className="es-cc-card flex w-fit max-w-full items-center gap-3 rounded-full bg-[var(--surface)] py-1.5 pl-4 pr-1.5 transition hover:bg-[var(--field)]">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-medium text-[var(--ink)]" style={{ background: "linear-gradient(135deg,#6ab8ff,#cfa3f6)" }}>{initialsOf(d.name)}</span>
+      <span className="min-w-0"><span className="block truncate text-[14px] text-[var(--ink)]">{d.name}</span><span className="block truncate text-[11.5px] text-[var(--muted)]">{roleLabel}</span></span>
+      <span aria-hidden className="text-[12px] text-[var(--muted)]">⌄</span></Link>;
+    const search = (wide: boolean) => <button type="button" onClick={openPalette} aria-label="بحث سريع" className={wide ? "es-cc-card flex h-[46px] items-center gap-2 rounded-full bg-[var(--surface)] px-4 text-[13px] text-[var(--muted)] transition hover:bg-[var(--field)]" : "cc-round es-cc-card"}><Icon name="search" size={18} />{wide && <span className="w-28 text-right">بحث</span>}{wide && <kbd className="rounded-md bg-[var(--surface-2)] px-1.5 text-[10px]" dir="ltr">Ctrl K</kbd>}</button>;
+    const title = <div className="min-w-0 text-center"><h1 className="text-[30px] font-normal leading-tight tracking-tight text-[var(--ink)] sm:text-[40px]">لوحة القيادة</h1><p className="mt-1 text-[13px] text-[var(--muted)]">{dateLabel} · {d.summary}</p></div>;
+    const weekCard = <Link href="/visits?tab=visits" className="es-cc-card dz-in flex min-h-[156px] sm:min-h-[196px] flex-col rounded-[26px] bg-[var(--surface)] p-5 transition-colors hover:bg-[var(--field)] sm:p-6" style={{ "--d": "260ms" } as React.CSSProperties}>
+      <h3 className="cc-ctitle">زيارات الأسبوع</h3>
+      <div className="mt-auto grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-3 pt-5">
+        <div><div className="cc-big">{last7}</div><div className="mt-2 text-[12px] text-[var(--muted)]">آخر 7 أيام</div></div>
+        <div className="pb-6"><SoftArea data={d.daily.map(x => x.visits)} h={60} /></div>
+        <div className="text-left"><div className="text-[26px] font-light leading-none tabular-nums text-[var(--ink-soft)]" style={{ fontFamily: "var(--font-digits, inherit)" }}>{prev7}</div><div className="mt-2 text-[12px] text-[var(--muted)]">الأسبوع السابق</div></div>
+      </div>
+      {wDelta !== null && <div className="mt-3 text-center"><span className={`cc-soft ${wDelta >= 0 ? "bg-[#e6f1ff] text-[#2f6fb8]" : "bg-[#fdecef] text-[#b4374d]"}`} dir="ltr">{sign(wDelta, "%")}</span> <span className="text-[11.5px] text-[var(--muted)]">عن الأسبوع السابق</span></div>}
+    </Link>;
+    return <div className="cc-aurora calm relative isolate flex flex-col gap-4 pb-24 lg:gap-5 lg:pb-6">
+      <style>{CALM}{`.cc-bell .es-iconbtn{width:46px;height:46px;border-radius:9999px;background:var(--surface);box-shadow:0 14px 34px -22px rgba(44,70,110,.28)}`}</style>{repCard}{visitsPop}
+      <Helix className="absolute -top-6 left-0 -z-10 hidden w-[420px] opacity-55 sm:block lg:opacity-65" />
+      <Helix className="absolute -top-10 left-0 -z-10 w-[260px] opacity-25 sm:hidden" />
+      <header className="hidden grid-cols-[1fr_auto_1fr] items-center gap-4 pt-2 lg:grid">
+        {profile}{title}
+        <div className="flex items-center justify-end gap-2">{search(true)}<span className="cc-bell"><NotificationsBell role="admin" /></span><Link href="/account" aria-label="الإعدادات" className="cc-round es-cc-card"><Icon name="settings" size={19} /></Link></div>
+      </header>
+      <header className="flex flex-col gap-3 lg:hidden">{title}<div className="flex items-center justify-between gap-2"><div className="min-w-0">{profile}</div>{search(false)}</div></header>
+      <section className="mt-1">
+        <div className="text-[14px] text-[var(--muted)]">مرحبًا، {d.name}</div>
+        <div className="mt-1 text-[28px] font-light leading-tight text-[var(--ink)] sm:text-[36px]">أهلًا بعودتك</div>
+        <nav aria-label="أقسام الصفحة" className="es-tabs mt-4 gap-2 pb-2">{pills.map(([href, l, ic]) => <a key={href} href={href} onClick={() => setCcSec(href)} aria-current={ccSec === href ? "true" : undefined} className="cc-pill es-cc-card"><span className="cc-chip"><Icon name={ic} size={18} /></span>{l}<span aria-hidden className="cc-chev">‹</span></a>)}</nav>
+      </section>
+      <div className="grid gap-4 sm:grid-cols-2 lg:gap-5 xl:grid-cols-4">
+        <CCard id="dash-today" title="زيارات اليوم" delay={0} onOpen={() => setPop("visits")} big={<Num v={p.today.visits} />} unit={p.today.active ? `${p.today.active} في الميدان الآن` : "زيارة"}
+          rows={[["منجزة", p.today.done], ["مخطط", p.today.planned || "—"], ["متبقية", p.today.planned ? Math.max(0, p.today.planned - p.today.done) : "—"]]} />
+        {!mgr ? <CCard title="مبيعات الشهر" delay={60} href="/sales?tab=sales" small={salesN !== null && salesN >= 100000} big={salesN !== null ? <Num v={salesN} fmt /> : "—"} unit={f?.configured ? "ر.س حتى اليوم" : f ? "دفترة غير مربوطة" : "جارٍ التحميل…"}
+          rows={f?.configured ? [["المستهدف", f.plan?.target_revenue ? short(f.plan.target_revenue) : "—"], ["المحقق", planPct !== null ? `${planPct}%` : "—"], ["الشهر السابق", short(f.prev.sales)]] : []} />
+          : <CCard title="بانتظار قرارك" delay={60} href="#inbox" big={<Num v={d.pendingTotal} />} unit="طلب" rows={d.inbox.slice(0, 3).map(x => [x.label, x.count] as [string, React.ReactNode])} />}
+        <CCard title="تغطية الأطباء" delay={120} href="/doctors?tab=insights" big={<><Num v={covT ? Math.round(covV / covT * 100) : 0} /><span className="es-unit">%</span></>} unit="هذا الشهر" rows={[["فئة A", cov("A")], ["فئة B", cov("B")], ["فئة C", cov("C")]]} />
+        <CCard title="التنبيهات" delay={180} href="/visits?tab=insights" big={<Num v={p.today.red + redIns + gapsN} />} unit="تحتاج إلى متابعة" rows={[["زيارات عليها علامة", p.today.red], ["ملاحظات مهمة", redIns], ["بيانات ناقصة", gapsN]]} />
+      </div>
+      <div className="grid gap-4 lg:gap-5 xl:grid-cols-3">
+        {weekCard}
+        <CCard title="جودة الزيارات" delay={300} href="/visits?tab=insights" big={<Num v={p.quality.week} />} unit={`من 100 · ${p.quality.lastWeek ? `${sign(qDelta)} عن الأسبوع السابق` : "آخر 7 أيام"}`}
+          rows={[["ممتازة", p.quality.bands.excellent], ["جيدة", p.quality.bands.good], ["ضعيفة", p.quality.bands.weak]]} />
+        <HealthHero h={hIn} center />
+      </div>
+      <div className="grid gap-4 lg:gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">{visits}{team}</div>
+      <StartHere input={aIn} today={d.today} onDone={() => void load()} />
+      {!mgr && daftra}
+      <AdminSmartBoard />
+      {decisions}
+      {activity}
+      <QuickFab mgr={mgr} />
+    </div>;
+  }
 
   return <div className="calm flex flex-col gap-4 pb-24 lg:gap-5 lg:pb-6">
     <style>{CALM}</style>{repCard}{visitsPop}

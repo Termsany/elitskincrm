@@ -3,6 +3,10 @@ import OfflineServiceWorker from "@/components/OfflineServiceWorker";
 import { ToastProvider } from "@/components/Toast";
 import "./globals.css";
 import { THEME_BOOT } from "@/lib/theme-boot";
+import { Urbanist } from "next/font/google";
+
+// Latin digits for the option C preview (self-hosted at build time; Arabic keeps IBM Plex Sans Arabic).
+const digits = Urbanist({ subsets: ["latin"], weight: ["300", "400", "500"], variable: "--font-digits", display: "swap", adjustFontFallback: false });
 
 export const metadata: Metadata = {
   title: "eliteSkin — منصّة إدارة المبيعات والعلاقات الطبية",
@@ -18,7 +22,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <html lang="ar" dir="rtl" className={digits.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
