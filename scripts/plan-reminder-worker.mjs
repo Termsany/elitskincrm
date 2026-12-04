@@ -11,10 +11,10 @@ export const MAX_DB_FAILURES = 10;
 
 export function riyadhParts(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false,
+    timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
   }).formatToParts(now);
   const get = (type) => parts.find((part) => part.type === type)?.value ?? "";
-  return { date: `${get("year")}-${get("month")}-${get("day")}`, hour: Number(get("hour")) % 24 };
+  return { date: `${get("year")}-${get("month")}-${get("day")}`, hour: Number(get("hour")) % 24, minute: Number(get("minute")) };
 }
 
 /** Daily reminders go out from 08:00 Riyadh time onwards (once per day — a restart after 08:00 still sends them). */
@@ -111,9 +111,94 @@ async function sendCalendarReminders({ secret = process.env.CRON_SECRET, baseUrl
   return Number(payload.created) || 0;
 }
 
+/** Calls a scheduled-job endpoint of the app with the CRON_SECRET bearer; throws on a missing secret, timeout or non-2xx. */
+export async function callCron(path, { secret = process.env.CRON_SECRET, baseUrl = process.env.APP_BASE_URL || "http://app:3100", fetchImpl = fetch, timeoutMs = 60_000 } = {}) {
+  const token = secret?.trim();
+  if (!token) throw new Error("CRON_SECRET is not configured");
+  const response = await fetchImpl(new URL(path, baseUrl), {
+    method: "GET", headers: { authorization: `Bearer ${token}` }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!response.ok) throw new Error(`${path} returned HTTP ${response.status}`);
+  return response.json().catch(() => ({}));
+}
+
+/**
+ * Hourly Daftra sync: due from minute 5 of each Riyadh hour, once per hour. `lastHour` is the hour key it last ran
+ * (in memory); after a restart the caller also skips when daftra_sync finished less than 50 minutes ago.
+ */
+export function dueHourlySync(lastHour, now = new Date()) {
+  const { date, hour, minute } = riyadhParts(now);
+  const key = `${date}T${String(hour).padStart(2, "0")}`;
+  return { key, due: minute >= 5 && lastHour !== key };
+}
+
+export async function daftraSyncedRecently(db = pool) {
+  const result = await db.query("SELECT finished_at > now() - interval '50 minutes' AS recent FROM daftra_sync WHERE id=1");
+  return result.rows[0]?.recent === true;
+}
+
+/** Monthly rep report notice: day 1 of each Riyadh month from 09:00, once per month (worker_job_runs keeps it across restarts). */
+export function dueMonthlyReport(lastMonth, now = new Date()) {
+  const { date, hour } = riyadhParts(now);
+  const month = date.slice(0, 7);
+  return { month, due: date.endsWith("-01") && hour >= 9 && lastMonth !== month };
+}
+
+export async function jobRan(job, period, db = pool) {
+  const result = await db.query("SELECT 1 FROM worker_job_runs WHERE job=$1 AND period=$2", [job, period]);
+  return (result.rowCount ?? 0) > 0;
+}
+
+export async function markJobRan(job, period, db = pool) {
+  await db.query("INSERT INTO worker_job_runs(job, period) VALUES($1,$2) ON CONFLICT DO NOTHING", [job, period]);
+}
+
+/**
+ * Runs `task` in the background unless the previous run of the same job is still going, so a slow job never holds up
+ * the minute loop. Errors are logged, never thrown.
+ */
+export function runDetached(inFlight, name, task) {
+  if (inFlight.has(name)) return false;
+  const run = Promise.resolve().then(task).catch((error) => console.error(`${name} failed`, error?.message ?? error)).finally(() => inFlight.delete(name));
+  inFlight.set(name, run);
+  return true;
+}
+
+async function runPeriodicJobs(state, inFlight, now) {
+  runDetached(inFlight, "push dispatch", async () => {
+    const r = await callCron("/api/push/dispatch", { timeoutMs: 110_000 });
+    if (r.sent || r.failed) console.log(`push dispatch: ${r.sent ?? 0} sent, ${r.failed ?? 0} failed, ${r.removed ?? 0} devices removed`);
+  });
+
+  const sync = dueHourlySync(state.syncHour, now);
+  if (sync.due && !inFlight.has("daftra sync")) {
+    state.syncHour = sync.key;
+    runDetached(inFlight, "daftra sync", async () => {
+      if (await daftraSyncedRecently().catch(() => false)) return;
+      const r = await callCron("/api/admin/daftra/sync", { timeoutMs: 300_000 });
+      console.log(`daftra sync ${sync.key}: ${r.skipped ? `skipped (${r.skipped})` : r.outcome ?? "done"}`);
+    });
+  }
+
+  const monthly = dueMonthlyReport(state.reportMonth, now);
+  // a failed attempt is retried at most once an hour
+  if (monthly.due && state.reportTried !== `${monthly.month}:${riyadhParts(now).hour}`) {
+    state.reportTried = `${monthly.month}:${riyadhParts(now).hour}`;
+    runDetached(inFlight, "monthly report notice", async () => {
+      if (await jobRan("monthly_report_notify", monthly.month)) { state.reportMonth = monthly.month; return; }
+      await callCron("/api/reports/monthly/notify", { timeoutMs: 120_000 });
+      await markJobRan("monthly_report_notify", monthly.month);
+      state.reportMonth = monthly.month;
+      console.log(`monthly report notice sent for ${monthly.month}`);
+    });
+  }
+}
+
 async function runWorker() {
   console.log("plan and task reminder worker started — daily reminders from Asia/Riyadh 08:00");
   const lastRun = { plans: "", tasks: "", cleanup: "" };
+  const periodic = { syncHour: "", reportMonth: "", reportTried: "" };
+  const inFlight = new Map();
   let dbFailures = 0;
   while (true) {
     const now = new Date();
@@ -160,6 +245,7 @@ async function runWorker() {
         console.error("task reminders failed", error.message);
       }
     }
+    if (!dbFailed) await runPeriodicJobs(periodic, inFlight, now);
     dbFailures = dbFailed ? dbFailures + 1 : 0;
     if (dbFailures >= MAX_DB_FAILURES) {
       console.error(`reminder worker: ${dbFailures} database failures in a row — exiting so Docker restarts it`);

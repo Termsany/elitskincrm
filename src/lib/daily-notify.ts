@@ -17,7 +17,7 @@ export async function putDaily(userId: string, kind: DailyKind, message: string,
   opts: { force?: boolean; entityType?: string; entityId?: string } = {}): Promise<number> {
   const action = opts.force
     ? `DO UPDATE SET message=EXCLUDED.message, action_url=EXCLUDED.action_url, entity_type=EXCLUDED.entity_type, entity_id=EXCLUDED.entity_id,
-        is_read=false, read_at=NULL, status='open', snoozed_until=NULL, created_at=now()`
+        is_read=false, read_at=NULL, status='open', snoozed_until=NULL, created_at=now(), pushed_at=NULL`
     : "DO NOTHING";
   const r = await query(`INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,notification_date,entity_type,entity_id)
     VALUES($1,NULL,$2,$3,$4,$5::date,$6,$7) ${CONFLICT} ${action} RETURNING id`, [userId, kind, message, url, day, opts.entityType ?? null, opts.entityId ?? null]);

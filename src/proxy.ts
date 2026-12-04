@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { csrfBlocked } from "@/lib/csrf";
 /** Scheduled jobs called by the server timers (each route checks CRON_SECRET or an admin session itself). */
-const CRON_PATHS = ["/api/admin/morning-summary", "/api/admin/smart-daily", "/api/plans/auto"];
+const CRON_PATHS = ["/api/admin/morning-summary", "/api/admin/smart-daily", "/api/plans/auto", "/api/admin/daftra/sync", "/api/push/dispatch", "/api/reports/monthly/notify"];
 export function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
   const token = req.cookies.get("elite_session")?.value;
