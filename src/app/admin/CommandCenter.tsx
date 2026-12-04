@@ -6,7 +6,7 @@ import type { DaftraPulse } from "@/lib/dash-daftra";
 import type { Gap } from "@/lib/data-gaps";
 import type { Morning } from "@/lib/morning-summary";
 import { GapsCard, InboxList } from "./HomeExtras";
-import { HealthHero, KpiTile, QuickFab, Spark, StartHere } from "./DashParts";
+import { Delta, HealthHero, KpiTile, QuickFab, StartHere } from "./DashParts";
 import type { ActionIn, HealthIn } from "@/lib/dash-health";
 import AdminSmartBoard from "@/components/smart/AdminSmartBoard";
 import { UndoProvider } from "@/components/UndoToast";
@@ -24,13 +24,15 @@ type D = {
   activity: Array<{ kind: string; at: string; who: string; what: string; href: string }>;
 };
 const L = "ar-EG-u-nu-latn";
-const card = "rounded-[28px] border border-[var(--border)] bg-white";
+const card = "rounded-[24px] bg-[var(--surface)]";
+const mgrFlag = (x: { manager?: boolean } | object) => !!(x as { manager?: boolean }).manager;
+const initialsOf = (n: string) => n.split(/\s+/).map(x => x[0]).slice(0, 2).join("").toUpperCase();
 const mins = (m: number) => m < 1 ? "الآن" : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.floor(m / 60)} س` : `منذ ${Math.floor(m / 1440)} يوم`;
 const short = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n));
 const rel = (d: string) => { const m = Math.round((Date.now() - new Date(d).getTime()) / 60000); return m < 1 ? "الآن" : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.floor(m / 60)} س` : m < 2880 ? "أمس" : `منذ ${Math.floor(m / 1440)} يوم`; };
 const qColor = (q: number | null) => q === null ? "#dce5e6" : q >= 75 ? "#6cc0a8" : q >= 50 ? "#e6c27a" : "#e8b49c";
 const STATE: Record<string, [string, string]> = { active: ["نشط", "bg-emerald-500"], paused: ["متوقف", "bg-amber-500"], done: ["أنهى ✓", "bg-sky-500"], idle: ["لم يسجّل", "bg-slate-300"] };
-const TONE: Record<string, string> = { red: "border-r-[#c25550] bg-white", amber: "border-r-[#d39a3c] bg-white", green: "border-r-[#5cb89a] bg-white", blue: "border-r-[#5b9bd5] bg-white" };
+const TONE: Record<string, string> = { red: "border-r-[#c25550] bg-[var(--surface-2)]", amber: "border-r-[#d39a3c] bg-[var(--surface-2)]", green: "border-r-[#5cb89a] bg-[var(--surface-2)]", blue: "border-r-[#5b9bd5] bg-[var(--surface-2)]" };
 const ACT: Record<string, string> = { visit: "🩺", plan: "🗓️", file: "📄", sign: "🖋️", signreq: "📨" };
 const actIcon = (k: string) => ACT[k] ? <GlyphIcon g={ACT[k]} chip size={16} box={32} /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--bg)] text-sm">•</span>;
 
@@ -56,10 +58,6 @@ const CALM = `
 @media (prefers-reduced-motion:reduce){.calm *{animation:none!important;transition:none!important}}`;
 const MON = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 const mFull = (m: string) => `${MON[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
-/** Duotone icon in a soft tinted tile; its strokes draw in on load and it plays a small motion when the card is hovered. */
-function AIco({ name, color, anim = "bob", live = false, box = 42, size = 20 }: { name: string; color: string; anim?: "bob" | "wiggle" | "pulse" | "rise" | "spin"; live?: boolean; box?: number; size?: number }) {
-  return <span className={`dz-ico dz-${anim}`} style={{ width: box, height: box, color, background: `linear-gradient(140deg, ${color}2e, ${color}0f)` }}><Icon name={name} size={size} />{live && <span className="dz-live" style={{ background: color }} />}</span>;
-}
 /** Interactive 12-month area chart (newest on the left to read RTL); line draws in, hover shows each month. */
 function Area({ data, labels, color, hover, setHover }: { data: number[]; labels: string[]; color: string; hover: number | null; setHover: (i: number | null) => void }) {
   const n = data.length, max = Math.max(1, ...data), min = Math.min(0, ...data), span = max - min || 1;
@@ -67,26 +65,21 @@ function Area({ data, labels, color, hover, setHover }: { data: number[]; labels
   const pts = data.map((v, i) => [X(i), Y(v)] as const);
   const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)},${y.toFixed(2)}`).join(" ");
   const area = `${line} L${pts[n - 1]?.[0] ?? 0},${Y(min)} L${pts[0]?.[0] ?? 100},${Y(min)} Z`;
-  const gid = `g${color.slice(1)}`;
+  const gid = "g-area";
   return <div className="relative mb-6 mt-2 h-40 select-none" onMouseLeave={() => setHover(null)}>
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
-      <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity=".28" /><stop offset="100%" stopColor={color} stopOpacity="0" /></linearGradient>
+      <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity=".22" /><stop offset="100%" stopColor={color} stopOpacity="0" /></linearGradient>
         <clipPath id={`c${gid}`}><rect className="dz-reveal" x="0" y="-5" width="100" height="110" /></clipPath></defs>
-      {[25, 50, 75].map(y => <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="#eef2f5" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
+      {[25, 50, 75].map(y => <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="var(--border)" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
       {min < 0 && <line x1="0" x2="100" y1={Y(0)} y2={Y(0)} stroke="#c92f36" strokeDasharray="3 3" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
-      <g clipPath={`url(#c${gid})`}><path d={area} fill={`url(#${gid})`} /><path d={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></g>
+      <g clipPath={`url(#c${gid})`}><path d={area} fill={`url(#${gid})`} /><path d={line} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></g>
       {hover !== null && <line x1={X(hover)} x2={X(hover)} y1="0" y2="100" stroke={color} strokeOpacity=".35" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
     </svg>
-    {hover !== null && pts[hover] && <span className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow" style={{ left: `${pts[hover][0]}%`, top: `${pts[hover][1]}%`, background: color }} />}
+    {hover !== null && pts[hover] && <span className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--surface)]" style={{ left: `${pts[hover][0]}%`, top: `${pts[hover][1]}%`, background: color }} />}
     <div className="absolute inset-0 flex">{data.map((_, i) => <Link key={i} href="/sales?tab=sales" aria-label={labels[i]} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} className="h-full flex-1" />)}</div>
-    <div className="absolute -bottom-5 inset-x-0 flex justify-between text-[9px] text-[var(--muted)]">{labels.map((l, i) => <span key={l} className={`w-0 whitespace-nowrap ${i % 2 ? "invisible sm:visible" : ""} ${hover === i ? "font-extrabold text-[var(--navy)]" : ""}`} style={{ direction: "rtl" }}>{MON[Number(l.slice(5, 7)) - 1].slice(0, 3)}</span>)}</div>
+    <div className="absolute -bottom-5 inset-x-0 flex justify-between text-[9px] text-[var(--muted)]">{labels.map((l, i) => <span key={l} className={`w-0 whitespace-nowrap ${i % 2 ? "invisible sm:visible" : ""} ${hover === i ? "font-semibold text-[var(--ink)]" : ""}`} style={{ direction: "rtl" }}>{MON[Number(l.slice(5, 7)) - 1].slice(0, 3)}</span>)}</div>
   </div>;
 }
-function Ring({ pct, size = 76, color = "#10484f", children }: { pct: number; size?: number; color?: string; children: React.ReactNode }) {
-  const s = 7, r = (size - s) / 2, c = 2 * Math.PI * r;
-  return <div className="relative shrink-0" style={{ width: size, height: size }}><svg width={size} height={size} className="-rotate-90"><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#eef2f5" strokeWidth={s} /><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={s} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(100, Math.max(0, pct)) / 100)} style={{ transition: "stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)" }} /></svg><div className="absolute inset-0 flex flex-col items-center justify-center leading-none">{children}</div></div>;
-}
-
 export default function CommandCenter() { return <UndoProvider><Dash /></UndoProvider>; }
 
 function Dash() {
@@ -109,84 +102,113 @@ function Dash() {
   const p = d.pulse; const g = d.inbox.find(x => x.key === grp);
   const qDelta = p.quality.lastWeek ? p.quality.week - p.quality.lastWeek : 0;
   const maxDay = Math.max(1, ...d.daily.map(x => x.visits));
+  const topDay = d.daily.reduce((m, x, k) => x.visits > (d.daily[m]?.visits ?? -1) ? k : m, 0);
   const dateLabel = new Date(`${d.today}T12:00:00`).toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long" });
+  const sec = [["#dash-today", "اليوم"], ["#dash-visits", "الزيارات"], ...(!mgrFlag(d) ? [["#dash-money", "المبيعات"]] : []), ["#inbox", "القرارات"], ["#dash-team", "الفريق"]] as Array<[string, string]>;
 
   const header = <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-    <div><div className="text-sm font-bold text-[var(--muted)]">{dateLabel}</div><h1 className="mt-1 text-3xl font-extrabold tracking-tight text-[var(--navy)] sm:text-4xl">{d.greeting}، {d.name} <span className="inline-block origin-bottom-right animate-[wave_1.6s_ease-in-out_1]">👋</span></h1><p className="mt-2 text-sm text-[var(--muted)] sm:text-base">{d.summary}</p></div>
-    <button onClick={openPalette} className="group flex h-12 w-full items-center gap-3 rounded-2xl border border-[var(--border)] bg-white px-4 text-right shadow-sm transition hover:border-[var(--sky-border)] hover:shadow-md lg:w-[380px]"><span className="text-[var(--navy)]"><Icon name="search" size={20} /></span><span className="flex-1 text-sm text-[var(--muted)]">ابحث عن أي شيء أو نفّذ أي إجراء…</span><kbd className="hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--muted)] sm:inline">Ctrl K</kbd></button>
-    <style>{`@keyframes wave{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg)}40%{transform:rotate(10deg)}60%{transform:rotate(-8deg)}}`}</style>
+    <div className="min-w-0"><div className="text-[13px] text-[var(--muted)]">{dateLabel}</div><h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight text-[var(--ink)] sm:text-[30px]">{d.greeting}، {d.name}</h1><p className="mt-1.5 text-sm text-[var(--muted)]">{d.summary}</p></div>
+    <div className="flex min-w-0 items-center gap-2">
+      <nav aria-label="أقسام الصفحة" className="es-tabs min-w-0 flex-1 lg:flex-none">{sec.map(([href, l], i) => <a key={href} href={href} aria-current={i === 0 ? "true" : undefined} className="es-tabpill">{l}</a>)}</nav>
+      <button type="button" onClick={openPalette} aria-label="بحث سريع" className="es-iconbtn h-[38px] w-[38px] rounded-[12px] lg:hidden"><Icon name="search" size={18} /></button>
+    </div>
   </section>;
 
   const mgr0 = !!(d as { manager?: boolean }).manager;
   const hIn: HealthIn = { salesPct: !mgr0 && f?.configured && f.plan?.target_revenue ? Math.round(f.mtd.sales / f.plan.target_revenue * 100) : null, expectedPct: f?.configured ? f.day / f.days_in_month * 100 : null, coverage: p.coverage, quality: p.quality.visits ? p.quality.week : null };
   const aIn: ActionIn = { manager: mgr0, reps: p.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: d.insights, morning: d.morning || null };
 
-  /* ───────── KPI row ───────── */
+  /* ───────── hero: the team today ───────── */
   const mgr = !!(d as { manager?: boolean } | null)?.manager;
+  const execPct = p.today.planned ? Math.min(100, Math.round(p.today.done / p.today.planned * 100)) : null;
+  const shownTeam = d.team.slice(0, 5);
+  const hero = <section id="dash-today" className="es-card es-hero dz-in flex scroll-mt-24 flex-col col-span-2 xl:row-span-2" style={{ "--d": "0ms" } as React.CSSProperties} aria-labelledby="today-h">
+    <div className="flex items-start justify-between gap-3">
+      <div><h2 id="today-h" className="es-card-title">الفريق اليوم</h2><div className="es-card-sub mt-0.5">{dateLabel}</div></div>
+      <button type="button" onClick={() => setPop("visits")} aria-label="زيارات اليوم لكل مندوب" className="es-iconbtn"><Icon name="expand" size={17} /></button>
+    </div>
+    <div className="mt-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <div className="min-w-0">
+        <Delta label="زيارات اليوم" value={String(p.today.visits)} tone={p.today.visits ? "up" : "flat"} />
+        <div className="mt-2 flex items-baseline"><Num v={p.today.planned ? p.today.done : p.today.visits} className="es-num es-num-xl" /><span className="es-unit text-[13px]">{p.today.planned ? `من ${p.today.planned} زيارة في الخطة` : "زيارة · لا توجد خطة معتمدة"}</span></div>
+      </div>
+      {shownTeam.length > 0 && <div className="flex items-center gap-1.5" aria-label="المناديب">{shownTeam.map((t, i) => { const [lbl, dot] = STATE[t.state] || STATE.idle; return <button key={t.rep_id} type="button" onClick={() => setRep(t)} title={`${t.rep_name} · ${lbl}`} aria-label={`${t.rep_name}: ${lbl}`} className={`relative flex h-11 w-11 items-center justify-center rounded-[14px] bg-[var(--surface)] text-[12px] font-semibold text-[var(--navy)] `}>{initialsOf(t.rep_name)}<span className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full border-2 border-[var(--surface)] ${dot}`} /></button>; })}{d.team.length > shownTeam.length && <span className="flex h-11 min-w-11 items-center justify-center rounded-[14px] bg-[var(--surface-2)] px-2 text-[12px] text-[var(--muted)]">+{d.team.length - shownTeam.length}</span>}</div>}
+    </div>
+    <div className="mt-6">
+      <div className="es-capsule" role="img" aria-label={execPct === null ? "لا توجد خطة معتمدة اليوم" : `نُفّذ ${execPct}% من خطة اليوم`}><i className="dz-grow-x" style={{ width: `${execPct ?? 0}%` }} />
+        {execPct !== null && <span className="absolute inset-y-0 flex items-center px-4 text-[13px] font-medium text-[var(--accent-ink)]" style={{ right: 0 }} dir="ltr">{execPct}%</span>}</div>
+      {p.today.planned > 0 && <div className="mt-2 flex justify-between text-[11px] text-[var(--muted)]" dir="rtl"><span>0</span><span>{Math.round(p.today.planned / 2)}</span><span>{p.today.planned}</span></div>}
+    </div>
+    <div className="mt-auto grid grid-cols-3 gap-2 pt-5">
+      <Link href="/visits?tab=visits" className="rounded-2xl bg-[color-mix(in_oklab,var(--surface)_60%,transparent)] px-3 py-2.5 transition hover:bg-[var(--surface)]"><span className="es-delta" data-tone={p.today.active ? "up" : "flat"}>في الميدان الآن</span><div className="mt-1 text-[24px] font-light tabular-nums text-[var(--ink)]">{p.today.active}</div></Link>
+      <Link href="/admin/reps" className="rounded-2xl bg-[color-mix(in_oklab,var(--surface)_60%,transparent)] px-3 py-2.5 transition hover:bg-[var(--surface)]"><span className="es-delta" data-tone="flat">المناديب</span><div className="mt-1 text-[24px] font-light tabular-nums text-[var(--ink)]">{p.today.reps}</div></Link>
+      <Link href="/visits?tab=insights" className="rounded-2xl bg-[color-mix(in_oklab,var(--surface)_60%,transparent)] px-3 py-2.5 transition hover:bg-[var(--surface)]"><span className="es-delta" data-tone={p.today.red ? "down" : "flat"}>تنبيهات</span><div className={`mt-1 text-[24px] font-light tabular-nums ${p.today.red ? "text-[var(--danger)]" : "text-[var(--ink)]"}`}>{p.today.red}</div></Link>
+    </div>
+  </section>;
+
+  /* ───────── KPI tiles ───────── */
   const salesDelta = f?.configured && f.prev.sales ? Math.round((f.mtd.sales - f.prev.sales) / f.prev.sales * 100) : null;
   const planPct = f?.configured && f.plan?.target_revenue ? Math.round(f.mtd.sales / f.plan.target_revenue * 100) : null;
   const qSeries = d.daily.filter(x => x.quality !== null).map(x => x.quality as number);
-  const pulse = <section className={`grid grid-cols-2 gap-3 ${mgr ? "" : "lg:grid-cols-3"}`}>
-    <KpiTile href={`/visits?tab=visits&day=${d.today}`} onOpen={() => setPop("visits")} color="#2e9d8f" tint="" label="زيارات اليوم" icon="visits" delay={0} live={p.today.active > 0}
-      value={<><Num v={p.today.visits} className="text-4xl font-extrabold text-[var(--navy)]" /><span className="pb-1.5 text-sm text-[var(--muted)]"> زيارة</span></>}
-      sub={p.today.active > 0 ? `${p.today.active} نشط الآن` : p.today.planned ? `${p.today.done} من ${p.today.planned} في الخطة` : "لا توجد خطة معتمدة"} chip={p.today.red > 0 ? { text: `${p.today.red} تنبيه`, tone: "red" } : undefined}
-      spark={<Spark data={d.daily.map(x => x.visits)} color="#2e9d8f" />} />
-    {!mgr && <KpiTile href="/sales?tab=sales" color="#165f66" tint="" label="مبيعات الشهر" icon="receipt" delay={70}
-      value={f?.configured ? <><Num v={Math.round(f.mtd.sales)} fmt className="text-3xl font-extrabold text-[var(--navy)]" /><span className="pb-1 text-sm text-[var(--muted)]"> ر.س</span></> : <span className="text-3xl font-extrabold text-[var(--muted)]">—</span>}
-      sub={f?.configured ? (planPct !== null ? `${planPct}% من المتوقع` : `${f.mtd.invoices} فاتورة · ${f.mtd.clients} عميل`) : f ? "دفترة غير مربوطة" : "جارٍ التحميل…"}
-      chip={salesDelta !== null ? { text: `${salesDelta >= 0 ? "▲" : "▼"} ${Math.abs(salesDelta)}%`, tone: salesDelta >= 0 ? "green" : "red" } : undefined}
-      spark={f?.configured ? <Spark data={f.series.map(x => x.sales)} color="#165f66" /> : undefined} />}
-    <KpiTile href="/visits?tab=insights" color="#5b8db8" tint="" label="جودة الزيارات" icon="reports" delay={210}
-      value={<><Num v={p.quality.week} className="text-4xl font-extrabold text-[var(--navy)]" /><span className="pb-1.5 text-sm text-[var(--muted)]"> / 100</span></>}
-      sub={`آخر 7 أيام · ${p.quality.visits} زيارة`} chip={p.quality.lastWeek > 0 ? { text: `${qDelta >= 0 ? "▲" : "▼"} ${Math.abs(qDelta)}`, tone: qDelta >= 0 ? "green" : "red" } : undefined}
-      spark={<Spark data={qSeries} color="#5b8db8" />} />
-  </section>;
+  const last7 = d.daily.slice(-7).reduce((s, x) => s + x.visits, 0), prev7 = d.daily.slice(-14, -7).reduce((s, x) => s + x.visits, 0);
+  const wDelta = prev7 ? Math.round((last7 - prev7) / prev7 * 100) : null;
+  const covT = p.coverage.reduce((s, c) => s + c.total, 0), covV = p.coverage.reduce((s, c) => s + c.visited, 0);
+  const covA = p.coverage.find(c => c.cls === "A");
+  const sign = (n: number, suf = "") => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}${suf}`;
+  const tone = (n: number | null) => n === null || n === 0 ? "flat" as const : n > 0 ? "up" as const : "down" as const;
+  const tiles = <>
+    <KpiTile href="/visits?tab=visits" label="زيارات آخر 7 أيام" delay={60} live={p.today.active > 0}
+      value={<Num v={last7} />} unit="زيارة" spark={d.daily.map(x => x.visits)}
+      delta={wDelta !== null ? { label: "عن الأسبوع السابق", value: sign(wDelta, "%"), tone: tone(wDelta) } : { label: "عن الأسبوع السابق", value: "—", tone: "flat" }} />
+    {!mgr ? <KpiTile href="/sales?tab=sales" label="مبيعات الشهر" delay={120}
+      value={f?.configured ? <Num v={Math.round(f.mtd.sales)} fmt /> : "—"} unit="ر.س" fit spark={f?.configured ? f.series.map(x => x.sales) : undefined}
+      delta={salesDelta !== null ? { label: "عن الشهر السابق", value: sign(salesDelta, "%"), tone: tone(salesDelta) } : undefined}
+      foot={f?.configured ? (planPct !== null ? `${planPct}% من المستهدف` : `${f.mtd.invoices} فاتورة · ${f.mtd.clients} عميل`) : f ? "دفترة غير مربوطة" : "جارٍ التحميل…"} />
+      : <KpiTile href="#inbox" label="بانتظار قرارك" delay={120} value={<Num v={d.pendingTotal} />} unit="طلب" delta={{ label: "خطط وطلبات وتوقيعات", tone: d.pendingTotal ? "up" : "flat" }} />}
+    <KpiTile href="/visits?tab=insights" label="جودة الزيارات" delay={180}
+      value={<Num v={p.quality.week} />} unit="/100" spark={qSeries}
+      delta={p.quality.lastWeek > 0 ? { label: "عن الأسبوع السابق", value: sign(qDelta), tone: tone(qDelta) } : { label: `آخر 7 أيام · ${p.quality.visits} زيارة`, tone: "flat" }} />
+    <KpiTile href="/doctors?tab=insights" label="تغطية الأطباء" delay={240}
+      value={<Num v={covT ? Math.round(covV / covT * 100) : 0} />} unit="%"
+      delta={covA ? { label: "فئة A", value: `${covA.visited}/${covA.total}`, tone: covA.total && covA.visited / covA.total >= 0.5 ? "up" : "flat" } : undefined}
+      foot={p.coverage.filter(c => c.cls !== "A").map(c => `فئة ${c.cls}: ${c.visited}/${c.total}`).join(" · ") || "هذا الشهر"} />
+  </>;
 
-  /* ───────── Visits panel ───────── */
-  const visits = <section id="dash-visits" className={`${card} dz-in scroll-mt-24 p-5`} style={{ "--d": "260ms" } as React.CSSProperties}>
-    <div className="flex items-center justify-between gap-2"><div className="flex items-center gap-2.5"><AIco name="visits" color="#10484f" anim="bob" box={38} size={19} /><div><h2 className="text-lg font-extrabold text-[var(--navy)]">الزيارات</h2><div className="text-[11px] text-[var(--muted)]">اليوم وآخر 14 يومًا</div></div></div><Link href="/visits" className="text-xs font-bold text-[var(--navy)] opacity-70 hover:opacity-100">لوحة المتابعة ‹</Link></div>
-    <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-[auto_1fr]">
-      <div className="flex items-center gap-4 md:flex-col md:items-stretch">
-        <Ring pct={p.today.planned ? p.today.done / p.today.planned * 100 : p.today.visits ? 100 : 0} size={116} color="#33b3a6"><Num v={p.today.visits} className="text-3xl font-extrabold text-[var(--navy)]" /><span className="mt-0.5 text-[10px] text-[var(--muted)]">{p.today.planned ? `من ${p.today.planned} مخطط` : "زيارة اليوم"}</span></Ring>
-        <div className="grid flex-1 grid-cols-1 gap-1.5 text-[11.5px]">
-          <Link href="/visits?tab=visits" className="flex items-center justify-between rounded-xl bg-emerald-50 px-2.5 py-1.5 font-bold text-emerald-800 hover:bg-emerald-100"><span className="flex items-center gap-1.5">{p.today.active > 0 && <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" /></span>}نشطون الآن</span><span>{p.today.active}</span></Link>
-          <Link href="/admin/reps" className="flex items-center justify-between rounded-xl bg-[var(--bg)] px-2.5 py-1.5 font-bold text-[var(--navy)] hover:bg-[var(--sky-light)]"><span>المناديب</span><span>{p.today.reps}</span></Link>
-          <Link href="/visits?tab=insights" className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 font-bold ${p.today.red ? "bg-red-50 text-red-700 hover:bg-red-100" : "bg-[var(--bg)] text-[var(--muted)]"}`}><span className="flex items-center gap-1"><Icon name="flag" size={12} />تنبيهات</span><span>{p.today.red}</span></Link>
-        </div>
-      </div>
-      <div className="min-w-0">
-        <div className="h-5 text-[11px] text-[var(--muted)]">{hover !== null ? <span><b className="text-[var(--navy)]">{new Date(`${d.daily[hover].day}T12:00:00`).toLocaleDateString(L, { weekday: "long", day: "numeric", month: "short" })}</b> · {d.daily[hover].visits} زيارة{d.daily[hover].quality !== null ? ` · جودة ${d.daily[hover].quality}` : ""}{d.daily[hover].red ? ` · ${d.daily[hover].red} تنبيه` : ""}</span> : "مرّر على أي يوم — واضغط لفتح زياراته"}</div>
-        <div className="flex h-36 items-end gap-1" onMouseLeave={() => setHover(null)}>{d.daily.map((x, k) => <Link key={x.day} href={`/visits?tab=visits&day=${x.day}`} onMouseEnter={() => setHover(k)} onFocus={() => setHover(k)} className="flex h-full flex-1 flex-col items-center justify-end gap-1" aria-label={`${x.day}: ${x.visits} زيارة`}>
-          <div className="dz-bar relative w-full max-w-7 overflow-hidden rounded-t-lg transition-opacity" style={{ height: `${x.visits ? Math.max(6, x.visits / maxDay * 100) : 3}%`, background: x.visits ? `linear-gradient(to top, ${qColor(x.quality)}, ${qColor(x.quality)}b3)` : "#eef2f5", opacity: hover === null || hover === k ? 1 : 0.45, "--d": `${300 + k * 35}ms` } as React.CSSProperties}>{x.red > 0 && <span className="absolute inset-x-0 top-0 h-1 bg-red-500" />}</div>
-          <span className={`text-[9px] ${x.day === d.today ? "font-extrabold text-[var(--navy)]" : "text-[var(--muted)]"}`}>{x.day === d.today ? "اليوم" : new Date(`${x.day}T12:00:00`).toLocaleDateString(L, { day: "numeric" })}</span>
-        </Link>)}</div>
-        <div className="mt-2 flex flex-wrap gap-3 text-[10px] text-[var(--muted)]"><span><i className="inline-block h-2 w-2 rounded-sm bg-emerald-500" /> ممتازة</span><span><i className="inline-block h-2 w-2 rounded-sm bg-amber-400" /> جيدة</span><span><i className="inline-block h-2 w-2 rounded-sm bg-orange-400" /> ضعيفة</span><span><i className="inline-block h-2 w-2 rounded-sm bg-red-500" /> بها تنبيه</span></div>
-      </div>
+  /* ───────── Visits panel (bar chart) ───────── */
+  const hv = hover !== null ? d.daily[hover] : null;
+  const visits = <section id="dash-visits" className={`${card} dz-in scroll-mt-24 flex flex-col p-5 sm:p-6`} style={{ "--d": "260ms" } as React.CSSProperties}>
+    <div className="flex items-start justify-between gap-2"><div><h2 className="es-card-title">الزيارات</h2><div className="es-card-sub mt-0.5">آخر 14 يومًا</div></div><Link href="/visits" aria-label="لوحة متابعة الزيارات" className="es-iconbtn es-iconbtn-sm"><Icon name="filter" size={16} /></Link></div>
+    <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+      <div>{hv ? <Delta label={new Date(`${hv.day}T12:00:00`).toLocaleDateString(L, { weekday: "long", day: "numeric", month: "short" })} value={hv.quality !== null ? `جودة ${hv.quality}` : undefined} tone={hv.red ? "down" : "up"} /> : <Delta label="أعلى يوم" value={String(d.daily[topDay]?.visits ?? 0)} />}
+        <div className="mt-2 flex items-baseline"><span className="es-num es-num-md">{hv ? hv.visits : d.daily.reduce((s, x) => s + x.visits, 0)}</span><span className="es-unit">{hv ? `زيارة${hv.red ? ` · ${hv.red} تنبيه` : ""}` : "زيارة"}</span></div></div>
     </div>
-    <Link href="/doctors?tab=insights" className="mt-4 grid grid-cols-1 gap-2 rounded-2xl bg-[var(--bg)] p-3 transition hover:bg-[var(--sky-light)] sm:grid-cols-3">{p.coverage.map(c => { const pc = c.total ? Math.round(c.visited / c.total * 100) : 0; return <div key={c.cls} className="flex items-center gap-2 text-[11px]"><span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[10px] font-extrabold ${c.cls === "A" ? "bg-emerald-100 text-emerald-800" : c.cls === "B" ? "bg-sky-100 text-sky-800" : "bg-slate-200 text-slate-600"}`}>{c.cls}</span><div className="min-w-0 flex-1"><div className="flex justify-between"><span className="text-[var(--muted)]">تغطية الشهر</span><b>{c.visited}/{c.total}</b></div><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white"><div className={`dz-grow-x h-full rounded-full ${c.cls === "A" ? "bg-emerald-500" : c.cls === "B" ? "bg-sky-500" : "bg-slate-400"}`} style={{ width: `${pc}%` }} /></div></div></div>; })}</Link>
+    <div className="mt-4 flex h-44 items-end gap-1 sm:gap-1.5" onMouseLeave={() => setHover(null)}>{d.daily.map((x, k) => { const on = x.day === d.today || k === topDay; return <Link key={x.day} href={`/visits?tab=visits&day=${x.day}`} onMouseEnter={() => setHover(k)} onFocus={() => setHover(k)} onBlur={() => setHover(null)} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5" aria-label={`${x.day}: ${x.visits} زيارة`}>
+      <div className={`dz-bar relative w-full max-w-8 transition-opacity ${on ? "es-bar es-bar-on" : "es-bar"}`} style={{ height: `${x.visits ? Math.max(8, x.visits / maxDay * 100) : 3}%`, opacity: hover === null || hover === k ? 1 : 0.5, "--d": `${300 + k * 35}ms` } as React.CSSProperties}>{x.red > 0 && <span className="absolute -top-2.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[var(--danger)]" />}</div>
+      <span className={`text-[10px] ${x.day === d.today ? "font-semibold text-[var(--ink)]" : "text-[var(--muted)]"}`}>{x.day === d.today ? "اليوم" : new Date(`${x.day}T12:00:00`).toLocaleDateString(L, { day: "numeric" })}</span>
+    </Link>; })}</div>
   </section>;
 
   /* ───────── Daftra sales panel ───────── */
-  const SER: Record<string, [string, string]> = { sales: ["المبيعات", "#2e9d8f"] };
-  const daftra = <section id="dash-money" className={`${card} dz-in scroll-mt-24 p-5`} style={{ "--d": "320ms" } as React.CSSProperties}>
-    <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2.5"><AIco name="receipt" color="#2e9d8f" anim="rise" box={38} size={19} /><div><h2 className="text-lg font-extrabold text-[var(--navy)]">مبيعات دفترة</h2><div className="flex items-center gap-1.5 text-[11px] text-[var(--muted)]">{f?.configured && <><span className={`h-1.5 w-1.5 rounded-full ${f.sync.running ? "animate-pulse bg-amber-500" : f.sync.ok === false ? "bg-red-500" : "bg-emerald-500"}`} />{f.sync.running ? "جارٍ التحديث من دفترة…" : f.sync.at ? `آخر تحديث ${rel(f.sync.at)}` : "لم يُحدَّث بعد"}</>}</div></div></div>
-      <Link href="/sales" className="text-xs font-bold text-[var(--navy)] opacity-70 hover:opacity-100">فتح مبيعات دفترة ‹</Link></div>
-    {!f ? <div className="mt-4 h-56 animate-pulse rounded-2xl bg-[var(--bg)]" /> : !f.configured ? <div className="mt-4 rounded-2xl bg-[var(--bg)] p-6 text-center text-sm text-[var(--muted)]">دفترة غير مربوطة على الخادم.</div> : <>
-      <div className="mt-3 flex items-end justify-between gap-2"><div><div className="text-[11px] text-[var(--muted)]">{fh !== null ? mFull(f.series[fh].m) : "آخر 12 شهر"}</div><div className="text-2xl font-extrabold text-[var(--navy)]">{(fh !== null ? f.series[fh][ser as "sales"] : f.series.reduce((s, x) => s + x[ser as "sales"], 0)).toLocaleString("en-US", { maximumFractionDigits: 0 })} <span className="text-sm text-[var(--muted)]">ر.س</span></div></div>
-</div>
+  const SER: Record<string, [string, string]> = { sales: ["المبيعات", "var(--accent-strong)"] };
+  const daftra = <section id="dash-money" className={`${card} dz-in scroll-mt-24 p-5 sm:p-6`} style={{ "--d": "320ms" } as React.CSSProperties}>
+    <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="es-card-title">مبيعات دفترة</h2><div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[var(--muted)]">{f?.configured && <><span className={`h-1.5 w-1.5 rounded-full ${f.sync.running ? "animate-pulse bg-amber-500" : f.sync.ok === false ? "bg-red-500" : "bg-[var(--accent-strong)]"}`} />{f.sync.running ? "جارٍ التحديث من دفترة…" : f.sync.at ? `آخر تحديث ${rel(f.sync.at)}` : "لم يُحدَّث بعد"}</>}</div></div>
+      <Link href="/sales" aria-label="فتح مبيعات دفترة" className="es-iconbtn es-iconbtn-sm"><Icon name="expand" size={16} /></Link></div>
+    {!f ? <div className="mt-4 h-56 animate-pulse rounded-2xl bg-[var(--surface-2)]" /> : !f.configured ? <div className="mt-4 rounded-2xl bg-[var(--surface-2)] p-6 text-center text-sm text-[var(--muted)]">دفترة غير مربوطة على الخادم.</div> : <>
+      <div className="mt-4"><Delta label={fh !== null ? mFull(f.series[fh].m) : "آخر 12 شهرًا"} value={planPct !== null ? `${planPct}%` : undefined} tone="up" />
+        <div className="mt-2 flex items-baseline"><span className="es-num es-num-md">{(fh !== null ? f.series[fh][ser as "sales"] : f.series.reduce((s, x) => s + x[ser as "sales"], 0)).toLocaleString("en-US", { maximumFractionDigits: 0 })}</span><span className="es-unit">ر.س</span></div></div>
       {f.series.length >= 3 ? <Area key={ser} data={f.series.map(x => x[ser as "sales"])} labels={f.series.map(x => x.m)} color={SER[ser][1]} hover={fh} setHover={setFh} />
-        : <div className="mt-3 rounded-2xl bg-gradient-to-l from-[var(--bg)] to-white p-4"><div className="grid grid-cols-1 gap-2">{([["sales", "المبيعات"]] as const).map(([key, lbl]) => { const v = f.series.reduce((a, x) => a + x[key], 0); const mx = Math.max(1, ...f.series.map(x => x.sales)); return <div key={key}><div className="text-[11px] text-[var(--muted)]">{lbl}</div><div className="text-base font-extrabold text-[var(--navy)]">{short(v)}</div><div className="mt-1.5 flex h-16 items-end rounded-xl bg-white p-1"><div className="dz-bar w-full rounded-lg" style={{ height: `${Math.max(8, v / mx * 100)}%`, background: SER[key][1] }} /></div></div>; })}</div>
+        : <div className="mt-3 rounded-2xl bg-[var(--surface-2)] p-4"><div className="grid grid-cols-1 gap-2">{([["sales", "المبيعات"]] as const).map(([key, lbl]) => { const v = f.series.reduce((a, x) => a + x[key], 0); const mx = Math.max(1, ...f.series.map(x => x.sales)); return <div key={key}><div className="text-[11px] text-[var(--muted)]">{lbl}</div><div className="text-base font-medium text-[var(--ink)]">{short(v)}</div><div className="mt-1.5 flex h-16 items-end rounded-xl bg-[var(--surface)] p-1"><div className="dz-bar es-bar es-bar-on w-full" style={{ height: `${Math.max(8, v / mx * 100)}%` }} /></div></div>; })}</div>
           <p className="mt-3 text-[11px] text-[var(--muted)]">سيظهر الرسم الشهري عند اكتمال 3 أشهر من بداية الدفاتر ({f.series[0] ? mFull(f.series[0].m) : "هذا الشهر"}).</p></div>}
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Link href="/sales?tab=plan" className="group rounded-2xl border border-[var(--border)] p-3 transition hover:border-[var(--sky-border)] hover:bg-[var(--sky-light)]/50">
-          <div className="flex items-center justify-between text-[11px] font-bold text-[var(--muted)]"><span>هذا الشهر حتى اليوم</span><span className="dz-ico dz-spin !h-6 !w-6 !rounded-lg" style={{ color: "#10484f" }}><Icon name="plans" size={14} /></span></div>
-          {f.plan?.target_revenue ? <><div className="mt-1 text-sm font-extrabold text-[var(--navy)]">{short(f.mtd.sales)} <span className="font-normal text-[var(--muted)]">من هدف {short(f.plan.target_revenue)}</span></div>
-            <div className="relative mt-2 h-2 overflow-hidden rounded-full bg-[var(--bg)]"><div className="dz-grow-x h-full rounded-full" style={{ width: `${Math.min(100, planPct || 0)}%`, background: (planPct || 0) >= f.day / f.days_in_month * 100 ? "#2e9d8f" : "#e99608" }} /><span className="absolute inset-y-0 w-0.5 bg-[var(--navy)]/60" style={{ right: `${f.day / f.days_in_month * 100}%` }} title="موقعك المفترض اليوم" /></div>
-            <div className="mt-1 text-[10.5px] text-[var(--muted)]">الخط = ما يُفترض بلوغه اليوم · بالمعدل نفسه ستُغلق عند {short(f.run_rate)}</div></>
-            : <><div className="mt-1 text-sm font-extrabold text-[var(--navy)]">{short(f.mtd.sales)} <span className="font-normal text-[var(--muted)]">· بالمعدل نفسه {short(f.run_rate)}</span></div><div className="mt-1.5 text-[11px] font-bold text-[var(--sky-deep)]">أنشئ خطة الشهر وحدّد هدفًا ‹</div></>}
+        <Link href="/sales?tab=plan" className="group rounded-2xl bg-[var(--surface-2)] p-3.5 transition hover:bg-[var(--surface-3)]">
+          <div className="text-[12px] text-[var(--muted)]">هذا الشهر حتى اليوم</div>
+          {f.plan?.target_revenue ? <><div className="mt-1 text-sm font-medium text-[var(--ink)]">{short(f.mtd.sales)} <span className="font-normal text-[var(--muted)]">من هدف {short(f.plan.target_revenue)}</span></div>
+            <div className="relative mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface)]"><div className="dz-grow-x h-full rounded-full" style={{ width: `${Math.min(100, planPct || 0)}%`, background: (planPct || 0) >= f.day / f.days_in_month * 100 ? "var(--accent-strong)" : "#e99608" }} /><span className="absolute inset-y-0 w-0.5 bg-[var(--ink)]/50" style={{ right: `${f.day / f.days_in_month * 100}%` }} title="موقعك المفترض اليوم" /></div>
+            <div className="mt-1.5 text-[11px] text-[var(--muted)]">الخط = ما يُفترض بلوغه اليوم · بالمعدل نفسه ستُغلق عند {short(f.run_rate)}</div></>
+            : <><div className="mt-1 text-sm font-medium text-[var(--ink)]">{short(f.mtd.sales)} <span className="font-normal text-[var(--muted)]">· بالمعدل نفسه {short(f.run_rate)}</span></div><div className="mt-1.5 text-[11.5px] font-medium text-[var(--accent-text)]">أنشئ خطة الشهر وحدّد هدفًا ‹</div></>}
         </Link>
-        <div className="rounded-2xl border border-[var(--border)] p-3"><div className="mb-1.5 text-[11px] font-bold text-[var(--muted)]">الأكثر مبيعًا هذا الشهر</div>
-          {f.top_products.length ? <div className="space-y-1.5">{f.top_products.slice(0, 4).map((x, k) => <Link key={x.name} href="/sales?tab=sales" className="block text-[11px] hover:opacity-80"><div className="flex justify-between gap-2"><span className="truncate font-bold" dir="auto">{x.name}</span><span className="shrink-0 text-[var(--muted)]">{Math.round(x.qty)} قطعة</span></div><div className="mt-0.5 h-1 overflow-hidden rounded-full bg-[var(--bg)]"><div className="dz-grow-x h-full rounded-full bg-[#2e9d8f]" style={{ width: `${x.net / (f.top_products[0].net || 1) * 100}%`, animationDelay: `${k * 80}ms` }} /></div></Link>)}</div>
+        <div className="rounded-2xl bg-[var(--surface-2)] p-3.5"><div className="mb-2 text-[12px] text-[var(--muted)]">الأكثر مبيعًا هذا الشهر</div>
+          {f.top_products.length ? <div className="space-y-2">{f.top_products.slice(0, 4).map((x, k) => <Link key={x.name} href="/sales?tab=sales" className="block text-[11.5px] hover:opacity-80"><div className="flex justify-between gap-2"><span className="truncate font-medium" dir="auto">{x.name}</span><span className="shrink-0 text-[var(--muted)]">{Math.round(x.qty)} قطعة</span></div><div className="es-track mt-1 !h-1"><i className="dz-grow-x" style={{ width: `${x.net / (f.top_products[0].net || 1) * 100}%`, animationDelay: `${k * 80}ms` }} /></div></Link>)}</div>
             : <div className="py-3 text-center text-[11px] text-[var(--muted)]">لا توجد فواتير هذا الشهر بعد</div>}</div>
       </div>
     </>}
@@ -194,9 +216,9 @@ function Dash() {
 
   /* ───────── System shortcuts (everything one tap away) ───────── */
   const inbox = <section id="inbox" className={`${card} dz-in scroll-mt-24 overflow-hidden`} style={{ "--d": "360ms" } as React.CSSProperties}>
-    <div className="flex items-center justify-between p-5 pb-3"><div className="flex items-center gap-2"><h2 className="text-lg font-extrabold text-[var(--navy)]">بانتظار قرارك</h2>{d.pendingTotal > 0 && <span className="rounded-full bg-[var(--navy)] px-2.5 py-0.5 text-xs font-bold text-white">{d.pendingTotal}</span>}</div>{g && <Link href={g.href} className="text-xs font-bold text-[var(--navy)] opacity-70 hover:opacity-100">فتح الكل ‹</Link>}</div>
+    <div className="flex items-start justify-between p-5 pb-3 sm:px-6"><div className="flex items-center gap-2"><h2 className="es-card-title">بانتظار قرارك</h2>{d.pendingTotal > 0 && <span className="rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-ink)]">{d.pendingTotal}</span>}</div>{g && <Link href={g.href} aria-label="فتح الكل" className="es-iconbtn es-iconbtn-sm"><Icon name="expand" size={16} /></Link>}</div>
     {!d.inbox.length ? <div className="px-5 pb-8 pt-4 text-center"><div className="es-pop mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600"><Icon name="sparkle" size={30} /></div><div className="mt-2 font-extrabold text-[var(--navy)]">لا يوجد ما ينتظرك</div><div className="text-sm text-[var(--muted)]">تمت مراجعة جميع الخطط والطلبات والتوقيعات</div></div> : <>
-      <div className="flex gap-1.5 overflow-x-auto px-5 pb-3">{d.inbox.map(x => <button key={x.key} onClick={() => setGrp(x.key)} className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${grp === x.key ? "bg-[var(--navy)] text-white shadow" : "bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--navy)]"}`}><GlyphIcon g={x.icon} size={14} />{x.label}<span className={`rounded-full px-1.5 text-[10px] ${grp === x.key ? "bg-white/20" : "bg-white"}`}>{x.count}</span></button>)}</div>
+      <div className="es-tabs px-5 pb-3 sm:px-6">{d.inbox.map(x => <button key={x.key} onClick={() => setGrp(x.key)} aria-pressed={grp === x.key} className="es-tabpill !bg-[var(--surface-2)] aria-pressed:!bg-[var(--surface-3)]"><GlyphIcon g={x.icon} size={14} />{x.label}<span className="rounded-full bg-[var(--surface)] px-1.5 text-[10.5px]">{x.count}</span></button>)}</div>
       {g && <InboxList key={g.key} g={g} onDone={() => void load()} />}
     </>}
   </section>;
@@ -204,32 +226,32 @@ function Dash() {
   const firstRed = d.insights.find(x => x.tone === "red");
   const shownInsights = d.insights.filter(x => x !== firstRed);
   const insights = <section className={`${card} dz-in p-5`} style={{ "--d": "380ms" } as React.CSSProperties}>
-    <h2 className="mb-3 text-lg font-extrabold text-[var(--navy)]">يستحق انتباهك</h2>
-    {shownInsights.length ? <div className="space-y-2">{shownInsights.map((x, k) => <Link key={k} href={x.href} className={`block rounded-2xl border-r-4 p-3 transition hover:translate-x-[-2px] ${TONE[x.tone]}`}><div className="flex items-center gap-3"><GlyphIcon g={x.icon} chip size={18} box={34} /><div><div className="text-sm font-extrabold text-[var(--ink)]">{x.title}</div><div className="mt-0.5 text-[11px] leading-5 text-[var(--muted)]">{x.text}</div></div></div></Link>)}</div>
-      : <div className="rounded-2xl bg-emerald-50 p-4 text-center text-sm font-bold text-emerald-800">✓ كل شيء على ما يرام — لا توجد ملاحظات مهمة الآن</div>}
+    <h2 className="es-card-title mb-3">يستحق انتباهك</h2>
+    {shownInsights.length ? <div className="space-y-2">{shownInsights.map((x, k) => <Link key={k} href={x.href} className={`block rounded-2xl border-r-[3px] p-3 transition hover:translate-x-[-2px] ${TONE[x.tone]}`}><div className="flex items-center gap-3"><GlyphIcon g={x.icon} chip size={18} box={34} /><div><div className="text-sm font-semibold text-[var(--ink)]">{x.title}</div><div className="mt-0.5 text-[11px] leading-5 text-[var(--muted)]">{x.text}</div></div></div></Link>)}</div>
+      : <div className="rounded-2xl bg-[var(--surface-2)] p-4 text-center text-sm text-[var(--ink-soft)]"><span className="es-delta">كل شيء على ما يرام — لا توجد ملاحظات مهمة الآن</span></div>}
   </section>;
 
-  const team = <section className={`${card} p-5`}>
-    <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-extrabold text-[var(--navy)]">الفريق اليوم</h2><Link href="/visits" className="text-xs font-bold text-[var(--navy)] opacity-70 hover:opacity-100">لوحة المتابعة ‹</Link></div>
-    <div className="space-y-1">{d.team.map(t => { const [lbl, dot] = STATE[t.state] || STATE.idle; return <button type="button" key={t.rep_id} onClick={() => setRep(t)} className="w-full text-right flex items-center gap-3 rounded-2xl px-2 py-2.5 transition hover:bg-[var(--bg)]">
-      <div className="relative"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--sky-light)] text-xs font-extrabold text-[var(--navy)]">{t.rep_name.split(/\s+/).map(x => x[0]).slice(0, 2).join("").toUpperCase()}</div><span className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full border-2 border-white ${dot} ${t.state === "active" ? "animate-pulse" : ""}`} /></div>
-      <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><span className="truncate text-sm font-bold">{t.rep_name}</span>{t.redFlags > 0 && <span className="flex items-center gap-0.5 text-[10px] font-bold text-red-600"><Icon name="flag" size={11} />{t.redFlags}</span>}</div>
-        <div className="mt-1 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg)]"><div className="h-full rounded-full bg-[var(--navy)] transition-all duration-1000" style={{ width: `${t.planned ? Math.min(100, t.done / t.planned * 100) : t.visits ? 100 : 0}%`, opacity: t.planned ? 1 : 0.35 }} /></div><span className="w-24 text-left text-[10px] text-[var(--muted)]">{t.visits} زيارة{t.planned ? ` · ${t.done}/${t.planned}` : ""}</span></div></div>
+  const team = <section id="dash-team" className={`${card} scroll-mt-24 p-5 sm:p-6`}>
+    <div className="mb-3 flex items-start justify-between"><div><h2 className="es-card-title">المناديب اليوم</h2><div className="es-card-sub mt-0.5">التقدّم في خطة اليوم وجودة الزيارات</div></div><Link href="/visits" aria-label="لوحة المتابعة" className="es-iconbtn es-iconbtn-sm"><Icon name="expand" size={16} /></Link></div>
+    <div className="space-y-1">{d.team.map(t => { const [lbl, dot] = STATE[t.state] || STATE.idle; return <button type="button" key={t.rep_id} onClick={() => setRep(t)} className="w-full text-right flex items-center gap-3 rounded-2xl px-2 py-2.5 transition hover:bg-[var(--surface-2)]">
+      <div className="relative"><div className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-[var(--surface-2)] text-xs font-semibold text-[var(--navy)]">{initialsOf(t.rep_name)}</div><span className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full border-2 border-[var(--surface)] ${dot} ${t.state === "active" ? "animate-pulse" : ""}`} /></div>
+      <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><span className="truncate text-sm font-medium">{t.rep_name}</span>{t.redFlags > 0 && <span className="flex items-center gap-0.5 text-[10px] font-bold text-red-600"><Icon name="flag" size={11} />{t.redFlags}</span>}</div>
+        <div className="mt-1 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-3)]"><div className="h-full rounded-full bg-[var(--accent-strong)] transition-all duration-1000" style={{ width: `${t.planned ? Math.min(100, t.done / t.planned * 100) : t.visits ? 100 : 0}%`, opacity: t.planned ? 1 : 0.35 }} /></div><span className="w-24 text-left text-[10px] text-[var(--muted)]">{t.visits} زيارة{t.planned ? ` · ${t.done}/${t.planned}` : ""}</span></div></div>
       <span className="hidden w-16 text-center text-[10px] text-[var(--muted)] sm:block">{lbl}</span>
       <span className="flex h-8 w-10 items-center justify-center rounded-lg text-xs font-extrabold" style={{ background: t.avgQuality === null ? "#edf2f3" : `${qColor(t.avgQuality)}22`, color: t.avgQuality === null ? "#889799" : qColor(t.avgQuality) }}>{t.avgQuality ?? "—"}</span>
     </button>; })}</div>
   </section>;
 
   const activity = <section className={`${card} dz-in p-5`} style={{ "--d": "460ms" } as React.CSSProperties}>
-    <h2 className="mb-3 text-lg font-extrabold text-[var(--navy)]">آخر النشاط</h2>
-    <div className="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2">{d.activity.map((a, k) => <Link key={k} href={a.href} className={`min-w-0 items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-[var(--bg)] ${k >= 6 ? "hidden md:flex" : "flex"}`}>{actIcon(a.kind)}<div className="min-w-0 flex-1 truncate text-sm"><span className="font-bold">{a.who}</span> <span className="text-[var(--muted)]" dir="auto">{a.what}</span></div><span className="shrink-0 text-[10px] text-[var(--muted)]">{rel(a.at)}</span></Link>)}</div>
+    <h2 className="es-card-title mb-3">آخر النشاط</h2>
+    <div className="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2">{d.activity.map((a, k) => <Link key={k} href={a.href} className={`min-w-0 items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-[var(--surface-2)] ${k >= 6 ? "hidden md:flex" : "flex"}`}>{actIcon(a.kind)}<div className="min-w-0 flex-1 truncate text-sm"><span className="font-medium">{a.who}</span> <span className="text-[var(--muted)]" dir="auto">{a.what}</span></div><span className="shrink-0 text-[10px] text-[var(--muted)]">{rel(a.at)}</span></Link>)}</div>
   </section>;
 
   const gapsCard = d.gaps && d.gaps.length > 0 ? <GapsCard gaps={d.gaps} onDone={() => void load()} /> : null;
   const decisions = d.inbox.length
     ? <div className="grid gap-4 lg:gap-5 xl:grid-cols-[1.5fr_1fr]">{inbox}<div className="flex flex-col gap-4 lg:gap-5">{gapsCard}{insights}</div></div>
     : <div className="flex flex-col gap-4 lg:gap-5">
-        <div id="inbox" className="flex scroll-mt-24 items-center gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-extrabold text-emerald-800 ring-1 ring-emerald-200"><Icon name="sparkle" size={18} />بانتظار قرارك: تمت مراجعة كل شيء ✨<span className="mr-auto text-[11px] font-normal text-emerald-700/80">خطط وطلبات وتوقيعات</span></div>
+        <div id="inbox" className="flex scroll-mt-24 items-center gap-3 rounded-[20px] bg-[var(--surface)] px-5 py-3.5 text-sm text-[var(--ink)]"><span className="es-delta">بانتظار قرارك: <b>تمت مراجعة كل شيء</b></span><span className="mr-auto text-[11.5px] text-[var(--muted)]">خطط وطلبات وتوقيعات</span></div>
         <div className={`grid gap-4 lg:gap-5 ${gapsCard ? "xl:grid-cols-2" : ""}`}>{gapsCard}{insights}</div>
       </div>;
 
@@ -243,16 +265,15 @@ function Dash() {
       <span className={`h-2.5 w-2.5 rounded-full ${(STATE[t.state] || STATE.idle)[1]}`} /><span className="min-w-0 flex-1 truncate font-bold">{t.rep_name}</span><span className="text-[13px] text-[var(--muted)]">{t.visits} زيارة</span>{t.planned > 0 && <b className="text-[13px]">{t.done}/{t.planned}</b>}</button></li>)}</ul>
   </Sheet>;
 
-  return <div className="calm mt-2 flex flex-col gap-4 pb-24 lg:gap-5 lg:pb-6">
+  return <div className="calm flex flex-col gap-4 pb-24 lg:gap-5 lg:pb-6">
     <style>{CALM}</style>{repCard}{visitsPop}
     {header}
-    <HealthHero h={hIn} />
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:gap-5 xl:grid-cols-4">{hero}{tiles}</div>
+    <div className="grid gap-4 lg:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"><HealthHero h={hIn} />{visits}</div>
     <StartHere input={aIn} today={d.today} onDone={() => void load()} />
-    {pulse}
+    <div className={`grid gap-4 lg:gap-5 ${mgr ? "" : "xl:grid-cols-[1.25fr_1fr]"}`}>{!mgr && daftra}{team}</div>
     <AdminSmartBoard />
-    <div className={`grid gap-4 lg:gap-5 ${mgr ? "" : "xl:grid-cols-[1.25fr_1fr]"}`}>{visits}{!mgr && daftra}</div>
     {decisions}
-    {team}
     {activity}
     <QuickFab mgr={mgr} />
   </div>;

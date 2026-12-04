@@ -109,10 +109,10 @@ export default function NotificationsBell({ role = "sales_rep" }: { role?: strin
   const badge = fresh + freshLive;
   return (
     <div className="relative">
-      <button onClick={() => setOpen(!open)} className={`relative flex h-11 w-11 items-center justify-center rounded-2xl border-2 shadow-md transition ${badge > 0 ? "es-bell-ring border-[var(--sky)] bg-[var(--navy)] text-white" : "es-bell-idle border-[var(--border)] bg-white text-[var(--navy)] hover:border-[var(--sky)]"} ${hasNew ? "scale-110" : ""}`} title="الإشعارات" aria-label={`الإشعارات${badge ? ` — ${badge} بحاجة إلى إجراء منك` : ""}`}>
+      <button onClick={() => setOpen(!open)} className={`es-iconbtn relative h-11 w-11 rounded-[14px] ${badge > 0 ? "es-bell-ring text-[var(--ink)]" : "es-bell-idle"} ${hasNew ? "scale-110" : ""}`} title="الإشعارات" aria-label={`الإشعارات${badge ? ` — ${badge} بحاجة إلى إجراء منك` : ""}`}>
         <Icon name="bell" size={22} />
-        {badge > 0 ? <span key={badge} className="es-badge-pop absolute -right-1.5 -top-1.5 flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-white bg-red-500 px-1 text-[11px] font-extrabold text-white shadow">{badge > 99 ? "99+" : badge}</span>
-          : info > 0 ? <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-sky-400" /> : null}
+        {badge > 0 ? <span key={badge} className="es-badge-pop absolute -right-1.5 -top-1.5 flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 border-[var(--page)] bg-red-500 px-1 text-[10.5px] font-bold text-white">{badge > 99 ? "99+" : badge}</span>
+          : info > 0 ? <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-2)] bg-[var(--accent-strong)]" /> : null}
       </button>
       {open && <>
         <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />

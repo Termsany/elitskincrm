@@ -32,6 +32,9 @@ import {
   AlertCircle,
   AlertTriangle,
   FolderOpen,
+  Maximize2,
+  Ellipsis,
+  ListFilter,
   type LucideIcon,
 } from "lucide-react";
 
@@ -70,6 +73,9 @@ const ICONS: Record<string, LucideIcon> = {
   alert: AlertCircle,
   warn: AlertTriangle,
   circle: Circle,
+  expand: Maximize2,
+  dots: Ellipsis,
+  filter: ListFilter,
 };
 
 /*
