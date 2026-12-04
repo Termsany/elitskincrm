@@ -5,15 +5,30 @@ on:
     branches: [main]
   workflow_dispatch: {}
 
+permissions:
+  contents: read
+
 jobs:
+  # Same checks as CI (lint, typecheck, tests, build). Nothing reaches the VPS unless they pass.
+  check:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: check
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # one deploy at a time; a running deploy is never cancelled (a newer push waits, then deploys origin/main)
+    concurrency:
+      group: deploy-vps
+      cancel-in-progress: false
     steps:
       # DEPLOY_SSH_KEY_B64 is the private key base64-encoded as one line —
       # multi-line secrets are easy to corrupt via copy/paste, a single
       # line is not. The key is restricted server-side (forced command in
       # authorized_keys) to only ever run auto-deploy.sh regardless of what
       # is requested here.
+      # Host key: accept-new trusts the server's key on first contact (each runner is fresh). Pinning it
+      # needs a known_hosts secret, which does not exist yet.
       - name: Trigger deploy on the VPS
         env:
           DEPLOY_SSH_KEY_B64: ${{ secrets.DEPLOY_SSH_KEY_B64 }}
@@ -22,7 +37,7 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s' "$DEPLOY_SSH_KEY_B64" | base64 -d > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          ssh -v -i ~/.ssh/id_deploy \
+          ssh -i ~/.ssh/id_deploy \
             -o StrictHostKeyChecking=accept-new \
             -o ConnectTimeout=15 \
             -o ServerAliveInterval=30 \

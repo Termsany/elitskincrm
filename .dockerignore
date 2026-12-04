@@ -1,7 +1,39 @@
+# Build context = the checkout on the VPS (/opt/elite-crm). Keep it to what `npm ci` + `next build` need:
+# package*.json, next.config.mjs, tsconfig.json, postcss.config.mjs, src/, public/, migrations/,
+# scripts/migrate.mjs and scripts/plan-reminder-worker.mjs.
+
+# dependencies & build output (rebuilt inside the image)
 node_modules
 .next
+out
+coverage
+*.tsbuildinfo
+
+# VCS, CI and editor files
 .git
 .gitignore
-*.log
+.github
+.vscode
+.idea
+.DS_Store
+
+# secrets & local env (never baked into the image)
 .env
-.env.local
+.env.*
+.vercel
+
+# backups, local data, uploads and runtime state (may be large and contain personal data)
+backups
+.hermes-backups
+data
+uploads
+opt
+*.sql.gz
+*.tar.gz
+*.dump
+*.log
+
+# tests and docs (not part of the image)
+tests
+vitest.config.ts
+*.md

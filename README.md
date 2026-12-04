@@ -21,6 +21,10 @@ Required at first boot (docker):
 - `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` (12+ chars) — first admin
 - `BOOTSTRAP_ADMIN_NAME` — optional display name
 - `REP_BOOTSTRAP_PASSWORD` — optional, if set creates/updates 4 reps with same initial password (also 12+ chars)
+- `CRON_SECRET` — long random string for the scheduled endpoints (reminders worker)
+
+All optional variables (Daftra, shared key with «المالية», AI, SMTP/WhatsApp alerts, off-server backups) are listed
+with a comment in `.env.example`; docker compose forwards each one to the app, and an empty value keeps the default.
 
 Local dev without docker: set `DATABASE_URL` and `BOOTSTRAP_*` in `.env` then:
 ```bash
@@ -39,22 +43,27 @@ npm run dev
 - `status`: planned | completed | cancelled | follow_up
 - visit_items kind: sample | order
 
-## Deploy on VPS (148.230.113.18) behind Nginx → crm.eliteskinsa.com
-1. DNS already: `crm` A → 148.230.113.18
-2. On VPS:
+## Deploy on the VPS behind Nginx → crm.eliteskinsa.com
+Every push to `main` runs `.github/workflows/deploy.yml`: the CI checks (lint, typecheck, tests, build) run
+first, and only if they pass it SSHes into the server and runs `scripts/auto-deploy.sh`, which fast-forwards
+`/opt/elite-crm`, builds the app image, takes a database backup, restarts `app` + `reminders` (both run the
+same image) and rolls back to the last good image if the health check fails.
+
+First-time setup:
+1. DNS: an `A` record for `crm` pointing at the server.
+2. On the server:
    ```bash
-   mkdir -p /opt/elite-crm && cd /opt/elite-crm
-   # copy project files here (scp or git)
+   git clone <repo> /opt/elite-crm && cd /opt/elite-crm
    cp .env.example .env && nano .env  # fill secrets
    docker compose up -d --build
    docker compose logs -f app
    curl -s http://127.0.0.1:3100/api/health
    ```
-3. Nginx:
+3. Nginx — `client_max_body_size` must be `20m` (uploads go up to 19MB; the app accepts bodies up to 20MB):
    ```nginx
    server {
      server_name crm.eliteskinsa.com;
-     client_max_body_size 10m;
+     client_max_body_size 20m;
      location / {
        proxy_pass http://127.0.0.1:3100;
        proxy_http_version 1.1;
@@ -68,9 +77,20 @@ npm run dev
    }
    ```
    Then `nginx -t && systemctl reload nginx` and `certbot --nginx -d crm.eliteskinsa.com --redirect`
-# auto-deploy test 2026-10-30T11:36:25+00:00
-# auto-deploy test 2 2026-10-30T11:45:59+00:00
-# auto-deploy test 3 2026-10-30T18:36:43+00:00
-# auto-deploy test 4 2026-10-30T18:47:14+00:00
-# auto-deploy test 5 2026-10-30T18:49:22+00:00
-# auto-deploy test 6 2026-10-30T18:52:40+00:00
+
+## Backups
+Kept outside the checkout, in `/opt/elite-crm-backups` (never inside the Docker build context):
+- `daily/` — `scripts/backup-db.sh` (cron, daily), gzipped `pg_dump`, kept 14 days
+- `uploads/` — `scripts/backup-uploads.sh` (cron, daily), tar of the uploads volume, kept 14 days
+- `predeploy/` — taken by `auto-deploy.sh` before every deploy (migrations run when the new app starts), newest 10 kept.
+  If that backup fails, the deploy continues only when a backup from the last 24 hours exists; otherwise it stops
+  and the running version stays up.
+
+Off-server copy: install and configure `rclone` for root, then set `BACKUP_RCLONE_REMOTE` (e.g. `b2:elite-crm-backups`)
+in `/opt/elite-crm/.env`. The daily DB and uploads backups are then copied there (retention on the remote is up to
+the remote's own lifecycle rules). Without it every run logs a warning that the backups exist on this server only.
+
+Backups from before this change are still in `/opt/elite-crm/backups` and are not touched; delete them by hand
+once the new location has a couple of weeks of backups.
+
+Restore the database: `gunzip -c <file>.sql.gz | docker exec -i elite-crm-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`
