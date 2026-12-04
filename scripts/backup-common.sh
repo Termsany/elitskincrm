@@ -16,7 +16,8 @@ log() { echo "$(date -uIs) $*"; }
 # Read a single KEY=value from the app's .env without executing the file.
 env_from_dotenv() {
   [ -f "${APP_DIR}/.env" ] || return 0
-  grep -E "^[[:space:]]*$1=" "${APP_DIR}/.env" | tail -n 1 | cut -d= -f2- | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/"
+  { grep -E "^[[:space:]]*$1=" "${APP_DIR}/.env" || true; } | tail -n 1 | cut -d= -f2- | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/"
+  return 0  # a missing key is not an error (grep exits 1 with no match, which would stop a set -e caller)
 }
 
 BACKUP_RCLONE_REMOTE="${BACKUP_RCLONE_REMOTE:-$(env_from_dotenv BACKUP_RCLONE_REMOTE)}"
