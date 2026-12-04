@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ query: vi.fn(), pool: { connect: vi.fn() } }));
-import { analyzeAccount, scopedAccount, type AInv, type ALine } from "@/lib/clinic-account";
+import { analyzeAccount, repInvoices, scopedAccount, type AInv, type ALine, type RepLine } from "@/lib/clinic-account";
 import { managerDenied } from "@/lib/manager-scope";
 
 const inv = (id: number, date: string, net: number, o: Partial<AInv> = {}): AInv => ({ id, client_id: 1, no: String(id), date, due_days: 30, status: 2, net, total: net * 1.15, unpaid: 0, refund: 0, ...o });
@@ -44,16 +44,33 @@ describe("clinic name matching", () => {
 });
 
 describe("rep view of a clinic account", () => {
-  it("counts only the rep's own product lines for sales, but keeps the whole balance", () => {
+  const rl = (invoice_id: number, date: string, item: string, value: number, o: Partial<RepLine> = {}): RepLine => ({ invoice_id, client_id: 1, no: String(invoice_id), date, item, quantity: 1, value,
+    due_days: 30, status: 2, inv_net: value, inv_total: value * 1.15, inv_unpaid: 0, inv_refund: 0, ...o });
+  it("counts only the rep's own product lines for sales, products and balance", () => {
     const full = [inv(1, "2026-09-01", 5000, { unpaid: 2000, status: 1 }), inv(2, "2026-10-01", 3000)];
     const lines: ALine[] = [{ invoice_id: 1, item: "PRODUCT A", quantity: 2, net: 1000 }, { invoice_id: 1, item: "OTHER", quantity: 4, net: 4000 }, { invoice_id: 2, item: "OTHER", quantity: 3, net: 3000 }];
-    const sales = { inv: [inv(1, "2026-09-01", 1000, { total: 1000 })], lines: [lines[0]] };
+    // invoice 1: the rep's line is 1000 of 5000 net, so his part of the 2000 unpaid is 400
+    const sales = repInvoices([rl(1, "2026-09-01", "PRODUCT A", 1000, { quantity: 2, status: 1, inv_net: 5000, inv_total: 5750, inv_unpaid: 2000 })]);
     const all = scopedAccount({ inv: full, lines }, "2026-10-15");
-    const mine = scopedAccount({ inv: full, lines: [], sales }, "2026-10-15");
+    const mine = scopedAccount({ inv: [], lines: [], sales }, "2026-10-15");
     expect(all.products.map(p => p.item)).toEqual(["OTHER", "PRODUCT A"]);
     expect(mine.products.map(p => p.item)).toEqual(["PRODUCT A"]);
     expect(mine.sales.last90).toBe(1000);
     expect(mine.orders.count).toBe(1);
-    expect(mine.balance.unpaid).toBe(all.balance.unpaid);
+    expect(all.balance.unpaid).toBe(2000);
+    expect(mine.balance.unpaid).toBe(400);
+    expect(mine.balance.overdue).toBe(400);
+  });
+  it("leaves out invoices with none of the rep's products and keeps his reorder rhythm", () => {
+    const sales = repInvoices([rl(1, "2026-06-01", "A", 500), rl(2, "2026-07-01", "A", 500), rl(2, "2026-07-01", "A plus", 300), rl(3, "2026-08-01", "A", 500)]);
+    expect(sales.inv.map(i => [i.id, i.net])).toEqual([[1, 500], [2, 800], [3, 500]]);
+    const a = scopedAccount({ inv: [], lines: [], sales }, "2026-10-15");
+    expect(a.orders.usual_gap).toBe(31); expect(a.status).toBe("stopped"); expect(a.balance.unpaid).toBe(0);
+  });
+  it("applies refunds before splitting the unpaid amount and never exceeds it", () => {
+    const [i] = repInvoices([rl(1, "2026-09-01", "A", 450, { status: 1, inv_net: 1000, inv_total: 1150, inv_refund: 115, inv_unpaid: 500 })]).inv;
+    expect(i.unpaid).toBe(250); // 450 of the 900 left after the 10% refund
+    const [j] = repInvoices([rl(2, "2026-09-01", "A", 2000, { status: 1, inv_net: 1000, inv_unpaid: 500 })]).inv;
+    expect(j.unpaid).toBe(500);
   });
 });

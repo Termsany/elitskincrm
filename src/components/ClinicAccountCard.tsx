@@ -21,11 +21,11 @@ export default function ClinicAccountCard({ clinic, account, isAdmin }: { clinic
   const a = account, o = a.orders, s = a.sales, [sl, sc] = STATUS[a.status];
   return <section className="mx-auto mt-5 max-w-6xl space-y-3 rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-5" dir="rtl" aria-labelledby="clinic-acc">
     <div className="flex flex-wrap items-center gap-2">
-      <h2 id="clinic-acc" className="text-lg font-extrabold text-[var(--navy)]">مشتريات العيادة{clinic ? ` · ${clinic.name}` : ""}</h2>
+      <h2 id="clinic-acc" className="text-lg font-extrabold text-[var(--navy)]">{isAdmin ? "مشتريات العيادة" : "مشتريات العيادة من منتجاتك"}{clinic ? ` · ${clinic.name}` : ""}</h2>
       <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ${sc}`}>{sl}</span>
       <span className="mr-auto text-[11px] text-[var(--muted)]">من دفترة · {a.customers.join("، ")}</span>
     </div>
-    {a.branches && a.branches.length > 0 && <div className="rounded-xl bg-[var(--sky-light)] px-3 py-2 text-[12px] text-[var(--navy)]">🏢 هذا الحساب مشترك مع {a.branches.length} {a.branches.length === 1 ? "فرع آخر" : "فروع أخرى"}: <b>{a.branches.join("، ")}</b> — المشتريات والرصيد للعميل بالكامل وليس لهذا الفرع فقط.</div>}
+    {a.branches && a.branches.length > 0 && <div className="rounded-xl bg-[var(--sky-light)] px-3 py-2 text-[12px] text-[var(--navy)]">🏢 هذا الحساب مشترك مع {a.branches.length} {a.branches.length === 1 ? "فرع آخر" : "فروع أخرى"}: <b>{a.branches.join("، ")}</b> — {isAdmin ? "المشتريات والرصيد" : "المشتريات"} للعميل بالكامل وليس لهذا الفرع فقط.</div>}
 
 
     {a.status === "stopped" && <div className="rounded-xl bg-amber-50 p-3 text-[13px] leading-6 text-amber-900 ring-1 ring-amber-200">آخر طلب كان قبل <b>{o.days_since} يوم</b>{o.usual_gap ? ` وعادةً تطلب كل ${o.usual_gap} يوم` : ""}. اسأل: هل نفد المخزون لديهم؟ هل يوجد منافس؟ هل توجد مشكلة في منتج أو سعر؟</div>}

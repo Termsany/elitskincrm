@@ -117,27 +117,3 @@ export async function review(actor: string, ids: string[], action: "approve" | "
   } catch (e) { await client.query("ROLLBACK").catch(() => {}); throw e; } finally { client.release(); }
 }
 
-export type PnlRow = { rep_id: string; rep_name: string; month: number; revenue: number; expenses: number; pending: number; visits: number };
-/** Per-rep, per-month revenue (approved signed sales) vs approved/reimbursed expenses for a calendar year. */
-export async function pnl(year: number, repId?: string) {
-  const vals: unknown[] = [`${year}-01-01`, `${year + 1}-01-01`]; let repCond = "";
-  if (repId) { vals.push(repId); repCond = "AND u.id=$3"; }
-  const r = await query(`
-    WITH m AS (SELECT generate_series(1,12) AS month),
-    reps AS (SELECT u.id, u.name FROM users u WHERE u.role='sales_rep' ${repCond}),
-    rev AS (SELECT fs.rep_id, extract(month FROM fs.month)::int AS month, sum((CASE WHEN fs.kind='return' THEN -1 ELSE fs.direction END) * fs.quantity * fs.unit_price)::float8 v
-            FROM daftra_sales_v fs WHERE fs.status='approved' AND fs.month >= $1::date AND fs.month < $2::date GROUP BY 1,2),
-    exp AS (SELECT e.rep_id, extract(month FROM e.expense_date)::int AS month,
-              sum(e.amount) FILTER (WHERE e.status IN ('approved','reimbursed'))::float8 v, sum(e.amount) FILTER (WHERE e.status='pending')::float8 p
-            FROM expenses e WHERE e.expense_date >= $1::date AND e.expense_date < $2::date GROUP BY 1,2),
-    vis AS (SELECT v.sales_rep_id rep_id, extract(month FROM (v.visited_at AT TIME ZONE 'Asia/Riyadh'))::int AS month, count(*)::int n
-            FROM visits v WHERE v.status='completed' AND v.visited_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Riyadh') AND v.visited_at < ($2::date::timestamp AT TIME ZONE 'Asia/Riyadh') GROUP BY 1,2)
-    SELECT reps.id rep_id, reps.name rep_name, m.month, COALESCE(rev.v,0) revenue, COALESCE(exp.v,0) expenses, COALESCE(exp.p,0) pending, COALESCE(vis.n,0) visits
-    FROM reps CROSS JOIN m LEFT JOIN rev ON rev.rep_id=reps.id AND rev.month=m.month LEFT JOIN exp ON exp.rep_id=reps.id AND exp.month=m.month
-    LEFT JOIN vis ON vis.rep_id=reps.id AND vis.month=m.month ORDER BY reps.name, m.month`, vals);
-  const cats = await query(`SELECT c.name, c.code, sum(e.amount)::float8 v FROM expenses e JOIN expense_categories c ON c.id=e.category_id
-    WHERE e.status IN ('approved','reimbursed') AND e.expense_date >= $1::date AND e.expense_date < $2::date ${repId ? "AND e.rep_id=$3" : ""} GROUP BY 1,2 ORDER BY 3 DESC`, vals);
-  const docs = await query(`SELECT d.name, sum(e.amount)::float8 v, count(*)::int n FROM expenses e JOIN doctors d ON d.id=e.doctor_id
-    WHERE e.status IN ('approved','reimbursed') AND e.expense_date >= $1::date AND e.expense_date < $2::date ${repId ? "AND e.rep_id=$3" : ""} GROUP BY 1 ORDER BY 2 DESC LIMIT 10`, vals);
-  return { year, rows: r.rows as PnlRow[], byCategory: cats.rows as Array<{ name: string; code: string; v: number }>, byDoctor: docs.rows as Array<{ name: string; v: number; n: number }> };
-}

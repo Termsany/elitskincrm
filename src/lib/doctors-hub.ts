@@ -13,7 +13,7 @@ export type HubDoctor = {
   months6: string[];
   /** latest reaction per product (last 180 days), most recent first */
   reactions: Array<{ name: string; reaction: string }>;
-  /** a product the doctor was interested in (last 90 days) that the clinic hasn't bought since — only for clinics linked to Daftra */
+  /** a product the doctor was interested in (last 90 days) that the clinic hasn't bought since — only for clinics linked to Daftra; for a rep, his own products only */
   hot_product: string | null;
   follow_up_note: string | null;
   /** rep marked this doctor "inactive" for the current month (only when a single rep is in scope) */
@@ -26,6 +26,8 @@ export async function hubDoctors(u: { id: string; role: string }, days: number, 
   const vals: unknown[] = [days];
   let vRep = ""; if (scope) { vals.push(scope); vRep = ` AND v.sales_rep_id=$${vals.length}`; }
   const planRep = scope ? `AND p.user_id=$${vals.length}` : "";
+  // a rep sees Daftra purchases of his own products only
+  const ownProducts = u.role === "admin" ? "" : `AND pp.product_id IN (SELECT rp.product_id FROM rep_products rp WHERE rp.rep_id=$${vals.length} UNION SELECT ou.assigned_product_id FROM users ou WHERE ou.id=$${vals.length})`;
   const r = await query<HubDoctor>(`
     WITH v AS (SELECT v.* FROM visits v WHERE true ${vRep}),
     agg AS (SELECT v.doctor_id,
@@ -52,7 +54,7 @@ export async function hubDoctors(u: { id: string; role: string }, days: number, 
         WHERE v.visited_at > now() - interval '180 days' ORDER BY v.doctor_id, pp.product_id, v.visited_at DESC) r GROUP BY doctor_id),
     hot AS (SELECT DISTINCT ON (v.doctor_id) v.doctor_id, p.name hot_product FROM v JOIN visit_presented_products pp ON pp.visit_id=v.id AND pp.reaction='interested'
         JOIN products p ON p.id=pp.product_id JOIN doctors dd ON dd.id=v.doctor_id
-        WHERE v.visited_at > now() - interval '90 days' AND ${clientOfClinicSql("dd.clinic_id")} IS NOT NULL
+        WHERE v.visited_at > now() - interval '90 days' AND ${clientOfClinicSql("dd.clinic_id")} IS NOT NULL ${ownProducts}
           AND NOT EXISTS (SELECT 1 FROM daftra_sales_v s WHERE s.client_id = ${clientOfClinicSql("dd.clinic_id")} AND s.product_id=pp.product_id AND s.invoice_date >= (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date)
         ORDER BY v.doctor_id, v.visited_at DESC),
     nextplan AS (SELECT pi.doctor_id, min(pi.planned_date)::text in_plan_next FROM plan_items pi JOIN plans p ON p.id=pi.plan_id

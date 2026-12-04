@@ -1,27 +1,25 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
-import { type Cat, type Exp, sar, StatusPill, CatIcon, Receipts, Flags, tone } from "./shared";
+import { type Cat, type Exp, sar, StatusPill, CatIcon, Receipts, Flags } from "./shared";
 import { riyadhToday } from "@/lib/fmt";
 
-type Tab = "review" | "all" | "pnl" | "settings";
+type Tab = "review" | "all" | "settings";
 type Rep = { id: string; name: string };
 const today = () => riyadhToday();
 const firstOfMonth = () => `${today().slice(0, 7)}-01`;
-const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 
 export default function ExpensesAdmin({ reps, initialTab }: { reps: Rep[]; initialTab: Tab }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [pendingCount, setPendingCount] = useState(0);
-  const tabs: Array<[Tab, string, string]> = [["review", "للمراجعة", "plans"], ["all", "كل المصروفات", "file"], ["pnl", "الربحية", "sales"], ["settings", "البنود والسقوف", "work"]];
+  const tabs: Array<[Tab, string, string]> = [["review", "للمراجعة", "plans"], ["all", "كل المصروفات", "file"], ["settings", "البنود والسقوف", "work"]];
   return <div className="mt-5 space-y-4">
     <div className="flex gap-1.5 overflow-x-auto rounded-2xl border border-[var(--border)] bg-white p-1.5">{tabs.map(([k, l, i]) =>
       <button key={k} type="button" onClick={() => setTab(k)} className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${tab === k ? "bg-[var(--navy)] text-white shadow" : "text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--navy)]"}`}>
         <Icon name={i} size={17} />{l}{k === "review" && pendingCount > 0 && <span className={`rounded-full px-1.5 text-[11px] ${tab === k ? "bg-white/20" : "bg-amber-100 text-amber-800"}`}>{pendingCount}</span>}</button>)}</div>
     {tab === "review" && <ExpenseList mode="review" reps={reps} onCount={setPendingCount} />}
     {tab === "all" && <ExpenseList mode="all" reps={reps} onCount={() => {}} />}
-    {tab === "pnl" && <Pnl reps={reps} />}
     {tab === "settings" && <Settings />}
   </div>;
 }
@@ -96,55 +94,6 @@ function ExpenseList({ mode, reps, onCount }: { mode: "review" | "all"; reps: Re
           </div>
         </div>)}</div>
       </div>}
-  </div>;
-}
-
-type PnlRow = { rep_id: string; rep_name: string; month: number; revenue: number; expenses: number; pending: number; visits: number };
-type PnlData = { year: number; rows: PnlRow[]; byCategory: Array<{ name: string; code: string; v: number }>; byDoctor: Array<{ name: string; v: number; n: number }> };
-function Pnl({ reps }: { reps: Rep[] }) {
-  const [year, setYear] = useState(Number(today().slice(0, 4)));
-  const [repId, setRepId] = useState("");
-  const [d, setD] = useState<PnlData | null>(null);
-  const [hover, setHover] = useState<number | null>(null);
-  useEffect(() => { setD(null); fetch(`/api/admin/expenses/pnl?year=${year}${repId ? `&repId=${repId}` : ""}`).then(r => r.json()).then(setD).catch(() => setD({ year, rows: [], byCategory: [], byDoctor: [] })); }, [year, repId]);
-  const months = useMemo(() => MONTHS.map((_, i) => { const r = (d?.rows || []).filter(x => x.month === i + 1); return { rev: r.reduce((a, x) => a + x.revenue, 0), exp: r.reduce((a, x) => a + x.expenses, 0) }; }), [d]);
-  const per = useMemo(() => { const m = new Map<string, { name: string; rev: number; exp: number; pend: number; vis: number }>(); for (const x of d?.rows || []) { const o = m.get(x.rep_id) || { name: x.rep_name, rev: 0, exp: 0, pend: 0, vis: 0 }; o.rev += x.revenue; o.exp += x.expenses; o.pend += x.pending; o.vis += x.visits; m.set(x.rep_id, o); } return [...m.values()].sort((a, b) => (b.rev - b.exp) - (a.rev - a.exp)); }, [d]);
-  const T = per.reduce((a, x) => ({ rev: a.rev + x.rev, exp: a.exp + x.exp, pend: a.pend + x.pend, vis: a.vis + x.vis }), { rev: 0, exp: 0, pend: 0, vis: 0 });
-  const max = Math.max(1, ...months.flatMap(m => [m.rev, m.exp]));
-  const catTotal = (d?.byCategory || []).reduce((a, c) => a + c.v, 0);
-  const pct = (a: number, b: number) => b ? `${Math.round(a / b * 100)}%` : "—";
-  return <div className="space-y-4">
-    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-white p-3">
-      <div className="flex items-center gap-1 rounded-xl bg-[var(--bg)] p-1"><button type="button" onClick={() => setYear(year - 1)} className="rounded-lg px-2 py-1.5 hover:bg-white">›</button><b className="px-2">{year}</b><button type="button" onClick={() => setYear(year + 1)} className="rounded-lg px-2 py-1.5 hover:bg-white">‹</button></div>
-      <select value={repId} onChange={e => setRepId(e.target.value)} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm"><option value="">كل المندوبين</option>{reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
-      <span className="mr-auto max-w-md text-[11px] leading-5 text-[var(--muted)]">الإيراد = المبيعات المعتمدة (صافي المرتجعات). المصروف = المعتمد والمصروف فعلاً. المساهمة قبل تكلفة البضاعة والرواتب.</span>
-    </div>
-    {!d ? <div className="h-64 animate-pulse rounded-2xl bg-white" /> : <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {([["الإيراد", sar(T.rev), "sales", "#1aa865", ""], ["المصروفات", sar(T.exp), "wallet", "#e16201", T.pend ? `+ ${sar(T.pend)} بانتظار الاعتماد` : ""], ["مساهمة المندوبين", sar(T.rev - T.exp), "trophy", "#15646a", `هامش ${pct(T.rev - T.exp, T.rev)}`], ["نسبة المصروف للمبيعات", pct(T.exp, T.rev), "coverage", "#3b90e8", T.vis ? `${sar(Math.round(T.exp / T.vis))} لكل زيارة` : ""]] as const).map(([l, v, i, c, s]) =>
-          <div key={l} className="rounded-2xl border border-[var(--border)] bg-white p-4"><div className="flex items-center justify-between"><span className="text-xs font-semibold text-[var(--muted)]">{l}</span><span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ color: c, background: `${c}1f` }}><Icon name={i} size={18} /></span></div><div className="mt-2 text-xl font-extrabold text-[var(--navy)] sm:text-2xl">{v}</div>{s && <div className="mt-0.5 text-[11px] text-[var(--muted)]">{s}</div>}</div>)}
-      </div>
-      <div className="rounded-2xl border border-[var(--border)] bg-white p-4">
-        <div className="mb-1 flex items-center justify-between"><h3 className="font-extrabold text-[var(--navy)]">الإيراد مقابل المصروف — شهر بشهر</h3><div className="flex gap-3 text-[11px] text-[var(--muted)]"><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />إيراد</span><span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-sm bg-orange-500" />مصروف</span></div></div>
-        <div className="h-6 text-xs text-[var(--muted)]">{hover !== null ? <span><b className="text-[var(--navy)]">{MONTHS[hover]}</b> · إيراد {sar(months[hover].rev)} · مصروف {sar(months[hover].exp)} · مساهمة <b>{sar(months[hover].rev - months[hover].exp)}</b></span> : "مرّر على أي شهر"}</div>
-        <div className="flex h-48 items-end gap-1.5 sm:gap-3" dir="rtl">{months.map((m, i) => <div key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} className="flex flex-1 flex-col items-center gap-1">
-          <div className="flex h-40 w-full items-end justify-center gap-0.5">{[[m.rev, "bg-emerald-500"], [m.exp, "bg-orange-500"]].map(([v, c], j) => <div key={j} className={`w-1/2 max-w-4 rounded-t ${c} transition-[height] duration-700 ${hover === i ? "opacity-100" : "opacity-80"}`} style={{ height: `${Math.max(Number(v) ? 3 : 0, Number(v) / max * 100)}%` }} />)}</div>
-          <span className={`text-[9.5px] ${hover === i ? "font-bold text-[var(--navy)]" : "text-[var(--muted)]"}`}>{MONTHS[i].slice(0, 3)}</span></div>)}</div>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-white lg:col-span-2">
-          <table className="w-full min-w-[560px] text-sm"><thead className="bg-[var(--bg)] text-xs text-[var(--muted)]"><tr><th className="p-3 text-right">المندوب</th><th className="p-3">الإيراد</th><th className="p-3">المصروف</th><th className="p-3">المساهمة</th><th className="p-3">الهامش</th><th className="p-3">مصروف/زيارة</th></tr></thead>
-            <tbody className="divide-y divide-[var(--border)]">{per.map(x => { const c = x.rev - x.exp; return <tr key={x.name}><td className="p-3 font-bold">{x.name}{x.pend > 0 && <div className="text-[10.5px] font-normal text-amber-700">+ {sar(x.pend)} بانتظار الاعتماد</div>}</td><td className="p-3 text-center">{sar(x.rev)}</td><td className="p-3 text-center">{sar(x.exp)}</td><td className={`p-3 text-center font-extrabold ${c < 0 ? "text-red-700" : "text-emerald-700"}`}>{sar(c)}</td><td className="p-3 text-center">{pct(c, x.rev)}</td><td className="p-3 text-center">{x.vis ? sar(Math.round(x.exp / x.vis)) : "—"}</td></tr>; })}
-              {!per.length && <tr><td colSpan={6} className="p-6 text-center text-[var(--muted)]">لا توجد بيانات لهذه السنة</td></tr>}</tbody></table>
-        </div>
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-[var(--border)] bg-white p-4"><h3 className="mb-3 font-extrabold text-[var(--navy)]">المصروف حسب البند</h3>
-            {(d.byCategory.length ? d.byCategory : []).map(c => <div key={c.code} className="mb-2.5"><div className="mb-1 flex justify-between text-xs"><span className="font-bold">{c.name}</span><span className="text-[var(--muted)]">{sar(c.v)} · {pct(c.v, catTotal)}</span></div><div className="h-2 overflow-hidden rounded-full bg-[var(--bg)]"><div className="h-full rounded-full" style={{ width: `${c.v / (catTotal || 1) * 100}%`, background: tone(c.code) }} /></div></div>)}
-            {!d.byCategory.length && <div className="text-sm text-[var(--muted)]">لا توجد مصروفات معتمدة</div>}</div>
-          {d.byDoctor.length > 0 && <div className="rounded-2xl border border-[var(--border)] bg-white p-4"><h3 className="mb-2 font-extrabold text-[var(--navy)]">أعلى صرف على الأطباء</h3>{d.byDoctor.map(x => <div key={x.name} className="flex justify-between border-t border-[var(--border)] py-2 text-sm first:border-0"><span className="truncate">{x.name}</span><b>{sar(x.v)}</b></div>)}</div>}
-        </div>
-      </div>
-    </>}
   </div>;
 }
 

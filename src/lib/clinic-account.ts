@@ -5,7 +5,7 @@ import { addDays } from "@/lib/fmt";
 /**
  * A clinic's account from Daftra (read-only mirror): what it buys, how often, whether it is slowing down,
  * and its open balance. Linking is CRM-side (daftra_client_links). Purchase prices and suppliers never
- * appear here, so it is safe to show to the rep who visits the clinic.
+ * appear here. A rep sees only his own products' lines (and his part of the open balance).
  */
 export type AInv = { id: number; client_id: number; no: string; date: string; due_days: number | null; status: number; net: number; total: number; unpaid: number; refund: number };
 export type ALine = { invoice_id: number; item: string; quantity: number; net: number };
@@ -52,39 +52,52 @@ export function analyzeAccount(invoices: AInv[], lines: ALine[], today: string) 
 }
 export type Account = ReturnType<typeof analyzeAccount>;
 
-/** Invoices + lines for these Daftra customers; with repId also that rep's own-product sales. */
+/** Invoices + lines for these Daftra customers; with repId only that rep's own-product share (no other products, no whole-invoice totals). */
 export async function load(clientIds: number[], repId?: string | null) {
   if (!clientIds.length) return { inv: [] as AInv[], lines: [] as ALine[] };
+  if (repId) return { inv: [] as AInv[], lines: [] as ALine[], ...(await repLoad(clientIds, repId)) };
   const inv = await query<AInv>(`SELECT id, client_id, no, invoice_date::text date, due_days, payment_status status, net::float8, total::float8, unpaid::float8, refund::float8
     FROM daftra_invoices WHERE client_id = ANY($1::bigint[])`, [clientIds]);
   const rows = inv.rows.map(i => ({ ...i, id: Number(i.id), client_id: Number(i.client_id) }));
-  if (repId) return { inv: rows, lines: [] as ALine[], ...(await repLoad(clientIds, repId)) };
   const lines = rows.length ? await query<ALine>("SELECT invoice_id, item, quantity::float8, net::float8 FROM daftra_invoice_items WHERE invoice_id = ANY($1::bigint[])", [rows.map(r => r.id)]) : { rows: [] };
   return { inv: rows, lines: lines.rows.map(l => ({ ...l, invoice_id: Number(l.invoice_id) })) };
 }
 
+export type RepLine = { invoice_id: number; client_id: number; no: string; date: string; item: string; quantity: number; value: number;
+  /** the whole invoice, used only to work out the rep's part of what is still unpaid */
+  due_days: number | null; status: number; inv_net: number; inv_total: number; inv_unpaid: number; inv_refund: number };
+
 /**
- * A rep's view of the same customers: only the invoice lines of the products the admin assigned to that rep
- * (the rep's credited share from daftra_sales_v, refunds already applied). Balances still come from the full invoices.
+ * Pure: a rep's view of invoices from his own product lines (daftra_sales_v share, refunds already applied).
+ * Each invoice keeps only the rep's value; its unpaid amount is the rep's proportional part of the invoice's unpaid amount,
+ * so the balance (and the overdue line before an order) covers the rep's products only.
  */
-async function repLoad(clientIds: number[], repId: string) {
-  const r = await query<{ invoice_id: string; client_id: string; no: string; date: string; item: string; quantity: number; value: number }>(`SELECT invoice_id, client_id, invoice_no no, invoice_date::text date, item,
-      quantity::float8, value::float8 FROM daftra_sales_v WHERE rep_id=$2 AND client_id = ANY($1::bigint[])`, [clientIds, repId]);
-  const by = new Map<number, AInv>();
-  for (const x of r.rows) {
-    const id = Number(x.invoice_id), i = by.get(id) || { id, client_id: Number(x.client_id), no: x.no, date: x.date, due_days: null, status: 2, net: 0, total: 0, unpaid: 0, refund: 0 };
-    i.net = r2(i.net + x.value); i.total = i.net; by.set(id, i);
+export function repInvoices(rows: RepLine[]): { inv: AInv[]; lines: ALine[] } {
+  const by = new Map<number, AInv>(), base = new Map<number, number>();
+  for (const x of rows) {
+    const f = x.inv_total > 0 ? Math.max(0, 1 - x.inv_refund / x.inv_total) : 1;
+    const i = by.get(x.invoice_id) || { id: x.invoice_id, client_id: x.client_id, no: x.no, date: x.date, due_days: x.due_days, status: x.status, net: 0, total: 0, unpaid: 0, refund: 0 };
+    if (!base.has(x.invoice_id)) base.set(x.invoice_id, x.inv_net * f);
+    i.net = r2(i.net + x.value); i.total = i.net;
+    const b = base.get(x.invoice_id)!;
+    i.unpaid = b > 0 ? r2(x.inv_unpaid * Math.min(1, i.net / b)) : 0;
+    by.set(x.invoice_id, i);
   }
-  return { sales: { inv: [...by.values()], lines: r.rows.map(x => ({ invoice_id: Number(x.invoice_id), item: x.item, quantity: x.quantity, net: x.value })) } };
+  return { inv: [...by.values()], lines: rows.map(x => ({ invoice_id: x.invoice_id, item: x.item, quantity: x.quantity, net: x.value })) };
+}
+
+async function repLoad(clientIds: number[], repId: string) {
+  const r = await query<RepLine>(`SELECT s.invoice_id, s.client_id, s.invoice_no no, s.invoice_date::text date, s.item, s.quantity::float8 quantity, s.value::float8 value,
+      i.due_days, i.payment_status status, i.net::float8 inv_net, i.total::float8 inv_total, i.unpaid::float8 inv_unpaid, i.refund::float8 inv_refund
+    FROM daftra_sales_v s JOIN daftra_invoices i ON i.id = s.invoice_id WHERE s.rep_id=$2 AND s.client_id = ANY($1::bigint[])`, [clientIds, repId]);
+  return { sales: repInvoices(r.rows.map(x => ({ ...x, invoice_id: Number(x.invoice_id), client_id: Number(x.client_id) }))) };
 }
 export type Loaded = Awaited<ReturnType<typeof load>> & { sales?: { inv: AInv[]; lines: ALine[] } };
 
-/** Pure: buying pattern from `sales` (all products, or one rep's products) and balance from the full invoices. */
+/** Pure: the whole account (admin), or with `sales` (a rep) everything — buying pattern, products and balance — from the rep's own products. */
 export function scopedAccount(l: Loaded, today: string, keep: (i: AInv) => boolean = () => true) {
-  const inv = l.inv.filter(keep), ids = new Set(inv.map(i => i.id)), full = analyzeAccount(inv, l.sales ? [] : l.lines.filter(x => ids.has(x.invoice_id)), today);
-  if (!l.sales) return full;
-  const sInv = l.sales.inv.filter(keep), set = new Set(sInv.map(i => i.id));
-  return { ...analyzeAccount(sInv, l.sales.lines.filter(x => set.has(x.invoice_id)), today), balance: full.balance };
+  const src = l.sales || l, inv = src.inv.filter(keep), ids = new Set(inv.map(i => i.id));
+  return analyzeAccount(inv, src.lines.filter(x => ids.has(x.invoice_id)), today);
 }
 
 /** The clinic a doctor belongs to (by id, or by exact clinic name when the doctor has no clinic id yet). */
@@ -94,8 +107,7 @@ export async function doctorClinic(doctorId: string) {
   return r.rows[0] || null;
 }
 
-/** Account for one clinic, or null when no Daftra customer is linked to it. */
-/** Account for one clinic; for a rep (repId), sales and products count only that rep's assigned products. */
+/** Account for one clinic (null when no Daftra customer is linked); for a rep (repId), sales and products count only that rep's assigned products. */
 export async function clinicAccount(clinicId: string, today: string, repId?: string | null) {
   // the clinic's Daftra customer(s): a branch mapping, a direct link, or the clinic created from Daftra
   const ids = (await query<{ client_id: string; name: string }>(`SELECT k.client_id, (SELECT max(client_name) FROM daftra_invoices i WHERE i.client_id=k.client_id) name FROM (
