@@ -1,4 +1,5 @@
 import type { Actor } from './permissions';
+import { DONE_SQL } from './visit-workflow';
 
 type ProfileQuery = { text: string; values: unknown[] };
 
@@ -15,8 +16,8 @@ export function doctorProfileQueries(actor: Actor, doctorId: string): Record<'do
     },
     summary: {
       text: `SELECT count(*)::int AS total_visits,
-        count(*) FILTER (WHERE v.status = 'completed')::int AS completed_visits,
-        max(v.visited_at) FILTER (WHERE v.visited_at <= now() AND v.status IN ('completed','follow_up')) AS last_visit_at
+        count(*) FILTER (WHERE v.status::text IN ${DONE_SQL})::int AS completed_visits,
+        max(v.visited_at) FILTER (WHERE v.visited_at <= now() AND v.status::text IN ${DONE_SQL}) AS last_visit_at
         FROM visits v WHERE ${visitWhere}`,
       values,
     },
@@ -38,7 +39,7 @@ export function doctorProfileQueries(actor: Actor, doctorId: string): Record<'do
         pr.name AS product_name, ${admin ? 'u.name' : 'NULL::text'} AS rep_name
         FROM plan_items pi JOIN plans p ON p.id=pi.plan_id
         LEFT JOIN products pr ON pr.id=pi.product_id ${admin ? 'JOIN users u ON u.id=p.user_id' : ''}
-        WHERE pi.doctor_id = $1 AND p.status='approved'
+        WHERE pi.doctor_id = $1 AND p.status::text <> 'rejected'
           AND pi.planned_date >= (now() AT TIME ZONE 'Asia/Riyadh')::date
           ${admin ? '' : 'AND p.user_id = $2'}
         ORDER BY pi.planned_date, pi.sort_order, pi.id LIMIT 20`,

@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { UUID_RE, riyadhToday } from "@/lib/fmt";
+import { VISIT_STATUS, isDoneStatus, visitStatusLabel } from "@/lib/visit-workflow";
 
 const DAY_RE = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-const STATUS: Record<string, string> = { completed: "مكتملة", planned: "مجدولة", cancelled: "ملغاة", follow_up: "متابعة" };
 const REACTION: Record<string, string> = { interested: "مهتم", neutral: "محايد", not_interested: "غير مهتم" };
 const APPROVAL: Record<string, string> = { pending: "بانتظار الموافقة", approved: "معتمد", rejected: "مرفوض" };
 type Row = {
@@ -35,7 +35,7 @@ export async function GET(req: Request) {
 
   const vals: unknown[] = [from, to]; let repCond = "";
   if (repId) { vals.push(repId); repCond = `AND v.sales_rep_id=$${vals.length}`; }
-  if (status && STATUS[status]) { vals.push(status); repCond += ` AND v.status::text=$${vals.length}`; }
+  if (status && VISIT_STATUS[status]) { vals.push(status); repCond += ` AND v.status::text=$${vals.length}`; }
   if (q) { vals.push(`%${q}%`); repCond += ` AND (d.name ILIKE $${vals.length} OR d.clinic_name ILIKE $${vals.length} OR d.city ILIKE $${vals.length} OR u.name ILIKE $${vals.length} OR COALESCE(v.notes,'') ILIKE $${vals.length})`; }
   const r = await query<Row>(`
     SELECT v.id,
@@ -65,14 +65,14 @@ export async function GET(req: Request) {
   const s1 = wb.addWorksheet("ملخص", { views: [{ rightToLeft: true, state: "frozen", ySplit: 3 }] });
   s1.addRow([`تقرير الزيارات: ${title}`]).font = { bold: true, size: 14 };
   s1.addRow([`تاريخ الإصدار: ${new Date().toLocaleString("en-GB", { timeZone: "Asia/Riyadh" })}`]);
-  const h1 = s1.addRow(["اليوم", "إجمالي الزيارات", "مكتملة", "ملغاة", "أخرى", "أطباء مختلفون", "عينات (قطع)", "طلبيات (قطع)"]);
+  const h1 = s1.addRow(["اليوم", "المسجلة", "المنفذة", "المؤجلة", "الملغاة", "أطباء مختلفون", "عينات (قطع)", "طلبيات (قطع)"]);
   h1.eachCell(c => { c.font = HEAD.font; c.fill = HEAD.fill; });
   const byDay = new Map<string, Row[]>();
   for (const x of rows) (byDay.get(x.day) || byDay.set(x.day, []).get(x.day)!).push(x);
   const qty = (xs: Row[], k: string) => xs.reduce((a, x) => a + x.items.filter(i => i.k === k).reduce((b, i) => b + Number(i.q || 0), 0), 0);
   const line = (label: string, xs: Row[]) => {
-    const done = xs.filter(x => x.status === "completed").length, canc = xs.filter(x => x.status === "cancelled").length;
-    return [label, xs.length, done, canc, xs.length - done - canc, new Set(xs.map(x => x.doctor_name)).size, qty(xs, "sample"), qty(xs, "order")];
+    const done = xs.filter(x => isDoneStatus(x.status)).length, canc = xs.filter(x => x.status === "cancelled").length;
+    return [label, xs.length, done, xs.length - done - canc, canc, new Set(xs.map(x => x.doctor_name)).size, qty(xs, "sample"), qty(xs, "order")];
   };
   for (const [d, xs] of byDay) s1.addRow(line(d, xs));
   const tot = s1.addRow(line("الإجمالي", rows)); tot.font = { bold: true };
@@ -88,7 +88,7 @@ export async function GET(req: Request) {
     const late = new Date(x.created_at).getTime() - new Date(x.visited_at).getTime() > 2 * 3600 * 1000;
     const row = s2.addRow([
       x.day, x.time, x.rep_name, x.doctor_name, x.classification || "", x.specialty || "", x.clinic_name || "", x.city || "",
-      STATUS[x.status] || x.status,
+      visitStatusLabel(x.status),
       x.presented.map(p => `${p.n} (${REACTION[p.r] || p.r})`).join("، "),
       x.items.filter(i => i.k === "sample").map(i => `${i.n} ×${i.q}`).join("، "),
       x.items.filter(i => i.k === "order").map(i => `${i.n} ×${i.q} — ${APPROVAL[i.a || ""] || i.a || ""}`).join("، "),

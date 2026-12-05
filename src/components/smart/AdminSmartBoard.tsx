@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
 import type { DiscountLine, Pace, ReorderDue } from "@/lib/smart";
+import { PACE_COLOR, paceStatus } from "@/lib/pace-rules";
 
 type D = { today: string; reorder: ReorderDue[]; pace: Pace[]; discounts: { max: number; lines: DiscountLine[]; lost: number } | null; nextWeek: { start: string; withPlan: number } };
 type Tab = "pace" | "reorder" | "discounts";
@@ -35,7 +36,7 @@ export default function AdminSmartBoard() {
       className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${tab === t ? "bg-[var(--navy)] text-white shadow" : "bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--navy)]"}`}>
       {l}{n > 0 && <span className="rounded-full px-1.5 text-[10px] text-white" style={{ background: tab === t ? "rgba(255,255,255,.25)" : c }}>{n}</span>}</button>)}</div>
     <div className="border-t border-[var(--border)]">
-      {tab === "pace" && <ul className="divide-y divide-[var(--border)]">{d.pace.filter(p => p.target > 0 || p.mtd > 0).map(p => { const c = p.pct === null ? "#3b90e8" : p.pct >= 100 ? "#1aa865" : p.pct >= 85 ? "#e99608" : "#ef4b4e";
+      {tab === "pace" && <ul className="divide-y divide-[var(--border)]">{d.pace.filter(p => p.target > 0 || p.mtd > 0).map(p => { const c = PACE_COLOR[paceStatus(p.pct)];
         return <li key={p.rep_id} className="px-5 py-3"><div className="flex flex-wrap items-baseline justify-between gap-2 text-sm"><b>{p.name}</b>
           <span className="text-[12px] text-[var(--muted)]">{k(p.mtd)} من {p.target ? k(p.target) : "—"} · متوقع <b style={{ color: c }}>{k(p.projected)}{p.pct !== null ? ` (${p.pct}%)` : ""}</b></span></div>
           <div className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--bg)]"><div className="absolute inset-y-0 right-0 rounded-full opacity-30" style={{ width: `${Math.min(100, p.target ? p.projected / p.target * 100 : 0)}%`, background: c }} />

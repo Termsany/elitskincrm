@@ -5,6 +5,7 @@ import { notifyAdmins, planItemsNow, planRequests } from "@/lib/plan-changes";
 import { ADMIN_PLAN_EDIT_ERROR } from "@/lib/agenda";
 import { planPeriodLabel } from "@/lib/plan-week-core";
 import { badId, validIds } from "@/lib/ids";
+import { itemDone } from "@/lib/rep-metrics";
 
 const DECISIONS = ["approved", "rejected", "needs_revision"];
 
@@ -22,8 +23,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (user.role !== "admin" && String(plan.user_id) !== user.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const [items, comments, current] = await Promise.all([
     query(`SELECT pi.id, pi.planned_date::text planned_date, pi.doctor_id, d.name doctor_name, d.clinic_name, d.city, NULLIF(upper(d.classification),'') cls, pr.name product_name, COALESCE(pi.note,'') note,
-        EXISTS (SELECT 1 FROM visits v WHERE v.doctor_id=pi.doctor_id AND v.sales_rep_id=$2 AND v.status::text IN ('completed','follow_up') AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date=pi.planned_date) done
-      FROM plan_items pi JOIN doctors d ON d.id=pi.doctor_id LEFT JOIN products pr ON pr.id=pi.product_id WHERE pi.plan_id=$1 ORDER BY pi.planned_date, pi.sort_order`, [id, plan.user_id]),
+        ${itemDone("pi", "pp")} done
+      FROM plan_items pi JOIN plans pp ON pp.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id LEFT JOIN products pr ON pr.id=pi.product_id WHERE pi.plan_id=$1 ORDER BY pi.planned_date, pi.sort_order`, [id]),
     query(`SELECT c.id, c.body, c.created_at, u.name user_name FROM task_comments c JOIN users u ON u.id=c.user_id WHERE c.plan_id=$1 ORDER BY c.created_at`, [id]),
     planItemsNow({ query }, id),
   ]);

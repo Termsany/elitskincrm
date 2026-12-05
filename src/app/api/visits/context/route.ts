@@ -3,6 +3,9 @@ import { openFollowups } from "@/lib/followups";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { UUID_RE } from "@/lib/fmt";
+import { lastVisitSql, visitDay } from "@/lib/rep-metrics";
+import { freqJoin } from "@/lib/my-alerts";
+import { riyadhToday } from "@/lib/riyadh-day";
 
 
 // What a rep should know at the clinic door: doctor profile, history, open follow-ups, today's plan, what to present.
@@ -11,8 +14,11 @@ export async function GET(req: Request) {
   if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const id = new URL(req.url).searchParams.get("doctorId") || "";
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const doctor = (await query(`SELECT id, name, clinic_name, city, specialty, classification, phone,
-      (SELECT visits_per_month FROM plan_frequencies f WHERE f.classification=d.classification) visits_per_month FROM doctors d WHERE id=$1`, [id])).rows[0];
+  // days since the last done visit (the rep's own; any rep's for an admin), in Riyadh days as on the doctors list
+  const doctor = (await query(`SELECT d.id, d.name, d.clinic_name, d.city, d.specialty, d.classification, d.phone, pf.visits_per_month,
+      ($2::date - ${visitDay("lv")})::int days_since
+    FROM doctors d ${freqJoin()} LEFT JOIN LATERAL (SELECT ${lastVisitSql("d.id", u.role === "admin" ? undefined : "$3")} visited_at) lv ON true WHERE d.id=$1`,
+    u.role === "admin" ? [id, riyadhToday()] : [id, riyadhToday(), u.id])).rows[0];
   if (!doctor) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   // a rep reads only his own visit notes; other reps' visits show date, products and samples without the notes
@@ -39,7 +45,7 @@ export async function GET(req: Request) {
   const suggested = [...new Set(order)].slice(0, 3);
 
   const last = history[0] as Record<string, unknown> | undefined;
-  const daysSince = last ? Math.floor((Date.now() - new Date(String(last.visited_at)).getTime()) / 864e5) : null;
+  const daysSince = doctor.days_since ?? null;
   // one-line brief: what matters about this doctor before walking in
   const ins = (await query<{ insights: { objections?: string[]; positives?: string[]; next?: string | null } | null }>("SELECT insights FROM visits WHERE doctor_id=$1 AND insights IS NOT NULL AND ($3::boolean OR sales_rep_id=$2) ORDER BY visited_at DESC LIMIT 1", [id, u.id, admin])).rows[0]?.insights || null;
   const OBJ: Record<string, string> = { price: "اعترض على السعر", competitor: "يتعامل مع منافس", stock: "لديه مشكلة مخزون", not_tried: "لم يجرّب بعد", side_effects: "قلق من النتيجة", no_interest: "غير مهتم", trust: "يحتاج دليلًا" };
@@ -50,7 +56,7 @@ export async function GET(req: Request) {
     likedNames.length ? `مهتم بـ ${likedNames.join(" و")}` : null,
     lastSamples ? `أخذ ${lastSamples} عينة آخر مرة — اسأل عن النتيجة` : null,
     ...(ins?.objections || []).filter(o => OBJ[o]).slice(0, 2).map(o => OBJ[o]),
-    followups.length ? "لديه متابعة مستحقة" : null,
+    followups.some(f => f.due <= riyadhToday()) ? "لديه متابعة مستحقة" : followups.length ? "لديه متابعة قادمة" : null,
     ins?.next ? `الخطوة: ${ins.next}` : null,
   ].filter(Boolean).join(" · ") || null;
   return NextResponse.json({ doctor, history, followups, plan, suggested, daysSince, brief });

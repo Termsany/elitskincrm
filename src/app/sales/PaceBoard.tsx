@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useToast } from "@/components/Toast";
 import type { PaceOut, PaceRep } from "@/lib/sales-pace";
+import { paceStatus } from "@/lib/pace-rules";
 
 const money = (n: number) => `${Math.round(n || 0).toLocaleString("en-US")} ر.س`;
 const short = (n: number) => Math.abs(n) >= 1e6 ? `${(n / 1e6).toFixed(2)}م` : Math.abs(n) >= 1e3 ? `${Math.round(n / 1e3)}ك` : String(Math.round(n || 0));
@@ -48,7 +49,7 @@ export default function PaceBoard({ ask }: Props) {
   useEffect(() => { load(); }, [load]);
   const grid = useMemo(() => p?.reps.map(r => r.daily.map(d => d.v)) || [], [p]);
   if (!p) return <div className="es-shimmer h-40 rounded-[22px]" />;
-  const t = p.team, tt = t.target ? (t.pct! >= 95 ? "good" : t.pct! >= 85 ? "warn" : "bad") : "none" as const;
+  const t = p.team, tt = t.target ? paceStatus(t.pct) : "none";
 
   async function sendPlan(r: PaceRep) {
     setBusy(r.rep_id);

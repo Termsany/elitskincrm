@@ -4,6 +4,7 @@ import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { type Cat, type Exp, sar, StatusPill, CatIcon, Receipts, Flags } from "./shared";
 import { riyadhToday } from "@/lib/fmt";
+import { isCountedExpense } from "@/lib/expense-rules";
 
 type Tab = "review" | "all" | "settings";
 type Rep = { id: string; name: string };
@@ -47,7 +48,8 @@ function ExpenseList({ mode, reps, onCount }: { mode: "review" | "all"; reps: Re
   };
   const selRows = (rows || []).filter(r => sel.includes(r.id));
   const selSum = selRows.reduce((a, r) => a + r.amount, 0);
-  const total = (rows || []).filter(r => r.status !== "rejected").reduce((a, r) => a + r.amount, 0);
+  const total = (rows || []).filter(r => isCountedExpense(r.status)).reduce((a, r) => a + r.amount, 0);
+  const pendingSum = (rows || []).filter(r => r.status === "pending").reduce((a, r) => a + r.amount, 0);
   const canReimburse = selRows.length > 0 && selRows.every(r => r.status === "approved");
   const canDecide = selRows.length > 0 && selRows.every(r => r.status === "pending");
   const exportHref = f.from && f.to ? `/api/admin/expenses/export?${new URLSearchParams({ from: f.from, to: f.to, status: f.status, ...(f.repId ? { repId: f.repId } : {}) })}` : "";
@@ -61,7 +63,7 @@ function ExpenseList({ mode, reps, onCount }: { mode: "review" | "all"; reps: Re
         <label className="text-xs font-bold text-[var(--muted)]">إلى<input type="date" value={f.to} onChange={e => setF({ ...f, to: e.target.value })} className="mt-1 block rounded-xl border border-[var(--border)] px-3 py-2 text-sm" /></label>
         {exportHref && <a href={exportHref} className="mr-auto flex items-center gap-2 rounded-xl bg-[var(--navy)] px-4 py-2.5 text-sm font-bold text-white"><Icon name="reports" size={16} />تصدير Excel</a>}
       </>}
-      <div className={`${mode === "all" ? "" : "mr-auto"} text-left text-xs text-[var(--muted)]`}>{rows?.length ?? 0} مصروف · <b className="text-[var(--navy)]">{sar(total)}</b></div>
+      <div className={`${mode === "all" ? "" : "mr-auto"} text-left text-xs text-[var(--muted)]`}>{rows?.length ?? 0} مصروف · المعتمد <b className="text-[var(--navy)]">{sar(total)}</b>{pendingSum > 0 && <> · بانتظار الاعتماد <b className="text-amber-700">{sar(pendingSum)}</b></>}</div>
     </div>
 
     {sel.length > 0 && <div className="sticky top-2 z-30 flex flex-wrap items-center gap-2 rounded-2xl bg-[var(--navy)] p-3 text-white shadow-xl">

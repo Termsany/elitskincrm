@@ -32,17 +32,32 @@ describe.skipIf(!LOCAL)("plan % agrees everywhere (local database)", async () =>
   const { hubReps } = await import("@/lib/report-hub");
   const { rawScores } = await import("@/lib/rep-score");
   const { monthlyReport } = await import("@/lib/monthly-report");
-  let rep = "", plans: string[] = [], visits: string[] = [];
+  const { coverageRows, frequencies, monthFrac: frac, visitCounts } = await import("@/lib/rep-metrics");
+  const { coverageSummary } = await import("@/lib/plan-week-core");
+  const { adminDashboard } = await import("@/lib/admin-dashboard");
+  const { getReportSummary } = await import("@/lib/report-extra");
+  const { hubDoctors } = await import("@/lib/doctors-hub");
+  const { priority } = await import("@/lib/doctor-priority");
+  const { dueFollowupDoctorsSql } = await import("@/lib/followups-sql");
+  const { riyadhToday } = await import("@/lib/riyadh-day");
+  let rep = "", plans: string[] = [], visits: string[] = [], fuDocs: string[] = [];
   beforeAll(async () => {
     rep = (await query<{ id: string }>("SELECT id FROM users WHERE role='sales_rep' AND active ORDER BY email LIMIT 1")).rows[0].id;
-    const [d1, d2, d3] = (await query<{ id: string }>("SELECT id FROM doctors WHERE status='active' ORDER BY name LIMIT 3")).rows.map(r => r.id);
+    const [d1, d2, d3, d4, d5] = (await query<{ id: string }>("SELECT id FROM doctors WHERE status='active' ORDER BY name LIMIT 5")).rows.map(r => r.id);
+    fuDocs = [d4, d5];
     // week 2031-06-01 (Sun) … 06-07: Mon d1, Tue d2, Wed d3; d1 seen on Wed (same week, other day), d2 follow-up on Tue, d3 cancelled
     const p = (await query<{ id: string }>("INSERT INTO plans(user_id, period, period_start, period_end, status) VALUES($1,'weekly','2031-06-01','2031-06-07','approved') RETURNING id", [rep])).rows[0].id;
     const x = (await query<{ id: string }>("INSERT INTO plans(user_id, period, period_start, period_end, status) VALUES($1,'weekly','2031-06-08','2031-06-14','rejected') RETURNING id", [rep])).rows[0].id;
     plans = [p, x];
     await query("INSERT INTO plan_items(plan_id, doctor_id, planned_date, priority, sort_order) VALUES($1,$2,'2031-06-02','medium',0),($1,$3,'2031-06-03','medium',1),($1,$4,'2031-06-04','medium',2),($5,$2,'2031-06-09','medium',0)", [p, d1, d2, d3, x]);
     visits = (await query<{ id: string }>(`INSERT INTO visits(doctor_id, sales_rep_id, visited_at, status, notes) VALUES
-      ($1,$4,'2031-06-04 09:00+03','completed','fixture visit'),($2,$4,'2031-06-03 10:00+03','follow_up','fixture visit'),($3,$4,'2031-06-04 11:00+03','cancelled','fixture visit') RETURNING id`, [d1, d2, d3, rep])).rows.map(r => r.id);
+      ($1,$4,'2031-06-04 09:00+03','completed','fixture visit'),($2,$4,'2031-06-03 10:00+03','follow_up','fixture visit'),($3,$4,'2031-06-04 11:00+03','cancelled','fixture visit'),
+      ($3,$4,'2031-06-05 11:00+03','postponed','fixture visit') RETURNING id`, [d1, d2, d3, rep])).rows.map(r => r.id);
+    // follow-ups around the real today: d4 open and due two days ago; d5 due yesterday but closed by a later done visit
+    visits.push(...(await query<{ id: string }>(`INSERT INTO visits(doctor_id, sales_rep_id, visited_at, status, notes, follow_up_at) VALUES
+      ($1,$3,now() - interval '5 days','follow_up','fixture visit',(now() AT TIME ZONE 'Asia/Riyadh')::date - 2),
+      ($2,$3,now() - interval '6 days','follow_up','fixture visit',(now() AT TIME ZONE 'Asia/Riyadh')::date - 1),
+      ($2,$3,now() - interval '3 days','completed','fixture visit',NULL) RETURNING id`, [d4, d5, rep])).rows.map(r => r.id));
   });
   afterAll(async () => {
     vi.useRealTimers();
@@ -79,5 +94,34 @@ describe.skipIf(!LOCAL)("plan % agrees everywhere (local database)", async () =>
     const rpt = await monthlyReport(rep, "2031-06", "2031-06-15", { expenses: false });
     expect(rpt?.expenses).toBeNull();
     expect(JSON.stringify(rpt)).not.toMatch(/"salary"/);
+  });
+  it("a postponed visit is recorded but never counted as done", async () => {
+    const vc = (await visitCounts([rep], "2031-06-01", "2031-06-07"))[0];
+    expect(vc).toMatchObject({ total: 4, done: 2, cancelled: 1 });
+    const rpt = await getReportSummary({ from: "2031-06-01", to: "2031-06-07", repId: rep, productId: "", city: "", status: "" });
+    expect([rpt.current.visits, rpt.current.completed]).toEqual([vc.total, vc.done]);
+  });
+  it("home coverage is the plans coverage tab summed over the reps", async () => {
+    const reps = (await query<{ id: string }>("SELECT id FROM users WHERE role='sales_rep' AND active")).rows.map(r => r.id);
+    const s = coverageSummary(await coverageRows(reps, "2031-06", "2031-06-05"), await frequencies(), frac("2031-06-05"));
+    const mine = s.reps.get(rep)!;
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2031-06-05T12:00:00+03:00"));
+    const home = (await adminDashboard("Owner")).pulse.coverage;
+    vi.useRealTimers();
+    for (const cls of ["A", "B", "C"]) {
+      const cs = [...s.reps.values()].map(r => r.classes.find(c => c.cls === cls)!);
+      const want = { total: cs.reduce((a, c) => a + c.required, 0), visited: cs.reduce((a, c) => a + c.done, 0) };
+      expect(home.find(c => c.cls === cls) ?? { total: 0, visited: 0 }).toMatchObject(want);
+    }
+    // d1 (completed) and d2 (follow-up) count, the cancelled and the postponed visits to d3 do not
+    expect(mine.done).toBe(2);
+  });
+  it("the bell, the rep home and the doctors list «متابعات» tag count the same follow-ups", async () => {
+    const today = riyadhToday();
+    const bell = (await query<{ n: number }>(dueFollowupDoctorsSql("$1", "$2::date"), [rep, today])).rows[0].n;
+    const list = (await hubDoctors({ id: rep, role: "sales_rep" }, 30, null)).filter(d => priority(d, null, today).tags.includes("followup")).map(d => d.id);
+    expect(bell).toBe(list.length);
+    expect(list).toContain(fuDocs[0]);
+    expect(list).not.toContain(fuDocs[1]);
   });
 });

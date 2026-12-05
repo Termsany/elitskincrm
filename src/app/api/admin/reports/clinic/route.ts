@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
+import { isDone, lastVisitSql } from "@/lib/rep-metrics";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +15,8 @@ export async function GET(req: Request) {
     query<{ name: string; city: string }>("SELECT name, COALESCE(city,'') city FROM clinics WHERE id=$1", [id]),
     query<{ name: string; classification: string; visits: number; last_visit: string | null }>(
       `SELECT d.name, COALESCE(d.classification,'—') classification,
-        (SELECT count(*)::int FROM visits v WHERE v.doctor_id=d.id AND v.status::text IN ('completed','follow_up') AND v.visited_at > now()-interval '6 months') visits,
-        (SELECT max((v2.visited_at AT TIME ZONE 'Asia/Riyadh')::date)::text FROM visits v2 WHERE v2.doctor_id=d.id AND v2.status::text IN ('completed','follow_up')) last_visit
+        (SELECT count(*)::int FROM visits v WHERE v.doctor_id=d.id AND ${isDone()} AND v.visited_at > now()-interval '6 months') visits,
+        (${lastVisitSql("d.id")} AT TIME ZONE 'Asia/Riyadh')::date::text last_visit
       FROM doctors d WHERE d.clinic_id=$1 AND d.status='active' ORDER BY d.classification, d.name`, [id]),
     query<{ product: string; presented: number; interested: number; sampled: number }>(
       `SELECT p.name product, count(pp.id)::int presented,

@@ -4,6 +4,7 @@ import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { type Cat, type Exp, sar, StatusPill, CatIcon, Receipts, Flags, tone } from "./shared";
 import { riyadhToday } from "@/lib/fmt";
+import { countsTowardCap, isCountedExpense } from "@/lib/expense-rules";
 
 type Doc = { id: string; name: string; clinic_name: string | null; city: string | null };
 const today = () => riyadhToday();
@@ -27,8 +28,8 @@ export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
 
   const cur = today().slice(0, 7);
   const month = useMemo(() => (items || []).filter(e => monthKey(e.expense_date) === cur), [items, cur]);
-  const sum = (s: Exp["status"][]) => month.filter(e => s.includes(e.status)).reduce((a, e) => a + e.amount, 0);
-  const caps = useMemo(() => cats.filter(c => c.monthly_cap).map(c => ({ c, used: month.filter(e => e.category_id === c.id && e.status !== "rejected").reduce((a, e) => a + e.amount, 0) })).filter(x => x.used > 0), [cats, month]);
+  const sum = (keep: (s: Exp["status"]) => boolean) => month.filter(e => keep(e.status)).reduce((a, e) => a + e.amount, 0);
+  const caps = useMemo(() => cats.filter(c => c.monthly_cap).map(c => ({ c, used: month.filter(e => e.category_id === c.id && countsTowardCap(e.status)).reduce((a, e) => a + e.amount, 0) })).filter(x => x.used > 0), [cats, month]);
   const groups = useMemo(() => { const g = new Map<string, Exp[]>(); for (const e of items || []) { const k = monthKey(e.expense_date); g.set(k, [...(g.get(k) || []), e]); } return [...g.entries()]; }, [items]);
 
   const cat = cats.find(c => c.id === form?.category_id);
@@ -62,7 +63,7 @@ export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
 
   return <div className="mt-5 space-y-4">
     <section className="grid grid-cols-3 gap-2.5">
-      {([["هذا الشهر", sum(["pending", "approved", "reimbursed"]), "text-[var(--navy)]"], ["بانتظار الاعتماد", sum(["pending"]), "text-amber-700"], ["تم صرفه", sum(["reimbursed"]), "text-emerald-700"]] as const).map(([l, v, c]) =>
+      {([["المعتمد هذا الشهر", sum(isCountedExpense), "text-[var(--navy)]"], ["بانتظار الاعتماد", sum(s => s === "pending"), "text-amber-700"], ["تم صرفه", sum(s => s === "reimbursed"), "text-emerald-700"]] as const).map(([l, v, c]) =>
         <div key={l} className="rounded-2xl border border-[var(--border)] bg-white p-3.5"><div className="text-[11px] font-semibold text-[var(--muted)]">{l}</div><div className={`mt-1 text-lg font-extrabold sm:text-2xl ${c}`}>{sar(v)}</div></div>)}
     </section>
     {caps.length > 0 && <section className="rounded-2xl border border-[var(--border)] bg-white p-4">

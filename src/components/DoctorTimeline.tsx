@@ -1,13 +1,15 @@
 import { Badge, EmptyState } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { PURPOSE_LABELS } from "@/lib/visit-entry";
+import { getVisitStatusMeta, visitStatusLabel } from "@/lib/visit-workflow";
 import type { DoctorTimelineEvent } from "@/lib/doctor-timeline";
 
 const date = (value: Date | string) => new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", {
   timeZone: "Asia/Riyadh", calendar: "gregory", year: "numeric", month: "short", day: "numeric",
 }).format(new Date(typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00+03:00` : value));
 
-const statuses: Record<string, string> = { completed: "مكتملة", planned: "مجدولة", cancelled: "ملغاة", follow_up: "متابعة", pending: "قيد الانتظار", in_progress: "قيد التنفيذ", failed: "لم تنجز", open: "مفتوحة" };
+/** Task and follow-up statuses; visit statuses come from lib/visit-workflow. */
+const statuses: Record<string, string> = { completed: "مكتملة", cancelled: "ملغاة", pending: "قيد الانتظار", in_progress: "قيد التنفيذ", failed: "لم تنجز", open: "مفتوحة" };
 const priorities: Record<string, string> = { urgent: "عاجلة", high: "عالية", medium: "متوسطة", low: "منخفضة" };
 const purposes: Record<string, string> = PURPOSE_LABELS;
 const reactions: Record<string, string> = { interested: "مهتم", neutral: "محايد", not_interested: "غير مهتم" };
@@ -52,19 +54,19 @@ function EventBody({ event, isAdmin }: { event: DoctorTimelineEvent; isAdmin: bo
 }
 
 function eventTitle(event: DoctorTimelineEvent): string {
-  if (event.type === "visit") return `زيارة · ${statuses[event.data.status] || event.data.status}`;
+  if (event.type === "visit") return `زيارة · ${visitStatusLabel(event.data.status)}`;
   if (event.type === "followup") return event.data.title;
   if (event.type === "task") return event.data.title;
   return "زيارة مخططة معتمدة";
 }
 function eventTone(event: DoctorTimelineEvent): "success" | "warn" | "danger" | "info" | "neutral" {
-  if (event.type === "visit") return event.data.status === "completed" ? "success" : event.data.status === "cancelled" ? "danger" : "info";
+  if (event.type === "visit") return getVisitStatusMeta(event.data.status).tone;
   if (event.type === "followup") return event.data.status === "completed" ? "success" : event.data.status === "cancelled" ? "danger" : "warn";
   if (event.type === "task") return event.data.status === "completed" ? "success" : "neutral";
   return "info";
 }
 function eventStatusLabel(event: DoctorTimelineEvent): string {
-  if (event.type === "visit") return statuses[event.data.status] || event.data.status;
+  if (event.type === "visit") return visitStatusLabel(event.data.status);
   if (event.type === "followup" || event.type === "task") return statuses[event.data.status] || event.data.status;
   return "معتمدة";
 }

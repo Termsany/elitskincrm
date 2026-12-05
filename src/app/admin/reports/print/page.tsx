@@ -5,8 +5,8 @@ import { findReport, getReportRows, parseReportFilters, type Col } from "@/lib/r
 import AutoPrint from "./AutoPrint";
 import HubPrint from "./HubPrint";
 import { PURPOSE_LABELS } from "@/lib/visit-entry";
+import { visitStatusLabel } from "@/lib/visit-workflow";
 
-const STATUS: Record<string, string> = { completed: "مكتملة", planned: "مجدولة", cancelled: "ملغاة", follow_up: "متابعة" };
 const APPROVAL: Record<string, string> = { pending: "بانتظار الموافقة", approved: "معتمد", rejected: "مرفوض" };
 const PURPOSE: Record<string, string> = PURPOSE_LABELS;
 const LOC = "en-GB";
@@ -17,7 +17,7 @@ function show(c: Col, v: unknown): string {
     case "date": return String(v).slice(0, 10);
     case "money": return Number(v).toLocaleString("en-US");
     case "pct": return `${v}%`;
-    case "status": return STATUS[String(v)] || String(v);
+    case "status": return visitStatusLabel(String(v));
     case "approval": return APPROVAL[String(v)] || String(v);
     case "purpose": return PURPOSE[String(v)] || String(v);
     default: return String(v);
@@ -39,7 +39,7 @@ export default async function ReportPrintPage({ searchParams }: { searchParams: 
   if (f.repId) parts.push((await query<{ name: string }>("SELECT name FROM users WHERE id=$1", [f.repId])).rows[0]?.name || "");
   if (f.productId) parts.push((await query<{ name: string }>("SELECT name FROM products WHERE id=$1", [f.productId])).rows[0]?.name || "");
   if (f.city) parts.push(f.city);
-  if (f.status) parts.push(STATUS[f.status] || f.status);
+  if (f.status) parts.push(visitStatusLabel(f.status));
   return (
     <div dir="rtl" style={{ fontFamily: "var(--font-display), system-ui, sans-serif", padding: 24, color: "#16232b", background: "#fff", minHeight: "100vh" }}>
       <style>{`@page{size:A4 landscape;margin:12mm}@media print{.no-print{display:none!important}}table{border-collapse:collapse;width:100%;font-size:11px}th{background:#eef5f6;color:#10484f;border-bottom:2px solid #10484f;text-align:right;padding:6px;font-weight:700}td{padding:5px 6px;border-bottom:1px solid #e3ecec;vertical-align:top}tr:nth-child(even) td{background:#f5f8f8}thead{display:table-header-group}tr{break-inside:avoid}`}</style>

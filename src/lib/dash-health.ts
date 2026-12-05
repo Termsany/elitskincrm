@@ -1,4 +1,6 @@
 import type { Morning } from "./morning-summary";
+import type { DaftraPulse } from "./dash-daftra";
+import { PACE_BEHIND_PCT } from "./pace-rules";
 
 /** Admin home "health": one 0-100 score from three real signals, plus the weakest area to look at first. */
 export type HealthIn = {
@@ -46,4 +48,17 @@ export function startActions(i: ActionIn): Action[] {
   if (m?.visits.idle.length) out.push({ id: "idle", icon: "reps", tone: "amber", prio: 60, title: `${m.visits.idle.length} بلا زيارات أمس`, sub: m.visits.idle.join("، "), cta: "المناديب", href: "/visits" });
   if (m && m.followupsToday > 0) out.push({ id: "fu", icon: "time", tone: "blue", prio: 50, title: `${m.followupsToday} متابعة مع أطباء اليوم`, sub: "مواعيد متابعة حُددت في الزيارات", cta: "فتح", href: "/visits?tab=visits" });
   return out.sort((a, b) => b.prio - a.prio).slice(0, 3);
+}
+
+export type Insight = { tone: "red" | "amber" | "green" | "blue"; icon: string; title: string; text: string; href: string };
+/**
+ * "Sales behind pace" from the Daftra pulse the home already loads: the month's run rate (sales so far ÷ days passed × days in month)
+ * under PACE_BEHIND_PCT of the month target, after the first 3 days. Same threshold as lib/sales-pace. Pure.
+ */
+export function salesPaceInsight(f: DaftraPulse | null): Insight | null {
+  if (!f?.configured || !f.plan?.target_revenue || f.day < 3) return null;
+  const pct = Math.round(f.run_rate / f.plan.target_revenue * 100);
+  if (pct >= PACE_BEHIND_PCT) return null;
+  return { tone: "amber", icon: "💰", title: `المبيعات المتوقعة لنهاية الشهر ${pct}% من المستهدف`,
+    text: `بالوتيرة الحالية تُغلق المبيعات عند ${Math.round(f.run_rate).toLocaleString("en-US")} ر.س؛ حدّ التأخر ${PACE_BEHIND_PCT}%`, href: "/sales" };
 }

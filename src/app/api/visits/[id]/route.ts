@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query, pool } from "@/lib/db";
 import { isIsoDate } from "@/lib/validation";
+import { ENTRY_STATUSES, entryStatus } from "@/lib/visit-workflow";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type Item = { productId: string; quantity: number; purpose?: string };
@@ -49,13 +50,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     sets.push(`notes=$${idx++}`); vals.push(n);
   }
   if (body.status !== undefined) {
-    if (!["planned", "completed", "cancelled"].includes(String(body.status))) return json({ error: "حالة غير صحيحة" }, 400);
-    sets.push(`status=$${idx++}`); vals.push(body.status);
+    // the edit form sends the visit's current status back, so a legacy follow_up visit keeps it
+    const st = entryStatus(String(body.status));
+    if (![...ENTRY_STATUSES, "follow_up"].includes(st)) return json({ error: "حالة غير صحيحة" }, 400);
+    sets.push(`status=$${idx++}`); vals.push(st);
   }
   if (body.follow_up_at !== undefined) {
     const f = body.follow_up_at === null ? "" : String(body.follow_up_at);
     if (f && !isIsoDate(f)) return json({ error: "تاريخ المتابعة غير صحيح" }, 400);
-    sets.push(`follow_up_at=$${idx++}`); vals.push(f || null);
+    // a new follow-up date reopens a follow-up the rep had closed
+    sets.push(`follow_up_done_at=CASE WHEN follow_up_at IS DISTINCT FROM $${idx}::date THEN NULL ELSE follow_up_done_at END`, `follow_up_at=$${idx++}`); vals.push(f || null);
   }
   if (body.follow_up_note !== undefined) {
     const fn = body.follow_up_note === null ? "" : String(body.follow_up_note);

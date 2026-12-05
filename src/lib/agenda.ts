@@ -7,6 +7,8 @@ import { UUID_RE } from "@/lib/fmt";
 export { UUID_RE };
 export const DAY_RE = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 import { riyadhToday } from "@/lib/riyadh-day";
+import { followupClosedSql } from "@/lib/followups-sql";
+import { isDone, visitDay } from "@/lib/rep-metrics";
 export { riyadhToday };
 type Who = { id: string; role: string; name: string };
 
@@ -19,8 +21,10 @@ export async function agenda(u: Who, from: string, to: string, repId: string | n
   const plan = await query(`SELECT pi.id, pi.planned_date::text AS date, pi.priority, COALESCE(pi.note,'') note, p.id plan_id, p.status::text plan_status,
       p.period::text period, p.period_start::text period_start, p.period_end::text period_end, p.user_id rep_id, u.name rep_name,
       d.id doctor_id, d.name doctor_name, d.clinic_name, d.city, d.classification, d.phone, pr.id product_id, pr.name product_name,
-      (SELECT v.id FROM visits v WHERE v.doctor_id=pi.doctor_id AND v.sales_rep_id=p.user_id AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date=pi.planned_date
-        AND v.status IN ('completed','follow_up') ORDER BY v.visited_at LIMIT 1) visit_id,
+      -- done as in rep-metrics.itemDone: a done visit to the doctor in the item's Sun–Sat week (the same day first)
+      (SELECT v.id FROM visits v WHERE v.doctor_id=pi.doctor_id AND v.sales_rep_id=p.user_id AND ${isDone()}
+        AND ${visitDay()} BETWEEN pi.planned_date - extract(dow FROM pi.planned_date)::int AND pi.planned_date - extract(dow FROM pi.planned_date)::int + 6
+        ORDER BY (${visitDay()} = pi.planned_date) DESC, v.visited_at LIMIT 1) visit_id,
       EXISTS(SELECT 1 FROM plan_edit_requests r WHERE r.plan_id=p.id AND r.status='pending' AND (r.proposed_items @> jsonb_build_array(jsonb_build_object('item_id', pi.id::text)) OR r.proposed_items @> '[{"op":"replace"}]'::jsonb)) change_pending
     FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN users u ON u.id=p.user_id JOIN doctors d ON d.id=pi.doctor_id LEFT JOIN products pr ON pr.id=pi.product_id
     WHERE p.status::text NOT IN ('rejected') AND pi.planned_date BETWEEN $1::date AND $2::date ${ownerSql("p.user_id", v1)}
@@ -47,12 +51,12 @@ export async function agenda(u: Who, from: string, to: string, repId: string | n
   const fo = ownerSql("x.rep_id", v4);
   const followups = await query(`SELECT * FROM (
       SELECT 'visit:'||v.id id, v.follow_up_at::text date, COALESCE(v.follow_up_note,'') note, v.sales_rep_id rep_id, u.name rep_name, d.id doctor_id, d.name doctor_name, d.clinic_name,
-        EXISTS(SELECT 1 FROM visits v2 WHERE v2.doctor_id=v.doctor_id AND v2.sales_rep_id=v.sales_rep_id AND v2.visited_at>v.visited_at AND v2.status='completed') done
-      FROM visits v JOIN doctors d ON d.id=v.doctor_id JOIN users u ON u.id=v.sales_rep_id WHERE v.follow_up_at IS NOT NULL AND v.follow_up_done_at IS NULL
+        ${followupClosedSql()} done
+      FROM visits v JOIN doctors d ON d.id=v.doctor_id JOIN users u ON u.id=v.sales_rep_id WHERE v.follow_up_at IS NOT NULL AND v.status::text<>'cancelled'
       UNION ALL
       SELECT 'doctor:'||f.id, f.due_at::text, concat_ws(' — ', NULLIF(f.title,''), NULLIF(f.note,'')), f.sales_rep_id, u.name, d.id, d.name, d.clinic_name,
         (f.completed_at IS NOT NULL OR f.status IN ('done','completed','closed'))
-      FROM doctor_followups f JOIN doctors d ON d.id=f.doctor_id JOIN users u ON u.id=f.sales_rep_id WHERE f.due_at IS NOT NULL
+      FROM doctor_followups f JOIN doctors d ON d.id=f.doctor_id JOIN users u ON u.id=f.sales_rep_id WHERE f.due_at IS NOT NULL AND COALESCE(f.status,'open')<>'cancelled'
     ) x WHERE x.date BETWEEN $1 AND $2 ${fo} ORDER BY x.date`, v4);
 
   const v5: unknown[] = [from, to];

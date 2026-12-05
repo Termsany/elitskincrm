@@ -1,5 +1,6 @@
 import { query, pool } from "@/lib/db";
 import { UUID_RE } from "@/lib/ids";
+import { capExpenseSql } from "@/lib/expense-rules";
 
 export const VAT_RATE = 0.15;
 export const MAX_AGE_DAYS = 60;
@@ -73,7 +74,7 @@ export async function listExpenses(f: ListFilter): Promise<ExpenseRow[]> {
            e.doctor_id, d.name doctor_name, e.status, e.review_note, rv.name reviewer_name, e.reviewed_at, e.reimbursed_at, e.payment_ref, e.created_at,
            COALESCE((SELECT json_agg(json_build_object('id', r.id, 'file_name', r.file_name, 'mime_type', r.mime_type) ORDER BY r.created_at) FROM expense_receipts r WHERE r.expense_id=e.id), '[]') receipts,
            c.receipt_required_above::float8 receipt_required_above, c.monthly_cap::float8 monthly_cap,
-           (SELECT COALESCE(sum(x.amount),0)::float8 FROM expenses x WHERE x.rep_id=e.rep_id AND x.category_id=e.category_id AND x.status<>'rejected'
+           (SELECT COALESCE(sum(x.amount),0)::float8 FROM expenses x WHERE x.rep_id=e.rep_id AND x.category_id=e.category_id AND ${capExpenseSql("x")}
               AND date_trunc('month', x.expense_date)=date_trunc('month', e.expense_date)) month_used,
            EXISTS(SELECT 1 FROM expenses x WHERE x.id<>e.id AND x.rep_id=e.rep_id AND x.amount=e.amount AND x.expense_date=e.expense_date AND x.status<>'rejected') dup
     FROM expenses e JOIN users u ON u.id=e.rep_id JOIN expense_categories c ON c.id=e.category_id

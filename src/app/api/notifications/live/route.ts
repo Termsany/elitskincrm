@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { alertCount, staleDoctors } from "@/lib/my-alerts";
-import { openFollowupsSql } from "@/lib/followups";
+import { dueFollowupDoctorsSql } from "@/lib/followups";
+import { countedPlan, isDone, visitDay } from "@/lib/rep-metrics";
 import { HR_KINDS } from "@/lib/hr";
 import { ACTION_CARDS, ACTION_CENTER_SQL, actionCenterValues, type ActionKind } from "@/lib/admin-action-center";
 
@@ -34,11 +35,11 @@ export async function GET() {
   } else {
     const late = alertCount(await staleDoctors(u.id).catch(() => []));
     if (late) items.push({ key: "late", icon: "⏰", text: late === 1 ? "طبيب تجاوز موعد زيارته وليس في خطتك" : "أطباء تجاوزوا موعد زيارتهم وليسوا في خطتك", href: "/doctors?tag=late", count: late, tone: "red" });
-    const fu = await one(`SELECT count(*)::int n FROM (${openFollowupsSql({ rep: "$1" })}) o WHERE o.due <= ${TODAY}`, [u.id]);
-    if (fu) items.push({ key: "followups", icon: "🔁", text: "متابعات موعدها اليوم أو فات", href: "/doctors?tag=followup", count: fu, tone: "amber" });
+    const fu = await one(dueFollowupDoctorsSql("$1", TODAY), [u.id]);
+    if (fu) items.push({ key: "followups", icon: "🔁", text: fu === 1 ? "طبيب لديه متابعة موعدها اليوم أو فات" : "أطباء لديهم متابعة موعدها اليوم أو فات", href: "/doctors?tag=followup", count: fu, tone: "amber" });
     const plan = await one(`SELECT count(DISTINCT pi.doctor_id)::int n FROM plan_items pi JOIN plans p ON p.id=pi.plan_id
-        WHERE p.user_id=$1 AND p.status::text IN ('pending','approved') AND pi.planned_date=${TODAY}
-          AND NOT EXISTS (SELECT 1 FROM visits v WHERE v.sales_rep_id=$1 AND v.doctor_id=pi.doctor_id AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date=${TODAY})`, [u.id]);
+        WHERE p.user_id=$1 AND ${countedPlan()} AND pi.planned_date=${TODAY}
+          AND NOT EXISTS (SELECT 1 FROM visits v WHERE v.sales_rep_id=$1 AND v.doctor_id=pi.doctor_id AND ${isDone()} AND ${visitDay()}=${TODAY})`, [u.id]);
     if (plan) items.push({ key: "todayPlan", icon: "🗓", text: "زيارات متبقية في خطة اليوم", href: "/", count: plan, tone: "teal" });
   }
   return NextResponse.json({ items }, { headers: { "cache-control": "private, no-store" } });

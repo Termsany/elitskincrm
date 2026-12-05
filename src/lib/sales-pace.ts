@@ -1,5 +1,5 @@
 import { query } from "@/lib/db";
-import { planTargets } from "@/lib/plan-link";
+import { PACE_BEHIND_PCT, paceStatus } from "@/lib/pace-rules";
 import { riyadhToday } from "@/lib/fmt";
 
 /**
@@ -54,27 +54,37 @@ async function leaveDays(ids: string[], m1: string, mEnd: string): Promise<Map<s
 }
 
 /**
- * A rep's target for a month — the same precedence the sales hub uses: the approved annual distribution's month,
- * then the rep's share of the month plan, then a manual override. No annual/12 guess: no target means 0.
+ * The one month-target rule (sales hub, pace, home, reports, score): a manual month override, else the month of the rep's
+ * approved annual distribution, else 0 (no annual ÷ 12 guess). Targets live in rep_target_*; the month-plan shares of
+ * «المالية» (fin_plans) do not override them. Returns month (YYYY-MM) → rep → amount, every rep and month present.
  */
-export async function monthTargets(ids: string[], month: string): Promise<Map<string, number>> {
-  const m1 = `${month}-01`;
+export async function targetsByMonth(ids: string[], months: string[]): Promise<Map<string, Map<string, number>>> {
+  const out = new Map(months.map(m => [m, new Map(ids.map(id => [id, 0]))]));
+  if (!ids.length || !months.length) return out;
   const [dist, ovr] = await Promise.all([
-    query<{ rep_id: string; amount: string }>(`SELECT v.rep_id, m.amount FROM rep_target_versions v JOIN rep_target_months m ON m.version_id=v.id
-      WHERE v.level='annual' AND v.status='approved' AND v.rep_id = ANY($1::uuid[]) AND m.month=$2::date
-        AND v.version=(SELECT max(version) FROM rep_target_versions x WHERE x.rep_id=v.rep_id AND x.year=EXTRACT(year FROM $2::date)::int AND x.level='annual' AND x.status='approved')`, [ids, m1]),
-    query<{ rep_id: string; amount: string }>("SELECT rep_id, amount FROM rep_target_overrides WHERE rep_id = ANY($1::uuid[]) AND month=$2::date", [ids, m1]),
+    query<{ rep_id: string; month: string; amount: string }>(`SELECT v.rep_id, to_char(m.month,'YYYY-MM') AS month, m.amount FROM rep_target_versions v JOIN rep_target_months m ON m.version_id=v.id
+      WHERE v.level='annual' AND v.status='approved' AND v.rep_id = ANY($1::uuid[]) AND to_char(m.month,'YYYY-MM') = ANY($2::text[])
+        AND v.version=(SELECT max(version) FROM rep_target_versions x WHERE x.rep_id=v.rep_id AND x.year=v.year AND x.level='annual' AND x.status='approved')`, [ids, months]),
+    query<{ rep_id: string; month: string; amount: string }>("SELECT rep_id, to_char(month,'YYYY-MM') AS month, amount FROM rep_target_overrides WHERE rep_id = ANY($1::uuid[]) AND to_char(month,'YYYY-MM') = ANY($2::text[])", [ids, months]),
   ]);
-  const out = new Map(ids.map(id => [id, 0]));
-  for (const r of dist.rows) out.set(r.rep_id, Number(r.amount));
-  const planT = await planTargets([month]).catch(() => new Map<string, Map<string, number>>());
-  const shares = planT.get(month); if (shares) for (const id of ids) if (shares.has(id)) out.set(id, shares.get(id)!);
-  for (const r of ovr.rows) out.set(r.rep_id, Number(r.amount));
+  for (const r of [...dist.rows, ...ovr.rows]) out.get(r.month)?.set(r.rep_id, Number(r.amount));
   return out;
 }
+/** One month of `targetsByMonth`: rep → amount. */
+export async function monthTargets(ids: string[], month: string): Promise<Map<string, number>> {
+  return (await targetsByMonth(ids, [month])).get(month)!;
+}
 
-/** Behind target: projected (by working days) under 85% of the month target, after the first 3 working days. */
-export const paceBehind = (r: Pick<PaceRep, "target" | "pct" | "days_passed">) => r.target > 0 && r.pct !== null && r.pct < 85 && r.days_passed >= 3;
+/** Behind target: projected (by working days) under PACE_BEHIND_PCT of the month target, after the first 3 working days. */
+export const paceBehind = (r: Pick<PaceRep, "target" | "pct" | "days_passed">) => r.target > 0 && r.pct !== null && r.pct < PACE_BEHIND_PCT && r.days_passed >= 3;
+
+/** Sales credited to reps who are no longer active (frozen attribution keeps their rep_id), so team totals still include them. */
+export async function formerRepSales(from: string, to: string): Promise<{ total: number; daily: Map<string, number> }> {
+  const r = await query<{ day: string; v: string }>(`SELECT s.invoice_date::text AS day, sum(s.value) v FROM daftra_sales_v s JOIN users u ON u.id=s.rep_id
+    WHERE NOT (u.active AND u.role='sales_rep') AND s.invoice_date BETWEEN $1::date AND $2::date GROUP BY 1`, [from, to]).catch(() => ({ rows: [] as Array<{ day: string; v: string }> }));
+  const daily = new Map(r.rows.map(x => [x.day, Number(x.v)]));
+  return { total: [...daily.values()].reduce((a, b) => a + b, 0), daily };
+}
 
 /** `sources: false` skips the "where the gap could come from" queries (for callers that only need the numbers). */
 export async function salesPace(today: string, repId: string | null = null, opts: { sources?: boolean } = {}): Promise<PaceOut> {
@@ -84,8 +94,9 @@ export async function salesPace(today: string, repId: string | null = null, opts
   const reps = await listReps(repId);
   if (!reps.length) return { today, month, days: daysInMonth(month), work_days: 0, days_passed: 0, days_left: 0, team: { target: 0, actual: 0, expected_today: 0, projected: 0, gap: 0, pct: null, required_per_day: 0, daily: [] }, reps: [] };
   const ids = reps.map(r => r.id);
-  const [monthMap, sales, daily, lastSale, byProduct, byProdTarget, reorderSales, forecasts, openOrders, declining] = await Promise.all([
+  const [monthMap, former, sales, daily, lastSale, byProduct, byProdTarget, reorderSales, forecasts, openOrders, declining] = await Promise.all([
     monthTargets(ids, month),
+    repId ? Promise.resolve({ total: 0, daily: new Map<string, number>() }) : formerRepSales(m1, today),
     query<{ rep_id: string; v: string }>(`SELECT fs.rep_id, sum(${SIGN}*fs.quantity*fs.unit_price) v FROM daftra_sales_v fs
       WHERE fs.status='approved' AND fs.rep_id = ANY($1::uuid[]) AND fs.invoice_date BETWEEN $2::date AND $3::date GROUP BY 1`, [ids, m1, today]),
     query<{ rep_id: string; day: string; v: string }>(`SELECT fs.rep_id, fs.invoice_date::text AS day, sum(${SIGN}*fs.quantity*fs.unit_price) v FROM daftra_sales_v fs
@@ -166,20 +177,21 @@ export async function salesPace(today: string, repId: string | null = null, opts
     if (ord && ord.v > 0) sources.push({ kind: "order", label: "طلبات زيارات بانتظار الاعتماد", value: r0(ord.v), n: ord.n });
     if (dec && dec.v > 0) sources.push({ kind: "declining", label: "عيادات توقفت أو انخفضت طلباتها", value: r0(dec.v), n: dec.n });
     const sources_total = sources.reduce((a, s) => a + s.value, 0);
-    const status: PaceRep["status"] = target === 0 ? "none" : pct! >= 95 ? "good" : pct! >= 85 ? "warn" : "bad";
+    const status: PaceRep["status"] = target === 0 ? "none" : paceStatus(pct);
     return { rep_id: r.id, name: r.name, target: r0(target), actual: r0(actual), expected_today: r0(expectedToday), projected: r0(projected), gap: r0(gap), pct,
       daily_avg: r0(dailyAvg), required_per_day: r0(required), work_days: workDays.length, days_passed: workPassed.length, days_left: workLeft.length, leave_days: leaveSet.size, last_sale_day: last, idle_days: idleDays,
       status, daily: dailyOut, byProduct: byProductOut, sources, sources_total };
   }).sort((a, b) => { const o = { bad: 0, warn: 1, none: 2, good: 3 }; return o[a.status] - o[b.status] || (a.pct ?? 999) - (b.pct ?? 999); });
 
   const totTarget = repsOut.reduce((a, r) => a + r.target, 0);
-  const totActual = repsOut.reduce((a, r) => a + r.actual, 0);
+  // the team includes reps deactivated this month (their sales stay credited to them)
+  const totActual = repsOut.reduce((a, r) => a + r.actual, 0) + former.total;
   const totWork = Math.max(...repsOut.map(r => r.work_days), days.filter(isWork).length);
   const totPassed = Math.max(...repsOut.map(r => r.days_passed), dayPassed.filter(isWork).length);
   const totLeft = Math.max(1, totWork - totPassed);
   const totExpected = totWork ? totTarget * totPassed / totWork : 0;
   const totProj = totPassed ? totActual / totPassed * totWork : 0;
-  const teamDaily = days.map(d => repsOut.reduce((a, r) => a + (r.daily.find(x => x.day === d)?.v || 0), 0));
+  const teamDaily = days.map(d => repsOut.reduce((a, r) => a + (r.daily.find(x => x.day === d)?.v || 0), 0) + Math.round(former.daily.get(d) || 0));
   return {
     today, month, days: days.length, work_days: totWork, days_passed: totPassed, days_left: totLeft,
     team: { target: r0(totTarget), actual: r0(totActual), expected_today: r0(totExpected), projected: r0(totProj), gap: Math.max(0, r0(totTarget - totProj)), pct: totTarget ? Math.round(totProj / totTarget * 100) : null,

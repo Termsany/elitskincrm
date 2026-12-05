@@ -5,7 +5,8 @@ import { query } from "@/lib/db";
  * with their own kinds. Leave balance follows Saudi labour law (21 days, 30 after five years of service);
  * unpaid leave and advance instalments are deducted from the monthly salary (salary ÷ 30 per day).
  */
-export const HR_KINDS = ["leave", "exit_reentry", "advance", "salary_letter"] as const;
+import { HR_KINDS } from "@/lib/admin-pending";
+export { HR_KINDS };
 export type HrKind = (typeof HR_KINDS)[number];
 export const isHrKind = (k: string): k is HrKind => (HR_KINDS as readonly string[]).includes(k);
 export const LEAVE_TYPES = { annual: "إجازة سنوية", sick: "إجازة مرضية", unpaid: "إجازة بدون راتب" } as const;

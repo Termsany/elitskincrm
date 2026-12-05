@@ -48,7 +48,7 @@ describe.skipIf(!process.env.PGHOST && !process.env.DATABASE_URL)('admin action 
       // the sales manager never sees HR requests (count or title)
       const {rows:[mgr]} = await db.query(ACTION_CENTER_SQL, actionCenterValues(HR_KINDS));
       expect(mgr.counts.activeServiceRequests).toBe(2);
-      const wide = actionCenterValues(HR_KINDS); wide[4] = 100; // the whole queue, not just the latest six
+      const wide = actionCenterValues(HR_KINDS); wide[1] = 100; // the whole queue, not just the latest six
       const {rows:[all]} = await db.query(ACTION_CENTER_SQL, wide);
       expect(all.queue.some((item:{id:string})=>item.id==='hr-leave')).toBe(false);
       expect(row.queue).toHaveLength(6);

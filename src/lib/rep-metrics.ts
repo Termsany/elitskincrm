@@ -1,6 +1,7 @@
 import { query } from "@/lib/db";
 import { FREQ_DEFAULT } from "@/lib/plan-week-core";
 import { pausedSql } from "@/lib/doctor-pauses";
+import { DONE_SQL } from "@/lib/visit-workflow";
 
 /**
  * The one definition of a rep's numbers. Plans, the admin home, the morning summary, the reports, the score and the monthly report all read these.
@@ -9,9 +10,12 @@ import { pausedSql } from "@/lib/doctor-pauses";
  * - Coverage: every active, not paused doctor for every rep (no territory); the visits a doctor needs come from his class.
  * - Work day: Sun–Thu and not on approved leave; idle when it has no done visit and no office time.
  */
-export const DONE = "('completed','follow_up')";
+export const DONE = DONE_SQL;
 export const isDone = (v = "v") => `${v}.status::text IN ${DONE}`;
 export const visitDay = (v = "v") => `(${v}.visited_at AT TIME ZONE 'Asia/Riyadh')::date`;
+/** SQL: the last done visit to doctor `doctor` (an SQL expression), by rep `rep` when given; NULL when none. The one "last visit" rule. */
+export const lastVisitSql = (doctor: string, rep?: string) =>
+  `(SELECT max(lv.visited_at) FROM visits lv WHERE lv.doctor_id=${doctor} AND ${isDone("lv")}${rep ? ` AND lv.sales_rep_id=${rep}` : ""})`;
 export const countedPlan = (p = "p") => `${p}.status::text <> 'rejected'`;
 /** SQL boolean: plan item `pi` (of plan `p`) is done. */
 export const itemDone = (pi = "pi", p = "p") => `EXISTS (SELECT 1 FROM visits dv WHERE dv.doctor_id=${pi}.doctor_id AND dv.sales_rep_id=${p}.user_id AND ${isDone("dv")}

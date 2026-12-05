@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useToast } from "@/components/Toast";
 import { REACTION_LABELS } from "@/lib/visit-entry";
-import { canEditVisit } from "@/lib/visit-workflow";
+import { canEditVisit, isDoneStatus, visitStatusLabel } from "@/lib/visit-workflow";
 import type { OpenFollowup } from "@/lib/followups";
 import { FollowupRow } from "@/components/FollowupRow";
 
@@ -12,7 +12,7 @@ type V = { id: string; visited_at: string; created_at?: string; day: string; not
   follow_up_at: string | null; follow_up_note: string; follow_up_open: boolean; items: Item[]; presented: Array<{ product_id: string; product_name: string; reaction: string }>; attachments: Array<{ id: string; file_name: string }> };
 type Stats = { today: string; visits: number; result: number };
 type Flag = "" | "followup" | "order" | "sample" | "noresult" | "cancelled";
-const FLAGS: Array<[Flag, string]> = [["", "الكل"], ["followup", "تحتاج متابعة"], ["order", "بها طلب"], ["sample", "بها عينات"], ["noresult", "بلا نتيجة"], ["cancelled", "ملغية"]];
+const FLAGS: Array<[Flag, string]> = [["", "الكل"], ["followup", "تحتاج متابعة"], ["order", "بها طلب"], ["sample", "بها عينات"], ["noresult", "بلا نتيجة"], ["cancelled", "ملغاة"]];
 const PERIODS: Array<[string, string]> = [["week", "هذا الأسبوع"], ["month", "هذا الشهر"], ["all", "الكل"]];
 const PAGE = 40;
 const add = (d: string, n: number) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -77,7 +77,7 @@ export default function MyVisits() {
     const best = v.presented.find(p => p.reaction === "interested")?.product_id || v.presented[0]?.product_id || "";
     const isOpen = open === v.id, editable = canEditVisit({ isAdmin: false, userId: v.sales_rep_id, visit: v });
     // a visit that happened but recorded nothing (no product, sample, order, follow-up, and a short note)
-    const noResult = v.status !== "cancelled" && v.status !== "planned" && !v.presented.length && !v.items.length && !v.follow_up_at && v.notes.trim().length < 20;
+    const noResult = isDoneStatus(v.status) && !v.presented.length && !v.items.length && !v.follow_up_at && v.notes.trim().length < 20;
     return <li key={v.id} className={`rounded-[20px] border bg-white p-3.5 transition ${v.status === "cancelled" ? "border-red-100 opacity-75" : "border-[var(--border)]"}`}>
       <button type="button" onClick={() => setOpen(isOpen ? "" : v.id)} className="flex w-full items-start gap-3 text-right">
         <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-xs font-extrabold ${CLS[v.cls || ""] || "bg-slate-100 text-slate-600"}`}>{v.cls || "—"}</span>
@@ -85,7 +85,7 @@ export default function MyVisits() {
           <span className="flex items-baseline gap-2"><b className="truncate text-[15px] text-[var(--navy)]" dir="auto">{v.doctor_name}</b><span className="mr-auto shrink-0 text-[11.5px] text-[var(--muted)]">{time(v.visited_at)}</span></span>
           <span className="block truncate text-[12px] text-[var(--muted)]" dir="auto">{[v.clinic_name, v.city].filter(Boolean).join(" · ")}</span>
           <span className="mt-1.5 flex flex-wrap gap-1">
-            {v.status === "cancelled" && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">ملغية</span>}
+            {!isDoneStatus(v.status) && <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${v.status === "cancelled" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>{visitStatusLabel(v.status)}</span>}
             {noResult && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">⚠ أكملها</span>}
             {v.presented.map(p => <span key={p.product_id} className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${RX[p.reaction] || RX.neutral}`} dir="auto">{p.product_name} · {REACTION_LABELS[p.reaction] || p.reaction}</span>)}
             {samples.length > 0 && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">🎁 {samples.reduce((s, i) => s + i.quantity, 0)} عينة</span>}
@@ -112,7 +112,7 @@ export default function MyVisits() {
 
   return <div className="space-y-4">
     <div className="grid grid-cols-3 gap-2.5">
-      <div className="rounded-[20px] border border-[var(--border)] bg-white p-3"><div className="text-[11.5px] text-[var(--muted)]">زيارات الشهر</div><div className="text-2xl font-black text-[var(--navy)]">{stats?.visits ?? "—"}</div><div className="text-[11px] text-[var(--muted)]">اليوم {stats?.today ? (rows.filter(r => r.day === stats.today && r.status !== "cancelled").length) : "—"}</div></div>
+      <div className="rounded-[20px] border border-[var(--border)] bg-white p-3"><div className="text-[11.5px] text-[var(--muted)]">زيارات الشهر</div><div className="text-2xl font-black text-[var(--navy)]">{stats?.visits ?? "—"}</div><div className="text-[11px] text-[var(--muted)]">اليوم {stats?.today ? (rows.filter(r => r.day === stats.today && isDoneStatus(r.status)).length) : "—"}</div></div>
       <div className="rounded-[20px] border border-[var(--border)] bg-white p-3"><div className="text-[11.5px] text-[var(--muted)]">لها نتيجة</div><div className="text-2xl font-black text-[var(--navy)]">{stats && stats.visits ? `${Math.round(stats.result / stats.visits * 100)}%` : "—"}</div>
         <button type="button" onClick={() => setFlag("noresult")} className="text-[11px] font-bold text-teal-700">{stats ? `${stats.visits - stats.result} بلا نتيجة` : ""}</button></div>
       <button type="button" onClick={() => setShowFu(x => !x)} className={`rounded-[20px] border p-3 text-right ${overdue ? "border-red-200 bg-red-50/50" : "border-[var(--border)] bg-white"}`}><div className="text-[11.5px] text-[var(--muted)]">متابعات مفتوحة</div>
@@ -139,7 +139,7 @@ export default function MyVisits() {
     {loading && !rows.length ? <div className="space-y-2">{[0, 1, 2].map(i => <div key={i} className="es-shimmer h-24 rounded-[20px]" />)}</div>
       : !rows.length ? <div className="rounded-[22px] border border-dashed border-[var(--border-strong)] bg-white p-8 text-center"><p className="text-sm text-[var(--muted)]">لا توجد زيارات هنا</p><Link href="/visits/new" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-[var(--navy)] px-5 text-sm font-bold text-white">＋ تسجيل زيارة</Link></div>
       : groups.map(([day, vs]) => <section key={day}>
-        <h3 className="mb-2 flex items-baseline gap-2 px-1 text-[13px] font-extrabold text-[var(--navy)]">{dayTitle(day, today)}<span className="text-[11px] font-normal text-[var(--muted)]">{vs.filter(v => v.status !== "cancelled").length} زيارة</span></h3>
+        <h3 className="mb-2 flex items-baseline gap-2 px-1 text-[13px] font-extrabold text-[var(--navy)]">{dayTitle(day, today)}<span className="text-[11px] font-normal text-[var(--muted)]">{vs.filter(v => isDoneStatus(v.status)).length} زيارة</span></h3>
         <ul className="space-y-2">{vs.map(card)}</ul>
       </section>)}
     {more && <button type="button" disabled={loading} onClick={() => void load(true)} className="min-h-11 w-full rounded-xl bg-white text-sm font-bold text-[var(--navy)] ring-1 ring-[var(--border)]">{loading ? "…" : "أقدم"}</button>}
@@ -147,7 +147,7 @@ export default function MyVisits() {
     {edit && <div className="fixed inset-0 z-[60] flex items-end justify-center bg-[var(--navy)]/30 sm:items-center" onClick={() => setEdit(null)}>
       <div role="dialog" aria-modal="true" aria-label="تعديل الزيارة" onClick={e => e.stopPropagation()} className="w-full max-w-lg space-y-3 rounded-t-[26px] bg-white p-5 sm:rounded-[26px]">
         <b className="text-[var(--navy)]" dir="auto">{edit.v.doctor_name}</b>
-        <div className="flex gap-1.5">{[["completed", "تمت"], ["cancelled", "أُلغيت"]].map(([k, l]) => <button key={k} type="button" onClick={() => setEdit({ ...edit, status: k })} className={`min-h-10 flex-1 rounded-xl text-sm font-bold ${edit.status === k ? "bg-[var(--navy)] text-white" : "bg-[var(--bg)]"}`}>{l}</button>)}</div>
+        <div className="flex gap-1.5">{[["completed", "تمت"], ["postponed", "تأجلت"], ["cancelled", "أُلغيت"]].map(([k, l]) => <button key={k} type="button" onClick={() => setEdit({ ...edit, status: k })} className={`min-h-10 flex-1 rounded-xl text-sm font-bold ${edit.status === k ? "bg-[var(--navy)] text-white" : "bg-[var(--bg)]"}`}>{l}</button>)}</div>
         <textarea value={edit.notes} onChange={e => setEdit({ ...edit, notes: e.target.value })} rows={5} className="w-full rounded-xl border border-[var(--border)] p-3 text-[15px]" dir="auto" />
         <label className="flex items-center gap-2 text-sm font-bold">↻ متابعة<input type="date" value={edit.follow} min={today} onChange={e => setEdit({ ...edit, follow: e.target.value })} className="h-10 flex-1 rounded-xl border border-[var(--border)] px-3" />
           {edit.follow && <button type="button" onClick={() => setEdit({ ...edit, follow: "" })} className="text-xs text-[var(--muted)]">✕</button>}</label>

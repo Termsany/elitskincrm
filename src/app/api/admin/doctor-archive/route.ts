@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { UUID_RE } from "@/lib/fmt";
+import { isDone, lastVisitSql } from "@/lib/rep-metrics";
 
 async function admin() { const u = await getCurrentUser(); return u && u.role === "admin" && !u.manager ? u : null; }
 
@@ -9,8 +10,8 @@ async function admin() { const u = await getCurrentUser(); return u && u.role ==
 export async function GET() {
   if (!await admin()) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const r = await query(`SELECT d.id, d.name, d.clinic_name, d.city, d.specialty, d.classification, d.phone, d.email,
-      (SELECT count(*)::int FROM visits v WHERE v.doctor_id=d.id) visits,
-      (SELECT (max(v.visited_at) AT TIME ZONE 'Asia/Riyadh')::date::text FROM visits v WHERE v.doctor_id=d.id) last_visit
+      (SELECT count(*)::int FROM visits v WHERE v.doctor_id=d.id AND ${isDone()}) visits,
+      (${lastVisitSql("d.id")} AT TIME ZONE 'Asia/Riyadh')::date::text last_visit
     FROM doctors d WHERE d.status='inactive' AND d.merged_into IS NULL ORDER BY d.name LIMIT 2000`);
   return NextResponse.json({ doctors: r.rows });
 }

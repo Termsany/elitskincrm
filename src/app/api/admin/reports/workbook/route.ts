@@ -3,8 +3,8 @@ import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { REPORT_ORDER, findReport, getReportRows, getReportSummary, parseReportFilters, type Col, type ReportDef } from "@/lib/report-extra";
 import { PURPOSE_LABELS } from "@/lib/visit-entry";
+import { visitStatusLabel } from "@/lib/visit-workflow";
 
-const STATUS: Record<string, string> = { completed: "مكتملة", planned: "مجدولة", cancelled: "ملغاة", follow_up: "متابعة" };
 const APPROVAL: Record<string, string> = { pending: "بانتظار الموافقة", approved: "معتمد", rejected: "مرفوض" };
 const PURPOSE: Record<string, string> = PURPOSE_LABELS;
 const NAVY = "FF10484F", SOFT = "FFE6F4F2", BORDER = "FFDDE6E6";
@@ -22,7 +22,7 @@ function cellValue(c: Col, v: unknown): unknown {
     case "date": { const s = String(v).slice(0, 10); return /^\d{4}-\d\d-\d\d$/.test(s) ? new Date(`${s}T00:00:00Z`) : s; }
     case "int": case "money": return Number(v);
     case "pct": return Number(v) / 100;
-    case "status": return STATUS[String(v)] || String(v);
+    case "status": return visitStatusLabel(String(v));
     case "approval": return APPROVAL[String(v)] || String(v);
     case "purpose": return PURPOSE[String(v)] || String(v);
     default: return String(v);
@@ -47,7 +47,7 @@ export async function GET(req: Request) {
   if (f.repId) names.push(`المندوب: ${(await query<{ name: string }>("SELECT name FROM users WHERE id=$1", [f.repId])).rows[0]?.name || "—"}`);
   if (f.productId) names.push(`المنتج: ${(await query<{ name: string }>("SELECT name FROM products WHERE id=$1", [f.productId])).rows[0]?.name || "—"}`);
   if (f.city) names.push(`المدينة: ${f.city}`);
-  if (f.status) names.push(`الحالة: ${STATUS[f.status] || f.status}`);
+  if (f.status) names.push(`الحالة: ${visitStatusLabel(f.status)}`);
 
   const ExcelJS = await import("exceljs");
   const wb = new ExcelJS.Workbook(); wb.creator = "Elite Skin CRM"; wb.created = new Date();
@@ -62,13 +62,13 @@ export async function GET(req: Request) {
     ws.addRow([]);
     const h = ws.addRow(["المؤشر", "الفترة الحالية", "الفترة السابقة", "التغيير"]);
     h.eachCell(c => { c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } }; });
-    const k: Array<[string, keyof typeof s.current]> = [["الزيارات", "visits"], ["المكتملة", "completed"], ["الأطباء", "doctors"], ["المناديب النشطون", "reps"], ["العينات", "samples"], ["الأوردرات", "orders"]];
+    const k: Array<[string, keyof typeof s.current]> = [["الزيارات المسجلة", "visits"], ["المنفذة", "completed"], ["الأطباء", "doctors"], ["المناديب النشطون", "reps"], ["العينات", "samples"], ["الأوردرات", "orders"]];
     for (const [label, key] of k) {
       const a = s.current[key], b = s.previous[key];
       const r = ws.addRow([label, a, b, b ? (a - b) / b : null]); r.getCell(4).numFmt = "+0%;-0%;0%";
     }
     ws.addRow([]);
-    const h2 = ws.addRow(["اليوم", "الزيارات", "المكتملة"]);
+    const h2 = ws.addRow(["اليوم", "المسجلة", "المنفذة"]);
     h2.eachCell(c => { c.font = { bold: true }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: SOFT } }; });
     for (const d of s.daily) { const r = ws.addRow([new Date(`${d.day}T00:00:00Z`), d.visits, d.completed]); r.getCell(1).numFmt = "yyyy-mm-dd"; }
     ws.addRow([]);

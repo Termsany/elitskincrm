@@ -150,7 +150,7 @@ describe('sales manager limits', () => {
     expect((await live.GET()).status).toBe(200);
     expect(sqls().some(s => /FROM expenses|password_reset_requests/.test(s))).toBe(false);
     const ac = db.query.mock.calls.find(c => String(c[0]).includes('service_requests'))!;
-    expect(ac[1][5]).toEqual(['leave', 'exit_reentry', 'advance', 'salary_letter']);
+    expect(ac[1][2]).toEqual(['leave', 'exit_reentry', 'advance', 'salary_letter']);
   });
   it('the owner still gets them', async () => {
     session.user = { id: 'u-own', role: 'admin', name: 'O' };

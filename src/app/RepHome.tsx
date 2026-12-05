@@ -8,6 +8,7 @@ import HrHomeCard from "@/components/hr/HrHomeCard";
 import { Delta, KpiTile, QuickFab } from "./admin/DashParts";
 import type { RepWeek } from "@/lib/plan-week";
 import { RepStyles, SmartStrip, WeekStrip, TasksCard, RecentVisits, type TaskRow, type RecentRow } from "./RepParts";
+import { PACE_COLOR, paceStatus } from "@/lib/pace-rules";
 
 type PlanItem = { id: string; doctor_id: string; doctor_name: string; clinic_name: string | null; city: string | null; phone: string | null; classification: string | null; note: string | null; done: boolean; done_at: string | null };
 type Home = {
@@ -63,7 +64,7 @@ export default function RepHome() {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Riyadh", hour: "2-digit", hour12: false }).format(new Date()));
   const hello = hour < 12 ? "صباح الخير" : hour < 17 ? "مساء النور" : "مساء الخير";
   const dateLabel = new Intl.DateTimeFormat(L, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d.today}T12:00:00Z`));
-  const p = d.pace, pct = p?.pct ?? null, tone = pct === null ? "#3b90e8" : pct >= 100 ? "#1aa865" : pct >= 85 ? "#e99608" : "#ef4b4e";
+  const p = d.pace, pct = p?.pct ?? null, tone = PACE_COLOR[paceStatus(pct)];
   const maxT = Math.max(1, ...d.trend.map(t => t.value));
   const visibleIds = new Set((allPlan ? d.plan : [...d.plan.filter(x => !x.done).slice(0, 4), ...d.plan.filter(x => x.done)].slice(0, 4)).map(x => x.id));
   const wd = new Date(`${d.today}T12:00:00Z`).getUTCDay();
@@ -108,7 +109,7 @@ export default function RepHome() {
       <div className="es-capsule !h-11" role="img" aria-label={planPct === null ? "لا توجد خطة معتمدة اليوم" : `أُنجز ${planPct}% من خطة اليوم`}><i style={{ width: `${planPct ?? 0}%` }} />{planPct !== null && planPct > 0 && <span className="absolute inset-y-0 right-0 flex items-center px-3.5 text-[12.5px] font-medium text-[var(--accent-ink)]" dir="ltr">{planPct}%</span>}</div>
     </div>
     <div className="mt-4 flex flex-wrap gap-1.5">
-      {d.followups > 0 && <span className={chip}>{d.followups} متابعة مستحقة</span>}
+      {d.followups > 0 && <span className={chip}>أطباء للمتابعة: {d.followups}</span>}
       {d.lateA > 0 && <a href="#late-doctors" className={`${chip} text-[var(--danger)]`}>{d.lateA} طبيب فئة A متأخر</a>}
       <Link href="/my/office-time" className={chip}>{d.office ? `${Math.round(d.office / 6) / 10} ساعة مكتبي` : "＋ وقت مكتبي / اجتماع"}</Link>
       <Link href="/reports/monthly" className={chip}>تقريري الشهري</Link>

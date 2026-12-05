@@ -1,3 +1,4 @@
+import { entryStatus } from "@/lib/visit-workflow";
 import { z } from 'zod';
 /** A calendar date YYYY-MM-DD that exists (e.g. not 2026-02-30). */
 export const isIsoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
@@ -14,7 +15,8 @@ const item = z.object({ productId: z.string().uuid(), quantity: z.coerce.number(
 export const visitSchema = z.object({
   doctorId: z.string().uuid(),
   notes: z.string().trim().min(10, 'الملاحظات مطلوبة (10 أحرف على الأقل)').max(2000),
-  status: z.enum(['planned', 'completed', 'cancelled']),
+  // `planned` comes from older app builds for «تأجلت»; it is stored as `postponed`
+  status: z.enum(['completed', 'postponed', 'cancelled', 'planned']).transform(entryStatus),
   sampleItems: z.array(item.extend({ purpose: z.enum(["personal_use","video_shooting","workshop"]) })).max(30).default([]),
   orderItems: z.array(item).max(30).default([]),
   presentedProducts: z.array(z.object({ productId: z.string().uuid(), reaction: z.enum(["interested","neutral","not_interested"]) })).max(30).optional(),

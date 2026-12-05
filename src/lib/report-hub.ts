@@ -6,6 +6,8 @@ import { PART_AR } from "@/lib/rep-score-core";
 import { decliningClients } from "@/lib/clinic-account";
 import { reorderDue } from "@/lib/smart";
 import { addDays } from "@/lib/fmt";
+import { isDone, visitDay } from "@/lib/rep-metrics";
+import { pendingPlanSql } from "@/lib/admin-pending";
 
 /**
  * The decision reports: one loader per view (summary, sales, reps, market, money), all on the same filters.
@@ -46,7 +48,7 @@ async function aUnseen(f: HubFilters) {
   const vals: unknown[] = [f.from, f.to]; let w = "";
   if (f.city) { vals.push(f.city.trim().toLowerCase()); w = `AND lower(btrim(COALESCE(d.city,''))) = $3`; }
   return (await query<{ city: string; a: number; seen: number }>(`SELECT COALESCE(NULLIF(btrim(d.city),''),'بدون مدينة') city, count(*)::int a,
-      count(*) FILTER (WHERE EXISTS (SELECT 1 FROM visits v WHERE v.doctor_id=d.id AND v.status::text IN ('completed','follow_up') AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $1::date AND $2::date))::int seen
+      count(*) FILTER (WHERE EXISTS (SELECT 1 FROM visits v WHERE v.doctor_id=d.id AND ${isDone()} AND ${visitDay()} BETWEEN $1::date AND $2::date))::int seen
     FROM doctors d WHERE d.status='active' AND upper(COALESCE(d.classification,''))='A' ${w} GROUP BY 1 ORDER BY count(*) DESC`, vals)).rows;
 }
 
@@ -56,7 +58,7 @@ async function cities(f: HubFilters) {
   if (f.repId) { vals.push(f.repId); rep = `AND v.sales_rep_id = $3::uuid`; }
   return (await query<{ city: string; doctors: number; visited: number; visits: number }>(`SELECT COALESCE(NULLIF(btrim(d.city),''),'بدون مدينة') city, count(DISTINCT d.id)::int doctors,
       count(DISTINCT v.doctor_id)::int visited, count(v.id)::int visits
-    FROM doctors d LEFT JOIN visits v ON v.doctor_id=d.id AND v.status::text IN ('completed','follow_up') AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $1::date AND $2::date ${rep}
+    FROM doctors d LEFT JOIN visits v ON v.doctor_id=d.id AND ${isDone()} AND ${visitDay()} BETWEEN $1::date AND $2::date ${rep}
     WHERE d.status='active' GROUP BY 1 ORDER BY 2 DESC`, vals)).rows;
 }
 
@@ -66,7 +68,7 @@ export async function hubSummary(f: HubFilters, today: string, manager: boolean)
     repScores(f.to.slice(0, 7), today).catch(() => null),
     aUnseen(f),
     decliningClients(f.repId || null, today).catch(() => []),
-    query<{ n: number }>("SELECT count(*)::int n FROM plans WHERE status='pending'").then(r => r.rows[0]?.n || 0).catch(() => 0),
+    query<{ n: number }>(`SELECT count(*)::int n FROM plans p WHERE ${pendingPlanSql("p")}`).then(r => r.rows[0]?.n || 0).catch(() => 0),
   ]);
   const c = pulse.cards;
   const sc = (scores?.rows || []).filter(r => r.score !== null && (!f.repId || r.rep_id === f.repId));
@@ -104,8 +106,8 @@ async function clinicSales(f: HubFilters) {
   return (await query<{ clinic_id: string; clinic_name: string; rep_name: string; sales: number; units: number; visits: number; last_visit: string | null }>(
     `SELECT s.clinic_id::text clinic_id, c.name clinic_name, COALESCE(u.name,'—') rep_name,
             SUM(s.value)::float8 sales, SUM(s.quantity)::float8 units,
-            (SELECT count(*) FROM visits v JOIN doctors d ON d.id = v.doctor_id WHERE d.clinic_id = s.clinic_id AND v.status::text IN ('completed','follow_up') AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $1::date AND $2::date)::int visits,
-            (SELECT max((v2.visited_at AT TIME ZONE 'Asia/Riyadh')::date)::text FROM visits v2 JOIN doctors d2 ON d2.id = v2.doctor_id WHERE d2.clinic_id = s.clinic_id AND v2.status::text IN ('completed','follow_up')) last_visit
+            (SELECT count(*) FROM visits v JOIN doctors d ON d.id = v.doctor_id WHERE d.clinic_id = s.clinic_id AND ${isDone()} AND ${visitDay()} BETWEEN $1::date AND $2::date)::int visits,
+            (SELECT max(${visitDay("v2")})::text FROM visits v2 JOIN doctors d2 ON d2.id = v2.doctor_id WHERE d2.clinic_id = s.clinic_id AND ${isDone("v2")}) last_visit
      FROM daftra_sales_v s JOIN clinics c ON c.id = s.clinic_id LEFT JOIN users u ON u.id = s.rep_id
      WHERE ${where.join(" AND ")}
      GROUP BY s.clinic_id, c.name, u.name ORDER BY sales DESC`, vals).catch(() => ({ rows: [] }))).rows;

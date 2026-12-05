@@ -1,3 +1,12 @@
+import { DONE_SQL } from "./visit-workflow";
+
+/**
+ * SQL boolean: the follow-up date on visit `v` is closed — the rep marked it done (follow_up_done_at, migration 075),
+ * or made a later done visit (completed/follow_up) to the same doctor.
+ */
+export const followupClosedSql = (v = "v") => `(${v}.follow_up_done_at IS NOT NULL OR EXISTS (SELECT 1 FROM visits fc WHERE fc.doctor_id=${v}.doctor_id
+    AND fc.sales_rep_id=${v}.sales_rep_id AND fc.visited_at>${v}.visited_at AND fc.status::text IN ${DONE_SQL}))`;
+
 /**
  * The one definition of an open doctor follow-up, as plain SQL (no db import, so client code that imports
  * admin-action-center can use it too). Every follow-up count and list builds on it, so they all agree.
@@ -20,9 +29,7 @@ export function openFollowupsSql(opts: { rep?: string } = {}): string {
       SELECT v.id::text AS id, 'visit'::text AS source, v.doctor_id, v.sales_rep_id AS rep_id, v.follow_up_at::date AS due,
         COALESCE(v.follow_up_note,'') AS note, v.visited_at AS created_at
       FROM visits v
-      WHERE v.follow_up_at IS NOT NULL AND v.follow_up_done_at IS NULL AND v.status::text<>'cancelled' ${vRep}
-        AND NOT EXISTS (SELECT 1 FROM visits v2 WHERE v2.doctor_id=v.doctor_id AND v2.sales_rep_id=v.sales_rep_id
-          AND v2.visited_at>v.visited_at AND v2.status::text IN ('completed','follow_up'))
+      WHERE v.follow_up_at IS NOT NULL AND v.status::text<>'cancelled' ${vRep} AND NOT ${followupClosedSql("v")}
       UNION ALL
       SELECT f.id::text, 'task'::text, f.doctor_id, f.sales_rep_id, f.due_at::date,
         concat_ws(' — ', NULLIF(f.title,''), NULLIF(f.note,'')), f.created_at
@@ -31,6 +38,14 @@ export function openFollowupsSql(opts: { rep?: string } = {}): string {
     ) x
     JOIN doctors fd ON fd.id=x.doctor_id AND COALESCE(fd.status,'active')='active'
     JOIN users fu ON fu.id=x.rep_id AND fu.active`;
+}
+
+/**
+ * Count of doctors with an open follow-up due on or before `today` (an SQL date expression) for rep `rep`:
+ * the rep's bell, the rep home and the doctors list «متابعات» tag (which lists doctors) all show this number.
+ */
+export function dueFollowupDoctorsSql(rep: string, today: string): string {
+  return `SELECT count(DISTINCT o.doctor_id)::int n FROM (${openFollowupsSql({ rep })}) o WHERE o.due <= ${today}`;
 }
 
 /** Overdue follow-ups: open and due before `today` (an SQL date expression, e.g. "$1::date"). */

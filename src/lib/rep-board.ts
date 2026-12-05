@@ -3,6 +3,7 @@ import { repScores } from "@/lib/rep-score";
 import { PART_AR } from "@/lib/rep-score-core";
 import { addDays, weekStartOf } from "@/lib/plan-week-core";
 import { monthDays, planAdherence, visitCounts, workDays } from "@/lib/rep-metrics";
+import { countedExpenseSql } from "@/lib/expense-rules";
 
 const pct = (a: number, b: number) => b > 0 ? Math.round(a / b * 100) : null;
 
@@ -31,7 +32,7 @@ export async function repBoard(today: string, opts: { manager: boolean; month?: 
     query<{ rep_id: string; units: number }>(`SELECT v.sales_rep_id::text rep_id, COALESCE(sum(vi.quantity),0)::int units FROM visit_items vi JOIN visits v ON v.id=vi.visit_id
       WHERE vi.kind='sample' AND v.sales_rep_id = ANY($1::uuid[]) AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date GROUP BY 1`, [ids, m1, end]),
     opts.manager ? Promise.resolve(null) : query<{ rep_id: string; amount: number }>(`SELECT rep_id::text rep_id, COALESCE(sum(amount),0)::float8 amount FROM expenses
-      WHERE status IN ('approved','reimbursed') AND expense_date BETWEEN $2::date AND $3::date AND rep_id = ANY($1::uuid[]) GROUP BY 1`, [ids, m1, end]),
+      WHERE ${countedExpenseSql("expenses")} AND expense_date BETWEEN $2::date AND $3::date AND rep_id = ANY($1::uuid[]) GROUP BY 1`, [ids, m1, end]),
   ]);
   const rows = reps.map(r => {
     const s = scores.rows.find(x => x.rep_id === r.id), t = day.find(x => x.rep_id === r.id), w = wk.find(x => x.rep_id === r.id);

@@ -5,6 +5,7 @@ import RepVisitsModal from "../visits/RepVisitsModal";
 import InsightPanels from "./InsightPanels";
 import { PURPOSE_LABELS } from "@/lib/visit-entry";
 import { riyadhToday } from "@/lib/fmt";
+import { ENTRY_STATUSES, STATUS_CHIP, getVisitStatusMeta, visitStatusLabel } from "@/lib/visit-workflow";
 
 type Opt = { id: string; name: string };
 type ColType = "text" | "int" | "money" | "pct" | "date" | "datetime" | "time" | "status" | "reaction" | "approval" | "purpose";
@@ -16,11 +17,10 @@ type Summary = { current: Totals; previous: Totals; previousRange: { from: strin
 type Filters = { from: string; to: string; repId: string; productId: string; city: string; status: string };
 
 const GROUPS: Array<[string, string]> = [["sales", "💰 المبيعات"], ["visits", "📍 الزيارات"], ["doctors", "🩺 الأطباء"], ["products", "📦 المنتجات"]];
-const STATUS: Record<string, [string, string]> = { completed: ["مكتملة", "bg-emerald-50 text-emerald-800 border-emerald-200"], planned: ["مجدولة", "bg-amber-50 text-amber-800 border-amber-200"], cancelled: ["ملغاة", "bg-red-50 text-red-800 border-red-200"], follow_up: ["متابعة", "bg-sky-50 text-sky-800 border-sky-200"] };
 const APPROVAL: Record<string, [string, string]> = { pending: ["بانتظار الموافقة", "bg-amber-50 text-amber-800 border-amber-200"], approved: ["معتمد", "bg-emerald-50 text-emerald-800 border-emerald-200"], rejected: ["مرفوض", "bg-red-50 text-red-800 border-red-200"] };
 const STATE: Record<string, string> = { "متأخرة": "bg-red-50 text-red-800 border-red-200", "اليوم": "bg-amber-50 text-amber-800 border-amber-200", "قادمة": "bg-sky-50 text-sky-800 border-sky-200", "تمت": "bg-emerald-50 text-emerald-800 border-emerald-200" };
 const PURPOSE: Record<string, string> = PURPOSE_LABELS;
-const KPIS: Array<[keyof Totals, string]> = [["visits", "الزيارات"], ["completed", "المكتملة"], ["doctors", "الأطباء"], ["reps", "المناديب النشطون"], ["samples", "العينات"], ["orders", "الأوردرات"]];
+const KPIS: Array<[keyof Totals, string]> = [["visits", "الزيارات المسجلة"], ["completed", "المنفذة"], ["doctors", "الأطباء"], ["reps", "المناديب النشطون"], ["samples", "العينات"], ["orders", "الأوردرات"]];
 
 // ── dates (Riyadh, Sunday-first weeks) ──
 const today = () => riyadhToday();
@@ -125,8 +125,8 @@ export default function ReportsWorkspace({ reps, products, cities }: { reps: Opt
       case "datetime": return <span dir="ltr" className="whitespace-nowrap">{fmtDT(v)}</span>;
       case "date": return <span className="whitespace-nowrap">{fmtDay(String(v))}</span>;
       case "money": return <>{Number(v).toLocaleString("en-US")} <span className="text-[var(--muted)] text-[10px]">ريال</span></>;
-      case "pct": { const n = Number(v); return pill(`${n}%`, n >= 90 ? STATUS.completed[1] : n >= 60 ? STATUS.planned[1] : STATUS.cancelled[1]); }
-      case "status": { const s = STATUS[String(v)]; return s ? pill(s[0], s[1]) : String(v); }
+      case "pct": { const n = Number(v); return pill(`${n}%`, STATUS_CHIP[n >= 90 ? "success" : n >= 60 ? "warn" : "danger"]); }
+      case "status": return pill(visitStatusLabel(String(v)), STATUS_CHIP[getVisitStatusMeta(String(v)).tone]);
       case "approval": { const s = APPROVAL[String(v)]; return s ? pill(s[0], s[1]) : String(v); }
       case "purpose": return PURPOSE[String(v)] || String(v);
       case "int": return <span className="font-bold">{Number(v).toLocaleString("en-US")}</span>;
@@ -160,7 +160,7 @@ export default function ReportsWorkspace({ reps, products, cities }: { reps: Opt
           <select value={f.repId} onChange={e => set({ repId: e.target.value })} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm"><option value="">جميع المناديب</option>{reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
           <select value={f.productId} onChange={e => set({ productId: e.target.value })} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm"><option value="">جميع المنتجات</option>{products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <select value={f.city} onChange={e => set({ city: e.target.value })} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm"><option value="">جميع المدن</option>{cities.map(c => <option key={c}>{c}</option>)}</select>
-          <select value={f.status} onChange={e => set({ status: e.target.value })} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm"><option value="">جميع الحالات</option><option value="completed">مكتملة</option><option value="planned">مجدولة</option><option value="cancelled">ملغاة</option></select>
+          <select value={f.status} onChange={e => set({ status: e.target.value })} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm"><option value="">جميع الحالات</option>{ENTRY_STATUSES.map(k => <option key={k} value={k}>{visitStatusLabel(k)}</option>)}</select>
           <a href={xlsAll} className="sm:hidden rounded-xl bg-emerald-700 px-3 py-2 text-center text-sm font-bold text-white">⬇ Excel الفترة كاملة</a>
           <button disabled={!hasFilter} onClick={() => set({ repId: "", productId: "", city: "", status: "" })} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-bold text-red-700 disabled:opacity-30">مسح الفلاتر</button>
         </div>
@@ -186,10 +186,10 @@ export default function ReportsWorkspace({ reps, products, cities }: { reps: Opt
       {/* Charts */}
       <div className="grid lg:grid-cols-5 gap-3">
         <div className="lg:col-span-3 rounded-2xl border border-[var(--border)] bg-white p-4">
-          <div className="flex items-center justify-between mb-3"><div className="font-extrabold text-[var(--navy)]">الزيارات يومًا بيوم</div><div className="flex gap-3 text-[11px] text-[var(--muted)]"><span><i className="inline-block w-2.5 h-2.5 rounded-sm bg-[var(--navy)] ml-1" />مكتملة</span><span><i className="inline-block w-2.5 h-2.5 rounded-sm bg-[var(--sky-border)] ml-1" />أخرى</span></div></div>
+          <div className="flex items-center justify-between mb-3"><div className="font-extrabold text-[var(--navy)]">الزيارات يومًا بيوم</div><div className="flex gap-3 text-[11px] text-[var(--muted)]"><span><i className="inline-block w-2.5 h-2.5 rounded-sm bg-[var(--navy)] ml-1" />منفذة</span><span><i className="inline-block w-2.5 h-2.5 rounded-sm bg-[var(--sky-border)] ml-1" />مؤجلة أو ملغاة</span></div></div>
           {days.length > 120 ? <div className="text-sm text-[var(--muted)] py-10 text-center">الفترة طويلة — اختر 4 أشهر أو أقل لعرض الرسم اليومي</div> :
             <div className="flex items-end gap-[2px] h-40" dir="ltr">
-              {days.map(d => <button key={d.day} onClick={() => d.visits && set({ from: d.day, to: d.day })} title={`${d.day}: ${d.visits} زيارة · ${d.completed} مكتملة`} className={`group flex-1 min-w-[3px] h-full flex flex-col justify-end ${d.visits ? "cursor-pointer" : "cursor-default"}`}>
+              {days.map(d => <button key={d.day} onClick={() => d.visits && set({ from: d.day, to: d.day })} title={`${d.day}: ${d.visits} مسجلة · ${d.completed} منفذة`} className={`group flex-1 min-w-[3px] h-full flex flex-col justify-end ${d.visits ? "cursor-pointer" : "cursor-default"}`}>
                 <div className="w-full rounded-t bg-[var(--sky-border)] group-hover:opacity-80" style={{ height: `${((d.visits - d.completed) / max) * 100}%` }} />
                 <div className="w-full bg-[var(--navy)] group-hover:opacity-80" style={{ height: `${(d.completed / max) * 100}%` }} />
               </button>)}

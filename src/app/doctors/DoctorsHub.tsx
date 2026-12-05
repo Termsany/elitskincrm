@@ -12,6 +12,7 @@ import type { HubDoctor } from "@/lib/doctors-hub";
 import type { ClinicBalance } from "@/lib/clinic-balances";
 import type { Account } from "@/lib/clinic-account";
 import { addDays, sar, riyadhToday } from "@/lib/fmt";
+import { visitStatusLabel } from "@/lib/visit-workflow";
 
 type Opt = { id: string; name: string };
 type Tab = "doctors" | "clinics" | "insights" | "requests" | "merge" | "import";
@@ -355,7 +356,7 @@ function QuickView({ d, isAdmin, accounts, onClose, onPlan, onEdit, fav, toggleF
           {!ctx && <div className="space-y-2">{[0, 1].map(i => <div key={i} className="h-16 rounded-xl bg-[var(--bg)] animate-pulse" />)}</div>}
           {ctx && !ctx.history.length && <div className="text-sm text-[var(--muted)]">لا توجد زيارات بعد</div>}
           <div className="space-y-2">{ctx?.history.map(h => <div key={h.id} className="rounded-xl border border-[var(--border)] p-2.5 text-sm">
-            <div className="flex justify-between text-[11px] text-[var(--muted)]"><span>{fmtD(h.visited_at)} · {h.rep_name}</span><span>{h.status === "completed" ? "مكتملة" : h.status === "cancelled" ? "ملغاة" : "مجدولة"}</span></div>
+            <div className="flex justify-between text-[11px] text-[var(--muted)]"><span>{fmtD(h.visited_at)} · {h.rep_name}</span><span>{visitStatusLabel(h.status)}</span></div>
             {h.presented.length > 0 && <div className="flex flex-wrap gap-1 my-1">{h.presented.map(p => <span key={p.product_id} className="rounded-full bg-[var(--bg)] px-2 py-0.5 text-[11px] font-bold">{RX[p.reaction] || ""} {p.name}</span>)}</div>}
             {h.notes && <div className="text-xs leading-5 line-clamp-3">{h.notes}</div>}
           </div>)}</div>

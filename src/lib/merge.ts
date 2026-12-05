@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import { pool, query } from "@/lib/db";
 import { clinicPairs, doctorPairs, type MClinic, type MDoctor, type Pair } from "@/lib/merge-match";
+import { isDone, lastVisitSql } from "@/lib/rep-metrics";
 
 /**
  * Merge duplicate clinics / doctors. Everything that points at the dropped record moves to the one kept, inside one
@@ -104,10 +105,10 @@ export async function mergeSuggestions() {
         ARRAY(SELECT b.client_id::text FROM daftra_client_branches b WHERE b.clinic_id=c.id UNION SELECT l.client_id::text FROM daftra_client_links l WHERE l.clinic_id=c.id
           UNION SELECT c.daftra_client_id::text WHERE c.daftra_client_id IS NOT NULL) clients,
         (SELECT count(*) FROM doctors d WHERE d.clinic_id=c.id AND d.merged_into IS NULL AND COALESCE(d.status,'active')='active')::int doctors,
-        (SELECT count(*) FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE d.clinic_id=c.id)::int visits
+        (SELECT count(*) FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE d.clinic_id=c.id AND ${isDone()})::int visits
       FROM clinics c WHERE c.active AND c.merged_into IS NULL`),
     query<DoctorSide>(`SELECT d.id, d.name, d.clinic_id, d.clinic_name, d.city, d.phone, d.classification,
-        (SELECT count(*) FROM visits v WHERE v.doctor_id=d.id)::int visits, (SELECT max(v.visited_at)::date::text FROM visits v WHERE v.doctor_id=d.id) last_visit
+        (SELECT count(*) FROM visits v WHERE v.doctor_id=d.id AND ${isDone()})::int visits, (${lastVisitSql("d.id")} AT TIME ZONE 'Asia/Riyadh')::date::text last_visit
       FROM doctors d WHERE COALESCE(d.status,'active')='active' AND d.merged_into IS NULL`),
     query<{ kind: string; a: string; b: string }>("SELECT kind, a, b FROM merge_dismissals"),
   ]);

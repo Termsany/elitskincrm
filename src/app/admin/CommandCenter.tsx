@@ -8,7 +8,7 @@ import type { Morning } from "@/lib/morning-summary";
 import { GapsCard, InboxList } from "./HomeExtras";
 import { Delta, HealthHero, KpiTile, QuickFab, StartHere } from "./DashParts";
 import NotificationsBell from "@/components/NotificationsBell";
-import type { ActionIn, HealthIn } from "@/lib/dash-health";
+import { salesPaceInsight, type ActionIn, type HealthIn } from "@/lib/dash-health";
 import AdminSmartBoard from "@/components/smart/AdminSmartBoard";
 import { UndoProvider } from "@/components/UndoToast";
 import Sheet, { btnPrimary, btnGhost } from "@/components/Sheet";
@@ -18,7 +18,7 @@ type D = {
   inbox: Array<{ key: string; label: string; icon: string; href: string; count: number; bulk?: boolean; items: Array<{ id: string; title: string; owner: string | null; at: string; href: string; bulk?: boolean }> }>;
   gaps?: Gap[]; morning?: Morning | null;
   pulse: { today: { visits: number; planned: number; done: number; active: number; reps: number; red: number }; quality: { week: number; lastWeek: number; visits: number; bands: { excellent: number; good: number; weak: number } };
-    sales: { target: number; actual: number; forecast: number; pace: number; annual: number; ytd: number }; coverage: Array<{ cls: string; total: number; visited: number }> };
+    coverage: Array<{ cls: string; total: number; visited: number }> };
   team: Array<{ rep_id: string; rep_name: string; state: string; visits: number; planned: number; done: number; avgQuality: number | null; sinceMin: number | null; redFlags: number }>;
   daily: Array<{ day: string; visits: number; quality: number | null; red: number }>;
   insights: Array<{ tone: string; icon: string; title: string; text: string; href: string }>;
@@ -117,7 +117,10 @@ function Dash() {
 
   const mgr0 = !!(d as { manager?: boolean }).manager;
   const hIn: HealthIn = { salesPct: !mgr0 && f?.configured && f.plan?.target_revenue ? Math.round(f.mtd.sales / f.plan.target_revenue * 100) : null, expectedPct: f?.configured ? f.day / f.days_in_month * 100 : null, coverage: p.coverage, quality: p.quality.visits ? p.quality.week : null };
-  const aIn: ActionIn = { manager: mgr0, reps: p.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: d.insights, morning: d.morning || null };
+  // the sales-behind insight comes from the Daftra pulse (owner only); it goes after the red flags
+  const salesIns = mgr0 ? null : salesPaceInsight(f);
+  const allInsights = salesIns ? [...d.insights.filter(x => x.tone === "red"), salesIns, ...d.insights.filter(x => x.tone !== "red")].slice(0, 5) : d.insights;
+  const aIn: ActionIn = { manager: mgr0, reps: p.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: allInsights, morning: d.morning || null };
 
   /* ───────── hero: the team today ───────── */
   const mgr = !!(d as { manager?: boolean } | null)?.manager;
@@ -169,10 +172,10 @@ function Dash() {
     <KpiTile href="/visits?tab=insights" label="جودة الزيارات" delay={180}
       value={<Num v={p.quality.week} />} unit="/100" spark={qSeries}
       delta={p.quality.lastWeek > 0 ? { label: "عن الأسبوع السابق", value: sign(qDelta), tone: tone(qDelta) } : { label: `آخر 7 أيام · ${p.quality.visits} زيارة`, tone: "flat" }} />
-    <KpiTile href="/doctors?tab=insights" label="تغطية الأطباء" delay={240}
+    <KpiTile href="/plans?tab=coverage" label="تغطية الأطباء" delay={240}
       value={<Num v={covT ? Math.round(covV / covT * 100) : 0} />} unit="%"
-      delta={covA ? { label: "فئة A", value: `${covA.visited}/${covA.total}`, tone: covA.total && covA.visited / covA.total >= 0.5 ? "up" : "flat" } : undefined}
-      foot={p.coverage.filter(c => c.cls !== "A").map(c => `فئة ${c.cls}: ${c.visited}/${c.total}`).join(" · ") || "هذا الشهر"} />
+      delta={covA ? { label: "زيارات فئة A", value: `${covA.visited}/${covA.total}`, tone: covA.total && covA.visited / covA.total >= 0.5 ? "up" : "flat" } : undefined}
+      foot={p.coverage.filter(c => c.cls !== "A").map(c => `زيارات فئة ${c.cls}: ${c.visited}/${c.total}`).join(" · ") || "هذا الشهر"} />
   </>;
 
   /* ───────── Visits panel (bar chart) ───────── */
@@ -224,8 +227,8 @@ function Dash() {
     </>}
   </section>;
 
-  const firstRed = d.insights.find(x => x.tone === "red");
-  const shownInsights = d.insights.filter(x => x !== firstRed);
+  const firstRed = allInsights.find(x => x.tone === "red");
+  const shownInsights = allInsights.filter(x => x !== firstRed);
   const insights = <section className={`${card} dz-in p-5`} style={{ "--d": "380ms" } as React.CSSProperties}>
     <h2 className="es-card-title mb-3">يستحق انتباهك</h2>
     {shownInsights.length ? <div className="space-y-2">{shownInsights.map((x, k) => <Link key={k} href={x.href} className={`block rounded-2xl border-r-[3px] p-3 transition hover:translate-x-[-2px] ${TONE[x.tone]}`}><div className="flex items-center gap-3"><GlyphIcon g={x.icon} chip size={18} box={34} /><div><div className="text-sm font-semibold text-[var(--ink)]">{x.title}</div><div className="mt-0.5 text-[11px] leading-5 text-[var(--muted)]">{x.text}</div></div></div></Link>)}</div>

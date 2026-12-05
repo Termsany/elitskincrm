@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { sharedKeyOk } from "@/lib/shared-key";
 import { riyadhToday } from "@/lib/fmt";
+import { countedExpenseSql } from "@/lib/expense-rules";
 
 const forbid = () => NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
@@ -37,6 +38,7 @@ export async function GET(req: Request) {
       LEFT JOIN products p ON p.id=vi.product_id
       WHERE vi.kind='sample'
         AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date >= ($1||'-01')::date
+        AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date < ($1||'-01')::date + interval '1 month'
       ORDER BY v.visited_at DESC LIMIT 500`, [month]),
 
     query<{
@@ -47,8 +49,8 @@ export async function GET(req: Request) {
       FROM expenses e
       JOIN users u ON u.id=e.rep_id
       JOIN expense_categories cat ON cat.id=e.category_id
-      WHERE e.status='approved'
-        AND e.expense_date >= ($1||'-01')::date
+      WHERE ${countedExpenseSql("e")}
+        AND e.expense_date >= ($1||'-01')::date AND e.expense_date < ($1||'-01')::date + interval '1 month'
       ORDER BY e.expense_date DESC LIMIT 300`, [month]),
 
     query<{

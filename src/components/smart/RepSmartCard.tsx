@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import type { Pace, ReorderDue } from "@/lib/smart";
+import { PACE_COLOR, paceStatus } from "@/lib/pace-rules";
 
 type R = ReorderDue & { my_last_visit: string | null; visited_since_order: boolean };
 type D = { today: string; reorder: R[]; hiddenCount: number; pace: Pace | null; nextWeek: { start: string; plan: { id: string; status: string } | null } };
@@ -50,7 +51,7 @@ export default function RepSmartCard({ hidePace = false, hidePlan = false }: { h
     if (c) { toast(`تم تجهيز مسودة ${c.visits} زيارة ✓`, "success"); location.href = `/plans?planId=${c.plan_id}`; }
     else toast(j?.skipped?.[0]?.why || j?.error || "تعذر تجهيز الخطة", "error");
   }
-  const pct = p?.pct ?? null, tone = pct === null ? "#3b90e8" : pct >= 100 ? "#1aa865" : pct >= 85 ? "#e99608" : "#ef4b4e";
+  const pct = p?.pct ?? null, tone = PACE_COLOR[paceStatus(pct)];
 
   const menuBtn = (id: string) => <button type="button" onClick={() => { setMenu(menu === id ? null : id); setDocsFor(null); }} aria-label="خيارات" aria-expanded={menu === id}
     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg transition ${menu === id ? "bg-[var(--navy)] text-white" : "text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--navy)]"}`}>⋯</button>;

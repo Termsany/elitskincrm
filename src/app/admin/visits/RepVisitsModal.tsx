@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { addDays } from "@/lib/fmt";
+import { STATUS_CHIP, getVisitStatusMeta, visitStatusLabel } from "@/lib/visit-workflow";
 
 type DaySummary = { day: string; total: number; completed: number };
 type DayVisit = { id: string; day: string; visited_at: string; status: string; doctor_name: string; clinic_name: string; city: string };
@@ -20,12 +21,6 @@ type VisitDetail = {
 const TZ = "Asia/Riyadh";
 const LOC = "ar-EG-u-nu-latn";
 const WEEK = ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
-const STATUS: Record<string, { label: string; cls: string }> = {
-  completed: { label: "مكتملة", cls: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-  planned: { label: "مجدولة", cls: "bg-amber-50 text-amber-800 border-amber-200" },
-  cancelled: { label: "ملغاة", cls: "bg-red-50 text-red-800 border-red-200" },
-  follow_up: { label: "متابعة", cls: "bg-sky-50 text-sky-800 border-sky-200" },
-};
 const REACTION: Record<string, { label: string; cls: string }> = {
   interested: { label: "مهتم", cls: "bg-emerald-50 text-emerald-800 border-emerald-200" },
   neutral: { label: "محايد", cls: "bg-slate-50 text-slate-700 border-slate-200" },
@@ -42,8 +37,8 @@ const shiftMonth = (m: string, by: number) => { const [y, mo] = m.split("-").map
 const kb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 function StatusBadge({ status }: { status: string }) {
-  const s = STATUS[status] || { label: status, cls: "bg-slate-50 text-slate-700 border-slate-200" };
-  return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${s.cls}`}>{s.label}</span>;
+  const s = getVisitStatusMeta(status);
+  return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${STATUS_CHIP[s.tone]}`}>{visitStatusLabel(status)}</span>;
 }
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return <div className="rounded-2xl border border-[var(--border)] bg-white p-4"><div className="text-xs font-bold text-[var(--muted)] mb-2">{title}</div>{children}</div>;
@@ -128,8 +123,8 @@ export default function RepVisitsModal({ rep, onClose, initialDay = "" }: { rep:
             <div className="font-extrabold text-lg text-[var(--navy)] truncate">{rep.name}</div>
           </div>
           <div className="flex items-center gap-2 text-xs">
-            <span className="rounded-xl bg-[var(--bg)] px-3 py-1.5"><b className="text-sm">{totals.v}</b> زيارة</span>
-            <span className="rounded-xl bg-[var(--bg)] px-3 py-1.5"><b className="text-sm">{totals.c}</b> مكتملة</span>
+            <span className="rounded-xl bg-[var(--bg)] px-3 py-1.5"><b className="text-sm">{totals.v}</b> مسجلة</span>
+            <span className="rounded-xl bg-[var(--bg)] px-3 py-1.5"><b className="text-sm">{totals.c}</b> منفذة</span>
             <span className="rounded-xl bg-[var(--bg)] px-3 py-1.5"><b className="text-sm">{days?.length ?? 0}</b> يوم عمل</span>
             <button onClick={onClose} className="rounded-xl border border-[var(--border)] w-9 h-9 text-lg leading-none hover:bg-[var(--bg)]" aria-label="إغلاق">×</button>
           </div>
@@ -158,7 +153,7 @@ export default function RepVisitsModal({ rep, onClose, initialDay = "" }: { rep:
                 const s = byDay.get(c); const on = c === day; const n = Number(c.slice(8));
                 const shade = s ? 0.15 + 0.85 * (s.total / maxDay) : 0;
                 return (
-                  <button key={c} disabled={!s} onClick={() => setDay(c)} title={s ? `${s.total} زيارة · ${s.completed} مكتملة` : "لا زيارات"}
+                  <button key={c} disabled={!s} onClick={() => setDay(c)} title={s ? `${s.total} مسجلة · ${s.completed} منفذة` : "لا زيارات"}
                     className={`relative aspect-square rounded-lg text-xs font-bold transition ${on ? "ring-2 ring-[var(--navy)] ring-offset-1" : ""} ${s ? "hover:scale-105 cursor-pointer" : "text-[var(--muted)]/50 cursor-default"} ${c === today ? "underline" : ""}`}
                     style={s ? { background: `rgba(16,72,79,${shade})`, color: shade > 0.5 ? "#fff" : "var(--ink)" } : undefined}>
                     {n}

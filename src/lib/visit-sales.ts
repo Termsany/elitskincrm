@@ -1,6 +1,7 @@
 import { query } from "@/lib/db";
 import { OBJECTIONS, POSITIVES } from "@/lib/visit-insights";
 import { clientOfClinicSql } from "@/lib/clinic-groups";
+import { isDone } from "@/lib/rep-metrics";
 
 /**
  * Visits ↔ Daftra sales for a period: per clinic (effort vs money), per product (presentations that turned into
@@ -15,7 +16,7 @@ export async function visitSales(from: string, to: string, repId?: string | null
       WITH m AS (SELECT c.id, c.name, c.city, ${clientOfClinicSql("c.id")} client_id FROM clinics c),
         v AS (SELECT COALESCE('k' || m.client_id, 'c' || m.id) key, count(*)::int visits, count(DISTINCT v.doctor_id)::int doctors, max(v.visited_at)::date::text last_visit,
             string_agg(DISTINCT m.name, '، ') branches, min(m.city) city, min(m.name) one
-          FROM visits v JOIN doctors d ON d.id=v.doctor_id JOIN m ON m.id=d.clinic_id WHERE v.status::text='completed'
+          FROM visits v JOIN doctors d ON d.id=v.doctor_id JOIN m ON m.id=d.clinic_id WHERE ${isDone()}
             AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $1 AND $2 ${rep} GROUP BY 1),
         s AS (SELECT 'k' || client_id key, sum(value)::float8 sales, count(DISTINCT invoice_id)::int invoices, max(invoice_date)::text last_invoice FROM daftra_sales_v
           WHERE client_id IS NOT NULL AND invoice_date BETWEEN $1 AND $2 ${repId ? "AND rep_id = $3" : ""} GROUP BY 1)

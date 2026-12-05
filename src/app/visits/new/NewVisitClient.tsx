@@ -478,7 +478,7 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
     <Card>
       <Title eyebrow={eyebrow(3)} title="ما نتيجة الزيارة؟" icon="✓" />
       <div className="grid grid-cols-3 gap-2">
-        {([["completed", "✓ تمت", "border-emerald-500 bg-emerald-50 text-emerald-700"], ["planned", "🕑 تأجلت", "border-sky-500 bg-sky-50 text-sky-700"], ["cancelled", "✕ أُلغيت", "border-red-500 bg-red-50 text-red-700"]] as const).map(([v, l, c]) =>
+        {([["completed", "✓ تمت", "border-emerald-500 bg-emerald-50 text-emerald-700"], ["postponed", "🕑 تأجلت", "border-sky-500 bg-sky-50 text-sky-700"], ["cancelled", "✕ أُلغيت", "border-red-500 bg-red-50 text-red-700"]] as const).map(([v, l, c]) =>
           <button key={v} type="button" onClick={() => setStatus(v)} aria-pressed={status === v} className={`min-h-14 rounded-2xl border-2 text-sm font-extrabold transition ${status === v ? c : "border-[var(--border)] bg-white text-[var(--muted)]"}`}>{l}</button>)}
       </div>
     </Card>
@@ -742,7 +742,7 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
   );
 }
 
-type Outcome = { id: string; label: string; icon: string; status: "completed" | "planned" | "cancelled"; note: string; tone: string };
+type Outcome = { id: string; label: string; icon: string; status: "completed" | "postponed" | "cancelled"; note: string; tone: string };
 const POS = "border-emerald-200 bg-emerald-50 text-emerald-800", NEU = "border-[var(--border)] bg-white text-[var(--navy)]", NEG = "border-red-200 bg-red-50 text-red-700", LATER = "border-sky-200 bg-sky-50 text-sky-800";
 /** One tap = the visit's result: sets the status and a sentence for the auto-written notes. */
 const OUTCOMES: Outcome[] = [
@@ -754,7 +754,7 @@ const OUTCOMES: Outcome[] = [
   { id: "followup", label: "يحتاج متابعة", icon: "↻", status: "completed", note: "يحتاج متابعة قريبة", tone: NEU },
   { id: "price", label: "متحفظ على السعر", icon: "💸", status: "completed", note: "لديه تحفظ على السعر", tone: NEG },
   { id: "no", label: "غير مهتم", icon: "✋", status: "completed", note: "الطبيب غير مهتم حاليًا", tone: NEG },
-  { id: "later", label: "تأجلت", icon: "🕑", status: "planned", note: "تأجلت الزيارة", tone: LATER },
+  { id: "later", label: "تأجلت", icon: "🕑", status: "postponed", note: "تأجلت الزيارة", tone: LATER },
   { id: "absent", label: "الطبيب غير موجود", icon: "🚪", status: "cancelled", note: "الطبيب غير موجود", tone: LATER },
 ];
 const FU: Array<[string, number]> = [["غداً", 1], ["بعد أسبوع", 7], ["بعد أسبوعين", 14], ["بعد شهر", 30]];

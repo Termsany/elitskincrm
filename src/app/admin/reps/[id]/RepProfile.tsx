@@ -8,6 +8,7 @@ import { PART_AR, PARTS, type Part, type Raw } from "@/lib/rep-score-core";
 import { planPeriodLabel } from "@/lib/plan-week-core";
 import { riyadhToday, sar } from "@/lib/fmt";
 import { Cls, fdate, pct, rateTone, StatusPill, TONE, Track, weekRange } from "@/app/plans/PlanParts";
+import { getVisitStatusMeta, visitStatusLabel } from "@/lib/visit-workflow";
 import { DayStrip, VisitRow } from "@/app/plans/WeekBoard";
 import { ScoreRing, scoreTone, Stat, StatusDot, Trend } from "../RepParts";
 import RepAccount, { type Account } from "./RepAccount";
@@ -23,7 +24,8 @@ type Data =
   | { tab: "report"; month: string }
   | { tab: "account"; account: Account; products: Array<{ id: string; name: string }>; leave: Balance | null; pay: PayLine | null; month: string };
 
-const VISIT_STATUS: Record<string, [string, string]> = { completed: ["تمت", TONE.ok], follow_up: ["تمت مع متابعة", TONE.ok], planned: ["مخططة", TONE.mute], cancelled: ["ملغاة", TONE.bad] };
+const VISIT_TONE: Record<string, string> = { success: TONE.ok, warn: TONE.warn, danger: TONE.bad };
+const visitPill = (status: string): [string, string] => [visitStatusLabel(status), VISIT_TONE[getVisitStatusMeta(status).tone] || TONE.mute];
 
 /** What each part of the score is made of, in the rep's own numbers. */
 function partLine(k: Part, r: Raw) {
@@ -113,7 +115,7 @@ function Visits({ row, page, pages, total, visits }: { row: RepRow; page: number
   const href = (p: number) => `/admin/reps/${row.id}?tab=visits${p > 1 ? `&page=${p}` : ""}`;
   return <section className="es-card es-card-in">
     <div className="flex items-baseline gap-2"><h2 className="es-card-title flex-1">الزيارات</h2><span className="text-[12px] tabular-nums text-[var(--muted)]">{total.toLocaleString("en-US")} زيارة</span></div>
-    {visits.length ? <ul className="mt-3 divide-y divide-[var(--border)]">{visits.map(v => { const [l, t] = VISIT_STATUS[v.status] || [v.status, TONE.mute]; return <li key={v.id} className="flex items-start gap-3 py-3">
+    {visits.length ? <ul className="mt-3 divide-y divide-[var(--border)]">{visits.map(v => { const [l, t] = visitPill(v.status); return <li key={v.id} className="flex items-start gap-3 py-3">
       <div className="w-12 shrink-0 text-center"><b className="block text-[17px] font-light leading-none tabular-nums text-[var(--ink)]">{Number(v.day.slice(8, 10))}</b><span className="text-[10.5px] text-[var(--muted)]">{fdate(v.day, { month: "short" })}</span></div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2"><Cls cls={v.cls} /><Link href={`/doctors/${v.doctor_id}`} className="truncate text-sm font-medium text-[var(--ink)] hover:underline" dir="auto">{v.doctor}</Link></div>

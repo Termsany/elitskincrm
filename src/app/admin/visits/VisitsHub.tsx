@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/Toast";
 import VisitPanel from "./VisitPanel";
 import { BAND, REACT, Ring, DayStrip, Bars, fd, ago, secs, L } from "./viz";
+import { isDoneStatus } from "@/lib/visit-workflow";
 
 type Tab = "today" | "visits" | "insights" | "reports";
 type Opt = { id: string; name: string };
@@ -49,7 +50,7 @@ export default function VisitsHub({ reps, products, initialTab, initialVisit, in
   useEffect(() => { if (tab === "visits" || tab === "insights") void load(); }, [load, tab]);
   useEffect(() => { document.body.style.overflow = sel && device !== "desktop" ? "hidden" : ""; return () => { document.body.style.overflow = ""; }; }, [sel, device]);
   const activeFilters = Object.entries(f).filter(([, v]) => v);
-  const dayVisits = useMemo(() => (data?.visits || []).filter(v => v.status !== "cancelled").sort((a, b) => a.visited_at < b.visited_at ? -1 : 1), [data]);
+  const dayVisits = useMemo(() => (data?.visits || []).filter(v => isDoneStatus(v.status)).sort((a, b) => a.visited_at < b.visited_at ? -1 : 1), [data]);
   const goRepDay = (rid: string, day: string) => { setRepId(rid); setPeriod("custom"); setFrom(day); setTo(day); setView("day"); setTab("visits"); };
   // reports
   const [rp, setRp] = useState("week"); const [rf, setRf] = useState(""); const [rt, setRt] = useState(""); const [rRep, setRRep] = useState(""); const [rBusy, setRBusy] = useState(""); const [saved, setSaved] = useState<any[]>([]);

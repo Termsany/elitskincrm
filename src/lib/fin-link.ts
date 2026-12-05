@@ -17,8 +17,9 @@ export async function financeLink(inp: Input, today: string) {
   const projected = day > 0 ? r0(sales / day * days) : 0;
 
   const pace = (await salesPace(today).catch(() => [])).filter(p => p.target > 0);
-  const team = { total: pace.length, on_track: pace.filter(p => (p.pct ?? 0) >= 90).length,
-    behind: pace.filter(p => (p.pct ?? 0) < 90).sort((a, b) => (a.pct ?? 0) - (b.pct ?? 0)).slice(0, 5).map(p => ({ name: p.name, pct: p.pct ?? 0, target: r0(p.target), mtd: r0(p.mtd) })) };
+  // behind = sales-pace.paceBehind (projected under PACE_BEHIND_PCT of the month target)
+  const team = { total: pace.length, on_track: pace.filter(p => !p.behind).length,
+    behind: pace.filter(p => p.behind).sort((a, b) => (a.pct ?? 0) - (b.pct ?? 0)).slice(0, 5).map(p => ({ name: p.name, pct: p.pct ?? 0, target: r0(p.target), mtd: r0(p.mtd) })) };
   const old60 = r0((yFin.ar.buckets["61-90"] || 0) + (yFin.ar.buckets["90+"] || 0));
   const month_net = r0(Number(cur?.net || 0));
   return {

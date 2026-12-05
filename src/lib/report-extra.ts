@@ -1,5 +1,8 @@
 import { query } from "@/lib/db";
-import { gapSql } from "@/lib/my-alerts";
+import { freqJoin, gapSql } from "@/lib/my-alerts";
+import { DONE, isDone } from "@/lib/rep-metrics";
+import { followupClosedSql } from "@/lib/followups-sql";
+import { VISIT_STATUS } from "@/lib/visit-workflow";
 import { getDetailedReportData } from "@/lib/report-data";
 import { reportDefinition, type ReportType } from "@/lib/reporting";
 import { UUID_RE, addDays } from "@/lib/fmt";
@@ -7,7 +10,7 @@ import { UUID_RE, addDays } from "@/lib/fmt";
 // ───────────────────────── Filters ─────────────────────────
 export type ReportFilters = { from: string; to: string; repId: string; productId: string; city: string; status: string };
 const DAY_RE = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-const STATUSES = new Set(["completed", "planned", "cancelled", "follow_up"]);
+const STATUSES = new Set(Object.keys(VISIT_STATUS));
 
 import { riyadhToday } from "@/lib/riyadh-day";
 export { riyadhToday };
@@ -50,11 +53,12 @@ function fvCte(f: ReportFilters, vals: unknown[], range = { from: f.from, to: f.
 }
 
 // ───────────────────────── Summary (KPIs, chart data) ─────────────────────────
+// `visits` = every recorded visit in the filter; `completed` = the done ones (rep-metrics: completed or follow_up), the number the hub calls «الزيارات».
 type Totals = { visits: number; completed: number; doctors: number; reps: number; samples: number; orders: number };
 async function totals(f: ReportFilters, range: { from: string; to: string }): Promise<Totals> {
   const vals: unknown[] = []; const { cte, line } = fvCte(f, vals, range);
   const r = await query<Totals>(`WITH ${cte}
-    SELECT (SELECT count(*) FROM fv)::int visits, (SELECT count(*) FROM fv WHERE status='completed')::int completed,
+    SELECT (SELECT count(*) FROM fv)::int visits, (SELECT count(*) FROM fv WHERE status IN ${DONE})::int completed,
       (SELECT count(DISTINCT doctor_id) FROM fv)::int doctors, (SELECT count(DISTINCT sales_rep_id) FROM fv)::int reps,
       (SELECT COALESCE(sum(vi.quantity),0) FROM visit_items vi JOIN fv ON fv.id=vi.visit_id WHERE vi.kind='sample'${line})::int samples,
       (SELECT COALESCE(sum(vi.quantity),0) FROM visit_items vi JOIN fv ON fv.id=vi.visit_id WHERE vi.kind='order'${line})::int orders`, vals);
@@ -66,7 +70,7 @@ export async function getReportSummary(f: ReportFilters) {
   const [current, previous] = await Promise.all([totals(f, f), totals(f, prev)]);
   const v1: unknown[] = []; const a = fvCte(f, v1);
   const daily = await query<{ day: string; visits: number; completed: number }>(`WITH ${a.cte}
-    SELECT day::text, count(*)::int visits, count(*) FILTER (WHERE status='completed')::int completed FROM fv GROUP BY day ORDER BY day`, v1);
+    SELECT day::text, count(*)::int visits, count(*) FILTER (WHERE status IN ${DONE})::int completed FROM fv GROUP BY day ORDER BY day`, v1);
   const v2: unknown[] = []; const b = fvCte(f, v2);
   const reactions = await query<{ product_id: string; product_name: string; interested: number; neutral: number; not_interested: number }>(`WITH ${b.cte}
     SELECT p.id product_id, p.name product_name,
@@ -101,7 +105,7 @@ const BASE: Array<{ id: ReportType; group: ReportDef["group"]; hint: string }> =
 const EXTRA: ReportDef[] = [
   { id: "daily", label: "النشاط اليومي", group: "visits", hint: "كل مندوب في كل يوم: أول وآخر زيارة والعدد", columns: typed([
     { key: "day", label: "اليوم" }, { key: "rep_name", label: "المندوب" }, { key: "first_visit", label: "أول زيارة" }, { key: "last_visit_time", label: "آخر زيارة" },
-    { key: "visits", label: "الزيارات" }, { key: "completed", label: "المكتملة" }, { key: "cancelled", label: "الملغاة" }, { key: "doctors", label: "الأطباء" },
+    { key: "visits", label: "المسجلة" }, { key: "completed", label: "المنفذة" }, { key: "cancelled", label: "الملغاة" }, { key: "doctors", label: "الأطباء" },
     { key: "samples", label: "العينات" }, { key: "orders", label: "الأوردر" }]) },
   { id: "overdue", label: "أطباء متأخرة زياراتهم", group: "doctors", hint: "أطباء تجاوزوا موعد زيارتهم حسب الفئة (حتى اليوم)", columns: typed([
     { key: "doctor_name", label: "الطبيب" }, { key: "classification", label: "الفئة" }, { key: "specialty", label: "التخصص" }, { key: "clinic_name", label: "العيادة" },
@@ -121,7 +125,7 @@ const EXTRA: ReportDef[] = [
     { key: "rep_name", label: "المندوب" }, { key: "product_name", label: "المنتج" }, { key: "presented", label: "مرات الشرح" }, { key: "interested", label: "مهتم" },
     { key: "neutral", label: "محايد" }, { key: "not_interested", label: "غير مهتم" }, { key: "interest_pct", label: "نسبة الاهتمام" }, { key: "samples", label: "العينات" }, { key: "orders", label: "الأوردر" }]) },
   { id: "cities", label: "المدن", group: "doctors", hint: "توزيع الزيارات حسب المدينة", columns: typed([
-    { key: "city", label: "المدينة" }, { key: "visits", label: "الزيارات" }, { key: "completed", label: "المكتملة" }, { key: "doctors", label: "الأطباء" },
+    { key: "city", label: "المدينة" }, { key: "visits", label: "المسجلة" }, { key: "completed", label: "المنفذة" }, { key: "doctors", label: "الأطباء" },
     { key: "clinics", label: "العيادات" }, { key: "reps", label: "المناديب" }, { key: "samples", label: "العينات" }, { key: "orders", label: "الأوردر" }]) },
 ];
 const BASE_LABEL: Record<string, string> = { visits: "تفاصيل الزيارات", products: "المنتجات", samples: "توزيع العينات", sampleDoctors: "أطباء العينات", sales: "الأهداف والمبيعات" };
@@ -160,7 +164,7 @@ async function extraRows(id: string, f: ReportFilters): Promise<Row[]> {
     return (await query(`WITH ${cte}
       SELECT fv.day::text AS day, u.id rep_id, u.name rep_name,
         to_char(min(fv.visited_at) AT TIME ZONE 'Asia/Riyadh','HH24:MI') first_visit, to_char(max(fv.visited_at) AT TIME ZONE 'Asia/Riyadh','HH24:MI') last_visit_time,
-        count(*)::int visits, count(*) FILTER (WHERE fv.status='completed')::int completed, count(*) FILTER (WHERE fv.status='cancelled')::int cancelled,
+        count(*)::int visits, count(*) FILTER (WHERE fv.status IN ${DONE})::int completed, count(*) FILTER (WHERE fv.status='cancelled')::int cancelled,
         count(DISTINCT fv.doctor_id)::int doctors,
         COALESCE((SELECT sum(vi.quantity) FROM visit_items vi JOIN fv f2 ON f2.id=vi.visit_id WHERE vi.kind='sample' AND f2.day=fv.day AND f2.sales_rep_id=u.id${line}),0)::int samples,
         COALESCE((SELECT sum(vi.quantity) FROM visit_items vi JOIN fv f2 ON f2.id=vi.visit_id WHERE vi.kind='order' AND f2.day=fv.day AND f2.sales_rep_id=u.id${line}),0)::int orders
@@ -168,16 +172,16 @@ async function extraRows(id: string, f: ReportFilters): Promise<Row[]> {
   }
   if (id === "overdue") {
     const repCond = f.repId ? `AND v.sales_rep_id=${p(f.repId)}` : "";
-    const conds = ["COALESCE(d.status,'active')='active'", "(l.last_visit IS NULL OR (now() AT TIME ZONE 'Asia/Riyadh')::date - (l.last_visit AT TIME ZONE 'Asia/Riyadh')::date > ceil(30.0/pf.visits_per_month))"];
+    const conds = ["COALESCE(d.status,'active')='active'", `(l.last_visit IS NULL OR (now() AT TIME ZONE 'Asia/Riyadh')::date - (l.last_visit AT TIME ZONE 'Asia/Riyadh')::date > ${gapSql()})`];
     if (f.city) conds.push(`d.city=${p(f.city)}`);
     if (f.repId) conds.push(`(l.doctor_id IS NOT NULL OR EXISTS(SELECT 1 FROM plan_items pi JOIN plans pl ON pl.id=pi.plan_id WHERE pl.user_id=$1 AND pi.doctor_id=d.id))`);
     return (await query(`WITH l AS (SELECT v.doctor_id, max(v.visited_at) last_visit,
           (array_agg(u.name ORDER BY v.visited_at DESC))[1] rep_name, (array_agg(u.id ORDER BY v.visited_at DESC))[1] rep_id
-        FROM visits v JOIN users u ON u.id=v.sales_rep_id WHERE v.status='completed' ${repCond} GROUP BY v.doctor_id)
+        FROM visits v JOIN users u ON u.id=v.sales_rep_id WHERE ${isDone()} ${repCond} GROUP BY v.doctor_id)
       SELECT d.id doctor_id, d.name doctor_name, d.classification, d.specialty, d.clinic_name, d.city,
         ${gapSql()} gap_days, l.last_visit, l.rep_name, l.rep_id,
         CASE WHEN l.last_visit IS NULL THEN NULL ELSE ((now() AT TIME ZONE 'Asia/Riyadh')::date - (l.last_visit AT TIME ZONE 'Asia/Riyadh')::date) END days_since
-      FROM doctors d LEFT JOIN plan_frequencies pf ON pf.classification=d.classification LEFT JOIN l ON l.doctor_id=d.id
+      FROM doctors d ${freqJoin()} LEFT JOIN l ON l.doctor_id=d.id
       WHERE ${conds.join(" AND ")}
       ORDER BY d.classification, days_since DESC NULLS FIRST, d.name`, vals)).rows;
   }
@@ -188,12 +192,12 @@ async function extraRows(id: string, f: ReportFilters): Promise<Row[]> {
     if (f.city) extra.push(`x.city=${p(f.city)}`);
     const rows = (await query(`SELECT x.*, to_char(x.due, 'YYYY-MM-DD') due_day FROM (
         SELECT 'زيارة' source, v.follow_up_at due, v.follow_up_note note, d.id doctor_id, d.name doctor_name, d.clinic_name, d.city, u.id rep_id, u.name rep_name,
-          EXISTS(SELECT 1 FROM visits v2 WHERE v2.doctor_id=v.doctor_id AND v2.sales_rep_id=v.sales_rep_id AND v2.visited_at>v.visited_at AND v2.status='completed') done
-        FROM visits v JOIN doctors d ON d.id=v.doctor_id JOIN users u ON u.id=v.sales_rep_id WHERE v.follow_up_at IS NOT NULL
+          ${followupClosedSql()} done
+        FROM visits v JOIN doctors d ON d.id=v.doctor_id JOIN users u ON u.id=v.sales_rep_id WHERE v.follow_up_at IS NOT NULL AND v.status::text<>'cancelled'
         UNION ALL
         SELECT 'متابعة طبيب', f.due_at, concat_ws(' — ', NULLIF(f.title,''), NULLIF(f.note,'')), d.id, d.name, d.clinic_name, d.city, u.id, u.name,
           (f.completed_at IS NOT NULL OR f.status IN ('done','completed','closed'))
-        FROM doctor_followups f JOIN doctors d ON d.id=f.doctor_id JOIN users u ON u.id=f.sales_rep_id WHERE f.due_at IS NOT NULL
+        FROM doctor_followups f JOIN doctors d ON d.id=f.doctor_id JOIN users u ON u.id=f.sales_rep_id WHERE f.due_at IS NOT NULL AND COALESCE(f.status,'open')<>'cancelled'
       ) x WHERE ((x.due BETWEEN ${from}::date AND ${to}::date) OR (NOT x.done AND x.due < (now() AT TIME ZONE 'Asia/Riyadh')::date))
       ${extra.length ? "AND " + extra.join(" AND ") : ""} ORDER BY x.done, x.due`, vals)).rows as Row[];
     const today = riyadhToday();
@@ -241,7 +245,7 @@ async function extraRows(id: string, f: ReportFilters): Promise<Row[]> {
   if (id === "cities") {
     const { cte, line } = fvCte(f, vals);
     return (await query(`WITH ${cte}
-      SELECT COALESCE(NULLIF(d.city,''),'غير محدد') city, count(*)::int visits, count(*) FILTER (WHERE fv.status='completed')::int completed,
+      SELECT COALESCE(NULLIF(d.city,''),'غير محدد') city, count(*)::int visits, count(*) FILTER (WHERE fv.status IN ${DONE})::int completed,
         count(DISTINCT fv.doctor_id)::int doctors, count(DISTINCT NULLIF(d.clinic_name,''))::int clinics, count(DISTINCT fv.sales_rep_id)::int reps,
         COALESCE(sum((SELECT sum(vi.quantity) FROM visit_items vi WHERE vi.visit_id=fv.id AND vi.kind='sample'${line})),0)::int samples,
         COALESCE(sum((SELECT sum(vi.quantity) FROM visit_items vi WHERE vi.visit_id=fv.id AND vi.kind='order'${line})),0)::int orders

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { UUID_RE } from "@/lib/fmt";
+import { isDone } from "@/lib/rep-metrics";
 
 const MONTH_RE = /^(?:20\d\d)-(?:0[1-9]|1[0-2])$/;
 const DAY_RE = /^(?:20\d\d)-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
@@ -31,7 +32,7 @@ export async function GET(req: Request) {
     const result = await query<{ day: string; total: number; completed: number }>(`
       SELECT (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day,
              count(*)::int AS total,
-             count(*) FILTER (WHERE v.status='completed')::int AS completed
+             count(*) FILTER (WHERE ${isDone()})::int AS completed
       FROM visits v
       WHERE v.sales_rep_id=$1
         AND v.visited_at >= ($2::date::timestamp AT TIME ZONE 'Asia/Riyadh')

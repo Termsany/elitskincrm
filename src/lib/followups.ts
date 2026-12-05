@@ -1,9 +1,9 @@
 import { query } from "@/lib/db";
 import { openFollowupsSql } from "@/lib/followups-sql";
-export { openFollowupsSql, overdueFollowupsSql } from "@/lib/followups-sql";
+export { dueFollowupDoctorsSql, followupClosedSql, openFollowupsSql, overdueFollowupsSql } from "@/lib/followups-sql";
 
 /**
- * A rep's open follow-ups in one list: the follow-up date set on a visit (open until a later completed visit
+ * A rep's open follow-ups in one list: the follow-up date set on a visit (open until a later done visit
  * to that doctor or until the rep closes it) and the follow-up tasks (doctor_followups).
  */
 export type OpenFollowup = { id: string; source: "visit" | "task"; doctor_id: string; doctor: string; clinic: string; city: string; cls: string | null; due: string; note: string; product_id: string | null };
@@ -22,7 +22,7 @@ export async function updateFollowup(repId: string, source: "visit" | "task", id
   if (source === "visit") {
     const r = action === "done"
       ? await query("UPDATE visits SET follow_up_done_at=now() WHERE id=$1 AND sales_rep_id=$2 AND follow_up_at IS NOT NULL RETURNING id", [id, repId])
-      : await query("UPDATE visits SET follow_up_at=$3::date WHERE id=$1 AND sales_rep_id=$2 RETURNING id", [id, repId, date]);
+      : await query("UPDATE visits SET follow_up_at=$3::date, follow_up_done_at=NULL WHERE id=$1 AND sales_rep_id=$2 RETURNING id", [id, repId, date]);
     return !!r.rowCount;
   }
   const r = action === "done"

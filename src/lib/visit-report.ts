@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { query } from "@/lib/db";
 import { enrichedVisits, summarize, UUID_RE, type EVisit } from "@/lib/visit-intel";
 import { planAdherence } from "@/lib/rep-metrics";
+import { visitStatusLabel } from "@/lib/visit-workflow";
 
 const BAND: Record<string, string> = { excellent: "ممتازة", good: "جيدة", weak: "ضعيفة" };
 const REACT: Record<string, string> = { interested: "مهتم", neutral: "محايد", not_interested: "غير مهتم" };
@@ -33,7 +34,7 @@ export async function buildWorkbook(d: Awaited<ReturnType<typeof reportData>>) {
   const rows: Array<[string, string | number]> = [["عدد الزيارات", k.visits], ["عدد الأطباء", k.doctors], ["عدد العيادات", k.clinics], ["متوسط جودة الزيارة (من 100)", k.avgQuality],
     ["زيارات ممتازة / جيدة / ضعيفة", `${d.bands.excellent} / ${d.bands.good} / ${d.bands.weak}`], ["الالتزام بالخطة المعتمدة", planned ? `${done}/${planned} (${Math.round(done / planned * 100)}%)` : "—"],
     ["زيارات ضمن الخطة", `${k.plannedPct}%`], ["تنبيهات مهمة (موقع / تسجيل جماعي)", k.redFlags], ["منتجات معروضة", k.presented], ["نسبة الاهتمام بالمنتجات", `${k.positivePct}%`],
-    ["دقائق عرض البروشورات", k.detailMin], ["عينات", k.samples], ["طلبات", k.orders], ["زيارات فيها متابعة", k.followups], ["زيارات ملغاة", k.cancelled]];
+    ["دقائق عرض البروشورات", k.detailMin], ["عينات", k.samples], ["طلبات", k.orders], ["زيارات فيها متابعة", k.followups], ["زيارات مؤجلة", k.postponed], ["زيارات ملغاة", k.cancelled]];
   for (const [a, b] of rows) { const r = s1.addRow([a, b]); r.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: LIGHT } }; r.getCell(1).font = { bold: true }; r.getCell(2).alignment = { horizontal: "center" }; }
   const s2 = wb.addWorksheet("المناديب", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
   head(s2, [["المندوب", 22], ["الزيارات", 10], ["أطباء", 10], ["متوسط الجودة", 13], ["من الخطة %", 12], ["الالتزام بالخطة", 16], ["تنبيهات", 10], ["عينات", 9], ["اهتمام بالمنتجات %", 16], ["دقائق عرض", 12]]);
@@ -41,7 +42,7 @@ export async function buildWorkbook(d: Awaited<ReturnType<typeof reportData>>) {
   const s3 = wb.addWorksheet("الزيارات", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
   head(s3, [["التاريخ", 12], ["الوقت", 8], ["المندوب", 18], ["الطبيب", 22], ["التصنيف", 8], ["العيادة", 22], ["المدينة", 12], ["الحالة", 10], ["في الخطة", 9], ["الجودة", 8], ["التقييم", 9], ["المنتجات وردود الفعل", 36], ["عرض (ث)", 9], ["عينات", 7], ["طلبات", 7], ["متابعة", 12], ["الملاحظات", 40], ["تنبيهات", 40], ["دقة GPS (م)", 10], ["بعد عن العيادة (م)", 14]]);
   for (const v of [...d.visits].sort((a, b) => a.visited_at < b.visited_at ? -1 : 1)) {
-    const r = s3.addRow([v.day, v.hm, v.rep_name, v.doctor_name, v.classification || "", v.clinic_name, v.city, v.status === "cancelled" ? "ملغاة" : v.status === "follow_up" ? "متابعة" : "مكتملة", v.planned ? "نعم" : "لا",
+    const r = s3.addRow([v.day, v.hm, v.rep_name, v.doctor_name, v.classification || "", v.clinic_name, v.city, visitStatusLabel(v.status), v.planned ? "نعم" : "لا",
       v.score ?? "", v.band ? BAND[v.band] : "", v.presented.map(p => `${p.name} (${REACT[p.reaction] || p.reaction || "—"})`).join("، "), v.detail_sec, v.samples, v.orders, v.follow_up_at || "", v.notes, v.flags.map(f => f.label).join(" · "), v.accuracy_m !== null ? Math.round(v.accuracy_m) : "", v.distance_m ?? ""]);
     r.alignment = { vertical: "top", wrapText: true };
     if (v.band) r.getCell(11).font = { bold: true, color: { argb: v.band === "excellent" ? "FF047857" : v.band === "good" ? "FFB45309" : "FFB91C1C" } };

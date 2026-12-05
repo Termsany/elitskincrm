@@ -1,7 +1,7 @@
 import { query } from "@/lib/db";
 
 export type ClinicBalance = { id: string; name: string; unpaid: number; overdue: number; shared: boolean;
-  /** last Daftra invoice of the account, and whether its usual reorder gap (≥3 orders in a year) has passed */
+  /** last Daftra invoice of the account, and whether its usual (median) reorder gap (≥3 order days in a year) has passed */
   last_order: string | null; due: boolean };
 
 /**
@@ -22,9 +22,11 @@ export async function clinicBalances(today: string, repId?: string | null): Prom
       CROSS JOIN LATERAL (SELECT COALESCE(LEAST(1, s.v / NULLIF(i.net * CASE WHEN i.total > 0 THEN GREATEST(0, 1 - i.refund / i.total) ELSE 1 END, 0)), 0) AS part) x`
       : "CROSS JOIN LATERAL (SELECT 1::numeric AS part) x"}
       WHERE i.unpaid > 0 AND i.payment_status IN (0,1) GROUP BY i.client_id),
-    ord AS (SELECT client_id, max(invoice_date) last_order,
-        CASE WHEN count(DISTINCT invoice_date) >= 3 THEN (max(invoice_date) - min(invoice_date))::float8 / (count(DISTINCT invoice_date) - 1) END gap
-      FROM ${repId ? "daftra_sales_v WHERE rep_id = $2::uuid AND client_id IS NOT NULL AND" : "daftra_invoices WHERE payment_status <> 3 AND"} invoice_date > $1::date - 365 GROUP BY client_id)
+    od AS (SELECT DISTINCT client_id, invoice_date d
+      FROM ${repId ? "daftra_sales_v WHERE rep_id = $2::uuid AND client_id IS NOT NULL AND" : "daftra_invoices WHERE payment_status <> 3 AND"} invoice_date > $1::date - 365 AND invoice_date <= $1::date),
+    -- usual reorder gap = the median gap between order days, as in clinic-account.analyzeAccount
+    ord AS (SELECT client_id, max(d) last_order, CASE WHEN count(*) >= 3 THEN percentile_cont(0.5) WITHIN GROUP (ORDER BY g) END gap
+      FROM (SELECT client_id, d, (d - lag(d) OVER (PARTITION BY client_id ORDER BY d))::float8 g FROM od) x GROUP BY client_id)
     SELECT m.id, max(m.name) AS name, COALESCE(sum(bal.unpaid),0)::float8 unpaid, COALESCE(sum(bal.overdue),0)::float8 overdue, bool_or(sh.n > 1) shared,
       max(ord.last_order)::text last_order, COALESCE(bool_or(ord.gap IS NOT NULL AND ord.last_order + ceil(ord.gap)::int <= $1::date), false) due
     FROM m JOIN sh USING (client_id) LEFT JOIN bal USING (client_id) LEFT JOIN ord USING (client_id) GROUP BY m.id`, repId ? [today, repId] : [today]);

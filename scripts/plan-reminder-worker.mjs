@@ -61,7 +61,8 @@ async function sendDailyPlanReminders(date, db = pool) {
     JOIN users u ON u.id=p.user_id AND u.active=true
     JOIN plan_items pi ON pi.plan_id=p.id
     JOIN doctors d ON d.id=pi.doctor_id
-    WHERE p.status='approved' AND pi.planned_date=$1
+    -- same plan rule as the rep's home and the bell (rep-metrics.countedPlan): every plan that is not rejected
+    WHERE p.status::text <> 'rejected' AND pi.planned_date=$1
     ORDER BY p.user_id, p.id, d.name
   `, [date]);
   const groups = new Map();
