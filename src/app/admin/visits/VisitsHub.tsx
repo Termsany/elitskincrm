@@ -196,31 +196,46 @@ export default function VisitsHub({ owner = false, reps, products, initialTab, i
   </div>;
 
   /* ───── reports ───── */
-  const runReport = async (kind: "pdf" | "xlsx" | "save" | "weekly") => {
-    if (rp === "custom" && (!rf || !rt)) { toast("حدد بداية ونهاية الفترة", "error"); return; }
-    if (kind === "pdf") { window.open(`/visits/report?${rQs()}`, "_blank"); return; }
+  const runReport = async (kind: "pdf" | "xlsx" | "save" | "weekly" | "daily") => {
+    if (kind !== "daily" && rp === "custom" && (!rf || !rt)) { toast("حدد بداية ونهاية الفترة", "error"); return; }
     if (kind === "xlsx") { window.location.href = `/api/admin/visits/report?${rQs()}`; return; }
     setRBusy(kind);
     try {
-      const r = kind === "save" ? await fetch(`/api/admin/visits/report?${rQs()}`, { method: "POST" }) : await fetch("/api/admin/visits/weekly-report", { method: "POST" });
+      if (kind === "pdf") {
+        // the server renders a real PDF (one rep on one day → the rep's day report; otherwise the period summary)
+        const r = await fetch(`/api/admin/visits/pdf?${rQs()}`, { cache: "no-store" });
+        if (!r.ok) { const j = await r.json().catch(() => null); toast(j?.error || "تعذّر إنشاء ملف PDF", "error"); return; }
+        const name = decodeURIComponent((r.headers.get("content-disposition") || "").split("filename*=UTF-8''")[1] || "") || "تقرير الزيارات.pdf";
+        const url = URL.createObjectURL(await r.blob());
+        const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+        return;
+      }
+      const r = kind === "save" ? await fetch(`/api/admin/visits/report?${rQs()}`, { method: "POST" })
+        : await fetch(kind === "weekly" ? "/api/admin/visits/weekly-report" : "/api/admin/visits/daily-report", { method: "POST" });
       const j = await r.json().catch(() => null);
       if (!r.ok) { toast(j?.error || "فشل", "error"); return; }
+      if (kind === "daily") { toast(j?.files?.length ? `حُفظت ${j.files.length} ${j.files.length === 1 ? "تقرير" : "تقارير"} في «التقارير اليومية»` : "لا توجد تقارير لهذا اليوم", "success"); return; }
       toast("حُفظ التقرير في المكتبة", "success"); void loadSaved();
     } finally { setRBusy(""); }
   };
+  const oneDay = !!rRep && (rp === "today" || rp === "yesterday" || (rp === "custom" && !!rf && rf === rt));
   const reportsTab = <div className="grid gap-3 xl:grid-cols-[1.3fr_1fr]">
     <div className={`${card} space-y-4`}>
       <div><h3 className="es-card-title">إنشاء تقرير زيارات</h3><div className="es-card-sub mt-0.5">ملخص، جودة، التزام بالخطة، المنتجات وردود الفعل، والتنبيهات — لكل الفريق أو لمندوب</div></div>
       <div><div className="mb-1.5 text-[12.5px] font-medium text-[var(--ink-soft)]">الفترة</div><div className="flex flex-wrap gap-1.5">{PERIODS.map(([k2, l]) => <button key={k2} type="button" aria-pressed={rp === k2} onClick={() => setRp(k2)} className="es-tabpill !h-9 !bg-[var(--surface-2)] aria-pressed:!bg-[var(--accent)] aria-pressed:!text-[var(--accent-ink)]">{l}</button>)}</div>
         {rp === "custom" && <div className="mt-2 flex items-center gap-2"><input type="date" value={rf} onChange={e => setRf(e.target.value)} className={field} /><span className="text-xs text-[var(--muted)]">إلى</span><input type="date" value={rt} onChange={e => setRt(e.target.value)} className={field} /></div>}</div>
       <div><div className="mb-1.5 text-[12.5px] font-medium text-[var(--ink-soft)]">المندوب</div><select value={rRep} onChange={e => setRRep(e.target.value)} className={`${field} !w-full`}><option value="">كل الفريق</option>{reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
-      <div className="grid gap-2 sm:grid-cols-3">
-        <button type="button" onClick={() => void runReport("pdf")} className={tile}><span className="es-iconbtn es-iconbtn-sm !bg-[var(--surface)]"><Icon name="file" size={17} /></span><div className="mt-2 font-medium text-[var(--ink)]">تقرير PDF</div><div className="text-[11px] text-[var(--muted)]">منسّق بهوية الشركة · للطباعة أو الإرسال</div></button>
+      <div className={`grid gap-2 ${owner ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+        {owner && <button type="button" disabled={!!rBusy} onClick={() => void runReport("pdf")} className={`${tile} disabled:opacity-50`}><span className="es-iconbtn es-iconbtn-sm !bg-[var(--surface)]"><Icon name="file" size={17} /></span><div className="mt-2 font-medium text-[var(--ink)]">{rBusy === "pdf" ? "جارٍ إنشاء الملف…" : "تقرير PDF"}</div><div className="text-[11px] text-[var(--muted)]">{oneDay ? "تقرير يوم المندوب: كل زيارة بتفاصيلها" : "ملف PDF بهوية الشركة · للطباعة أو الإرسال"}</div></button>}
         <button type="button" onClick={() => void runReport("xlsx")} className={tile}><span className="es-iconbtn es-iconbtn-sm !bg-[var(--surface)]"><Icon name="reports" size={17} /></span><div className="mt-2 font-medium text-[var(--ink)]">Excel تفصيلي</div><div className="text-[11px] text-[var(--muted)]">5 شيتات: ملخص · مناديب · زيارات · منتجات · تنبيهات</div></button>
         <button type="button" disabled={!!rBusy} onClick={() => void runReport("save")} className={`${tile} disabled:opacity-50`}><span className="es-iconbtn es-iconbtn-sm !bg-[var(--surface)]"><Icon name="library" size={17} /></span><div className="mt-2 font-medium text-[var(--ink)]">{rBusy === "save" ? "جارٍ الحفظ…" : "حفظ في المكتبة"}</div><div className="text-[11px] text-[var(--muted)]">يُحفظ في «تقارير الزيارات» ويمكنك مشاركته</div></button>
       </div>
     </div>
     <div className="space-y-3">
+      {owner && <div className={card}><div className="flex items-center justify-between gap-2"><h3 className="es-card-title">تقارير الأيام التلقائية</h3><a href={`/library?folder=${encodeURIComponent("التقارير اليومية")}`} className="text-xs font-medium text-[var(--accent-text)]">«التقارير اليومية»</a></div>
+        <div className="mt-1 text-sm leading-6 text-[var(--ink-soft)]">كل يوم الساعة 11:45 مساءً يُنشأ ملف PDF لكل مندوب بزيارات يومه، ويُحفظ في المكتبة، ويصلك إشعار واحد بأسمائهم.</div>
+        <button type="button" disabled={!!rBusy} onClick={() => void runReport("daily")} className="es-btn-soft mt-4 disabled:opacity-50">{rBusy === "daily" ? "جارٍ الإنشاء…" : "إنشاء تقارير اليوم الآن"}</button></div>}
       <div className={`${card} es-hero`}><h3 className="es-card-title">التقرير الأسبوعي التلقائي</h3><div className="mt-1 text-sm leading-6 text-[var(--ink-soft)]">كل خميس الساعة 6 مساءً يُنشأ تقرير الأسبوع للفريق كله، ويُحفظ في المكتبة، ويصلك إشعار بملخصه.</div><button type="button" disabled={!!rBusy} onClick={() => void runReport("weekly")} className="es-btn-soft mt-4 disabled:opacity-50">{rBusy === "weekly" ? "جارٍ الإنشاء…" : "إنشاء تقرير هذا الأسبوع الآن"}</button></div>
       <div className={card}><div className="mb-3 flex items-center justify-between"><h3 className="es-card-title">آخر التقارير المحفوظة</h3><a href="/library" className="text-xs font-medium text-[var(--accent-text)]">المكتبة</a></div>
         {saved.length ? <div className="space-y-1.5">{saved.map(x => <div key={x.id} className="flex items-center gap-2 rounded-xl bg-[var(--surface-2)] px-3 py-1.5 text-xs"><span className={`rounded-md px-1.5 text-[10px] font-semibold ${TONE.ok}`}>XLS</span><span className="min-w-0 flex-1 truncate font-medium text-[var(--ink)]" dir="auto">{x.name.replace(/\.xlsx$/, "")}</span><a href={`/api/library/file/lib/${x.id}?dl=1`} aria-label="تنزيل" className="es-iconbtn es-iconbtn-sm !h-8 !w-8 !bg-[var(--surface)]"><Icon name="download" size={15} /></a></div>)}</div> : <div className="text-xs text-[var(--muted)]">لا توجد تقارير محفوظة بعد</div>}</div>

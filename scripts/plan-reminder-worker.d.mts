@@ -8,9 +8,10 @@ type Db = { query: (sql: string, params?: unknown[]) => Promise<{ rows: Record<s
 export function callCron(path: string, options?: { secret?: string; baseUrl?: string; fetchImpl?: typeof fetch; timeoutMs?: number }): Promise<Record<string, unknown>>;
 export function dueHourlySync(lastHour: string, now?: Date): { key: string; due: boolean };
 export function daftraSyncedRecently(db?: Db): Promise<boolean>;
-export type ScheduledJob = { job: string; path: string; at: [number, number]; until: number; timeoutMs: number; weekday?: number; monthDay?: number };
+export type ScheduledJob = { job: string; path: string; at: [number, number]; until: number; timeoutMs: number; weekday?: number; monthDay?: number; retryMin?: number };
 export const SCHEDULED_JOBS: ScheduledJob[];
 export function dueScheduledJobs(lastRun: Record<string, string>, now?: Date, jobs?: ScheduledJob[]): (ScheduledJob & { period: string })[];
+export function attemptKey(job: Pick<ScheduledJob, "retryMin"> & { period: string }, now?: Date): string;
 export function jobRan(job: string, period: string, db?: Db): Promise<boolean>;
 export function markJobRan(job: string, period: string, db?: Db): Promise<void>;
 export function runDetached(inFlight: Map<string, Promise<unknown>>, name: string, task: () => Promise<unknown>): boolean;

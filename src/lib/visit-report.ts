@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { query } from "@/lib/db";
 import { enrichedVisits, summarize, UUID_RE, type EVisit } from "@/lib/visit-intel";
-import { planAdherence } from "@/lib/rep-metrics";
-import { visitStatusLabel } from "@/lib/visit-workflow";
+import { countedPlan, itemDone, planAdherence } from "@/lib/rep-metrics";
+import { isDoneStatus, visitStatusLabel } from "@/lib/visit-workflow";
 
 const BAND: Record<string, string> = { excellent: "ممتازة", good: "جيدة", weak: "ضعيفة" };
 const REACT: Record<string, string> = { interested: "مهتم", neutral: "محايد", not_interested: "غير مهتم" };
@@ -15,7 +15,63 @@ export async function reportData(from: string, to: string, repId?: string) {
   return { from, to, repId: repId || "", repName, visits, ...s, adherence: adh };
 }
 
-export async function buildWorkbook(d: Awaited<ReturnType<typeof reportData>>) {
+export type RangeReport = Awaited<ReturnType<typeof reportData>>;
+
+/** Is `day` an approved leave day of the rep (same rule as rep-metrics.workDays)? */
+async function onLeave(repId: string, day: string) {
+  return !!(await query(`SELECT 1 FROM service_requests r WHERE r.requester_id=$1 AND r.kind='leave' AND r.status IN ('approved','completed','closed') AND $2::date BETWEEN r.start_date AND r.end_date LIMIT 1`, [repId, day])).rowCount;
+}
+
+/**
+ * One rep's day for the daily report: every visit (any status, in time order) with its samples and orders, the day's plan
+ * (adherence by rep-metrics: an item is done by a done visit in its Sun–Sat week), the planned doctors he did not visit that day,
+ * office time and leave. Null when the rep does not exist.
+ */
+export async function repDayData(day: string, repId: string) {
+  if (!UUID_RE.test(repId)) return null;
+  const rep = (await query<{ id: string; name: string }>(`SELECT id::text id, name FROM users WHERE id=$1`, [repId])).rows[0];
+  if (!rep) return null;
+  const visits = (await enrichedVisits({ from: day, to: day, repId })).sort((a, b) => a.visited_at < b.visited_at ? -1 : a.visited_at > b.visited_at ? 1 : 0);
+  const ids = visits.map(v => v.id);
+  const [items, adh, plan, office, leave] = await Promise.all([
+    ids.length ? query<{ visit_id: string; kind: string; quantity: number; name: string; approval_status: string }>(`SELECT vi.visit_id::text visit_id, vi.kind::text kind, vi.quantity, p.name, vi.approval_status
+      FROM visit_items vi JOIN products p ON p.id=vi.product_id WHERE vi.visit_id = ANY($1::uuid[]) ORDER BY p.name`, [ids]) : Promise.resolve({ rows: [] }),
+    planAdherence(day, day, [repId]),
+    query<{ doctor_id: string; doctor_name: string; classification: string | null; clinic_name: string; city: string; done_week: boolean }>(`SELECT DISTINCT ON (d.id) d.id::text doctor_id, d.name doctor_name, d.classification,
+        COALESCE(d.clinic_name,'') clinic_name, COALESCE(d.city,'') city, ${itemDone()} done_week
+      FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id
+      WHERE ${countedPlan()} AND p.user_id=$1 AND pi.planned_date=$2::date ORDER BY d.id`, [repId, day]),
+    query<{ kind: string; minutes: number; from_time: string | null; to_time: string | null; note: string }>(`SELECT kind, minutes, to_char(from_time,'HH24:MI') from_time, to_char(to_time,'HH24:MI') to_time, COALESCE(note,'') note
+      FROM office_time WHERE user_id=$1 AND day=$2::date ORDER BY from_time NULLS LAST, created_at`, [repId, day]),
+    onLeave(repId, day),
+  ]);
+  const byVisit = new Map<string, { samples: Array<{ name: string; quantity: number }>; orders: Array<{ name: string; quantity: number; status: string }> }>();
+  for (const it of items.rows) {
+    const x = byVisit.get(it.visit_id) || byVisit.set(it.visit_id, { samples: [], orders: [] }).get(it.visit_id)!;
+    if (it.kind === "sample") x.samples.push({ name: it.name, quantity: it.quantity });
+    else if (it.kind === "order") x.orders.push({ name: it.name, quantity: it.quantity, status: it.approval_status });
+  }
+  const done = visits.filter(v => isDoneStatus(v.status));
+  const visitedToday = new Set(done.map(v => v.doctor_id));
+  const clsOrder = (c: string | null) => ({ A: 0, B: 1, C: 2 } as Record<string, number>)[(c || "").toUpperCase()] ?? 3;
+  const planned = plan.rows.map(p => ({ ...p, visited: visitedToday.has(p.doctor_id) })).sort((a, b) => clsOrder(a.classification) - clsOrder(b.classification) || a.doctor_name.localeCompare(b.doctor_name, "ar"));
+  const summary = summarize(visits);
+  const classes = { A: 0, B: 0, C: 0, other: 0 };
+  for (const id of visitedToday) { const c = (done.find(v => v.doctor_id === id)?.classification || "").toUpperCase(); if (c === "A" || c === "B" || c === "C") classes[c]++; else classes.other++; }
+  return {
+    day, rep, leave,
+    visits: visits.map(v => ({ ...v, sampleItems: byVisit.get(v.id)?.samples || [], orderItems: byVisit.get(v.id)?.orders || [] })),
+    kpi: summary.kpi, bands: summary.bands, classes,
+    sampleUnits: items.rows.filter(i => i.kind === "sample").reduce((a, i) => a + i.quantity, 0),
+    adherence: { planned: adh[0]?.planned ?? 0, done: adh[0]?.done ?? 0 },
+    planned, missed: planned.filter(p => !p.visited),
+    first: done[0]?.hm ?? null, last: done[done.length - 1]?.hm ?? null,
+    office: office.rows,
+  };
+}
+export type RepDayReport = NonNullable<Awaited<ReturnType<typeof repDayData>>>;
+
+export async function buildWorkbook(d: RangeReport) {
   const ExcelJS = await import("exceljs");
   const wb = new ExcelJS.Workbook(); wb.creator = "Elite Skin CRM"; wb.created = new Date();
   const NAVY = "FF10484F", LIGHT = "FFE8F4F3";

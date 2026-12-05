@@ -18,7 +18,11 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3100 \
     HOSTNAME=0.0.0.0 \
-    UPLOAD_DIR=/tmp/elite-crm-uploads
+    UPLOAD_DIR=/tmp/elite-crm-uploads \
+    CHROMIUM_PATH=/usr/bin/chromium-browser
+
+# headless Chromium renders the visit report PDFs (src/lib/pdf-render.ts); Noto Arabic is the system fallback font
+RUN apk add --no-cache chromium font-noto-arabic
 
 RUN addgroup --system --gid 1001 nodejs \
  && adduser --system --uid 1001 nextjs \

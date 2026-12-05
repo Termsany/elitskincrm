@@ -36,11 +36,11 @@ function PdfPages({ f }: { f: LFile }) {
   </div>;
 }
 
-export default function LibraryClient({ isAdmin, userId, initialFile, initialView }: { isAdmin: boolean; userId: string; initialFile?: string; initialView?: string }) {
+export default function LibraryClient({ isAdmin, userId, initialFile, initialView, initialFolder, initialQuery = "" }: { isAdmin: boolean; userId: string; initialFile?: string; initialView?: string; initialFolder?: string; initialQuery?: string }) {
   const toast = useToast(); const device = useDevice();
   const [files, setFiles] = useState<LFile[]>([]); const [counts, setCounts] = useState<Count[]>([]); const [folders, setFolders] = useState<Folder[]>([]);
   const [loading, setLoading] = useState(true);
-  const [coll, setColl] = useState(initialView || "all"); const [q, setQ] = useState(""); const [type, setType] = useState(""); const [sort, setSort] = useState("new");
+  const [coll, setColl] = useState(initialView || (initialFolder ? `folder:${initialFolder}` : "all")); const [q, setQ] = useState(initialQuery); const [type, setType] = useState(""); const [sort, setSort] = useState("new");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [sel, setSel] = useState<LFile | null>(null); const [detail, setDetail] = useState<any>(null);
   const [signing, setSigning] = useState<LFile | null>(null);
@@ -53,7 +53,7 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
   const [trash, setTrash] = useState<TrashItem[]>([]); const [trashDays, setTrashDays] = useState(30);
   const [reqs, setReqs] = useState<SignReq[]>([]); const [reqFor, setReqFor] = useState<LFile | null>(null); const [reqWant, setReqWant] = useState("signature"); const [reqNote, setReqNote] = useState(""); const [reqBusy, setReqBusy] = useState(false);
   const [signReq, setSignReq] = useState<SignReq | null>(null); const [rejectFor, setRejectFor] = useState<SignReq | null>(null); const [rejectNote, setRejectNote] = useState(""); const [upAskSign, setUpAskSign] = useState(false);
-  const qTimer = useRef<ReturnType<typeof setTimeout> | null>(null); const [qLive, setQLive] = useState("");
+  const qTimer = useRef<ReturnType<typeof setTimeout> | null>(null); const [qLive, setQLive] = useState(initialQuery);
 
   const params = useMemo(() => {
     const p = new URLSearchParams(); if (qLive) p.set("q", qLive); if (type) p.set("type", type); if (sort !== "new") p.set("sort", sort);

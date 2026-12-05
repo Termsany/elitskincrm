@@ -28,7 +28,7 @@ export type NotifyInput = {
 
 const COLS = "user_id, kind, message, action_url, plan_id, task_id, order_item_id, calendar_event_id, entity_type, entity_id, notification_date";
 
-/** Must match task_notifications_daily_job_unique (migration 077) exactly, so PostgreSQL uses that index. */
+/** Must match task_notifications_daily_job_unique (migration 091) exactly, so PostgreSQL uses that index. */
 const DAILY_CONFLICT = `ON CONFLICT (user_id, kind, notification_date)
   WHERE kind IN (${DAILY_KINDS.map(k => `'${k}'`).join(",")})
     AND task_id IS NULL AND plan_id IS NULL AND calendar_event_id IS NULL AND notification_date IS NOT NULL

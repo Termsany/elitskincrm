@@ -12,6 +12,12 @@ const securityHeaders = [
 const nextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  // the visit report PDFs read their fonts and the logo from disk at runtime, and playwright-core loads files the
+  // tracer does not follow (browsers.json) — src/lib/pdf-render.ts
+  outputFileTracingIncludes: {
+    "/api/admin/visits/pdf": ["./src/lib/pdf-assets/*.woff2", "./public/brand/logo-full.png", "./node_modules/playwright-core/**/*"],
+    "/api/admin/visits/daily-report": ["./src/lib/pdf-assets/*.woff2", "./public/brand/logo-full.png", "./node_modules/playwright-core/**/*"],
+  },
   experimental: {
     // src/proxy.ts runs on /api, and Next buffers request bodies for the proxy up to this size (default 10MB).
     // Uploads accept up to 15MB (library, requests) and 19MB (brochures). Nginx client_max_body_size must be 20m too.

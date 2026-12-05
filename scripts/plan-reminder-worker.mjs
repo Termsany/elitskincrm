@@ -123,7 +123,7 @@ const riyadhWeekday = (now) => WEEKDAY[new Intl.DateTimeFormat("en-US", { timeZo
 /**
  * App jobs on a Riyadh schedule. Each runs once per period (a day, or a month for `monthDay`), recorded in worker_job_runs
  * so a restart never repeats it; from `at` until `until` (hour, exclusive) on its day, so a late start still catches up
- * the same day but never sends a morning message in the evening.
+ * the same day but never sends a morning message in the evening. `retryMin`: minutes between attempts after a failure (default 60).
  */
 export const SCHEDULED_JOBS = [
   // reorder suggestions for the reps (skips Fri/Sat itself)
@@ -136,7 +136,15 @@ export const SCHEDULED_JOBS = [
   { job: "auto_plans", path: "/api/plans/auto", weekday: 4, at: [12, 0], until: 24, timeoutMs: 300_000 },
   // the weekly visits report (Sunday to Thursday) into the library
   { job: "visit_weekly_report", path: "/api/admin/visits/weekly-report", weekday: 4, at: [18, 0], until: 24, timeoutMs: 300_000 },
+  // each rep's day as a PDF into the library, and one notice to the owner; late in the day, so a failure is retried every 5 minutes
+  { job: "visit_daily_report", path: "/api/admin/visits/daily-report", at: [23, 45], until: 24, timeoutMs: 600_000, retryMin: 5 },
 ];
+
+/** The attempt slot of a due job: a failed attempt is retried in the next slot (every `retryMin` minutes, else every hour). */
+export function attemptKey(job, now = new Date()) {
+  const { hour, minute } = riyadhParts(now);
+  return `${job.period}:${job.retryMin ? Math.floor((hour * 60 + minute) / job.retryMin) : hour}`;
+}
 
 /** The scheduled jobs due on this tick, each with its period key; `lastRun` maps a job to the period it last completed. */
 export function dueScheduledJobs(lastRun, now = new Date(), jobs = SCHEDULED_JOBS) {
@@ -185,8 +193,8 @@ async function runPeriodicJobs(state, inFlight, now) {
   }
 
   for (const j of dueScheduledJobs(state.jobRuns, now)) {
-    // a failed attempt is retried at most once an hour
-    const attempt = `${j.period}:${riyadhParts(now).hour}`;
+    // a failed attempt is retried at most once an hour (or every retryMin minutes)
+    const attempt = attemptKey(j, now);
     if (state.jobTried[j.job] === attempt) continue;
     state.jobTried[j.job] = attempt;
     runDetached(inFlight, j.job, async () => {
