@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { fetchForecast, fetchTargetPlan, postForecastAction, riyadhMonth, targetRequest, type ForecastData } from "./forecast-client";
 import { riyadhToday, sar, short, pct as fmtPct, L } from "@/lib/fmt";
+import { Empty, FIELD, Head, INK, Note, Pill as TonePill, SOFT_SM, Shimmer, Track, type Tone } from "@/components/office/kit";
 import PaceBoard from "./PaceBoard";
 
 type HubMonth = { month: string; target: number; actual: number; actual_qty: number; forecast: number; allocated: boolean };
@@ -18,27 +19,28 @@ type SamplesData = { month: string; found: boolean; rep: { rep_name: string; pro
 const mName = (m: string, long = true) => new Intl.DateTimeFormat(L, { month: long ? "long" : "short", ...(long ? { year: "numeric" } : {}), timeZone: "UTC" }).format(new Date(`${m}-15T12:00:00Z`));
 const shiftM = (m: string, n: number) => { const [y, mo] = m.split("-").map(Number); const d = new Date(Date.UTC(y, mo - 1 + n, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
 const pct = (a: number, b: number) => fmtPct(a, b) ?? 0;
-const ST: Record<string, [string, string]> = { approved: ["معتمد", "bg-emerald-50 text-emerald-700 ring-emerald-200"], pending: ["بانتظار الموافقة", "bg-amber-50 text-amber-800 ring-amber-200"], submitted: ["بانتظار الموافقة", "bg-amber-50 text-amber-800 ring-amber-200"], rejected: ["مرفوض", "bg-red-50 text-red-700 ring-red-200"], draft: ["مسودة", "bg-slate-100 text-slate-600 ring-slate-200"], change_requested: ["طلب تعديل", "bg-sky-50 text-sky-800 ring-sky-200"], closed: ["مغلق", "bg-slate-100 text-slate-600 ring-slate-200"] };
-const Pill = ({ s, t }: { s: string; t?: string }) => { const [l, c] = ST[s] || [s, "bg-slate-100 text-slate-600 ring-slate-200"]; return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ${c}`}>{t || l}</span>; };
+const ST: Record<string, [string, Tone]> = { approved: ["معتمد", "ok"], pending: ["بانتظار الموافقة", "warn"], submitted: ["بانتظار الموافقة", "warn"], rejected: ["مرفوض", "bad"], draft: ["مسودة", "mute"], change_requested: ["طلب تعديل", "warn"], closed: ["مغلق", "mute"] };
+const Pill = ({ s, t }: { s: string; t?: string }) => { const [l, c] = ST[s] || [s, "mute" as Tone]; return <TonePill tone={c}>{t || l}</TonePill>; };
+const STROKE: Record<Tone, string> = { ok: "var(--accent-strong)", warn: "var(--warn)", bad: "var(--danger)", mute: "var(--bar)" };
 
 function useCount(v: number, ms = 900) {
   const [n, setN] = useState(0);
   useEffect(() => { if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setN(v); return; } let raf = 0; const t0 = performance.now(); const step = (t: number) => { const p = Math.min(1, (t - t0) / ms); setN(v * (1 - Math.pow(1 - p, 3))); if (p < 1) raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf); }, [v, ms]);
   return n;
 }
-function Ring({ value, marker, size = 128, color = ["#33b3a6", "#10484f"], children }: { value: number; marker?: number; size?: number; color?: [string, string]; children: React.ReactNode }) {
-  const sw = 11, r = (size - sw) / 2, c = 2 * Math.PI * r, v = useCount(Math.min(100, Math.max(0, value)));
-  const id = `rg${size}${color[0].slice(1)}`;
+function Ring({ value, marker, size = 128, tone = "ok", children }: { value: number; marker?: number; size?: number; tone?: Tone; children: React.ReactNode }) {
+  const sw = 10, r = (size - sw) / 2, c = 2 * Math.PI * r, v = useCount(Math.min(100, Math.max(0, value)));
   return <div className="relative shrink-0" style={{ width: size, height: size }}>
-    <svg width={size} height={size} className="-rotate-90"><defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor={color[0]} /><stop offset="100%" stopColor={color[1]} /></linearGradient></defs>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#eef2f5" strokeWidth={sw} />
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={`url(#${id})`} strokeWidth={sw} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} />
-      {marker !== undefined && marker > 0 && <circle cx={size / 2 + r * Math.cos(2 * Math.PI * Math.min(1, marker / 100))} cy={size / 2 + r * Math.sin(2 * Math.PI * Math.min(1, marker / 100))} r={4.5} fill="#e99608" stroke="#fff" strokeWidth={2}><title>المستوى المطلوب حتى اليوم</title></circle>}
+    <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: "var(--surface-3)" }} strokeWidth={sw} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: STROKE[tone] }} strokeWidth={sw} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} />
+      {marker !== undefined && marker > 0 && <circle cx={size / 2 + r * Math.cos(2 * Math.PI * Math.min(1, marker / 100))} cy={size / 2 + r * Math.sin(2 * Math.PI * Math.min(1, marker / 100))} r={4.5} style={{ fill: "var(--ink-soft)", stroke: "var(--surface)" }} strokeWidth={2}><title>المستوى المطلوب حتى اليوم</title></circle>}
     </svg>
     <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">{children}</div>
   </div>;
 }
-const tone = (p: number, pace: number) => p >= pace ? { l: "على المسار ✓", c: "bg-emerald-50 text-emerald-700 ring-emerald-200", ring: ["#33b3a6", "#1aa865"] as [string, string] } : p >= pace - 15 ? { l: "قريب من المسار", c: "bg-amber-50 text-amber-800 ring-amber-200", ring: ["#f2b544", "#e99608"] as [string, string] } : { l: "يلزم التسريع", c: "bg-red-50 text-red-700 ring-red-200", ring: ["#ff8c50", "#e1483e"] as [string, string] };
+const tone = (p: number, pace: number): { l: string; t: Tone } => p >= pace ? { l: "على المسار", t: "ok" } : p >= pace - 15 ? { l: "قريب من المسار", t: "warn" } : { l: "يلزم التسريع", t: "bad" };
+const STEP_TONE: Record<"do" | "wait" | "bad" | "ok", Tone> = { do: "warn", wait: "mute", bad: "bad", ok: "ok" };
 
 export default function RepSales() {
   const toast = useToast();
@@ -72,12 +74,11 @@ export default function RepSales() {
 
   async function targetAct(name: string, extra: Record<string, unknown>) {
     setBusy(true);
-    try { const rq = targetRequest("sales_rep", name, extra, month); await postForecastAction(rq.url, rq.body); toast("أُرسل للمراجعة ✓", "success"); await load(); }
+    try { const rq = targetRequest("sales_rep", name, extra, month); await postForecastAction(rq.url, rq.body); toast("أُرسل للمراجعة", "success"); await load(); }
     catch (e) { toast(e instanceof Error ? e.message : "تعذر الحفظ", "error"); } finally { setBusy(false); }
   }
-
-  if (err && !fd) return <div className="mt-4 rounded-3xl border border-red-200 bg-red-50 p-6 text-center"><div className="font-bold text-red-800">{err}</div><button type="button" onClick={() => void load()} className="mt-3 rounded-xl bg-[var(--navy)] px-4 py-2 text-sm font-bold text-white">إعادة المحاولة</button></div>;
-  if (!hub || !fd) return <div className="mt-4 grid gap-3 lg:grid-cols-2">{[0, 1, 2, 3].map(i => <div key={i} className="h-40 animate-pulse rounded-[28px] bg-white" />)}</div>;
+  if (err && !fd) return <section className="es-card"><Empty icon="alert" title={err}><button type="button" onClick={() => void load()} className="es-btn-soft">إعادة المحاولة</button></Empty></section>;
+  if (!hub || !fd) return <div className="grid gap-3 lg:grid-cols-2"><Shimmer n={1} h="h-44" /><Shimmer n={1} h="h-44" /></div>;
 
   // ── derived ──
   const cur = hub.nowMonth;
@@ -98,96 +99,92 @@ export default function RepSales() {
   const bd = rp?.breakdowns?.find(b => b.month === month);
 
   // ── next steps (target-related only) ──
-  const steps: Array<{ icon: string; color: string; title: string; text: string; tab?: Tab; level: "do" | "wait" | "bad" | "ok" }> = [];
-  if (rp && Number(rp.annual_target || 0) > 0 && !rp.approved_year_plan && rp.year_plan?.status !== "pending") steps.push({ icon: "calendar", color: "#e99608", title: "وزّع هدفك السنوي على الشهور", text: `هدفك لهذه السنة ${sar(Number(rp.annual_target))} — قسّمه على الشهور وأرسله إلى المدير`, tab: "targets", level: "do" });
-  if (rp?.year_plan?.status === "pending") steps.push({ icon: "time", color: "#3b90e8", title: "توزيعك السنوي بانتظار موافقة المدير", text: "سيُعتمد أو يُعاد إليك بملاحظة", tab: "targets", level: "wait" });
-  if (monthTarget > 0 && (!bd || bd.status === "rejected" || bd.status === "draft")) steps.push({ icon: "plans", color: "#e99608", title: `فصّل هدف ${mName(month, false)} على العيادات والمنتجات`, text: `هدف الشهر ${sar(monthTarget)}${bd?.status === "rejected" ? " — رُفض التفصيل، عدّله" : ""}`, tab: "targets", level: bd?.status === "rejected" ? "bad" : "do" });
-  if ((s.late_clinics?.length ?? 0) > 0) steps.push({ icon: "doctors", color: "#e16201", title: `${s.late_clinics!.length} عيادة متأخرة عن هدفها`, text: s.late_clinics!.slice(0, 3).map(c => c.name).join("، "), tab: "month", level: "bad" });
-  if (samples?.rep && samples.rep.samples.remaining_units < 0) steps.push({ icon: "sparkle", color: "#c92f36", title: "تجاوزت ميزانية العينات", text: `استخدمت ${Math.round(samples.rep.samples.used_units)} من ${Math.round(samples.rep.samples.budget_units)} وحدة`, tab: "samples", level: "bad" });
-  if (samples?.rep && samples.rep.promo.remaining_amount < 0) steps.push({ icon: "sparkle", color: "#c92f36", title: "تجاوزت ميزانية الدعاية", text: `صرفت ${sar(samples.rep.promo.used_amount)} من ${sar(samples.rep.promo.budget_amount)}`, tab: "samples", level: "bad" });
+  const steps: Array<{ icon: string; title: string; text: string; tab?: Tab; level: "do" | "wait" | "bad" | "ok" }> = [];
+  if (rp && Number(rp.annual_target || 0) > 0 && !rp.approved_year_plan && rp.year_plan?.status !== "pending") steps.push({ icon: "calendar", title: "وزّع هدفك السنوي على الشهور", text: `هدفك لهذه السنة ${sar(Number(rp.annual_target))} — قسّمه على الشهور وأرسله إلى المدير`, tab: "targets", level: "do" });
+  if (rp?.year_plan?.status === "pending") steps.push({ icon: "time", title: "توزيعك السنوي بانتظار موافقة المدير", text: "سيُعتمد أو يُعاد إليك بملاحظة", tab: "targets", level: "wait" });
+  if (monthTarget > 0 && (!bd || bd.status === "rejected" || bd.status === "draft")) steps.push({ icon: "plans", title: `فصّل هدف ${mName(month, false)} على العيادات والمنتجات`, text: `هدف الشهر ${sar(monthTarget)}${bd?.status === "rejected" ? " — رُفض التفصيل، عدّله" : ""}`, tab: "targets", level: bd?.status === "rejected" ? "bad" : "do" });
+  if ((s.late_clinics?.length ?? 0) > 0) steps.push({ icon: "doctors", title: `${s.late_clinics!.length} عيادة متأخرة عن هدفها`, text: s.late_clinics!.slice(0, 3).map(c => c.name).join("، "), tab: "month", level: "bad" });
+  if (samples?.rep && samples.rep.samples.remaining_units < 0) steps.push({ icon: "sparkle", title: "تجاوزت ميزانية العينات", text: `استخدمت ${Math.round(samples.rep.samples.used_units)} من ${Math.round(samples.rep.samples.budget_units)} وحدة`, tab: "samples", level: "bad" });
+  if (samples?.rep && samples.rep.promo.remaining_amount < 0) steps.push({ icon: "sparkle", title: "تجاوزت ميزانية الدعاية", text: `صرفت ${sar(samples.rep.promo.used_amount)} من ${sar(samples.rep.promo.budget_amount)}`, tab: "samples", level: "bad" });
 
   const TABS: Array<[Tab, string, string, number]> = [["month", "هذا الشهر", "sales", 0], ["samples", "العينات والدعاية", "sparkle", 0], ["targets", "أهدافي", "trophy", steps.filter(x => x.tab === "targets" && x.level !== "wait").length], ["year", "السنة كلها", "reports", 0]];
 
-  return <div className="mt-4 space-y-4 pb-24 lg:pb-6">
+  return <div className="space-y-4">
     {/* ── hero: year + month ── */}
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <button type="button" onClick={() => go("year")} className="dz-card dz-in group relative overflow-hidden rounded-[28px] border border-[var(--border)] bg-white p-5 text-right" style={{ "--d": "0ms" } as React.CSSProperties}>
-        <div className="pointer-events-none absolute -left-16 -top-16 h-44 w-44 rounded-full bg-[var(--sky-soft)] transition-transform duration-700 group-hover:scale-110" />
-        <div className="relative flex items-start justify-between gap-2"><div><div className="text-xs font-bold text-[var(--muted)]">هدفك السنوي {hub.year}</div>{hub.annual > 0 && <span className={`mt-1.5 inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ring-1 ${yT.c}`}>{yT.l}</span>}</div><span className="dz-ico dz-rise !h-10 !w-10" style={{ color: "#1aa865", background: "linear-gradient(140deg,#1aa8652e,#1aa8650f)" }}><Icon name="trophy" size={19} /></span></div>
-        <div className="relative mt-3 flex items-center gap-5">
-          <Ring value={yp} marker={hub.annual ? yearPace : undefined} color={yT.ring}><span className="text-3xl font-extrabold text-[var(--navy)]">{yp}%</span><span className="mt-1 text-[10px] text-[var(--muted)]">من الهدف</span></Ring>
+      <button type="button" onClick={() => go("year")} className="es-card es-hero es-card-in text-right">
+        <div className="flex items-start justify-between gap-2"><div><div className="text-[12.5px] text-[var(--ink-soft)]">هدفك السنوي {hub.year}</div>{hub.annual > 0 && <TonePill tone={yT.t} className="mt-1.5">{yT.l}</TonePill>}</div><span className="es-iconbtn"><Icon name="trophy" size={18} /></span></div>
+        <div className="mt-4 flex items-center gap-4 sm:gap-5">
+          <Ring value={yp} marker={hub.annual ? yearPace : undefined} tone={yT.t} size={116}><span className="text-[28px] font-light tabular-nums text-[var(--ink)]">{yp}%</span><span className="mt-1 text-[10.5px] text-[var(--muted)]">من الهدف</span></Ring>
           <div className="min-w-0 flex-1 space-y-2">
-            <Row l="المحقق" v={sar(ytd)} c="text-emerald-700 text-lg" /><Row l="الهدف" v={hub.annual ? sar(hub.annual) : "لم يُحدَّد بعد"} /><Row l="الباقي" v={hub.annual ? sar(Math.max(0, hub.annual - ytd)) : "—"} c="text-[#c2410c]" />
-            {need > 0 && <div className="rounded-xl bg-[var(--bg)] px-3 py-1.5 text-[11.5px]">يلزم <b className="text-[var(--navy)]">{sar(need)}</b> كل شهر</div>}
+            <Row l="المحقق" v={sar(ytd)} c={INK.ok} /><Row l="الهدف" v={hub.annual ? sar(hub.annual) : "لم يُحدَّد بعد"} /><Row l="المتبقي" v={hub.annual ? sar(Math.max(0, hub.annual - ytd)) : "—"} c={INK.warn} />
+            {need > 0 && <div className="rounded-xl bg-[color-mix(in_oklab,var(--surface)_55%,transparent)] px-3 py-1.5 text-[11.5px] text-[var(--ink-soft)]">يلزم <b className="font-semibold text-[var(--ink)]">{sar(need)}</b> كل شهر</div>}
             <Units rows={tp.filter(t => t.period === String(hub.year))} />
           </div>
         </div>
       </button>
-      <div className="dz-card dz-in relative overflow-hidden rounded-[28px] border border-[var(--border)] bg-white p-5" style={{ "--d": "80ms" } as React.CSSProperties}>
+      <div className="es-card es-card-in" style={{ animationDelay: "60ms" }}>
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1 rounded-xl bg-[var(--bg)] p-1"><button type="button" aria-label="الشهر السابق" onClick={() => setMonth(m => shiftM(m, -1))} className="h-8 w-8 rounded-lg text-sm font-bold hover:bg-white">›</button><span className="px-2 text-sm font-extrabold text-[var(--navy)]">{mName(month)}</span><button type="button" aria-label="الشهر التالي" disabled={month >= nowM} onClick={() => setMonth(m => shiftM(m, 1))} className="h-8 w-8 rounded-lg text-sm font-bold hover:bg-white disabled:opacity-30">‹</button></div>
-          <div className="flex items-center gap-2">{isNow && <span className="text-[11px] text-[var(--muted)]">متبقٍ {s.days_remaining ?? 0} يوم</span>}</div>
+          <div className="flex items-center gap-1.5"><button type="button" aria-label="الشهر السابق" onClick={() => setMonth(m => shiftM(m, -1))} className="es-iconbtn es-iconbtn-sm">›</button><span className="min-w-[7rem] text-center text-[13.5px] font-medium text-[var(--ink)]">{mName(month)}</span><button type="button" aria-label="الشهر التالي" disabled={month >= nowM} onClick={() => setMonth(m => shiftM(m, 1))} className="es-iconbtn es-iconbtn-sm disabled:opacity-30">‹</button></div>
+          {isNow && <span className="text-[11.5px] text-[var(--muted)]">متبقٍ {s.days_remaining ?? 0} يوم</span>}
         </div>
-        <div className="mt-3 flex items-center gap-5">
-          <Ring value={mp} marker={isNow ? monthPace : undefined} color={mT.ring}><span className="text-3xl font-extrabold text-[var(--navy)]">{mp}%</span><span className="mt-1 text-[10px] text-[var(--muted)]">{tv ? "من هدف الشهر" : "من الوحدات"}</span></Ring>
+        <div className="mt-4 flex items-center gap-4 sm:gap-5">
+          <Ring value={mp} marker={isNow ? monthPace : undefined} tone={mT.t} size={116}><span className="text-[28px] font-light tabular-nums text-[var(--ink)]">{mp}%</span><span className="mt-1 text-[10.5px] text-[var(--muted)]">{tv ? "من هدف الشهر" : "من الوحدات"}</span></Ring>
           <div className="min-w-0 flex-1 space-y-2">
-            <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ring-1 ${mT.c}`}>{mT.l}</span>
-            <Row l="المبيعات" v={sar(av)} c="text-emerald-700 text-lg" /><Row l="هدف الشهر" v={tv ? sar(tv) : monthTarget ? sar(monthTarget) : "—"} />
-            <div className="text-[11.5px] text-[var(--muted)]">{sq.toLocaleString("en-US")} من {tq.toLocaleString("en-US")} وحدة{isNow && s.pacing_qty ? ` · المطلوب حتى اليوم ${s.pacing_qty}` : ""}</div>
+            <TonePill tone={mT.t}>{mT.l}</TonePill>
+            <Row l="المبيعات" v={sar(av)} c={INK.ok} /><Row l="هدف الشهر" v={tv ? sar(tv) : monthTarget ? sar(monthTarget) : "—"} />
+            <div className="text-[11.5px] tabular-nums text-[var(--muted)]">{sq.toLocaleString("en-US")} من {tq.toLocaleString("en-US")} وحدة{isNow && s.pacing_qty ? ` · المطلوب حتى اليوم ${s.pacing_qty}` : ""}</div>
             <Units rows={tp.filter(t => t.period === month)} />
           </div>
         </div>
-        <div className="relative mt-3 h-2 overflow-hidden rounded-full bg-[var(--bg)]"><div className="dz-grow-x h-full rounded-full" style={{ width: `${Math.min(100, mp)}%`, background: `linear-gradient(to left, ${mT.ring[0]}, ${mT.ring[1]})` }} />{isNow && <span className="absolute inset-y-0 w-0.5 bg-[var(--navy)]" style={{ right: `${monthPace}%` }} />}</div>
+        <div className="relative mt-4"><Track value={mp} tone={mT.t} />{isNow && <span className="absolute -inset-y-0.5 w-0.5 rounded-full bg-[var(--ink-soft)]" style={{ right: `${monthPace}%` }} />}</div>
       </div>
     </div>
 
     {/* ── what to do next ── */}
-    <section className="dz-in rounded-[28px] border border-[var(--border)] bg-white p-4" style={{ "--d": "140ms" } as React.CSSProperties}>
-      <div className="mb-2 flex items-center gap-2 font-extrabold text-[var(--navy)]"><Icon name="sparkle" size={18} />خطوتك التالية</div>
-      {!steps.length ? <div className="rounded-2xl bg-emerald-50 p-3 text-sm font-bold text-emerald-800">✓ كل شيء على ما يرام — تابع مبيعاتك من «هذا الشهر»</div>
-        : <div className="grid gap-2 sm:grid-cols-2">{steps.slice(0, 6).map((x, k) => <button key={k} type="button" onClick={() => x.tab && go(x.tab)} className={`group flex items-center gap-3 rounded-2xl border p-3 text-right transition hover:-translate-y-0.5 hover:shadow-md ${x.level === "bad" ? "border-red-200 bg-red-50/60" : x.level === "do" ? "border-amber-200 bg-amber-50/60" : "border-sky-200 bg-sky-50/50"}`}>
-          <span className="dz-ico dz-bob !h-10 !w-10 !rounded-xl" style={{ color: x.color, background: `${x.color}1f` }}><Icon name={x.icon} size={18} /></span>
-          <span className="min-w-0 flex-1"><span className="block text-sm font-extrabold text-[var(--ink)]">{x.title}</span>{x.text && <span className="block truncate text-[11px] text-[var(--muted)]">{x.text}</span>}</span>
-          {x.tab && <span className="text-[var(--muted)] transition group-hover:-translate-x-1">‹</span>}
+    <section className="es-card es-card-in" style={{ animationDelay: "120ms" }}>
+      <Head title="خطوتك التالية" className="mb-3" />
+      {!steps.length ? <Note tone="ok">كل شيء على ما يرام. تابع مبيعاتك من «هذا الشهر».</Note>
+        : <div className="grid gap-2 sm:grid-cols-2">{steps.slice(0, 6).map((x, k) => <button key={k} type="button" onClick={() => x.tab && go(x.tab)} className="group flex items-center gap-3 rounded-2xl bg-[var(--surface-2)] p-3 text-right transition hover:bg-[var(--surface-3)]">
+          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${STEP_TONE[x.level] === "mute" ? "bg-[var(--surface)] text-[var(--ink-soft)]" : `${INK[STEP_TONE[x.level]]} bg-[var(--surface)]`}`}><Icon name={x.icon} size={18} /></span>
+          <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-medium text-[var(--ink)]">{x.title}</span>{x.text && <span className="block truncate text-[11.5px] text-[var(--muted)]">{x.text}</span>}</span>
+          {x.tab && <span className="text-[var(--muted)] transition group-hover:-translate-x-1" aria-hidden>‹</span>}
         </button>)}</div>}
     </section>
 
     {/* ── tabs ── */}
-    <div className="tabs-bar z-20 -mx-4 bg-[var(--bg)]/90 px-4 py-1.5 backdrop-blur sm:mx-0 sm:px-0 lg:sticky lg:top-0">
-      <div className="flex gap-1 overflow-x-auto rounded-2xl border border-[var(--border)] bg-white p-1.5">{TABS.map(([k, l, i, n]) => <button key={k} type="button" onClick={() => go(k)} className={`relative flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-bold transition ${tab === k ? "bg-[var(--navy)] text-white shadow" : "text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--navy)]"}`}><Icon name={i} size={16} />{l}{n > 0 && <span className={`rounded-full px-1.5 text-[10px] font-extrabold ${tab === k ? "bg-white/25" : "bg-amber-100 text-amber-800"}`}>{n}</span>}</button>)}</div>
-    </div>
+    <nav aria-label="أقسام المبيعات" className="es-tabs">{TABS.map(([k, l, i, n]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => go(k)} className="es-tabpill"><Icon name={i} size={16} />{l}{n > 0 && <span className="es-bellcount">{n}</span>}</button>)}</nav>
 
-    <div key={tab} className="dz-in">
+    <div key={tab} className="es-fade">
       {tab === "month" && <><PaceBoard /><div className="mt-4"><MonthTab fd={fd} /></div></>}
       {tab === "samples" && <SamplesTab data={samples} month={month} />}
-      {tab === "targets" && (plan ? <TargetsTab plan={plan} fd={fd} month={month} busy={busy} onAction={(n, b) => void targetAct(n, b)} /> : <div className={`${card} text-center text-sm text-[var(--muted)]`}>لا توجد بيانات أهداف</div>)}
+      {tab === "targets" && (plan ? <TargetsTab plan={plan} fd={fd} month={month} busy={busy} onAction={(n, b) => void targetAct(n, b)} /> : <section className="es-card"><Empty icon="trophy" title="لا توجد بيانات أهداف" /></section>)}
       {tab === "year" && <YearTab hub={hub} onMonth={(m) => { setMonth(m); go("month"); }} />}
     </div>
   </div>;
 }
 
-const Units = ({ rows }: { rows: Array<{ product: string; quantity: number }> }) => rows.length ? <div className="flex flex-wrap gap-1">{rows.map(r => <span key={r.product} className="rounded-full bg-[var(--sky-light)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--navy)] ring-1 ring-[var(--sky-border)]" title="هدف حدده المدير">🎯 {r.product} · {r.quantity.toLocaleString("en-US")} وحدة</span>)}</div> : null;
-const Row = ({ l, v, c = "" }: { l: string; v: string; c?: string }) => <div className="flex items-baseline justify-between gap-2"><span className="text-[11px] font-bold text-[var(--muted)]">{l}</span><b className={`text-sm font-extrabold text-[var(--navy)] ${c}`}>{v}</b></div>;
-const card = "rounded-[28px] border border-[var(--border)] bg-white p-4 sm:p-5";
+const Units = ({ rows }: { rows: Array<{ product: string; quantity: number }> }) => rows.length ? <div className="flex flex-wrap gap-1">{rows.map(r => <span key={r.product} className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-text)]" title="هدف حدده المدير"><Icon name="compliance" size={12} />{r.product} · {r.quantity.toLocaleString("en-US")} وحدة</span>)}</div> : null;
+const Row = ({ l, v, c = "" }: { l: string; v: string; c?: string }) => <div className="flex items-baseline justify-between gap-2"><span className="text-[12px] text-[var(--muted)]">{l}</span><b className={`text-[14px] font-medium tabular-nums text-[var(--ink)] ${c}`}>{v}</b></div>;
 const priceOf = (fd: ForecastData, c: string, p: string) => Number(fd.prices.find(x => x.clinic_id === c && x.product_id === p)?.price ?? (fd.products.find(x => x.id === p) as { unit_price?: number | string | null } | undefined)?.unit_price ?? 0);
 
-/* ═════ الشهر ده: فواتير دفترة فقط ═════ */
+/* ═════ هذا الشهر: فواتير دفترة فقط ═════ */
 function MonthTab({ fd }: { fd: ForecastData }) {
   const sales = [...fd.sales].sort((a, b) => new Date(b.id).getTime() - new Date(a.id).getTime());
   return <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.1fr_1fr]">
-    <section className={card}>
-      <h3 className="mb-3 flex items-center gap-2 font-extrabold text-[var(--navy)]"><Icon name="receipt" size={18} />مبيعاتك من دفترة</h3>
-      <div className="space-y-2 text-[13px] leading-6 text-[var(--ink-soft)]">
-        <p>يُحتسب المحقق تلقائيًا من <b>فواتير دفترة</b>: أي بيع لمنتجك في أي عيادة يُحتسب لك — دون تسجيل يدوي.</p>
-        <p className="rounded-2xl bg-[var(--sky-light)] p-3 text-xs">إذا كان المنتج مسندًا لأكثر من مندوب، تُقسم المبيعات بالتساوي. وإذا لم تظهر فاتورة، فالصنف في دفترة غير مربوط بمنتجك بعد — تواصل مع المدير.</p>
+    <section className="es-card">
+      <Head title="مبيعاتك من دفترة" className="mb-3" />
+      <div className="space-y-3 text-[13px] leading-6 text-[var(--ink-soft)]">
+        <p>يُحتسب المحقق تلقائيًا من <b className="font-medium text-[var(--ink)]">فواتير دفترة</b>: أي بيع لمنتجك في أي عيادة يُحتسب لك دون تسجيل يدوي.</p>
+        <p className="rounded-2xl bg-[var(--surface-2)] p-3 text-[12px]">إذا كان المنتج مسندًا لأكثر من مندوب تُقسم المبيعات بالتساوي. وإذا لم تظهر فاتورة فالصنف في دفترة غير مربوط بمنتجك بعد، فتواصل مع المدير.</p>
       </div>
     </section>
-    <section className={card}>
-      <h3 className="mb-3 flex items-center justify-between gap-2 font-extrabold text-[var(--navy)]"><span className="flex items-center gap-2"><Icon name="receipt" size={18} />فواتير الشهر</span><span className="text-xs font-bold text-[var(--muted)]">{fd.sales.length} عملية</span></h3>
-      {!sales.length ? <div className="rounded-2xl border border-dashed border-[var(--border-strong)] p-8 text-center text-sm text-[var(--muted)]">لا توجد فواتير لمنتجك هذا الشهر في دفترة بعد</div>
-        : <div className="max-h-[420px] space-y-1.5 overflow-y-auto">{sales.map(x => { const neg = x.kind === "return" || x.direction === -1; const val = x.qty * Number(x.unit_price ?? priceOf(fd, x.clinic_id, x.product_id)); return <div key={x.id} className="rounded-xl border border-[var(--border)] px-3 py-2">
-          <div className="flex items-center justify-between gap-2"><span className="min-w-0 truncate text-sm font-bold" dir="auto">{(x as { client_name?: string }).client_name || fd.clinics.find(c => c.id === x.clinic_id)?.name || "—"}</span>{(x as { invoice_no?: string }).invoice_no && <span className="shrink-0 text-[11px] text-[var(--muted)]">فاتورة {(x as { invoice_no?: string }).invoice_no}</span>}</div>
-          <div className="mt-0.5 flex flex-wrap justify-between gap-2 text-[11px] text-[var(--muted)]"><span dir="auto">{fd.products.find(p => p.id === x.product_id)?.name || (x as { item?: string }).item} · {neg ? "−" : ""}{x.qty} وحدة{x.kind === "return" ? " · مرتجع" : x.kind === "adjustment" ? " · تصحيح" : ""}</span><b className={neg ? "text-red-700" : "text-[var(--navy)]"}>{neg ? "−" : ""}{sar(val)}</b></div>
+    <section className="es-card">
+      <Head title="فواتير الشهر" className="mb-3"><span className="text-[12px] tabular-nums text-[var(--muted)]">{fd.sales.length} عملية</span></Head>
+      {!sales.length ? <Empty icon="receipt" title="لا توجد فواتير لمنتجك هذا الشهر في دفترة بعد" />
+        : <div className="max-h-[420px] space-y-1.5 overflow-y-auto">{sales.map(x => { const neg = x.kind === "return" || x.direction === -1; const val = x.qty * Number(x.unit_price ?? priceOf(fd, x.clinic_id, x.product_id)); return <div key={x.id} className="rounded-2xl bg-[var(--surface-2)] px-3 py-2.5">
+          <div className="flex items-center justify-between gap-2"><span className="min-w-0 truncate text-[13.5px] font-medium text-[var(--ink)]" dir="auto">{(x as { client_name?: string }).client_name || fd.clinics.find(c => c.id === x.clinic_id)?.name || "—"}</span>{(x as { invoice_no?: string }).invoice_no && <span className="shrink-0 text-[11px] text-[var(--muted)]">فاتورة {(x as { invoice_no?: string }).invoice_no}</span>}</div>
+          <div className="mt-0.5 flex flex-wrap justify-between gap-2 text-[11.5px] text-[var(--muted)]"><span dir="auto">{fd.products.find(p => p.id === x.product_id)?.name || (x as { item?: string }).item} · {neg ? "−" : ""}{x.qty} وحدة{x.kind === "return" ? " · مرتجع" : x.kind === "adjustment" ? " · تصحيح" : ""}</span><b className={`font-medium tabular-nums ${neg ? INK.bad : "text-[var(--ink)]"}`}>{neg ? "−" : ""}{sar(val)}</b></div>
         </div>; })}</div>}
     </section>
   </div>;
@@ -195,10 +192,25 @@ function MonthTab({ fd }: { fd: ForecastData }) {
 
 /* ═════ العينات والدعاية ═════ */
 const PROMO_LABELS: Record<string, string> = { pms: "PMS", lunch: "دعوة غداء", rtd: "RTD", other: "أخرى" };
+const budgetTone = (p: number, over: boolean): Tone => over ? "bad" : p > 80 ? "warn" : "ok";
+
+function Budget({ title, icon, month, line, p, over, rows, children }: { title: string; icon: string; month: string; line: React.ReactNode; p: number; over: boolean; rows: Array<[string, string, string?]>; children?: React.ReactNode }) {
+  const t = budgetTone(p, over);
+  return <section className="es-card">
+    <Head title={<span className="flex items-center gap-2"><Icon name={icon} size={18} />{title}</span>}><span className="text-[12px] text-[var(--muted)]">{mName(month)}</span></Head>
+    <p className="mt-1 text-[12px] text-[var(--muted)]">{line}</p>
+    <div className="mt-4 flex items-center gap-4">
+      <Ring value={Math.min(100, p)} size={100} tone={t}><span className="text-[24px] font-light tabular-nums text-[var(--ink)]">{p}%</span></Ring>
+      <div className="min-w-0 flex-1 space-y-1.5">{rows.map(([l, v, c]) => <Row key={l} l={l} v={v} c={c} />)}</div>
+    </div>
+    <div className="mt-4"><Track value={p} tone={t} /></div>
+    {children}
+  </section>;
+}
 
 function SamplesTab({ data, month }: { data: SamplesData | null; month: string }) {
-  if (!data) return <div className={`${card} text-center text-sm text-[var(--muted)]`}>جاري تحميل بيانات العينات…</div>;
-  if (!data.found || !data.rep) return <div className={`${card} text-center`}><div className="py-8 space-y-2"><div className="text-4xl">📦</div><div className="text-sm font-bold text-[var(--muted)]">لا توجد بيانات عينات ودعاية مسجلة لك في «المالية»</div><div className="text-xs text-[var(--muted)]">تواصل مع المدير لربط اسمك في نظام «المالية»</div></div></div>;
+  if (!data) return <Shimmer n={2} h="h-48" />;
+  if (!data.found || !data.rep) return <section className="es-card"><Empty icon="samples" title="لا توجد بيانات عينات ودعاية مسجلة لك في «المالية». تواصل مع المدير لربط اسمك فيها." /></section>;
 
   const r = data.rep;
   const sPct = r.samples.budget_units > 0 ? Math.round(r.samples.used_units / r.samples.budget_units * 100) : 0;
@@ -207,52 +219,25 @@ function SamplesTab({ data, month }: { data: SamplesData | null; month: string }
 
   return <div className="space-y-4">
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      {/* samples card */}
-      <section className={card}>
-        <div className="flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-extrabold text-[var(--navy)]"><Icon name="sparkle" size={18} />العينات</h3><span className="text-xs font-bold text-[var(--muted)]">{mName(month)}</span></div>
-        <p className="mt-1 text-[11.5px] text-[var(--muted)]">ميزانيتك {r.sample_pct}% من مبيعات الشهر الماضي ({Math.round(r.prev_month.units)} وحدة) = <b className="text-[var(--navy)]">{Math.round(r.samples.budget_units)} وحدة</b></p>
-        <div className="mt-3 flex items-center gap-4">
-          <Ring value={Math.min(100, sPct)} size={100} color={sOver ? ["#e1483e", "#c92f36"] : sPct > 80 ? ["#f2b544", "#e99608"] : ["#33b3a6", "#1aa865"]}>
-            <span className="text-2xl font-extrabold text-[var(--navy)]">{sPct}%</span>
-          </Ring>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <Row l="الميزانية" v={`${Math.round(r.samples.budget_units)} وحدة`} />
-            <Row l="المستخدم" v={`${Math.round(r.samples.used_units)} وحدة`} c="text-emerald-700" />
-            <Row l="الباقي" v={`${Math.round(Math.abs(r.samples.remaining_units))} وحدة${sOver ? " (تجاوز!)" : ""}`} c={sOver ? "text-red-700" : ""} />
-            {r.samples.used_cost > 0 && <Row l="تكلفة العينات" v={sar(r.samples.used_cost)} />}
-          </div>
-        </div>
-        <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--bg)]"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.min(100, sPct)}%`, background: sOver ? "#c92f36" : sPct > 80 ? "#e99608" : "#1aa865" }} /></div>
-      </section>
-
-      {/* promo card */}
-      <section className={card}>
-        <div className="flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-extrabold text-[var(--navy)]"><Icon name="plans" size={18} />الدعاية</h3><span className="text-xs font-bold text-[var(--muted)]">{mName(month)}</span></div>
-        <p className="mt-1 text-[11.5px] text-[var(--muted)]">ميزانيتك {r.promo_pct}% من مبيعات الشهر الماضي ({sar(r.prev_month.sales)}) = <b className="text-[var(--navy)]">{sar(r.promo.budget_amount)}</b></p>
-        <div className="mt-3 flex items-center gap-4">
-          <Ring value={Math.min(100, pPct)} size={100} color={pOver ? ["#e1483e", "#c92f36"] : pPct > 80 ? ["#f2b544", "#e99608"] : ["#33b3a6", "#1aa865"]}>
-            <span className="text-2xl font-extrabold text-[var(--navy)]">{pPct}%</span>
-          </Ring>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <Row l="الميزانية" v={sar(r.promo.budget_amount)} />
-            <Row l="المصروف" v={sar(r.promo.used_amount)} c="text-emerald-700" />
-            <Row l="الباقي" v={`${sar(Math.abs(r.promo.remaining_amount))}${pOver ? " (تجاوز!)" : ""}`} c={pOver ? "text-red-700" : ""} />
-          </div>
-        </div>
-        <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--bg)]"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.min(100, pPct)}%`, background: pOver ? "#c92f36" : pPct > 80 ? "#e99608" : "#1aa865" }} /></div>
-        {Object.keys(r.promo.by_type).length > 0 && <div className="mt-3 flex flex-wrap gap-2">{Object.entries(r.promo.by_type).map(([t, v]) => <span key={t} className="rounded-full bg-[var(--bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--navy)]">{PROMO_LABELS[t] || t}: {sar(v)}</span>)}</div>}
-      </section>
+      <Budget title="العينات" icon="samples" month={month} p={sPct} over={sOver}
+        line={<>ميزانيتك {r.sample_pct}% من مبيعات الشهر الماضي ({Math.round(r.prev_month.units)} وحدة) = <b className="font-medium text-[var(--ink)]">{Math.round(r.samples.budget_units)} وحدة</b></>}
+        rows={[["الميزانية", `${Math.round(r.samples.budget_units)} وحدة`], ["المستخدم", `${Math.round(r.samples.used_units)} وحدة`, INK.ok], ["المتبقي", `${Math.round(Math.abs(r.samples.remaining_units))} وحدة${sOver ? " (تجاوز)" : ""}`, sOver ? INK.bad : ""], ...(r.samples.used_cost > 0 ? [["تكلفة العينات", sar(r.samples.used_cost)] as [string, string]] : [])]} />
+      <Budget title="الدعاية" icon="events" month={month} p={pPct} over={pOver}
+        line={<>ميزانيتك {r.promo_pct}% من مبيعات الشهر الماضي ({sar(r.prev_month.sales)}) = <b className="font-medium text-[var(--ink)]">{sar(r.promo.budget_amount)}</b></>}
+        rows={[["الميزانية", sar(r.promo.budget_amount)], ["المصروف", sar(r.promo.used_amount), INK.ok], ["المتبقي", `${sar(Math.abs(r.promo.remaining_amount))}${pOver ? " (تجاوز)" : ""}`, pOver ? INK.bad : ""]]}>
+        {Object.keys(r.promo.by_type).length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{Object.entries(r.promo.by_type).map(([t, v]) => <TonePill key={t}>{PROMO_LABELS[t] || t}: {sar(v)}</TonePill>)}</div>}
+      </Budget>
     </div>
 
-    <section className={card}>
-      <h3 className="mb-2 font-extrabold text-[var(--navy)]">ملخص</h3>
-      <div className="space-y-2 text-[13px] leading-6 text-[var(--ink-soft)]">
-        <p>تُحتسب النسب والميزانيات تلقائيًا من <b>المالية</b> بناءً على مبيعات الشهر الماضي.</p>
-        <p className="rounded-2xl bg-[var(--sky-light)] p-3 text-xs">
-          <b>العينات</b> بالوحدات — كلما وزّعت عينات على الأطباء في الزيارات، تُخصم الوحدات من رصيدك.
-          <br /><b>الدعاية</b> بالمبلغ — {Object.entries(PROMO_LABELS).map(([k, l]) => l).join("، ")} — يُسجَّل المصروف في «المالية».
+    <section className="es-card">
+      <Head title="ملخص" className="mb-3" />
+      <div className="space-y-3 text-[13px] leading-6 text-[var(--ink-soft)]">
+        <p>تُحتسب النسب والميزانيات تلقائيًا من <b className="font-medium text-[var(--ink)]">المالية</b> بناءً على مبيعات الشهر الماضي.</p>
+        <p className="rounded-2xl bg-[var(--surface-2)] p-3 text-[12px]">
+          <b className="font-medium text-[var(--ink)]">العينات</b> بالوحدات: كلما وزّعت عينات على الأطباء في الزيارات تُخصم الوحدات من رصيدك.
+          <br /><b className="font-medium text-[var(--ink)]">الدعاية</b> بالمبلغ ({Object.values(PROMO_LABELS).join("، ")}) ويُسجَّل المصروف في «المالية».
         </p>
-        {r.product_name && <p className="text-xs text-[var(--muted)]">منتجك: <b className="text-[var(--navy)]">{r.product_name}</b></p>}
+        {r.product_name && <p className="text-[12px] text-[var(--muted)]">منتجك: <b className="font-medium text-[var(--ink)]">{r.product_name}</b></p>}
       </div>
     </section>
   </div>;
@@ -265,31 +250,30 @@ function YearTab({ hub, onMonth }: { hub: Hub; onMonth: (m: string) => void }) {
   const cumT = hub.monthly.reduce<number[]>((a, m) => [...a, (a.at(-1) ?? 0) + m.target], []), cumA = hub.monthly.reduce<number[]>((a, m) => [...a, (a.at(-1) ?? 0) + m.actual], []);
   const x = h !== null ? hub.monthly[h] : null;
   return <div className="space-y-4">
-    <section className={card}>
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2"><h3 className="font-extrabold text-[var(--navy)]">شهر بشهر — {hub.year}</h3><div className="flex gap-3 text-[11px] text-[var(--muted)]"><Lg c="ring-2 ring-[var(--navy)]/30 bg-white" t="الهدف" /><Lg c="bg-[var(--navy)]" t="المحقق" /></div></div>
-      <div className="h-6 text-xs text-[var(--muted)]">{x ? <span><b className="text-[var(--navy)]">{mName(x.month)}</b> · الهدف {x.allocated ? sar(x.target) : "غير موزع"} · المحقق <b className="text-emerald-700">{sar(x.actual)}</b>{x.actual_qty ? ` (${x.actual_qty} وحدة)` : ""} · التراكمي {sar(cumA[h!])} من {sar(cumT[h!])}</span> : "مرّر على أي شهر — واضغط لفتحه"}</div>
-      <div className="flex h-52 items-end gap-1.5 sm:gap-3" onMouseLeave={() => setH(null)}>{hub.monthly.map((m, i) => { const now = m.month === hub.nowMonth; const hit = m.target && m.actual >= m.target; return <button key={m.month} type="button" onMouseEnter={() => setH(i)} onFocus={() => setH(i)} onClick={() => m.month <= hub.nowMonth && onMonth(m.month)} className={`relative flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-lg ${h === i ? "bg-[var(--sky-light)]" : ""}`}>
+    <section className="es-card">
+      <Head title={`شهر بشهر · ${hub.year}`}><div className="flex gap-3 text-[11.5px] text-[var(--muted)]"><Lg c="bg-[var(--bar)]" t="الهدف" /><Lg c="bg-[var(--accent)]" t="المحقق" /></div></Head>
+      <div className="mt-1 min-h-6 text-[12px] text-[var(--muted)]">{x ? <span><b className="font-medium text-[var(--ink)]">{mName(x.month)}</b> · الهدف {x.allocated ? sar(x.target) : "غير موزع"} · المحقق <b className={`font-medium ${INK.ok}`}>{sar(x.actual)}</b>{x.actual_qty ? ` (${x.actual_qty} وحدة)` : ""} · التراكمي {sar(cumA[h!])} من {sar(cumT[h!])}</span> : "اختر شهرًا لعرض تفاصيله"}</div>
+      <div className="mt-2 flex h-52 items-end gap-1 sm:gap-3" onMouseLeave={() => setH(null)}>{hub.monthly.map((m, i) => { const now = m.month === hub.nowMonth; const hit = m.target && m.actual >= m.target; return <button key={m.month} type="button" onMouseEnter={() => setH(i)} onFocus={() => setH(i)} onClick={() => m.month <= hub.nowMonth && onMonth(m.month)} aria-label={mName(m.month)} className={`relative flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5 rounded-xl transition ${h === i ? "bg-[var(--surface-2)]" : ""}`}>
         <div className="relative flex w-full max-w-12 flex-1 items-end justify-center">
-          {m.target > 0 && <div className="dz-bar absolute bottom-0 w-full rounded-t-lg border-2 border-dashed border-[var(--navy)]/30 bg-white" style={{ height: `${m.target / max * 100}%`, "--d": `${i * 40}ms` } as React.CSSProperties} />}
-          {m.actual !== 0 && <div className="dz-bar relative w-1/2 rounded-t-md" style={{ height: `${Math.max(2, Math.max(0, m.actual) / max * 100)}%`, background: hit ? "#1aa865" : now ? "var(--sky)" : "var(--navy)", "--d": `${240 + i * 40}ms` } as React.CSSProperties} />}
+          {m.target > 0 && <div className="es-bar absolute bottom-0 w-full" style={{ height: `${m.target / max * 100}%` }} />}
+          {m.actual !== 0 && <div className={`relative w-1/2 ${hit || now ? "es-bar es-bar-on" : "es-bar !bg-[var(--ink-soft)]"}`} style={{ height: `${Math.max(2, Math.max(0, m.actual) / max * 100)}%` }} />}
         </div>
-        <span className={`text-[10px] ${now ? "font-extrabold text-[var(--navy)]" : "text-[var(--muted)]"}`}>{mName(m.month, false)}</span>
+        <span className={`text-[10.5px] ${now ? "font-semibold text-[var(--ink)]" : "text-[var(--muted)]"}`}>{mName(m.month, false)}</span>
       </button>; })}</div>
-      <div className="mt-2 text-[10.5px] text-[var(--muted)]">العمود الأخضر = حققت هدف الشهر</div>
     </section>
     <div className="grid gap-4 lg:grid-cols-2">
       <Breakdown title="مبيعاتي حسب المنتج" rows={hub.byProduct.map(r => ({ k: r.name, v: r.value, s: `${r.qty} وحدة` }))} />
       <Breakdown title="أعلى عياداتي" rows={hub.byClinic.map(r => ({ k: r.name, v: r.value, s: [r.city, `${r.qty} وحدة`].filter(Boolean).join(" · ") }))} />
     </div>
-    <div className="flex flex-wrap gap-2"><Link href="/doctors" className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold ring-1 ring-[var(--border)]">الأطباء الذين يحتاجون زيارة</Link><Link href="/calendar" className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold ring-1 ring-[var(--border)]">مخطط العمل</Link></div>
+    <div className="flex flex-wrap gap-2"><Link href="/doctors" className="es-btn-soft !bg-[var(--surface)]"><Icon name="doctors" size={17} />الأطباء الذين يحتاجون زيارة</Link><Link href="/calendar" className="es-btn-soft !bg-[var(--surface)]"><Icon name="calendar" size={17} />مخطط العمل</Link></div>
   </div>;
 }
-const Lg = ({ c, t }: { c: string; t: string }) => <span className="flex items-center gap-1"><i className={`inline-block h-2.5 w-2.5 rounded-sm ${c}`} />{t}</span>;
+const Lg = ({ c, t }: { c: string; t: string }) => <span className="flex items-center gap-1.5"><i className={`inline-block h-2.5 w-2.5 rounded-full ${c}`} />{t}</span>;
 function Breakdown({ title, rows }: { title: string; rows: Array<{ k: string; v: number; s: string }> }) {
   const max = Math.max(1, ...rows.map(r => r.v));
-  return <section className={card}><h3 className="mb-3 font-extrabold text-[var(--navy)]">{title}</h3>
-    {!rows.length ? <div className="py-8 text-center text-sm text-[var(--muted)]">لا توجد مبيعات معتمدة هذه السنة بعد</div>
-      : <div className="space-y-2.5">{rows.map((r, i) => <div key={r.k}><div className="mb-1 flex justify-between gap-2 text-sm"><span className="truncate font-bold">{r.k}</span><span className="whitespace-nowrap text-xs text-[var(--muted)]">{short(r.v)} ر.س · {r.s}</span></div><div className="h-2 overflow-hidden rounded-full bg-[var(--bg)]"><div className="dz-grow-x h-full rounded-full bg-gradient-to-l from-[#33b3a6] to-[var(--navy)]" style={{ width: `${Math.max(0, r.v) / max * 100}%`, animationDelay: `${i * 70}ms` }} /></div></div>)}</div>}
+  return <section className="es-card"><Head title={title} className="mb-4" />
+    {!rows.length ? <Empty icon="sales" title="لا توجد مبيعات معتمدة هذه السنة بعد" />
+      : <div className="space-y-3">{rows.map(r => <div key={r.k}><div className="mb-1.5 flex justify-between gap-2 text-[13px]"><span className="truncate text-[var(--ink)]">{r.k}</span><span className="whitespace-nowrap text-[11.5px] tabular-nums text-[var(--muted)]">{short(r.v)} ر.س · {r.s}</span></div><Track value={Math.max(0, r.v) / max * 100} /></div>)}</div>}
   </section>;
 }
 
@@ -298,7 +282,7 @@ type TL = { clinic_id: string; product_id: string; quantity: number; unit_price?
 const monthsOf = (y: number) => Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`);
 
 function Stepper({ v, set, min = 0 }: { v: number; set: (n: number) => void; min?: number }) {
-  return <div className="flex items-center overflow-hidden rounded-xl ring-1 ring-[var(--border)]"><button type="button" onClick={() => set(Math.max(min, v - 1))} className="h-10 w-10 text-lg font-bold text-[var(--navy)] hover:bg-[var(--bg)]">−</button><input type="number" inputMode="numeric" min={min} value={v} onChange={e => { const n = Math.floor(Number(e.target.value)); if (Number.isFinite(n) && n >= min) set(n); }} className="h-10 w-16 border-x border-[var(--border)] text-center text-sm font-extrabold" /><button type="button" onClick={() => set(v + 1)} className="h-10 w-10 text-lg font-bold text-[var(--navy)] hover:bg-[var(--bg)]">+</button></div>;
+  return <div className="flex items-center overflow-hidden rounded-xl bg-[var(--field)]"><button type="button" aria-label="إنقاص" onClick={() => set(Math.max(min, v - 1))} className="h-10 w-10 text-lg text-[var(--ink-soft)] hover:bg-[var(--surface-3)]">−</button><input type="number" inputMode="numeric" min={min} value={v} aria-label="الكمية" onChange={e => { const n = Math.floor(Number(e.target.value)); if (Number.isFinite(n) && n >= min) set(n); }} className="h-10 w-14 bg-transparent text-center text-sm font-medium text-[var(--ink)] outline-none" /><button type="button" aria-label="زيادة" onClick={() => set(v + 1)} className="h-10 w-10 text-lg text-[var(--ink-soft)] hover:bg-[var(--surface-3)]">+</button></div>;
 }
 
 function TargetsTab({ plan, fd, month, busy, onAction }: { plan: Plan; fd: ForecastData; month: string; busy: boolean; onAction: (name: string, body: Record<string, unknown>) => void }) {
@@ -333,41 +317,37 @@ function TargetsTab({ plan, fd, month, busy, onAction }: { plan: Plan; fd: Forec
   const diff = value - target;
 
   return <div className="space-y-4">
-    <section className={card}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div><h3 className="flex items-center gap-2 font-extrabold text-[var(--navy)]"><Icon name="calendar" size={18} />وزّع هدفك السنوي {plan.year} على الشهور</h3><p className="mt-0.5 text-[11.5px] text-[var(--muted)]">الهدف {annual ? sar(annual) : "لم يُحدَّد بعد"}{adminSum ? ` · حدّد المدير ${sar(adminSum)} لشهور معينة` : ""} — وزّع الباقي، ويجب أن يساوي المجموع الهدف تمامًا.</p></div>
-        <div className="flex items-center gap-2">{plan.year_plan && <Pill s={plan.year_plan.status} />}{yOpen && <button type="button" onClick={spread} className="rounded-xl bg-[var(--bg)] px-3 py-1.5 text-xs font-bold text-[var(--navy)] hover:bg-[var(--sky-light)]">وزّع بالتساوي</button>}</div>
-      </div>
-      {plan.year_plan?.status === "rejected" && plan.year_plan.reason && <div className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-800 ring-1 ring-red-200">رُفض: {plan.year_plan.reason}</div>}
-      {annual > 0 && <div className="mt-3"><div className="flex justify-between text-[11.5px]"><span className="text-[var(--muted)]">تم توزيع {sar(adminSum + given)} من {sar(annual)}</span><b className={balance === 0 ? "text-emerald-700" : balance > 0 ? "text-amber-700" : "text-red-700"}>{balance === 0 ? "✓ متوازن" : balance > 0 ? `متبقٍ ${sar(balance)}` : `زيادة ${sar(-balance)}`}</b></div>
-        <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-[var(--bg)]"><div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.min(100, (adminSum + given) / annual * 100)}%`, background: balance === 0 ? "#1aa865" : balance > 0 ? "#e99608" : "#c92f36" }} /></div></div>}
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{monthsOf(plan.year).map(m => { const a = admin.find(x => x.month === m); const now = m === month; return <label key={m} className={`rounded-2xl p-2.5 ring-1 transition ${now ? "ring-2 ring-[var(--navy)]" : "ring-[var(--border)]"} ${a ? "bg-[var(--bg)]" : "bg-white"}`}>
-        <div className="flex items-center justify-between text-[11px] font-bold"><span className={now ? "text-[var(--navy)]" : "text-[var(--muted)]"}>{mName(m, false)}</span>{a && <span className="rounded-full bg-[var(--navy)] px-1.5 text-[9.5px] text-white">المدير</span>}</div>
-        <input type="number" min={0} inputMode="decimal" disabled={!!a || !yOpen} value={a ? Number(a.amount) : (alloc[m] ?? 0)} onChange={e => setAlloc(x => ({ ...x, [m]: Math.max(0, Number(e.target.value) || 0) }))} className="mt-1 w-full rounded-lg border border-[var(--border)] bg-white px-2 py-1.5 text-center text-sm font-extrabold text-[var(--navy)] disabled:bg-transparent disabled:text-[var(--muted)]" />
+    <section className="es-card">
+      <Head title={`وزّع هدفك السنوي ${plan.year} على الشهور`} sub={`الهدف ${annual ? sar(annual) : "لم يُحدَّد بعد"}${adminSum ? ` · حدّد المدير ${sar(adminSum)} لشهور معينة` : ""}. وزّع الباقي بحيث يساوي المجموع الهدف تمامًا.`}>
+        {plan.year_plan && <Pill s={plan.year_plan.status} />}{yOpen && <button type="button" onClick={spread} className={SOFT_SM}>وزّع بالتساوي</button>}
+      </Head>
+      {plan.year_plan?.status === "rejected" && plan.year_plan.reason && <Note tone="bad" className="mt-3">رُفض: {plan.year_plan.reason}</Note>}
+      {annual > 0 && <div className="mt-4"><div className="mb-1.5 flex justify-between text-[12px]"><span className="text-[var(--muted)]">تم توزيع {sar(adminSum + given)} من {sar(annual)}</span><b className={`font-medium ${balance === 0 ? INK.ok : balance > 0 ? INK.warn : INK.bad}`}>{balance === 0 ? "متوازن" : balance > 0 ? `متبقٍ ${sar(balance)}` : `زيادة ${sar(-balance)}`}</b></div>
+        <Track value={(adminSum + given) / annual * 100} tone={balance === 0 ? undefined : balance > 0 ? "warn" : "bad"} /></div>}
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{monthsOf(plan.year).map(m => { const a = admin.find(x => x.month === m); const now = m === month; return <label key={m} className={`rounded-2xl bg-[var(--surface-2)] p-2.5 transition ${now ? "ring-2 ring-[var(--accent-strong)]" : ""}`}>
+        <div className="flex items-center justify-between text-[11.5px]"><span className={now ? "font-medium text-[var(--ink)]" : "text-[var(--muted)]"}>{mName(m, false)}</span>{a && <TonePill tone="ok" className="!px-1.5 !text-[10px]">المدير</TonePill>}</div>
+        <input type="number" min={0} inputMode="decimal" disabled={!!a || !yOpen} value={a ? Number(a.amount) : (alloc[m] ?? 0)} onChange={e => setAlloc(x => ({ ...x, [m]: Math.max(0, Number(e.target.value) || 0) }))} className="mt-1.5 h-10 w-full rounded-xl bg-[var(--field)] px-2 text-center text-sm font-medium tabular-nums text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent-strong)] disabled:bg-transparent disabled:text-[var(--muted)]" />
       </label>; })}</div>
-      {yOpen && <div className="mt-3 flex flex-wrap items-center justify-end gap-2">{plan.approved_year_plan && <input value={yReason} onChange={e => setYReason(e.target.value)} placeholder="سبب تعديل التوزيع المعتمد…" className="h-10 min-w-0 flex-1 rounded-xl border border-[var(--border)] px-3 text-sm" />}<button type="button" disabled={!canYear} onClick={() => onAction("allocate_year", { year: plan.year, reason: yReason.trim(), months: free.map(m => ({ month: m, amount: alloc[m] || 0 })) })} className="rounded-xl bg-[var(--navy)] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40">إرسال التوزيع إلى المدير</button></div>}
-      {yPending && <div className="mt-3 rounded-xl bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800 ring-1 ring-sky-200">التوزيع بانتظار موافقة المدير</div>}
+      {yOpen && <div className="mt-4 flex flex-wrap items-center justify-end gap-2">{plan.approved_year_plan && <input value={yReason} onChange={e => setYReason(e.target.value)} placeholder="سبب تعديل التوزيع المعتمد" aria-label="سبب التعديل" className={`${FIELD} flex-1`} />}<button type="button" disabled={!canYear} onClick={() => onAction("allocate_year", { year: plan.year, reason: yReason.trim(), months: free.map(m => ({ month: m, amount: alloc[m] || 0 })) })} className="es-btn-accent disabled:opacity-40">إرسال التوزيع إلى المدير</button></div>}
+      {yPending && <Note className="mt-3">التوزيع بانتظار موافقة المدير</Note>}
     </section>
 
-    <section className={card}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div><h3 className="flex items-center gap-2 font-extrabold text-[var(--navy)]"><Icon name="plans" size={18} />فصّل هدف {mName(month)} على العيادات</h3><p className="mt-0.5 text-[11.5px] text-[var(--muted)]">هدف الشهر {target ? sar(target) : "لم يُحدَّد بعد"} — أضف العيادات التي ستحقق منها الهدف والكميات، وتُحتسب القيمة بسعر كل عيادة.</p></div>
-        {bd && <Pill s={bd.status} />}
-      </div>
-      {bd?.status === "rejected" && bd.reason && <div className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-800 ring-1 ring-red-200">رُفض: {bd.reason}</div>}
-      {!sel || target <= 0 ? <div className="mt-3 rounded-2xl bg-[var(--bg)] p-4 text-sm text-[var(--muted)]">لا يوجد هدف لهذا الشهر بعد — وزّع الهدف السنوي أعلاه وأرسله (أو انتظر أن يحدد المدير هدف الشهر)، وبعدها يمكنك تفصيله على العيادات.</div> : <>
-        <div className="mt-3"><div className="flex justify-between text-[11.5px]"><span className="text-[var(--muted)]">التفصيل {sar(value)} من {sar(target)}</span><b className={Math.abs(diff) < 1 ? "text-emerald-700" : diff < 0 ? "text-amber-700" : "text-sky-700"}>{Math.abs(diff) < 1 ? "✓ مطابق للهدف" : diff < 0 ? `أقل بـ ${sar(-diff)}` : `أعلى بـ ${sar(diff)}`}</b></div>
-          <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-[var(--bg)]"><div className="h-full rounded-full bg-gradient-to-l from-[#33b3a6] to-[var(--navy)] transition-all duration-500" style={{ width: `${target ? Math.min(100, value / target * 100) : 0}%` }} /></div></div>
-        {!rows.length ? <div className="mt-4 rounded-2xl border border-dashed border-[var(--border-strong)] p-6 text-center text-sm text-[var(--muted)]">أضف أول عيادة من القائمة أدناه</div>
-          : <div className="-mx-4 mt-4 overflow-x-auto px-4 sm:mx-0 sm:px-0"><table className="w-full min-w-[520px] text-sm"><thead className="text-[11px] text-[var(--muted)]"><tr><th className="p-2 text-right">العيادة</th>{fd.products.map(p => <th key={p.id} className="p-2">{p.name}</th>)}<th className="p-2">القيمة</th></tr></thead>
-            <tbody className="divide-y divide-[var(--border)]">{rows.map(c => { const v = fd.products.reduce((n, p) => n + (q[`${c.id}:${p.id}`] || 0) * pr(c.id, p.id), 0); return <tr key={c.id} className="hover:bg-[var(--sky-light)]/40">
-              <td className="max-w-[200px] p-2"><div className="truncate font-bold">{c.name}</div>{c.city && <div className="text-[10.5px] text-[var(--muted)]">{c.city}</div>}</td>
-              {fd.products.map(p => { const price = pr(c.id, p.id); return <td key={p.id} className="p-2 text-center">{mPending ? <b>{q[`${c.id}:${p.id}`] || "—"}</b> : <div className="inline-flex flex-col items-center gap-0.5"><Stepper v={q[`${c.id}:${p.id}`] || 0} set={n => setQ(x => ({ ...x, [`${c.id}:${p.id}`]: n }))} /><span className={`text-[10px] ${price ? "text-[var(--muted)]" : "font-bold text-red-600"}`}>{price ? `${sar(price)} للوحدة` : "لا يوجد سعر — أبلغ المدير"}</span></div>}</td>; })}
-              <td className="p-2 text-center text-xs font-bold text-[var(--navy)]">{v ? sar(v) : "—"}</td></tr>; })}</tbody></table></div>}
-        {!mPending && <div className="mt-3 flex flex-wrap items-center gap-2"><select value={add} onChange={e => { const id = e.target.value; if (id) { setExtra(x => [...x, id]); setAdd(""); } }} className="h-10 max-w-full rounded-xl border border-[var(--border)] bg-white px-3 text-sm"><option value="">+ إضافة عيادة…</option>{fd.clinics.filter(c => !rowIds.includes(c.id)).map(c => <option key={c.id} value={c.id}>{c.name}{c.city ? ` — ${c.city}` : ""}</option>)}</select></div>}
-        {missing.length > 0 && <div className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-800 ring-1 ring-red-200">{missing.length} سطر بلا سعر — يجب أن يحدد المدير سعر العيادة/المنتج أولًا</div>}
-        {!mPending && <div className="mt-3 flex flex-wrap items-center justify-end gap-2">{!!bd?.approved_lines?.length && <input value={mReason} onChange={e => setMReason(e.target.value)} placeholder="سبب تعديل التفصيل المعتمد…" className="h-10 min-w-0 flex-1 rounded-xl border border-[var(--border)] px-3 text-sm" />}<button type="button" disabled={!canMonth} onClick={() => onAction("submit_breakdown", { month, reason: mReason.trim(), lines })} className="rounded-xl bg-[var(--navy)] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40">إرسال التفصيل إلى المدير</button></div>}
-        {mPending && <div className="mt-3 rounded-xl bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800 ring-1 ring-sky-200">التفصيل بانتظار موافقة المدير</div>}
+    <section className="es-card">
+      <Head title={`فصّل هدف ${mName(month)} على العيادات`} sub={`هدف الشهر ${target ? sar(target) : "لم يُحدَّد بعد"}. أضف العيادات التي ستحقق منها الهدف والكميات، وتُحتسب القيمة بسعر كل عيادة.`}>{bd && <Pill s={bd.status} />}</Head>
+      {bd?.status === "rejected" && bd.reason && <Note tone="bad" className="mt-3">رُفض: {bd.reason}</Note>}
+      {!sel || target <= 0 ? <Note className="mt-4">لا يوجد هدف لهذا الشهر بعد. وزّع الهدف السنوي أعلاه وأرسله، أو انتظر أن يحدد المدير هدف الشهر، ثم فصّله على العيادات.</Note> : <>
+        <div className="mt-4"><div className="mb-1.5 flex justify-between text-[12px]"><span className="text-[var(--muted)]">التفصيل {sar(value)} من {sar(target)}</span><b className={`font-medium ${Math.abs(diff) < 1 ? INK.ok : diff < 0 ? INK.warn : "text-[var(--ink)]"}`}>{Math.abs(diff) < 1 ? "مطابق للهدف" : diff < 0 ? `أقل بـ ${sar(-diff)}` : `أعلى بـ ${sar(diff)}`}</b></div>
+          <Track value={target ? value / target * 100 : 0} /></div>
+        {!rows.length ? <Empty icon="clinic" title="أضف أول عيادة من القائمة أدناه" />
+          : <div className="-mx-5 mt-4 overflow-x-auto px-5 sm:mx-0 sm:px-0"><table className="w-full min-w-[520px] text-[13px] text-[var(--ink)]"><thead><tr className="border-b border-[var(--border)] text-[11.5px] text-[var(--muted)]"><th className="p-2 text-right font-medium">العيادة</th>{fd.products.map(p => <th key={p.id} className="p-2 font-medium">{p.name}</th>)}<th className="p-2 font-medium">القيمة</th></tr></thead>
+            <tbody className="divide-y divide-[var(--border)]">{rows.map(c => { const v = fd.products.reduce((n, p) => n + (q[`${c.id}:${p.id}`] || 0) * pr(c.id, p.id), 0); return <tr key={c.id}>
+              <td className="max-w-[200px] p-2"><div className="truncate font-medium">{c.name}</div>{c.city && <div className="text-[11px] text-[var(--muted)]">{c.city}</div>}</td>
+              {fd.products.map(p => { const price = pr(c.id, p.id); return <td key={p.id} className="p-2 text-center">{mPending ? <b className="font-medium">{q[`${c.id}:${p.id}`] || "—"}</b> : <div className="inline-flex flex-col items-center gap-1"><Stepper v={q[`${c.id}:${p.id}`] || 0} set={n => setQ(x => ({ ...x, [`${c.id}:${p.id}`]: n }))} /><span className={`text-[10.5px] ${price ? "text-[var(--muted)]" : `font-medium ${INK.bad}`}`}>{price ? `${sar(price)} للوحدة` : "لا يوجد سعر، أبلغ المدير"}</span></div>}</td>; })}
+              <td className="p-2 text-center text-[12.5px] font-medium tabular-nums">{v ? sar(v) : "—"}</td></tr>; })}</tbody></table></div>}
+        {!mPending && <div className="mt-4"><select value={add} aria-label="إضافة عيادة" onChange={e => { const id = e.target.value; if (id) { setExtra(x => [...x, id]); setAdd(""); } }} className={`${FIELD} sm:max-w-xs`}><option value="">إضافة عيادة</option>{fd.clinics.filter(c => !rowIds.includes(c.id)).map(c => <option key={c.id} value={c.id}>{c.name}{c.city ? ` · ${c.city}` : ""}</option>)}</select></div>}
+        {missing.length > 0 && <Note tone="bad" className="mt-3">{missing.length} سطر بلا سعر. يجب أن يحدد المدير سعر العيادة أو المنتج أولًا.</Note>}
+        {!mPending && <div className="mt-4 flex flex-wrap items-center justify-end gap-2">{!!bd?.approved_lines?.length && <input value={mReason} onChange={e => setMReason(e.target.value)} placeholder="سبب تعديل التفصيل المعتمد" aria-label="سبب التعديل" className={`${FIELD} flex-1`} />}<button type="button" disabled={!canMonth} onClick={() => onAction("submit_breakdown", { month, reason: mReason.trim(), lines })} className="es-btn-accent disabled:opacity-40">إرسال التفصيل إلى المدير</button></div>}
+        {mPending && <Note className="mt-3">التفصيل بانتظار موافقة المدير</Note>}
       </>}
     </section>
   </div>;
