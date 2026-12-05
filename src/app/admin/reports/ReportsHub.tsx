@@ -4,14 +4,13 @@ import { createPortal } from "react-dom";
 import { useToast } from "@/components/Toast";
 import type { HubData, View } from "@/lib/report-hub";
 import { MarketView, ProductsView, RepsView, SummaryView, type Pick } from "./HubViews";
-import ReportsWorkspace from "./ReportsWorkspace";
 import { AiAdvisor } from "../../daftra-sales/ai";
 import { riyadhToday } from "@/lib/fmt";
 
 type Opt = { id: string; name: string };
-type Tab = View | "tables";
+type Tab = View;
 type F = { from: string; to: string; repId: string; city: string };
-const TABS: Array<[Tab, string]> = [["summary", "الملخص"], ["reps", "المناديب"], ["market", "السوق والعملاء"], ["products", "المنتجات"], ["tables", "كل الجداول"]];
+const TABS: Array<[Tab, string]> = [["summary", "الملخص"], ["reps", "المناديب"], ["market", "السوق والعملاء"], ["products", "المنتجات"]];
 const FINANCE_URL = "https://finance.eliteskinsa.com";
 const add = (d: string, n: number) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const mEnd = (d: string) => { const [y, m] = d.split("-").map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
@@ -44,12 +43,12 @@ function readUrl(search: string): { tab: Tab; f: F } {
   const sp = new URLSearchParams(search);
   const [a, b] = preset("month"), ok = (d: string | null) => !!d && /^\d{4}-\d\d-\d\d$/.test(d);
   const v = sp.get("view") as Tab | null;
-  return { tab: v && TABS.some(t => t[0] === v) ? v : sp.get("type") ? "tables" : "summary",
+  return { tab: v && TABS.some(t => t[0] === v) ? v : "summary",
     f: { from: ok(sp.get("from")) ? sp.get("from")! : a, to: ok(sp.get("to")) ? sp.get("to")! : b, repId: sp.get("repId") || "", city: sp.get("city") || "" } };
 }
 
-/** Reports: a decision summary, ready reports (reps, market, products) on one filter, the detailed tables, PDF and the AI advisor. */
-export default function ReportsHub({ reps, products, cities, manager, ai, aiSetup, search }: { reps: Opt[]; products: Opt[]; cities: string[]; manager: boolean; ai: boolean; aiSetup: boolean; search: string }) {
+/** Reports: a decision summary, ready reports (reps, market, products) on one filter, PDF, the Excel workbook and the AI advisor. */
+export default function ReportsHub({ reps, cities, manager, ai, aiSetup, search }: { reps: Opt[]; cities: string[]; manager: boolean; ai: boolean; aiSetup: boolean; search: string }) {
   const toast = useToast();
   const init = useMemo(() => readUrl(search), [search]);
   const [tab, setTab] = useState<Tab>(init.tab);
@@ -67,11 +66,10 @@ export default function ReportsHub({ reps, products, cities, manager, ai, aiSetu
 
   useEffect(() => { // keep the URL shareable
     const q = new URLSearchParams(qs); if (tab !== "summary") q.set("view", tab);
-    if (tab === "tables") { const cur = new URLSearchParams(window.location.search); for (const k of ["type", "productId", "status"]) { const v = cur.get(k); if (v) q.set(k, v); } }
     window.history.replaceState(null, "", `?${q}`);
   }, [qs, tab]);
   const load = useCallback(() => {
-    if (tab === "tables") return; const c = new AbortController(); setLoading(true);
+    const c = new AbortController(); setLoading(true);
     fetch(`/api/admin/reports/hub?view=${tab}&${qs}`, { signal: c.signal }).then(r => r.ok ? r.json() : Promise.reject())
       .then(j => setData(d => ({ ...d, [tab]: j.data }))).catch(() => { if (!c.signal.aborted) toast("تعذر تحميل التقرير", "error"); }).finally(() => { if (!c.signal.aborted) setLoading(false); });
     return () => c.abort();
@@ -83,7 +81,7 @@ export default function ReportsHub({ reps, products, cities, manager, ai, aiSetu
   const ask = (q: string) => { setAiOpen(true); setAsked(a => ({ q, n: (a?.n || 0) + 1 })); };
   const repName = reps.find(r => r.id === f.repId)?.name;
   const activePreset = PRESETS.find(([id]) => { const [a, b] = preset(id); return a === f.from && b === f.to; })?.[0];
-  const d = tab !== "tables" ? data[tab] : null;
+  const d = data[tab];
   const pdf = `/admin/reports/print?view=${tab}&${qs}`;
   const field = "h-10 rounded-xl border border-[var(--border)] bg-white px-3 text-sm";
 
@@ -95,13 +93,14 @@ export default function ReportsHub({ reps, products, cities, manager, ai, aiSetu
         className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-sm font-extrabold text-teal-700 transition hover:bg-teal-50">المالية ←</a>}
     </nav>
 
-    {tab !== "tables" && <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-white p-3">
+    <div className="space-y-2 rounded-2xl border border-[var(--border)] bg-white p-3">
       <div className="flex flex-wrap items-center gap-1.5">
         {PRESETS.map(([id, l]) => <button key={id} type="button" onClick={() => { const [a, b] = preset(id); setF(x => ({ ...x, from: a, to: b })); }}
           className={`rounded-full px-3 py-1.5 text-xs font-bold ${activePreset === id ? "bg-[var(--navy)] text-white" : "bg-[var(--bg)] text-[var(--muted)] hover:text-[var(--navy)]"}`}>{l}</button>)}
         <div className="mr-auto flex gap-2">
           <button type="button" onClick={() => ask(CHIPS[tab] || DEFAULT_CHIP)} className="h-10 rounded-xl bg-[var(--navy)] px-4 text-sm font-bold text-white">✨ اشرح لي</button>
           <a href={pdf} target="_blank" rel="noreferrer" className="flex h-10 items-center rounded-xl border border-[var(--border)] px-4 text-sm font-bold text-[var(--navy)]">⬇ PDF</a>
+          <a href={`/api/admin/reports/workbook?${qs}`} title="ملف Excel بالملخص وكل الجداول التفصيلية للفترة" className="flex h-10 items-center rounded-xl border border-[var(--border)] px-4 text-sm font-bold text-[var(--navy)]">⬇ Excel</a>
           <div className="relative">
             <button type="button" onClick={() => setShowSaved(x => !x)} className="flex h-10 items-center rounded-xl border border-[var(--border)] px-3 text-sm font-bold text-[var(--navy)]">{saved.length ? `📌 ${saved.length}` : "📌"}</button>
             {showSaved && <div className="absolute left-0 top-full z-20 mt-1 min-w-[200px] rounded-xl border border-[var(--border)] bg-white p-2 shadow-lg">
@@ -125,10 +124,9 @@ export default function ReportsHub({ reps, products, cities, manager, ai, aiSetu
         {repName && <button type="button" onClick={() => setF(x => ({ ...x, repId: "" }))} className="rounded-full bg-[var(--sky-light)] px-3 py-1 font-bold text-[var(--navy)]">{repName} ✕</button>}
         {f.city && <button type="button" onClick={() => setF(x => ({ ...x, city: "" }))} className="rounded-full bg-[var(--sky-light)] px-3 py-1 font-bold text-[var(--navy)]">{f.city} ✕</button>}
       </div>}
-    </div>}
+    </div>
 
-    {tab === "tables" ? <ReportsWorkspace reps={reps} products={products} cities={cities} />
-      : !d || loading ? <div className="grid gap-3 md:grid-cols-3">{[0, 1, 2, 3, 4, 5].map(i => <div key={i} className="es-shimmer h-28 rounded-[22px]" />)}</div>
+    {!d || loading ? <div className="grid gap-3 md:grid-cols-3">{[0, 1, 2, 3, 4, 5].map(i => <div key={i} className="es-shimmer h-28 rounded-[22px]" />)}</div>
       : tab === "summary" ? <SummaryView d={d as HubData["summary"]} pick={pick} />
       : tab === "reps" ? <RepsView d={d as HubData["reps"]} />
       : tab === "products" ? <ProductsView d={d as HubData["products"]} />
@@ -139,8 +137,8 @@ export default function ReportsHub({ reps, products, cities, manager, ai, aiSetu
         <section dir="rtl" role="dialog" aria-modal="true" aria-label="المستشار" onClick={e => e.stopPropagation()} className="absolute inset-y-0 left-0 flex w-[min(560px,100vw)] flex-col bg-[var(--bg)] shadow-2xl">
           <div className="flex items-center gap-2 border-b border-[var(--border)] bg-white p-3"><b className="text-[var(--navy)]">✨ المستشار</b><button type="button" onClick={() => setAiOpen(false)} aria-label="إغلاق" className="mr-auto grid h-9 w-9 place-items-center rounded-full bg-[var(--bg)]">✕</button></div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
-            {ai || aiSetup ? <AiAdvisor d={{ ai }} reload={() => location.reload()} chips={tab === "tables" ? [] : [CHIPS[tab] || DEFAULT_CHIP]} ask={asked} endpoint="/api/admin/reports/ai" canSetup={aiSetup}
-              extra={{ view: tab === "tables" ? "summary" : tab, from: f.from, to: f.to, repId: f.repId, city: f.city }} placeholder="اسأل عن أي رقم في التقرير…" />
+            {ai || aiSetup ? <AiAdvisor d={{ ai }} reload={() => location.reload()} chips={[CHIPS[tab] || DEFAULT_CHIP]} ask={asked} endpoint="/api/admin/reports/ai" canSetup={aiSetup}
+              extra={{ view: tab, from: f.from, to: f.to, repId: f.repId, city: f.city }} placeholder="اسأل عن أي رقم في التقرير…" />
               : <p className="p-6 text-center text-sm text-[var(--muted)]">المستشار الذكي غير متصل — يمكن للمدير ربطه من التقارير</p>}
           </div>
         </section>

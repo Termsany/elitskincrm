@@ -396,8 +396,7 @@ function StatsTab({ p }: { p: SP }) {
       {p.top_pages.length > 0 && <div><div className="font-bold mb-2">أكثر صفحات البروشور التي يتوقف عندها المناديب</div>
         <div className="flex gap-3 overflow-x-auto pb-1">{p.top_pages.map((x, i) => x.brochure_id && <div key={i} className="shrink-0 text-center"><div dir="ltr"><PageThumb url={brochureUrl(x.brochure_id)} n={x.page} height={130} /></div><div className="text-xs mt-1"><b>صفحة {x.page}</b> · {Math.round(x.seconds / 60) || "<1"} د</div></div>)}</div></div>}
       <div className="flex flex-wrap gap-2">
-        <Link href={`/admin/reports?type=repProduct&productId=${p.id}`} className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-bold">تقرير المندوب × المنتج</Link>
-        <Link href={`/admin/reports?type=products&productId=${p.id}&from=${daysAgo(89)}`} className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-bold">تقرير المنتج</Link>
+        <Link href={`/admin/reports?view=products&from=${daysAgo(89)}&to=${daysAgo(0)}`} className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-bold">تقرير المنتجات</Link>
       </div>
     </div>
   );

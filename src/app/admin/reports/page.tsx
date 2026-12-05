@@ -10,16 +10,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   if (user.role !== "admin") redirect("/");
   const sp = new URLSearchParams(Object.entries(await searchParams).flatMap(([k, v]) => typeof v === "string" ? [[k, v]] : []));
   const { query } = await import("@/lib/db");
-  const [reps, products, cities, ai] = await Promise.all([
+  const [reps, cities, ai] = await Promise.all([
     query<{ id: string; name: string }>("SELECT id, name FROM users WHERE role='sales_rep' AND active ORDER BY name"),
-    query<{ id: string; name: string }>("SELECT id, name FROM products ORDER BY active DESC, name"),
     query<{ city: string }>("SELECT DISTINCT btrim(city) city FROM doctors WHERE btrim(COALESCE(city,''))<>'' ORDER BY 1"),
     aiStatus().catch(() => ({ configured: false })),
   ]);
   return (
     <AppShell role={user.role} email={user.email} name={user.name} jobTitle={user.job_title} productName={user.product_name} active="/admin/reports">
       <h1 className="mb-3 text-2xl font-extrabold text-[var(--navy)]">التقارير</h1>
-      <ReportsHub reps={reps.rows} products={products.rows} cities={cities.rows.map(r => r.city)} manager={!!user.manager} ai={ai.configured} aiSetup={!user.manager} search={sp.toString()} />
+      <ReportsHub reps={reps.rows} cities={cities.rows.map(r => r.city)} manager={!!user.manager} ai={ai.configured} aiSetup={!user.manager} search={sp.toString()} />
     </AppShell>
   );
 }

@@ -2,84 +2,25 @@ import { query } from "@/lib/db";
 import { freqJoin, gapSql } from "@/lib/my-alerts";
 import { DONE, isDone } from "@/lib/rep-metrics";
 import { followupClosedSql } from "@/lib/followups-sql";
-import { VISIT_STATUS } from "@/lib/visit-workflow";
 import { getDetailedReportData } from "@/lib/report-data";
 import { reportDefinition, type ReportType } from "@/lib/reporting";
-import { UUID_RE, addDays } from "@/lib/fmt";
-
-// ───────────────────────── Filters ─────────────────────────
-export type ReportFilters = { from: string; to: string; repId: string; productId: string; city: string; status: string };
-const DAY_RE = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-const STATUSES = new Set(Object.keys(VISIT_STATUS));
-
+import type { HubFilters } from "@/lib/report-hub";
 import { riyadhToday } from "@/lib/riyadh-day";
-export { riyadhToday };
 
-export function parseReportFilters(sp: URLSearchParams): ReportFilters {
-  const today = riyadhToday();
-  let from = sp.get("from") || "", to = sp.get("to") || "";
-  if (!DAY_RE.test(from)) from = `${today.slice(0, 7)}-01`;
-  if (!DAY_RE.test(to)) to = today;
-  if (from > to) [from, to] = [to, from];
-  const repId = UUID_RE.test(sp.get("repId") || "") ? sp.get("repId")! : "";
-  const productId = UUID_RE.test(sp.get("productId") || "") ? sp.get("productId")! : "";
-  const city = (sp.get("city") || "").slice(0, 100);
-  const status = STATUSES.has(sp.get("status") || "") ? sp.get("status")! : "";
-  return { from, to, repId, productId, city, status };
-}
+/** The workbook sheets, on the report hub's filters (lib/report-hub). Done visits follow rep-metrics. */
+export type ReportFilters = HubFilters;
 
-const spanDays = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5) + 1;
-export function previousPeriod(f: ReportFilters) { const n = spanDays(f.from, f.to); return { from: addDays(f.from, -n), to: addDays(f.from, -1) }; }
-
-/** CTE "fv" = filtered visits (one row per visit). Also returns the product line filter for visit_items. */
-function fvCte(f: ReportFilters, vals: unknown[], range = { from: f.from, to: f.to }) {
+/** CTE "fv" = filtered visits (one row per visit). */
+function fvCte(f: ReportFilters, vals: unknown[]) {
   const p = (v: unknown) => { vals.push(v); return `$${vals.length}`; };
   const c = [
-    `v.visited_at >= (${p(range.from)}::date::timestamp AT TIME ZONE 'Asia/Riyadh')`,
-    `v.visited_at < ((${p(range.to)}::date + 1)::timestamp AT TIME ZONE 'Asia/Riyadh')`,
+    `v.visited_at >= (${p(f.from)}::date::timestamp AT TIME ZONE 'Asia/Riyadh')`,
+    `v.visited_at < ((${p(f.to)}::date + 1)::timestamp AT TIME ZONE 'Asia/Riyadh')`,
   ];
   if (f.repId) c.push(`v.sales_rep_id=${p(f.repId)}`);
   if (f.city) c.push(`d.city=${p(f.city)}`);
-  if (f.status) c.push(`v.status::text=${p(f.status)}`);
-  let line = "";
-  if (f.productId) {
-    const x = p(f.productId);
-    c.push(`(EXISTS(SELECT 1 FROM visit_items q WHERE q.visit_id=v.id AND q.product_id=${x}) OR EXISTS(SELECT 1 FROM visit_presented_products q WHERE q.visit_id=v.id AND q.product_id=${x}))`);
-    line = ` AND vi.product_id=${x}`;
-  }
-  const cte = `fv AS (SELECT v.id, v.status::text AS status, v.doctor_id, v.sales_rep_id, v.visited_at, v.created_at, v.notes, v.lat,
+  return `fv AS (SELECT v.id, v.status::text AS status, v.doctor_id, v.sales_rep_id, v.visited_at, v.created_at, v.notes, v.lat,
       (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date AS day FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE ${c.join(" AND ")})`;
-  return { cte, line };
-}
-
-// ───────────────────────── Summary (KPIs, chart data) ─────────────────────────
-// `visits` = every recorded visit in the filter; `completed` = the done ones (rep-metrics: completed or follow_up), the number the hub calls «الزيارات».
-type Totals = { visits: number; completed: number; doctors: number; reps: number; samples: number; orders: number };
-async function totals(f: ReportFilters, range: { from: string; to: string }): Promise<Totals> {
-  const vals: unknown[] = []; const { cte, line } = fvCte(f, vals, range);
-  const r = await query<Totals>(`WITH ${cte}
-    SELECT (SELECT count(*) FROM fv)::int visits, (SELECT count(*) FROM fv WHERE status IN ${DONE})::int completed,
-      (SELECT count(DISTINCT doctor_id) FROM fv)::int doctors, (SELECT count(DISTINCT sales_rep_id) FROM fv)::int reps,
-      (SELECT COALESCE(sum(vi.quantity),0) FROM visit_items vi JOIN fv ON fv.id=vi.visit_id WHERE vi.kind='sample'${line})::int samples,
-      (SELECT COALESCE(sum(vi.quantity),0) FROM visit_items vi JOIN fv ON fv.id=vi.visit_id WHERE vi.kind='order'${line})::int orders`, vals);
-  return r.rows[0];
-}
-
-export async function getReportSummary(f: ReportFilters) {
-  const prev = previousPeriod(f);
-  const [current, previous] = await Promise.all([totals(f, f), totals(f, prev)]);
-  const v1: unknown[] = []; const a = fvCte(f, v1);
-  const daily = await query<{ day: string; visits: number; completed: number }>(`WITH ${a.cte}
-    SELECT day::text, count(*)::int visits, count(*) FILTER (WHERE status IN ${DONE})::int completed FROM fv GROUP BY day ORDER BY day`, v1);
-  const v2: unknown[] = []; const b = fvCte(f, v2);
-  const reactions = await query<{ product_id: string; product_name: string; interested: number; neutral: number; not_interested: number }>(`WITH ${b.cte}
-    SELECT p.id product_id, p.name product_name,
-      count(*) FILTER (WHERE pp.reaction='interested')::int interested, count(*) FILTER (WHERE pp.reaction='neutral')::int neutral,
-      count(*) FILTER (WHERE pp.reaction='not_interested')::int not_interested
-    FROM visit_presented_products pp JOIN fv ON fv.id=pp.visit_id JOIN products p ON p.id=pp.product_id
-    ${f.productId ? `WHERE pp.product_id=$${v2.indexOf(f.productId) + 1}` : ""}
-    GROUP BY p.id, p.name ORDER BY count(*) DESC`, v2);
-  return { range: { from: f.from, to: f.to }, previousRange: prev, current, previous, daily: daily.rows, reactions: reactions.rows };
 }
 
 // ───────────────────────── Report registry ─────────────────────────
@@ -146,11 +87,11 @@ export function findReport(id: string) { return REPORTS.find(r => r.id === id); 
 type Row = Record<string, unknown>;
 const pct = (a: unknown, b: unknown) => (Number(b) ? Math.round((Number(a) / Number(b)) * 100) : null);
 
-async function baseRows(id: ReportType, f: ReportFilters, unlimited: boolean): Promise<Row[]> {
+async function baseRows(id: ReportType, f: ReportFilters): Promise<Row[]> {
   const sp = new URLSearchParams({ reportType: id });
   if (id === "sales") { const y = f.from.slice(0, 4); sp.set("year", y); if (f.repId) sp.set("repId", f.repId); }
-  else for (const k of ["from", "to", "repId", "productId", "city", "status"] as const) if (f[k]) sp.set(k, f[k]);
-  const data = await getDetailedReportData(sp, { unlimited });
+  else for (const k of ["from", "to", "repId", "city"] as const) if (f[k]) sp.set(k, f[k]);
+  const data = await getDetailedReportData(sp);
   const rows = (data[reportDefinition(id).source] as Row[]) || [];
   if (id === "sales") return rows.map(r => ({ ...r, pct: pct(r.achieved, r.annual_sales_target) }));
   return rows;
@@ -160,14 +101,14 @@ async function extraRows(id: string, f: ReportFilters): Promise<Row[]> {
   const vals: unknown[] = [];
   const p = (v: unknown) => { vals.push(v); return `$${vals.length}`; };
   if (id === "daily") {
-    const { cte, line } = fvCte(f, vals);
+    const cte = fvCte(f, vals);
     return (await query(`WITH ${cte}
       SELECT fv.day::text AS day, u.id rep_id, u.name rep_name,
         to_char(min(fv.visited_at) AT TIME ZONE 'Asia/Riyadh','HH24:MI') first_visit, to_char(max(fv.visited_at) AT TIME ZONE 'Asia/Riyadh','HH24:MI') last_visit_time,
         count(*)::int visits, count(*) FILTER (WHERE fv.status IN ${DONE})::int completed, count(*) FILTER (WHERE fv.status='cancelled')::int cancelled,
         count(DISTINCT fv.doctor_id)::int doctors,
-        COALESCE((SELECT sum(vi.quantity) FROM visit_items vi JOIN fv f2 ON f2.id=vi.visit_id WHERE vi.kind='sample' AND f2.day=fv.day AND f2.sales_rep_id=u.id${line}),0)::int samples,
-        COALESCE((SELECT sum(vi.quantity) FROM visit_items vi JOIN fv f2 ON f2.id=vi.visit_id WHERE vi.kind='order' AND f2.day=fv.day AND f2.sales_rep_id=u.id${line}),0)::int orders
+        COALESCE((SELECT sum(vi.quantity) FROM visit_items vi JOIN fv f2 ON f2.id=vi.visit_id WHERE vi.kind='sample' AND f2.day=fv.day AND f2.sales_rep_id=u.id),0)::int samples,
+        COALESCE((SELECT sum(vi.quantity) FROM visit_items vi JOIN fv f2 ON f2.id=vi.visit_id WHERE vi.kind='order' AND f2.day=fv.day AND f2.sales_rep_id=u.id),0)::int orders
       FROM fv JOIN users u ON u.id=fv.sales_rep_id GROUP BY fv.day, u.id, u.name ORDER BY fv.day DESC, u.name`, vals)).rows;
   }
   if (id === "overdue") {
@@ -208,15 +149,15 @@ async function extraRows(id: string, f: ReportFilters): Promise<Row[]> {
     });
   }
   if (id === "orders") {
-    const { cte, line } = fvCte(f, vals);
+    const cte = fvCte(f, vals);
     return (await query(`WITH ${cte}
       SELECT vi.id, fv.visited_at, u.id rep_id, u.name rep_name, d.id doctor_id, d.name doctor_name, d.clinic_name, d.city,
         p.id product_id, p.name product_name, vi.quantity, vi.approval_status, vi.approval_note, vi.approved_at
       FROM visit_items vi JOIN fv ON fv.id=vi.visit_id JOIN users u ON u.id=fv.sales_rep_id JOIN doctors d ON d.id=fv.doctor_id JOIN products p ON p.id=vi.product_id
-      WHERE vi.kind='order'${line} ORDER BY fv.visited_at DESC`, vals)).rows;
+      WHERE vi.kind='order' ORDER BY fv.visited_at DESC`, vals)).rows;
   }
   if (id === "quality") {
-    const { cte } = fvCte(f, vals);
+    const cte = fvCte(f, vals);
     return (await query(`WITH ${cte}, q AS (
         SELECT fv.*, round(extract(epoch FROM (fv.created_at - fv.visited_at))/3600.0, 1) delay_hours,
           concat_ws('، ', CASE WHEN fv.created_at - fv.visited_at > interval '2 hours' THEN 'تسجيل متأخر' END,
@@ -226,14 +167,13 @@ async function extraRows(id: string, f: ReportFilters): Promise<Row[]> {
       FROM q JOIN users u ON u.id=q.sales_rep_id JOIN doctors d ON d.id=q.doctor_id WHERE q.issues <> '' ORDER BY q.visited_at DESC`, vals)).rows;
   }
   if (id === "repProduct") {
-    const { cte, line } = fvCte(f, vals);
-    const pf = f.productId ? line.replace("vi.product_id", "pp.product_id") : "";
+    const cte = fvCte(f, vals);
     const rows = (await query(`WITH ${cte},
       pres AS (SELECT fv.sales_rep_id rep, pp.product_id, count(*)::int presented, count(*) FILTER (WHERE pp.reaction='interested')::int interested,
                  count(*) FILTER (WHERE pp.reaction='neutral')::int neutral, count(*) FILTER (WHERE pp.reaction='not_interested')::int not_interested
-               FROM visit_presented_products pp JOIN fv ON fv.id=pp.visit_id WHERE true${pf} GROUP BY 1,2),
+               FROM visit_presented_products pp JOIN fv ON fv.id=pp.visit_id GROUP BY 1,2),
       it AS (SELECT fv.sales_rep_id rep, vi.product_id, COALESCE(sum(vi.quantity) FILTER (WHERE vi.kind='sample'),0)::int samples,
-               COALESCE(sum(vi.quantity) FILTER (WHERE vi.kind='order'),0)::int orders FROM visit_items vi JOIN fv ON fv.id=vi.visit_id WHERE true${line} GROUP BY 1,2),
+               COALESCE(sum(vi.quantity) FILTER (WHERE vi.kind='order'),0)::int orders FROM visit_items vi JOIN fv ON fv.id=vi.visit_id GROUP BY 1,2),
       k AS (SELECT rep, product_id FROM pres UNION SELECT rep, product_id FROM it)
       SELECT u.id rep_id, u.name rep_name, p.id product_id, p.name product_name, COALESCE(pres.presented,0) presented, COALESCE(pres.interested,0) interested,
         COALESCE(pres.neutral,0) neutral, COALESCE(pres.not_interested,0) not_interested, COALESCE(it.samples,0) samples, COALESCE(it.orders,0) orders
@@ -243,18 +183,19 @@ async function extraRows(id: string, f: ReportFilters): Promise<Row[]> {
     return rows.map(r => ({ ...r, interest_pct: pct(r.interested, r.presented) }));
   }
   if (id === "cities") {
-    const { cte, line } = fvCte(f, vals);
+    const cte = fvCte(f, vals);
     return (await query(`WITH ${cte}
       SELECT COALESCE(NULLIF(d.city,''),'غير محدد') city, count(*)::int visits, count(*) FILTER (WHERE fv.status IN ${DONE})::int completed,
         count(DISTINCT fv.doctor_id)::int doctors, count(DISTINCT NULLIF(d.clinic_name,''))::int clinics, count(DISTINCT fv.sales_rep_id)::int reps,
-        COALESCE(sum((SELECT sum(vi.quantity) FROM visit_items vi WHERE vi.visit_id=fv.id AND vi.kind='sample'${line})),0)::int samples,
-        COALESCE(sum((SELECT sum(vi.quantity) FROM visit_items vi WHERE vi.visit_id=fv.id AND vi.kind='order'${line})),0)::int orders
+        COALESCE(sum((SELECT sum(vi.quantity) FROM visit_items vi WHERE vi.visit_id=fv.id AND vi.kind='sample')),0)::int samples,
+        COALESCE(sum((SELECT sum(vi.quantity) FROM visit_items vi WHERE vi.visit_id=fv.id AND vi.kind='order')),0)::int orders
       FROM fv JOIN doctors d ON d.id=fv.doctor_id GROUP BY 1 ORDER BY visits DESC`, vals)).rows;
   }
   throw new Error("Unknown report");
 }
 
-export async function getReportRows(id: string, f: ReportFilters, opts: { unlimited?: boolean } = {}): Promise<Row[]> {
-  if (BASE.some(b => b.id === id)) return baseRows(id as ReportType, f, !!opts.unlimited);
+/** Every row of one sheet (no row cap: this feeds the Excel export). */
+export async function getReportRows(id: string, f: ReportFilters): Promise<Row[]> {
+  if (BASE.some(b => b.id === id)) return baseRows(id as ReportType, f);
   return extraRows(id, f);
 }

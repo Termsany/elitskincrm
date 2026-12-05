@@ -35,7 +35,7 @@ describe.skipIf(!LOCAL)("plan % agrees everywhere (local database)", async () =>
   const { coverageRows, frequencies, monthFrac: frac, visitCounts } = await import("@/lib/rep-metrics");
   const { coverageSummary } = await import("@/lib/plan-week-core");
   const { adminDashboard } = await import("@/lib/admin-dashboard");
-  const { getReportSummary } = await import("@/lib/report-extra");
+  const { getReportRows } = await import("@/lib/report-extra");
   const { hubDoctors } = await import("@/lib/doctors-hub");
   const { priority } = await import("@/lib/doctor-priority");
   const { dueFollowupDoctorsSql } = await import("@/lib/followups-sql");
@@ -98,8 +98,9 @@ describe.skipIf(!LOCAL)("plan % agrees everywhere (local database)", async () =>
   it("a postponed visit is recorded but never counted as done", async () => {
     const vc = (await visitCounts([rep], "2031-06-01", "2031-06-07"))[0];
     expect(vc).toMatchObject({ total: 4, done: 2, cancelled: 1 });
-    const rpt = await getReportSummary({ from: "2031-06-01", to: "2031-06-07", repId: rep, productId: "", city: "", status: "" });
-    expect([rpt.current.visits, rpt.current.completed]).toEqual([vc.total, vc.done]);
+    const days = await getReportRows("daily", { from: "2031-06-01", to: "2031-06-07", repId: rep, city: "" });
+    const sum = (k: string) => days.reduce((s, r) => s + Number(r[k]), 0);
+    expect([sum("visits"), sum("completed")]).toEqual([vc.total, vc.done]);
   });
   it("home coverage is the plans coverage tab summed over the reps", async () => {
     const reps = (await query<{ id: string }>("SELECT id FROM users WHERE role='sales_rep' AND active")).rows.map(r => r.id);

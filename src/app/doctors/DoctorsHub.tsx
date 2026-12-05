@@ -342,7 +342,7 @@ function QuickView({ d, isAdmin, accounts, onClose, onPlan, onEdit, fav, toggleF
           <Link href={`/doctors/${d.id}`} className="rounded-xl border border-[var(--border)] py-2.5 text-center">الملف الكامل</Link>
           {onPause && <button onClick={() => onPause(!d.paused)} className={`col-span-2 flex items-center justify-center gap-2 rounded-xl py-2.5 transition ${d.paused ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100" : "bg-slate-100 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-200"}`}>{d.paused ? `▶ إعادته لشهر ${monthName}` : `⏸ إيقافه لشهر ${monthName}`}<span className="text-[10.5px] font-normal opacity-70">{d.paused ? "سيعود إلى حساب التغطية" : "لن يُحتسب في التغطية"}</span></button>}
           <button onClick={onEdit} className="rounded-xl border border-[var(--border)] py-2.5">{isAdmin ? "تعديل البيانات" : "طلب تعديل"}</button>
-          {isAdmin && <Link href={`/admin/reports?type=visits&from=${addDays(today(), -89)}`} className="rounded-xl border border-[var(--border)] py-2.5 text-center">التقارير</Link>}
+          {isAdmin && <Link href={`/admin/reports?view=market&from=${addDays(today(), -89)}&to=${today()}`} className="rounded-xl border border-[var(--border)] py-2.5 text-center">التقارير</Link>}
         </div>
         {onPlan ? <div className="rounded-2xl bg-[var(--sky-light)] p-3">
           <div className="text-xs font-bold text-[var(--muted)] mb-1.5">إضافة لخطة زياراتي</div>

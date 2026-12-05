@@ -29,9 +29,9 @@ describe('annual targets and approved forecast achievement across dashboards', (
   expect(sql.some(q => /rep_monthly_sales|u\.annual_sales_target/.test(q))).toBe(false);
  });
  it('report sales uses approved signed values and selected Riyadh dates, not legacy', async () => {
-  await getDetailedReportData(new URLSearchParams('from=2026-01-01&to=2026-02-28&repId=rep-1'));
+  await getDetailedReportData(new URLSearchParams('reportType=sales&year=2026&repId=rep-1'));
   const [sql, args] = mock.query.mock.calls.find(([text]: [string]) => text.includes(' AS achieved'))!;
   assertApprovedSigned(sql); expect(sql).toContain('rep_target_years'); expect(sql).not.toMatch(/u\.annual_sales_target/);
-  expect(args).toContain('2026-01-01'); expect(args).toContain('2026-02-28');
+  expect(args).toContain('2026-01-01'); expect(args).toContain('2027-01-01');
  });
 });
