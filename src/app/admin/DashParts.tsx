@@ -39,14 +39,13 @@ export function Delta({ label, value, tone = "up" }: { label: string; value?: st
 }
 
 /** Thin arc gauge with the work-health score; three sub-scores below it, each jumping to its panel. */
-export function HealthHero({ h, className = "", center = false }: { h: HealthIn; className?: string; center?: boolean }) {
+export function HealthHero({ h, className = "" }: { h: HealthIn; className?: string }) {
   const r = healthScore(h); const pct = Math.max(0, Math.min(100, r.score ?? 0));
   const anchor: Record<string, string> = { sales: "#dash-money", visits: "#dash-visits", quality: "#dash-visits" };
   const R = 92, arc = `M ${110 + R} 104 A ${R} ${R} 0 0 0 ${110 - R} 104`; // starts on the right (RTL)
   return <section className={`es-card dz-in flex flex-col ${className}`} aria-label="صحة العمل" style={{ "--d": "120ms" } as React.CSSProperties}>
     <style>{STYLE}</style>
-    {center ? <div className="text-center"><h2 className="cc-ctitle">صحة العمل</h2><div className="es-card-sub mt-0.5">{r.note}</div></div>
-      : <div className="flex items-start justify-between gap-2"><div><h2 className="es-card-title">صحة العمل</h2><div className="es-card-sub mt-0.5">{r.note}</div></div><a href="#dash-visits" className="es-iconbtn es-iconbtn-sm" aria-label="تفاصيل صحة العمل"><Icon name="dots" size={18} /></a></div>}
+    <div className="flex items-start justify-between gap-2"><div><h2 className="es-card-title">صحة العمل</h2><div className="es-card-sub mt-0.5">{r.note}</div></div><a href="#dash-visits" className="es-iconbtn es-iconbtn-sm" aria-label="تفاصيل صحة العمل"><Icon name="dots" size={18} /></a></div>
     <div className="relative mx-auto mt-3 w-full max-w-[260px]">
       <svg viewBox="0 0 220 112" className="w-full overflow-visible" aria-hidden>
         <defs><linearGradient id="dp-arc" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stopColor="var(--accent)" stopOpacity=".25" /><stop offset="1" stopColor="var(--accent-strong)" /></linearGradient></defs>
@@ -141,53 +140,3 @@ export function KpiTile({ href, label, value, unit, delta, spark, sparkMuted, fo
   return onOpen ? <button type="button" onClick={onOpen} className={cls} style={{ "--d": `${delay}ms` } as React.CSSProperties}>{inner}</button>
     : <Link href={href} className={cls} style={{ "--d": `${delay}ms` } as React.CSSProperties}>{inner}</Link>;
 }
-
-/** Option C KPI card: centred title, big thin number at the bottom on one side, a short label/value breakdown on the other. */
-export function CCard({ title, big, unit, rows, href, onOpen, id, small = false, delay = 0 }: { title: string; big: React.ReactNode; unit: string; rows: Array<[string, React.ReactNode]>; href?: string; onOpen?: () => void; id?: string; small?: boolean; delay?: number }) {
-  const cls = "es-cc-card dz-in flex min-h-[156px] sm:min-h-[196px] scroll-mt-24 flex-col rounded-[26px] bg-[var(--surface)] p-5 text-right transition-colors hover:bg-[var(--field)] sm:p-6";
-  const inner = <>
-    <h3 className="cc-ctitle">{title}</h3>
-    <div className="mt-auto flex items-end justify-between gap-4 pt-6">
-      <div className="min-w-0"><div className={`cc-big ${small ? "!text-[34px]" : ""}`}>{big}</div><div className="mt-2 text-[12px] text-[var(--muted)]">{unit}</div></div>
-      {rows.length > 0 && <dl className="cc-rows min-w-[112px] shrink-0">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-    </div></>;
-  const st = { "--d": `${delay}ms` } as React.CSSProperties;
-  return onOpen ? <button type="button" id={id} onClick={onOpen} className={cls} style={st}>{inner}</button> : <Link id={id} href={href || "#"} className={cls} style={st}>{inner}</Link>;
-}
-
-/** Soft area sparkline (blue → lilac); newest value on the left. */
-export function SoftArea({ data, h = 64 }: { data: number[]; h?: number }) {
-  if (data.length < 2) return <div style={{ height: h }} />;
-  const max = Math.max(1, ...data), n = data.length;
-  const pts = data.map((v, i) => [100 - i / (n - 1) * 100, 4 + (1 - v / max) * (h - 8)] as const);
-  const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(2)},${y.toFixed(2)}`).join(" ");
-  return <svg viewBox={`0 0 100 ${h}`} preserveAspectRatio="none" className="w-full" style={{ height: h }} aria-hidden>
-    <defs>
-      <linearGradient id="cc-area-f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#9db3fb" stopOpacity=".35" /><stop offset="1" stopColor="#cfa3f6" stopOpacity="0" /></linearGradient>
-      <linearGradient id="cc-area-s" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stopColor="#6ab8ff" /><stop offset="1" stopColor="#cfa3f6" /></linearGradient>
-    </defs>
-    <path d={`${line} L${pts[n - 1][0]},${h} L${pts[0][0]},${h} Z`} fill="url(#cc-area-f)" />
-    <path d={line} fill="none" stroke="url(#cc-area-s)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-  </svg>;
-}
-
-/** Decorative helix line drawing for the option C header (our own artwork; purely decorative). */
-export function Helix({ className = "" }: { className?: string }) {
-  const W = 560, H = 300, mid = H / 2, A = 70, k = 58;
-  const strand = (s: number) => Array.from({ length: 57 }, (_, i) => { const x = i * 10; return `${i ? "L" : "M"}${x},${(mid + s * A * Math.sin(x / k)).toFixed(1)}`; }).join(" ");
-  const rungs = Array.from({ length: 21 }, (_, i) => { const x = 8 + i * 27; const a = mid + A * Math.sin(x / k), b = mid - A * Math.sin(x / k); return { x, a, b, o: 0.25 + 0.5 * Math.abs(Math.cos(x / k)) }; });
-  return <svg viewBox={`0 0 ${W} ${H}`} className={`pointer-events-none select-none ${className}`} aria-hidden>
-    <defs>
-      <linearGradient id="cc-hx" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={W} y2="0"><stop offset="0" stopColor="#6ab8ff" /><stop offset="1" stopColor="#cfa3f6" /></linearGradient>
-      <radialGradient id="cc-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stopColor="#cfa3f6" stopOpacity=".35" /><stop offset="1" stopColor="#cfa3f6" stopOpacity="0" /></radialGradient>
-    </defs>
-    <ellipse cx={W * 0.45} cy={mid} rx={W * 0.45} ry={H * 0.42} fill="url(#cc-glow)" />
-    <g transform={`rotate(-14 ${W / 2} ${mid})`}>
-      {rungs.map(r => <line key={r.x} x1={r.x} x2={r.x} y1={r.a} y2={r.b} stroke="url(#cc-hx)" strokeWidth="1.2" strokeLinecap="round" opacity={r.o} />)}
-      <path d={strand(1)} fill="none" stroke="url(#cc-hx)" strokeWidth="2.4" strokeLinecap="round" />
-      <path d={strand(-1)} fill="none" stroke="url(#cc-hx)" strokeWidth="2.4" strokeLinecap="round" opacity=".7" />
-      {rungs.filter((_, i) => i % 2 === 0).map(r => <circle key={r.x} cx={r.x} cy={r.a} r="3.2" fill="#fcfdff" stroke="url(#cc-hx)" strokeWidth="1.4" />)}
-    </g>
-  </svg>;
-}
-

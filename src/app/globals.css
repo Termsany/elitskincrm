@@ -276,25 +276,7 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
   --border: #dce2e2; --border-strong: #c6cfcf;
   --success: #036d3c; --danger: #c92f36; --warn: #845005;
 }
-/* accent — option B (design preview): lime, dark text on lime */
-html[data-accent="lime"] {
-  --accent: #e3f07a; --accent-strong: #c2d244; --accent-ink: #262c06; --accent-text: #5f6b0e; --accent-soft: #eef4c4;
-  --hero-from: #e9f2a6; --hero-to: #e2e6e5;
-  --navy: #1e292a; --navy-2: #151e1f; --navy-3: #344243; --gold: #1e292a; --gold-2: #151e1f;
-  --sky: var(--accent-strong);
-}
 ::selection { background: var(--accent-soft); color: var(--ink); }
-/* accent — option C (design preview "aurora"): blue-grey page, near-white cards, blue→lilac gradient on the active item only.
-   Light only; in dark mode the existing dark look applies. */
-html[data-accent="aurora"]:not([data-theme="dark"]) {
-  --page: #dae3ee; --surface: #fcfdff; --surface-2: #eef2f8; --surface-3: #e1e8f1; --field: #ffffff; --bar: #d9e1ec;
-  --accent: #9db3fb; --accent-strong: #6ab8ff; --accent-ink: #2c3137; --accent-text: #2f74c0; --accent-soft: #e8effd;
-  --accent-grad: linear-gradient(100deg, #6ab8ff 0%, #cfa3f6 100%);
-  --hero-from: #dcebff; --hero-to: #f3ebfd;
-  --navy: #2c3137; --navy-2: #1f2328; --navy-3: #454c54; --gold: #2c3137; --gold-2: #1f2328;
-  --ink: #2c3137; --ink-soft: #4a5058; --muted: #727780; --border: #e5ebf3; --border-strong: #cfd8e4;
-  --sky: var(--accent-strong); --sky-border: #cfdcf3;
-}
 
 /* ───────── Touch devices (phone / iPad): field-rep comfort ─────────
    - inputs at 16px so iOS Safari doesn't zoom the page on focus
@@ -399,11 +381,6 @@ html[data-theme="dark"] { --color-red-50: #2e1b1b; --color-rose-50: #2e1b1b; --c
   --color-amber-50: #2c2618; --color-yellow-50: #2c2618; --color-warning-50: #2c2618; --color-orange-50: #2e2119;
   --color-emerald-50: #16302a; --color-green-50: #16302a; --color-lime-50: #16302a; --color-success-50: #16302a;
   --color-sky-50: #172a3a; --color-blue-50: #172a3a; --color-info-50: #172a3a; --color-violet-50: #241f38; --color-purple-50: #241f38; --color-indigo-50: #241f38; --color-fuchsia-50: #241f38; }
-html[data-theme="dark"][data-accent="lime"] {
-  --accent: #dfee6f; --accent-strong: #e8f48c; --accent-ink: #22280a; --accent-text: #dbe97a; --accent-soft: #2d3318;
-  --hero-from: #3a4219; --hero-to: #1a2627; --navy: #eef2e6; --navy-2: #dfe6d6; --navy-3: #dfe6d6; --gold: #dfee6f; --gold-2: #e8f48c;
-  --sky-border: #3d4520;
-}
 html[data-theme="dark"] .bg-white { background-color: var(--card); }
 html[data-theme="dark"] .bg-white\/70, html[data-theme="dark"] .bg-white\/80, html[data-theme="dark"] .bg-white\/90 { background-color: color-mix(in oklab, var(--card) 85%, transparent); }
 html[data-theme="dark"] .text-black { color: var(--ink); }
@@ -471,35 +448,9 @@ main .es-card-in.shadow-sm { --tw-shadow: 0 0 #0000; }
 .es-bar-on { background: linear-gradient(to bottom, var(--accent), color-mix(in oklab, var(--accent) 22%, transparent)); }
 .es-track { height: 6px; overflow: hidden; border-radius: 9999px; background: var(--surface-3); }
 .es-track > i { display: block; height: 100%; border-radius: inherit; background: var(--accent-strong); }
-html[data-accent="lime"] .es-track > i { background: linear-gradient(to left, var(--accent-strong), var(--accent)); }
 /* thin progress capsule (the hero "timeline") */
 .es-capsule { position: relative; height: 54px; overflow: hidden; border-radius: 16px; background: color-mix(in oklab, var(--surface) 55%, transparent); }
 .es-capsule > i { position: absolute; inset-block: 0; right: 0; border-radius: inherit; background: linear-gradient(to left, var(--accent), color-mix(in oklab, var(--accent) 55%, var(--surface))); }
 }
 
-/* ── option C (aurora): gradient on active items, soft shadows on cards ── */
-html[data-accent="aurora"]:not([data-theme="dark"]) :is(.es-rail-btn[data-on="1"], .es-tab[aria-current="page"], .es-btn-accent, .es-link[data-on="1"] .es-ibox, .es-rail-more a[aria-current="page"] .es-ib, .cc-pill[aria-current="true"], .es-capsule > i, .es-track > i) { background: var(--accent-grad); color: var(--accent-ink); }
-html[data-accent="aurora"]:not([data-theme="dark"]) .es-bar-on { background: linear-gradient(to bottom, #6ab8ff, color-mix(in oklab, #cfa3f6 55%, transparent)); }
-html[data-accent="aurora"]:not([data-theme="dark"]) :is(.es-card, .es-cc-card) { border-radius: 26px; box-shadow: 0 14px 34px -22px rgba(44, 70, 110, .28); }
-html[data-accent="aurora"]:not([data-theme="dark"]) .es-rail-btn:not([data-on="1"]), html[data-accent="aurora"]:not([data-theme="dark"]) .es-tab:not([aria-current="page"]):not(.es-tab-main) { background: var(--surface); }
-html[data-accent="aurora"] .es-num { font-family: var(--font-digits, inherit), "IBM Plex Sans Arabic", system-ui, sans-serif; }
-/* the admin home C layout carries its own header: hide the shell top bar there */
-html[data-accent="aurora"] body:has(.cc-aurora) .es-topbar { display: none; }
-@layer components {
-  .cc-ctitle { text-align: center; font-size: 15px; font-weight: 400; color: var(--ink); line-height: 1.4; }
-  .cc-round { display: inline-flex; width: 46px; height: 46px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; background: var(--surface); color: var(--ink); transition: background .2s; }
-  .cc-round:hover { background: var(--surface-2); }
-  .cc-pill { display: inline-flex; flex-shrink: 0; align-items: center; gap: 10px; height: 52px; padding: 0 8px 0 16px; border-radius: 9999px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 400; transition: background .2s; }
-  .cc-pill:hover { background: var(--surface-2); }
-  .cc-pill .cc-chip { display: inline-flex; width: 36px; height: 36px; align-items: center; justify-content: center; border-radius: 9999px; background: var(--surface-2); color: var(--ink-soft); --ico-duo: .14; }
-  .cc-pill[aria-current="true"] .cc-chip { background: rgba(255, 255, 255, .55); color: var(--ink); }
-  .cc-pill .cc-chev { color: var(--muted); font-size: 12px; }
-  .cc-big { font-family: var(--font-digits, inherit), "IBM Plex Sans Arabic", system-ui, sans-serif; font-weight: 300; font-size: 46px; line-height: 1; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
-  @media (max-width: 639.98px) { .cc-big { font-size: 40px; } }
-  .cc-rows { display: grid; gap: 7px; font-size: 12.5px; }
-  .cc-rows > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .cc-rows dt { color: var(--muted); white-space: nowrap; }
-  .cc-rows dd { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .cc-soft { display: inline-flex; align-items: center; gap: 6px; border-radius: 9999px; padding: 3px 10px; font-size: 11.5px; }
-}
 
