@@ -208,13 +208,6 @@ export async function removePlanItem(u: Who, itemId: string, reason: string) {
   return afterDirectEdit(res, u);
 }
 
-export async function listChangeRequests(u: Who) {
-  const r = await query(`SELECT r.id, r.plan_id, r.note, r.proposed_items, r.status, r.created_at, u.name requested_by_name, u.id requested_by, p.period_start::text ps, p.period_end::text pe
-    FROM plan_edit_requests r JOIN users u ON u.id=r.requested_by JOIN plans p ON p.id=r.plan_id
-    WHERE r.status='pending' ${u.role === "admin" ? "" : "AND r.requested_by=$1"} ORDER BY r.created_at`, u.role === "admin" ? [] : [u.id]);
-  return r.rows.map(({ proposed_items, ...x }) => ({ ...x, what: requestWhat(proposed_items || []) }));
-}
-
 /** Pure: the dates a change request would put visits on (move / add targets, and every day of a replacement). */
 export function requestDates(ops: Array<Record<string, unknown>>): string[] {
   const out = new Set<string>();

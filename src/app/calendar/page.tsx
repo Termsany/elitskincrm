@@ -12,7 +12,6 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const { query } = await import("@/lib/db");
   const reps = await query("SELECT id, name FROM users WHERE role='sales_rep' AND active=true ORDER BY name");
   const doctors = await query("SELECT id, name, clinic_name, city, classification FROM doctors WHERE status='active' ORDER BY name");
-  const products = await query("SELECT id, name FROM products WHERE active=true ORDER BY sort_order, name");
   return (
     <AppShell role={user.role} email={user.email} name={user.name} jobTitle={user.job_title} productName={user.product_name} active="/plans">
       <PlanningTabs active="calendar" isAdmin={user.role === "admin"} />
@@ -21,7 +20,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           <h1 className="text-2xl font-extrabold text-[var(--navy)]">الخطة · التقويم</h1>
         </div>
       </div>
-      <WorkPlanner isAdmin={user.role === "admin"} currentUserId={user.id} reps={reps.rows as any} doctors={doctors.rows as any} products={products.rows as any} initialDate={date} />
+      <WorkPlanner isAdmin={user.role === "admin"} currentUserId={user.id} reps={reps.rows as any} doctors={doctors.rows as any} initialDate={date} />
     </AppShell>
   );
 }
