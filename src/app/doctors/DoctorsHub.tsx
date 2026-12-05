@@ -16,12 +16,16 @@ import { visitStatusLabel } from "@/lib/visit-workflow";
 
 type Opt = { id: string; name: string };
 type Tab = "doctors" | "clinics" | "insights" | "requests" | "merge" | "import";
-type Seg = "all" | "overdue" | "never" | "followup" | "interested" | "planned" | "favorites" | "paused";
+/** One filter for the list: a priority tag (the tiles, «في الخطة») or a personal list (favourites, paused this month). */
+type Pick = Tag | "favorites" | "paused" | "";
+const TAGS: Tag[] = ["a_late", "late", "followup", "hot", "reorder", "never", "planned"];
 type Form = { name: string; clinic_name: string; city: string; specialty: string; classification: string; phone: string; email: string };
 const EMPTY: Form = { name: "", clinic_name: "", city: "", specialty: "", classification: "", phone: "", email: "" };
 const FAV = "elite_doctor_favorites";
 const VIEWS = "elite_doctor_views";
-type SavedView = { name: string; q: string; city: string; cls: string; tag: Tag | ""; seg: Seg };
+// Views saved before the single filter carry `tag`/`seg`; they still open with their tag or list.
+type SavedView = { name: string; q: string; city: string; cls: string; pick?: Pick; tag?: Tag | ""; seg?: string };
+const viewPick = (v: SavedView): Pick => v.pick ?? (v.tag || (v.seg === "favorites" || v.seg === "paused" || v.seg === "planned" ? v.seg : ""));
 const L = "ar-EG-u-nu-latn";
 const today = () => riyadhToday();
 const fmtD = (s: string | null) => s ? new Intl.DateTimeFormat(L, { day: "numeric", month: "short", timeZone: "Asia/Riyadh" }).format(new Date(s.length === 10 ? `${s}T12:00:00Z` : s)) : "—";
@@ -43,6 +47,7 @@ const H: Record<Health, { label: string; dot: string; pill: string }> = {
   ok: { label: "في الموعد", dot: "bg-emerald-500", pill: "bg-emerald-50 text-emerald-700" },
 };
 const interestPct = (d: HubDoctor) => d.presented ? Math.round((d.interested / d.presented) * 100) : null;
+const clsOf = (d: HubDoctor) => (d.classification || "").toUpperCase();
 
 function useMode() {
   const [m, setM] = useState<"phone" | "tablet" | "desktop">("desktop");
@@ -60,7 +65,6 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
   const [repId, setRepId] = useState("");
   const [reload, setReload] = useState(0);
   const [q, setQ] = useState(initialQ);
-  const [seg, setSeg] = useState<Seg>("all");
   const [city, setCity] = useState(""); const [cls, setCls] = useState(""); const [clinic, setClinic] = useState("");
   const [sort, setSort] = useState<{ k: string; dir: 1 | -1 }>({ k: "priority", dir: 1 });
   const [fav, setFav] = useState<string[]>([]);
@@ -72,7 +76,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
   const [showF, setShowF] = useState(false);
   const [bal, setBal] = useState<ClinicBalance[] | null>(accounts ? null : []);
   const [openClinic, setOpenClinic] = useState<ClinicGroup | null>(null);
-  const [tag, setTag] = useState<Tag | "">((["a_late", "late", "followup", "hot", "reorder", "never", "planned"].includes(initialTag) ? initialTag : "") as Tag | "");
+  const [pick, setPick] = useState<Pick>(TAGS.includes(initialTag as Tag) ? initialTag as Tag : "");
   const [views, setViews] = useState<SavedView[]>([]);
   const [naming, setNaming] = useState<string | null>(null);
   const [added, setAdded] = useState<string[]>([]);
@@ -102,24 +106,21 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
   const prio = useMemo(() => new Map<string, Prio>(all.map(d => [d.id, priority(d, balOf(d), todayStr)])), [all, balOf, todayStr]);
   const smart = useMemo(() => parseSmart(q, cities), [q, cities]);
   const tileCounts = useMemo(() => { const c: Record<string, number> = {}; for (const d of all) if (!d.paused) for (const t of prio.get(d.id)?.tags || []) c[t] = (c[t] || 0) + 1; return c; }, [all, prio]);
-  const counts = useMemo(() => ({
-    all: all.length, overdue: all.filter(d => health(d) === "overdue").length, never: all.filter(d => health(d) === "never").length,
-    followup: all.filter(d => d.next_follow_up).length, interested: all.filter(d => (interestPct(d) ?? 0) >= 50).length, planned: all.filter(d => d.in_plan_next).length, favorites: all.filter(d => fav.includes(d.id)).length, paused: all.filter(d => d.paused).length,
-  }), [all, fav]);
+  const counts = useMemo(() => ({ all: all.length, favorites: all.filter(d => fav.includes(d.id)).length, paused: all.filter(d => d.paused).length }), [all, fav]);
   const list = useMemo(() => {
-    const t = smart.text.trim().toLowerCase(); const fc = smart.cls || cls, fcity = smart.city || city; const tags = [...smart.tags, ...(tag ? [tag] : [])];
-    const xs = all.filter(d => (!t || `${d.name} ${d.clinic_name} ${d.city} ${d.specialty} ${d.phone} ${d.email || ""}`.toLowerCase().includes(t)) && (!fcity || d.city === fcity) && (!fc || d.classification === fc) && (!clinic || d.clinic_name === clinic)
+    const t = smart.text.trim().toLowerCase(); const fc = smart.cls || cls, fcity = smart.city || city;
+    const tags = [...smart.tags, ...(pick && pick !== "favorites" && pick !== "paused" ? [pick] : [])];
+    const xs = all.filter(d => (!t || `${d.name} ${d.clinic_name} ${d.city} ${d.specialty} ${d.phone} ${d.email || ""}`.toLowerCase().includes(t)) && (!fcity || d.city === fcity) && (!fc || clsOf(d) === fc) && (!clinic || d.clinic_name === clinic)
       && (!tags.length || (!d.paused && tags.every(x => prio.get(d.id)?.tags.includes(x))))
-      && (seg === "all" || (seg === "overdue" && health(d) === "overdue") || (seg === "never" && health(d) === "never") || (seg === "followup" && !!d.next_follow_up)
-        || (seg === "interested" && (interestPct(d) ?? 0) >= 50) || (seg === "planned" && !!d.in_plan_next) || (seg === "favorites" && fav.includes(d.id)) || (seg === "paused" && d.paused)));
-    const pri = (d: HubDoctor) => { const h = health(d); const c = d.classification === "A" ? 0 : d.classification === "B" ? 1 : 2; return (h === "overdue" ? 0 : h === "never" ? 1 : h === "soon" ? 2 : 3) * 10 + c; };
+      && (pick !== "favorites" || fav.includes(d.id)) && (pick !== "paused" || d.paused));
+    const pri = (d: HubDoctor) => { const h = health(d); const c = clsOf(d) === "A" ? 0 : clsOf(d) === "B" ? 1 : 2; return (h === "overdue" ? 0 : h === "never" ? 1 : h === "soon" ? 2 : 3) * 10 + c; };
     const val = (d: HubDoctor): number | string => sort.k === "priority" ? -(prio.get(d.id)?.score ?? 0) * 100000 + pri(d) * 100 - Math.min(d.days_since ?? 999, 999) / 10 : sort.k === "name" ? d.name : sort.k === "visits" ? d.visits : sort.k === "interest" ? (interestPct(d) ?? -1) : sort.k === "last" ? (d.days_since ?? 99999) : sort.k === "samples" ? d.samples : d.name;
     return [...xs].sort((a, b) => { const x = val(a), y = val(b); return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * sort.dir; });
-  }, [all, smart, city, cls, clinic, seg, fav, sort, tag, prio]);
+  }, [all, smart, city, cls, clinic, pick, fav, sort, prio]);
   // cards: render a page at a time (174 cards = ~35,000px on a phone); more load as you scroll
   const PAGE = 24;
   const [limit, setLimit] = useState(PAGE);
-  useEffect(() => { setLimit(PAGE); }, [q, city, cls, clinic, seg, sort, tag]);
+  useEffect(() => { setLimit(PAGE); }, [q, city, cls, clinic, pick, sort]);
   const more = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = more.current; if (!el || typeof IntersectionObserver === "undefined") return;
@@ -172,7 +173,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
   const exportUrl = (ids?: string[]) => { const qs = new URLSearchParams({ days: String(days) }); if (isAdmin && repId) qs.set("repId", repId); if (ids?.length) qs.set("ids", ids.join(",")); return `/api/doctors/hub/export?${qs}`; };
   const effView = mode === "desktop" ? view : "cards";
 
-  const SEGS: Array<[Seg, string, string]> = [["all", "الكل", ""], ["overdue", "متأخرون", "text-red-700"], ["never", "لم تتم زيارتهم", ""], ["followup", "متابعات", "text-amber-700"], ["interested", "مهتمون", "text-emerald-700"], ["planned", "في الخطة", ""], ["favorites", "★ المفضلة", ""], ...(canPause ? [["paused", "⏸ موقوفون هذا الشهر", "text-slate-600"] as [Seg, string, string]] : [])];
+  const LISTS: Array<[Pick, string, number]> = [["", "الكل", counts.all], ["favorites", "★ المفضلة", counts.favorites], ["planned", "🗓 في الخطة", tileCounts.planned ?? 0], ...(canPause ? [["paused", "⏸ موقوفون هذا الشهر", counts.paused] as [Pick, string, number]] : [])];
   const TABS: Array<[Tab, string]> = [["doctors", "الأطباء"], ["clinics", "العيادات"], ["insights", "الأداء والتحليل"], ["requests", isAdmin ? `طلبات التعديل${pending ? ` (${pending})` : ""}` : `طلباتي${pending ? ` (${pending})` : ""}`], ...(canLink ? [["merge", "دمج المكرر"] as [Tab, string], ["import", "رفع ملف Excel"] as [Tab, string]] : [])];
 
   return (
@@ -201,12 +202,12 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
             </>}
             {tab === "doctors" && mode === "desktop" && <div className="flex rounded-xl bg-[var(--bg)] p-1">{([["table", "☰"], ["cards", "▦"]] as const).map(([v, l]) => <button key={v} onClick={() => setView(v)} className={`w-9 rounded-lg text-sm ${view === v ? "bg-white shadow" : ""}`}>{l}</button>)}</div>}
           </div>
-          {tab === "doctors" && (smart.cls || smart.city || smart.tags.length > 0) && <div className="text-[11px] font-bold text-teal-700">🧠 تم التعرف على: {[smart.cls && `فئة ${smart.cls}`, ...smart.tags.map(x => ({ late: "متأخرون", a_late: "A متأخرون", followup: "متابعات", hot: "مهتمون لم يشتروا", reorder: "موعد طلب", never: "لم تتم زيارتهم", debt: "عليهم مستحقات متأخرة", planned: "في الخطة" })[x]), smart.city, smart.text && `«${smart.text}»`].filter(Boolean).join(" · ")}</div>}
+          {tab === "doctors" && (smart.cls || smart.city || smart.tags.length > 0) && <div className="text-[11px] font-bold text-teal-700">🧠 تم التعرف على: {[smart.cls && `فئة ${smart.cls}`, ...smart.tags.map(x => ({ late: "متأخرون", a_late: "A متأخرون", followup: "متابعات", hot: "مهتمون لم يشتروا", reorder: "موعد طلب", never: "لم تتم زيارتهم", planned: "في الخطة" })[x]), smart.city, smart.text && `«${smart.text}»`].filter(Boolean).join(" · ")}</div>}
           {tab === "doctors" && <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1">
-            {SEGS.filter(([k]) => ["all", "favorites", "planned", "paused"].includes(k) || k === seg).map(([k, l, c]) => <button key={k} onClick={() => setSeg(k)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold border ${seg === k ? "bg-[var(--navy)] text-white border-[var(--navy)]" : `bg-white border-[var(--border)] ${c}`}`}>{l} <span className="opacity-70">{rows ? counts[k] : "…"}</span></button>)}
-            {views.map(v => <span key={v.name} className="inline-flex shrink-0 items-center rounded-full border border-amber-200 bg-amber-50 text-xs font-bold text-amber-900"><button type="button" onClick={() => { setQ(v.q); setCity(v.city); setCls(v.cls); setTag(v.tag); setSeg(v.seg); }} className="py-1.5 pr-3 pl-1">⭐ {v.name}</button><button type="button" aria-label={`حذف ${v.name}`} onClick={() => saveViews(views.filter(x => x.name !== v.name))} className="px-2 py-1.5 opacity-60 hover:opacity-100">✕</button></span>)}
+            {LISTS.map(([k, l, n]) => <button key={k || "all"} type="button" onClick={() => setPick(k)} aria-pressed={pick === k} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold border ${pick === k ? "bg-[var(--navy)] text-white border-[var(--navy)]" : "bg-white border-[var(--border)]"}`}>{l} <span className="opacity-70">{rows ? n : "…"}</span></button>)}
+            {views.map(v => <span key={v.name} className="inline-flex shrink-0 items-center rounded-full border border-amber-200 bg-amber-50 text-xs font-bold text-amber-900"><button type="button" onClick={() => { setQ(v.q); setCity(v.city); setCls(v.cls); setPick(viewPick(v)); }} className="py-1.5 pr-3 pl-1">⭐ {v.name}</button><button type="button" aria-label={`حذف ${v.name}`} onClick={() => saveViews(views.filter(x => x.name !== v.name))} className="px-2 py-1.5 opacity-60 hover:opacity-100">✕</button></span>)}
             {naming === null ? <button type="button" onClick={() => setNaming("")} className="shrink-0 rounded-full border border-dashed border-[var(--border-strong)] px-3 py-1.5 text-xs font-bold text-[var(--muted)]">＋ حفظ هذا العرض</button>
-              : <form onSubmit={e => { e.preventDefault(); const n = (naming || "").trim(); if (!n) return; saveViews([...views.filter(x => x.name !== n), { name: n.slice(0, 30), q, city, cls, tag, seg }]); setNaming(null); toast("تم حفظ العرض", "success"); }} className="flex shrink-0 items-center gap-1">
+              : <form onSubmit={e => { e.preventDefault(); const n = (naming || "").trim(); if (!n) return; saveViews([...views.filter(x => x.name !== n), { name: n.slice(0, 30), q, city, cls, pick }]); setNaming(null); toast("تم حفظ العرض", "success"); }} className="flex shrink-0 items-center gap-1">
                 <input autoFocus value={naming} onChange={e => setNaming(e.target.value)} placeholder="اسم العرض" className="h-8 w-32 rounded-full border border-[var(--border)] px-3 text-xs" /><button className="h-8 rounded-full bg-[var(--navy)] px-3 text-xs font-bold text-white">حفظ</button><button type="button" onClick={() => setNaming(null)} className="h-8 px-2 text-xs">✕</button></form>}
           </div>}
         </>}
@@ -217,7 +218,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
       {rows && tab === "doctors" && <>
         {canPause && mode !== "phone" && Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", day: "numeric" }).format(new Date())) <= 7 && !counts.paused && <div className="dz-in flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--sky-border)] bg-[var(--sky-light)] px-4 py-3 text-sm"><span className="text-lg">🗓️</span><span className="flex-1"><b className="text-[var(--navy)]">بداية شهر {monthName}:</b> حدد الأطباء الذين لن تزورهم هذا الشهر وأوقفهم.</span></div>}
         {checked.length > 0 && <BulkBar n={checked.length} onPlan={isAdmin ? undefined : d => void addToPlan(checked, d)} exportHref={isAdmin ? exportUrl(checked) : undefined} onClear={() => setChecked([])} onPause={canPause ? (p => void setPaused(checked, p)) : undefined} />}
-        <SmartTiles counts={tileCounts} active={tag} onPick={t => { setTag(t); if (t) setSeg("all"); }} loading={!bal} />
+        <SmartTiles counts={tileCounts} active={pick} onPick={setPick} loading={!bal} />
         {effView === "table" ? <Table list={list} checked={checked} setChecked={setChecked} fav={fav} toggleFav={toggleFav} onOpen={setSel} sort={sort} setSort={setSort} />
           : <div className={mode === "desktop" ? "grid grid-cols-[minmax(0,1fr)_380px] items-start gap-4" : "space-y-3"}>
             <div className="min-w-0 space-y-3">
@@ -238,14 +239,14 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
         {!list.length && <div className="rounded-3xl border border-dashed border-[var(--border-strong)] bg-white p-10 text-center text-[var(--muted)]">لا يوجد أطباء مطابقين</div>}
       </>}
       {rows && tab === "clinics" && <Clinics rows={all.filter(d => (!city || d.city === city) && (!cls || d.classification === cls) && (!q.trim() || `${d.clinic_name} ${d.city}`.toLowerCase().includes(q.trim().toLowerCase())))} bal={bal} onOpen={setOpenClinic} />}
-      {rows && tab === "insights" && <Insights rows={all} days={days} onSeg={(s, c) => { setSeg(s); if (c !== undefined) setCls(c); setTab("doctors"); }} onOpen={setSel} />}
+      {rows && tab === "insights" && <Insights rows={all} days={days} onPick={(t, c) => { setPick(t); setCls(c); setTab("doctors"); }} onOpen={setSel} />}
       {tab === "import" && canLink && <ImportTab onChanged={() => { setReload(n => n + 1); setBal(null); }} />}
       {tab === "merge" && canLink && <MergeTab onChanged={() => { setReload(n => n + 1); setBal(null); }} />}
       {tab === "requests" && (isAdmin ? <div className="rounded-3xl border border-[var(--border)] bg-white p-3"><DoctorRequestsClient /></div> : <MyRequests />)}
 
       {sel && !(mode === "desktop" && effView === "cards" && tab === "doctors") && <QuickView d={sel} isAdmin={isAdmin} accounts={accounts} onClose={() => setSel(null)} onPlan={isAdmin ? undefined : date => { void addToPlan([sel.id], date); setSel(null); }} onEdit={() => { openForm(sel); setSel(null); }} fav={fav.includes(sel.id)} toggleFav={() => toggleFav(sel.id)} sheet={mode === "phone"} onPause={canPause ? (p => { void setPaused([sel.id], p); setSel({ ...sel, paused: p }); }) : undefined} monthName={monthName} />}
       {openClinic && <ClinicPanel g={openClinic} canLink={canLink} accounts={accounts} sheet={mode === "phone"} onClose={() => setOpenClinic(null)}
-        onDoctor={d => { setOpenClinic(null); setSel(d); }} onFilter={() => { setClinic(openClinic.name); setTab("doctors"); setSeg("all"); setOpenClinic(null); }} />}
+        onDoctor={d => { setOpenClinic(null); setSel(d); }} onFilter={() => { setClinic(openClinic.name); setTab("doctors"); setPick(""); setOpenClinic(null); }} />}
       {form && <DoctorForm form={form} setForm={setForm} isAdmin={isAdmin} cities={cities} clinics={clinics} onSave={() => void saveForm()} />}
     </div>
   );
@@ -502,14 +503,14 @@ const InsightList = ({ title, list, metric, empty, onOpen }: { title: string; li
       {list.length ? <div className="divide-y divide-[var(--border)]">{list.map((d, i) => <button key={d.id} onClick={() => onOpen(d)} className="w-full flex items-center gap-2 py-2 text-right hover:bg-[var(--bg)] rounded-lg px-1"><span className="w-5 text-xs text-[var(--muted)]">{i + 1}</span><ClassBadge c={d.classification} /><div className="min-w-0 flex-1"><div className="text-sm font-bold truncate">{d.name}</div><div className="text-[11px] text-[var(--muted)] truncate">{d.clinic_name}</div></div><span className="text-sm font-extrabold whitespace-nowrap">{metric(d)}</span></button>)}</div> : <div className="text-sm text-[var(--muted)] py-4 text-center">{empty}</div>}
     </div>);
 
-function Insights({ rows, days, onSeg, onOpen }: { rows: HubDoctor[]; days: number; onSeg: (s: Seg, cls?: string) => void; onOpen: (d: HubDoctor) => void }) {
+function Insights({ rows, days, onPick, onOpen }: { rows: HubDoctor[]; days: number; onPick: (t: Tag, cls: string) => void; onOpen: (d: HubDoctor) => void }) {
   const covered = rows.filter(d => d.visits > 0).length;
   const pres = rows.reduce((a, d) => a + d.presented, 0), intr = rows.reduce((a, d) => a + d.interested, 0);
-  const byClass = ["A", "B", "C"].map(c => { const xs = rows.filter(d => d.classification === c); return { c, total: xs.length, covered: xs.filter(d => d.visits > 0).length, onTime: xs.filter(d => health(d) === "ok" || health(d) === "soon").length, overdue: xs.filter(d => health(d) === "overdue" || health(d) === "never").length }; });
+  const byClass = ["A", "B", "C"].map(c => { const xs = rows.filter(d => clsOf(d) === c); return { c, total: xs.length, covered: xs.filter(d => d.visits > 0).length, onTime: xs.filter(d => health(d) === "ok" || health(d) === "soon").length, overdue: xs.filter(d => health(d) === "overdue" || health(d) === "never").length }; });
   const byCity = [...new Set(rows.map(d => d.city || "غير محدد"))].map(c => { const xs = rows.filter(d => (d.city || "غير محدد") === c); return { c, total: xs.length, covered: xs.filter(d => d.visits > 0).length, visits: xs.reduce((a, d) => a + d.visits, 0) }; }).sort((a, b) => b.total - a.total);
   const top = [...rows].filter(d => d.visits).sort((a, b) => b.visits - a.visits).slice(0, 8);
   const hot = [...rows].filter(d => d.presented >= 2).sort((a, b) => (interestPct(b) ?? 0) - (interestPct(a) ?? 0) || b.presented - a.presented).slice(0, 8);
-  const cold = [...rows].filter(d => d.classification !== "C" && (health(d) === "overdue" || health(d) === "never")).sort((a, b) => (a.classification || "").localeCompare(b.classification || "") || (b.days_since ?? 9999) - (a.days_since ?? 9999)).slice(0, 8);
+  const cold = [...rows].filter(d => clsOf(d) !== "C" && (health(d) === "overdue" || health(d) === "never")).sort((a, b) => (a.classification || "").localeCompare(b.classification || "") || (b.days_since ?? 9999) - (a.days_since ?? 9999)).slice(0, 8);
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
@@ -519,7 +520,7 @@ function Insights({ rows, days, onSeg, onOpen }: { rows: HubDoctor[]; days: numb
       </div>
       <div className="grid lg:grid-cols-2 gap-3">
         <div className="rounded-3xl border border-[var(--border)] bg-white p-4"><div className="font-bold mb-3">التغطية حسب الفئة</div>
-          <div className="space-y-3">{byClass.map(x => <button key={x.c} onClick={() => onSeg("overdue", x.c)} className="w-full text-right group">
+          <div className="space-y-3">{byClass.map(x => <button key={x.c} onClick={() => onPick("late", x.c)} title="عرض المتأخرين غير المدرجين في خطة" className="w-full text-right group">
             <div className="flex items-center justify-between text-sm mb-1"><span className="font-bold">فئة {x.c} <span className="text-[var(--muted)] font-normal">({x.total})</span></span><span className="text-xs"><span className="text-emerald-700 font-bold">{x.onTime} في الموعد</span> · <span className="text-red-700 font-bold group-hover:underline">{x.overdue} يحتاجون إلى زيارة</span></span></div>
             <div className="flex h-3 rounded-full overflow-hidden bg-[var(--bg)]"><i className="bg-emerald-500" style={{ width: `${x.total ? (x.onTime / x.total) * 100 : 0}%` }} /><i className="bg-red-400" style={{ width: `${x.total ? (x.overdue / x.total) * 100 : 0}%` }} /></div>
           </button>)}</div>

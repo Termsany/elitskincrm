@@ -44,7 +44,7 @@ export function priority(d: PDoctor, b: PBal, today: string): Prio {
   const extra = [b?.due ? "حان موعد طلب العيادة" : ""].filter(Boolean);
   const join = (main: string, more: string[] = extra) => [main, ...more].join(" · ");
   let r: Omit<Prio, "score" | "tags">;
-  if (d.paused) r = { icon: "⏸", tone: "slate", reason: "Inactive هذا الشهر — غير محتسب في التغطية" };
+  if (d.paused) r = { icon: "⏸", tone: "slate", reason: "موقوف هذا الشهر — غير محتسب في التغطية" };
   else if (fuDue) r = { icon: "↻", tone: "amber", reason: join(`متابعة ${d.next_follow_up!.slice(0, 10) < today ? `منذ ${short(d.next_follow_up!)}` : "اليوم"}${d.follow_up_note ? `: ${d.follow_up_note}` : ""}`) };
   else if (late && cls === "A") r = { icon: "⚠️", tone: "red", reason: join(`A · متأخر ${lateBy} يوم`) };
   else if (d.hot_product) r = { icon: "🔥", tone: "teal", reason: join(`مهتم بـ ${d.hot_product} ولم تطلب العيادة بعد`, extra.filter(x => !x.includes("موعد"))) };

@@ -26,7 +26,7 @@ const TILES: TileDef[] = [
   { tag: "never", label: "لم تتم زيارتهم إطلاقًا", sub: "فرص جديدة", icon: "✨", tone: "text-slate-600", on: "bg-slate-700 text-white border-slate-700" },
 ];
 
-export function SmartTiles({ counts, active, onPick, loading }: { counts: Record<string, number>; active: Tag | ""; onPick: (t: Tag | "") => void; loading: boolean }) {
+export function SmartTiles({ counts, active, onPick, loading }: { counts: Record<string, number>; active: string; onPick: (t: Tag | "") => void; loading: boolean }) {
   return (
     <section aria-label="اليوم" className="-mx-1">
       <div className="mb-2 flex items-baseline gap-2 px-1"><h2 className="text-base font-extrabold text-[var(--navy)]">اليوم</h2>
