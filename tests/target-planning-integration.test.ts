@@ -15,7 +15,7 @@ describe.skipIf(process.env.TARGET_INTEGRATION_TEST_DB!=='1')('real disposable P
  afterAll(async()=>pool.end());
  it('migration reset preserved historical versions/events while seeding annual amount',async()=>{
   expect((await pool.query('SELECT annual_amount FROM rep_target_years WHERE rep_id=$1 AND year=2026',[rep])).rows[0].annual_amount).toBe('1200.00');
-  for(const table of ['rep_monthly_sales','forecast_sales','forecast_targets'])expect(Number((await pool.query(`SELECT count(*) AS count FROM ${table}`)).rows[0].count)).toBe(0);
+  for(const table of ['rep_monthly_sales','forecast_sales','forecast_targets'])expect((await pool.query('SELECT to_regclass($1) AS t',[table])).rows[0].t).toBeNull();
   expect((await pool.query("SELECT to_regclass('forecast_versions') AS versions,to_regclass('forecast_events') AS events")).rows[0]).toEqual({versions:'forecast_versions',events:'forecast_events'});
  });
  it('rejects retired write endpoints and isolates rep/admin scope',async()=>{

@@ -84,7 +84,7 @@ const RECORDS: Array<[label: string, sql: string]> = [
   ["جلسة تعريف بمنتج", "SELECT count(*) FROM detailing_sessions WHERE rep_id=$1"],
   ["طلب", "SELECT (SELECT count(*) FROM service_requests WHERE requester_id=$1) + (SELECT count(*) FROM doctor_requests WHERE requester_id=$1)"],
   ["مهمة", "SELECT count(*) FROM tasks WHERE assigned_to=$1 OR created_by=$1"],
-  ["سجل مبيعات أو هدف", "SELECT (SELECT count(*) FROM rep_monthly_sales WHERE rep_id=$1) + (SELECT count(*) FROM targets WHERE user_id=$1) + (SELECT count(*) FROM rep_target_years WHERE rep_id=$1) + (SELECT count(*) FROM rep_target_versions WHERE rep_id=$1) + (SELECT count(*) FROM forecast_versions WHERE rep_id=$1)"],
+  ["سجل مبيعات أو هدف", "SELECT (SELECT count(*) FROM rep_target_years WHERE rep_id=$1) + (SELECT count(*) FROM rep_target_versions WHERE rep_id=$1) + (SELECT count(*) FROM forecast_versions WHERE rep_id=$1)"],
   ["ملف أو مستند", "SELECT (SELECT count(*) FROM library_files WHERE owner_id=$1) + (SELECT count(*) FROM document_assets WHERE owner_id=$1) + (SELECT count(*) FROM sign_requests WHERE requested_by=$1)"],
   ["سجل دوام أو موعد", "SELECT (SELECT count(*) FROM office_time WHERE user_id=$1) + (SELECT count(*) FROM calendar_events WHERE owner_id=$1)"],
 ];

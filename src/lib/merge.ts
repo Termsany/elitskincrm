@@ -75,10 +75,9 @@ export function mergeClinics(keep: string, drop: string, by: string) {
     }
     // planning tables: where both have a row for the same key, the kept clinic's row wins
     await c.query(`DELETE FROM forecast_prices p WHERE p.clinic_id=$2 AND EXISTS (SELECT 1 FROM forecast_prices q WHERE q.clinic_id=$1 AND q.month=p.month AND q.product_id=p.product_id)`, [keep, drop]);
-    await c.query(`DELETE FROM forecast_targets p WHERE p.clinic_id=$2 AND EXISTS (SELECT 1 FROM forecast_targets q WHERE q.clinic_id=$1 AND q.month=p.month AND q.rep_id=p.rep_id AND q.product_id=p.product_id)`, [keep, drop]);
     await c.query(`DELETE FROM forecast_lines p WHERE p.clinic_id=$2 AND EXISTS (SELECT 1 FROM forecast_lines q WHERE q.clinic_id=$1 AND q.version_id=p.version_id AND q.product_id=p.product_id)`, [keep, drop]);
     await c.query(`DELETE FROM rep_target_lines p WHERE p.clinic_id=$2 AND EXISTS (SELECT 1 FROM rep_target_lines q WHERE q.clinic_id=$1 AND q.version_id=p.version_id AND q.product_id=p.product_id)`, [keep, drop]);
-    for (const t of ["forecast_prices", "forecast_targets", "forecast_lines", "rep_target_lines", "forecast_sales"]) await c.query(`UPDATE ${t} SET clinic_id=$1 WHERE clinic_id=$2`, [keep, drop]);
+    for (const t of ["forecast_prices", "forecast_lines", "rep_target_lines"]) await c.query(`UPDATE ${t} SET clinic_id=$1 WHERE clinic_id=$2`, [keep, drop]);
     if (!k.city.trim() && d.city.trim()) await c.query("UPDATE clinics SET city=$1 WHERE id=$2", [d.city, keep]);
     await c.query("UPDATE clinics SET active=false, merged_into=$1 WHERE id=$2", [keep, drop]);
     await c.query("UPDATE clinics SET merged_into=$1 WHERE merged_into=$2", [keep, drop]);

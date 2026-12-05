@@ -6,7 +6,7 @@ import { pool, query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { canConfirmRepReset } from "@/lib/rep-lifecycle";
 
-type Counts={visits:number;visitItems:number;visitAttachments:number;plans:number;planItems:number;serviceRequests:number;doctorRequests:number;sales:number;targets:number;targetYears:number;targetVersions:number;targetMonths:number;targetLines:number;targetOverrides:number;forecastSales:number;forecastLateExceptions:number;productAssignments:number;taskAssignments:number;tasks:number;taskComments:number;taskAttachments:number;notifications:number;sessions:number;annualSalesTarget:number};
+type Counts={visits:number;visitItems:number;visitAttachments:number;plans:number;planItems:number;serviceRequests:number;doctorRequests:number;targetYears:number;targetVersions:number;targetMonths:number;targetLines:number;targetOverrides:number;forecastLateExceptions:number;productAssignments:number;taskAssignments:number;tasks:number;taskComments:number;taskAttachments:number;notifications:number;sessions:number;annualSalesTarget:number};
 const countsSql=`
 SELECT
  (SELECT count(*)::int FROM visits WHERE sales_rep_id=$1) visits,
@@ -16,15 +16,12 @@ SELECT
  (SELECT count(*)::int FROM plan_items pi JOIN plans p ON p.id=pi.plan_id WHERE p.user_id=$1) "planItems",
  (SELECT count(*)::int FROM service_requests WHERE requester_id=$1) "serviceRequests",
  (SELECT count(*)::int FROM doctor_requests WHERE requester_id=$1) "doctorRequests",
- (SELECT count(*)::int FROM forecast_sales WHERE rep_id=$1) sales,
  (SELECT count(*)::int FROM rep_target_years WHERE rep_id=$1) "targetYears",
  (SELECT count(*)::int FROM rep_target_versions WHERE rep_id=$1) "targetVersions",
  (SELECT count(*)::int FROM rep_target_months m JOIN rep_target_versions v ON v.id=m.version_id WHERE v.rep_id=$1) "targetMonths",
  (SELECT count(*)::int FROM rep_target_lines l JOIN rep_target_versions v ON v.id=l.version_id WHERE v.rep_id=$1) "targetLines",
  (SELECT count(*)::int FROM rep_target_overrides WHERE rep_id=$1) "targetOverrides",
- (SELECT count(*)::int FROM forecast_sales WHERE rep_id=$1) "forecastSales",
  (SELECT count(*)::int FROM forecast_late_exceptions WHERE rep_id=$1) "forecastLateExceptions",
- (SELECT count(*)::int FROM targets WHERE user_id=$1) targets,
  (SELECT count(*)::int FROM rep_products WHERE rep_id=$1) "productAssignments",
  (SELECT count(*)::int FROM task_assignees WHERE user_id=$1) "taskAssignments",
  (SELECT count(*)::int FROM tasks t WHERE t.created_by=$1 AND (t.assigned_to IS NULL OR t.assigned_to=$1) AND NOT EXISTS(SELECT 1 FROM task_assignees ta WHERE ta.task_id=t.id AND ta.user_id<>$1)) tasks,
@@ -32,7 +29,7 @@ SELECT
  (SELECT count(*)::int FROM task_attachments a JOIN tasks t ON t.id=a.task_id WHERE t.created_by=$1 AND (t.assigned_to IS NULL OR t.assigned_to=$1) AND NOT EXISTS(SELECT 1 FROM task_assignees ta WHERE ta.task_id=t.id AND ta.user_id<>$1)) "taskAttachments",
  (SELECT count(*)::int FROM task_notifications WHERE user_id=$1) notifications,
  (SELECT count(*)::int FROM sessions WHERE user_id=$1) sessions,
- (SELECT COALESCE(annual_sales_target,0) FROM users WHERE id=$1) "annualSalesTarget"`;
+ COALESCE((SELECT annual_amount FROM rep_target_years WHERE rep_id=$1 AND year=EXTRACT(year FROM now() AT TIME ZONE 'Asia/Riyadh')::int),0) "annualSalesTarget"`;
 async function getCounts(db:{query:(text:string,values?:unknown[])=>Promise<{rows:Record<string,number>[]}>},id:string){const r=await db.query(countsSql,[id]);return r.rows[0] as Counts;}
 function isSafeUpload(filePath:string,root:string){const base=path.resolve(root)+path.sep;return path.resolve(filePath).startsWith(base);}
 
@@ -88,14 +85,12 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
   await client.query("DELETE FROM task_assignees WHERE user_id=$1",[id]);
   if(taskIds.length)await client.query("DELETE FROM tasks WHERE id=ANY($1::uuid[])",[taskIds]);
   await client.query("DELETE FROM visits WHERE sales_rep_id=$1",[id]);
-  await client.query("DELETE FROM forecast_sales WHERE rep_id=$1",[id]);
   await client.query("DELETE FROM forecast_late_exceptions WHERE rep_id=$1",[id]);
   await client.query("DELETE FROM rep_target_overrides WHERE rep_id=$1",[id]);
   await client.query("DELETE FROM rep_target_years WHERE rep_id=$1",[id]);
-  await client.query("DELETE FROM targets WHERE user_id=$1",[id]);
   await client.query("DELETE FROM rep_products WHERE rep_id=$1",[id]);
   await client.query("DELETE FROM sessions WHERE user_id=$1",[id]);
-  await client.query("UPDATE users SET assigned_product_id=NULL,annual_sales_target=0 WHERE id=$1",[id]);
+  await client.query("UPDATE users SET assigned_product_id=NULL WHERE id=$1",[id]);
   await client.query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'reset_data','sales_rep',$2,$3)",[admin.id,id,JSON.stringify({rep_name:name,counts})]);
   await client.query("COMMIT");committed=true;
   const root=process.env.UPLOAD_DIR||"/tmp/elite-crm-uploads";let filesDeleted=0;
