@@ -91,11 +91,12 @@ export function Stat({ label, value, unit, sub, tone, size = "md" }: { label: Re
     {sub && <div className="mt-0.5 truncate text-[11.5px] tabular-nums text-[var(--muted)]">{sub}</div>}</div>;
 }
 
-/** Page title above the cards: shown on phones (the desktop top bar already names the page). */
+/** Page title above the cards: shown on phones only (the desktop top bar already names the page);
+ *  the line under it and the actions stay visible on every width. */
 export function PageTitle({ children, sub, actions }: { children: React.ReactNode; sub?: React.ReactNode; actions?: React.ReactNode }) {
   const bare = !actions && !sub;
   return <div className={`mb-4 flex flex-wrap items-center gap-2 ${bare ? "lg:sr-only" : ""}`}>
-    <div className="min-w-0 flex-1"><h1 className={`text-[22px] font-semibold leading-tight tracking-tight text-[var(--ink)] ${bare ? "" : "lg:text-[18px]"}`}>{children}</h1>{sub && <div className="mt-1 text-[12.5px] text-[var(--muted)]">{sub}</div>}</div>
+    <div className="min-w-0 flex-1"><h1 className="text-[22px] font-semibold leading-tight tracking-tight text-[var(--ink)] lg:sr-only">{children}</h1>{sub && <div className="mt-1 text-[12.5px] text-[var(--muted)] lg:mt-0">{sub}</div>}</div>
     {actions}
   </div>;
 }

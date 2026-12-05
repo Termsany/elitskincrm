@@ -95,7 +95,7 @@ export default function ProductsShowroom({ doctors, canVisit }: { doctors: Docto
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative block w-full sm:w-64"><Icon name="search" size={16} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)]" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="ابحث عن منتج" aria-label="ابحث عن منتج" className={`${FIELD} pr-10`} /></label>
         {cats.length > 0 && <div className="es-tabs min-w-0 max-w-full">{["", ...cats].map(c => <button key={c || "all"} onClick={() => setCat(c)} aria-pressed={cat === c} className="es-tabpill">{c || "الكل"}</button>)}</div>}
-        <button onClick={prepareOffline} disabled={prep === "busy" || !products?.length} className={`es-btn-soft mr-auto !min-h-10 !text-[13px] disabled:opacity-60 ${prep === "done" ? "!bg-[var(--accent-soft)] !text-[var(--accent-text)]" : ""}`}>
+        <button onClick={prepareOffline} disabled={prep === "busy" || !products?.length} className={`es-btn-soft mr-auto !min-h-10 !text-[13px] disabled:opacity-60 ${prep === "done" ? "!bg-[var(--accent-soft)] !text-[var(--accent-text)]" : "!bg-[var(--surface)]"}`}>
           <Icon name={prep === "done" ? "check" : "upload"} size={15} className={prep === "done" ? "" : "rotate-180"} />{prep === "busy" ? `جاري التجهيز… ${prepMsg}` : prep === "done" ? "جاهز بدون إنترنت، اضغط للتحديث" : "تجهيز للعمل بدون إنترنت"}
         </button>
       </div>
