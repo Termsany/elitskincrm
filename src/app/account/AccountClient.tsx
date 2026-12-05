@@ -1,10 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Card, Button, Input, Label } from "@/components/ui";
+import { CardHead, FIELD, LABEL, Pill, TONE } from "@/components/ui";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 type PushState = "loading" | "unsupported" | "ios-install" | "denied" | "off" | "on";
 const PUSH_LABEL: Record<PushState, string> = { loading: "…", unsupported: "غير مدعوم", "ios-install": "غير مدعوم", denied: "غير مفعّلة", off: "غير مفعّلة", on: "مفعّلة على هذا الجهاز" };
+
+/** Result line under a form (ok / error). */
+const Note = ({ m }: { m: { ok: boolean; text: string } }) => <div role="status" className={`mt-3 rounded-2xl p-3 text-sm ${m.ok ? TONE.ok : TONE.bad}`}>{m.text}</div>;
 
 function keyBytes(base64url: string) {
   const b64 = (base64url + "=".repeat((4 - base64url.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/");
@@ -81,22 +84,19 @@ function PushCard() {
     setMsg(r?.ok ? { ok: true, text: "تم إرسال إشعار تجريبي" } : { ok: false, text: j?.error || "تعذّر إرسال الإشعار التجريبي" });
   }
   return (
-    <Card className="p-5">
-      <div className="flex items-center justify-between gap-3">
-        <div className="text-sm font-extrabold text-[var(--navy)]">إشعارات الجوال</div>
-        <span className={`rounded-full px-3 py-1 text-xs font-bold ${state === "on" ? "bg-emerald-50 text-emerald-800" : "bg-[var(--sky-light)] text-[var(--muted)]"}`}>{PUSH_LABEL[state]}</span>
-      </div>
-      {state === "ios-install" && <div className="mt-2 text-xs text-[var(--muted)]">على iPhone: أضف التطبيق إلى الشاشة الرئيسية أولًا من زر المشاركة</div>}
-      {state === "denied" && <div className="mt-2 text-xs text-[var(--muted)]">الإشعارات محظورة لهذا الموقع في إعدادات المتصفح</div>}
+    <section className="es-card">
+      <CardHead title="إشعارات الجوال"><Pill tone={state === "on" ? "ok" : "mute"}>{PUSH_LABEL[state]}</Pill></CardHead>
+      {state === "ios-install" && <div className="text-xs text-[var(--muted)]">على iPhone: أضف التطبيق إلى الشاشة الرئيسية أولًا من زر المشاركة</div>}
+      {state === "denied" && <div className="text-xs text-[var(--muted)]">الإشعارات محظورة لهذا الموقع في إعدادات المتصفح</div>}
       {(state === "off" || state === "on") && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {state === "off" && <Button type="button" onClick={enable} disabled={busy}>{busy ? "جارٍ التفعيل…" : "تفعيل الإشعارات"}</Button>}
-          {state === "on" && <Button type="button" onClick={test} disabled={busy}>إرسال إشعار تجريبي</Button>}
-          {state === "on" && <Button type="button" variant="outline" onClick={disable} disabled={busy}>إيقاف على هذا الجهاز</Button>}
+        <div className="flex flex-wrap gap-2">
+          {state === "off" && <button type="button" className="es-btn-accent disabled:opacity-50" onClick={enable} disabled={busy}>{busy ? "جارٍ التفعيل…" : "تفعيل الإشعارات"}</button>}
+          {state === "on" && <button type="button" className="es-btn-accent disabled:opacity-50" onClick={test} disabled={busy}>إرسال إشعار تجريبي</button>}
+          {state === "on" && <button type="button" className="es-btn-soft disabled:opacity-50" onClick={disable} disabled={busy}>إيقاف على هذا الجهاز</button>}
         </div>
       )}
-      {msg && <div className={`mt-3 rounded-xl border p-3 text-sm ${msg.ok ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-900"}`}>{msg.text}</div>}
-    </Card>
+      {msg && <Note m={msg} />}
+    </section>
   );
 }
 
@@ -121,29 +121,29 @@ export default function AccountClient({ email }: { email: string }) {
   }
   const type = show ? "text" : "password";
   return (
-    <div className="mt-4 space-y-4 max-w-[480px]">
-      <Card className="p-5">
-        <div className="text-sm font-extrabold text-[var(--navy)]">الحساب</div>
-        <div className="mt-1 text-sm text-[var(--muted)]">البريد: <span dir="ltr">{email}</span></div>
-      </Card>
-      <Card className="flex items-center justify-between gap-3 p-5">
-        <div><div className="text-sm font-extrabold text-[var(--navy)]">المظهر</div><div className="mt-0.5 text-xs text-[var(--muted)]">الوضع الليلي أريح للعين ليلًا. يُحفظ الاختيار على هذا الجهاز.</div></div>
-        <ThemeToggle className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] px-4 py-2 text-sm font-bold text-[var(--navy)]" />
-      </Card>
+    <div className="mx-auto max-w-[520px] space-y-3">
+      <section className="es-card">
+        <h1 className="es-card-title">الحساب</h1>
+        <div className="mt-1 text-sm text-[var(--muted)]">البريد: <span dir="ltr" className="text-[var(--ink)]">{email}</span></div>
+      </section>
+      <section className="es-card flex items-center justify-between gap-3">
+        <div><h2 className="es-card-title">المظهر</h2><div className="es-card-sub mt-0.5">يُحفظ الاختيار على هذا الجهاز</div></div>
+        <ThemeToggle className="es-btn-soft shrink-0 !min-h-10 !px-4 !text-sm" />
+      </section>
       <PushCard />
-      <Card className="p-5">
-        <div className="mb-3 text-sm font-extrabold text-[var(--navy)]">تغيير كلمة المرور</div>
+      <section className="es-card">
+        <CardHead title="تغيير كلمة المرور" />
         <form onSubmit={submit} className="space-y-3">
-          <div><Label>كلمة المرور الحالية</Label><Input type={type} autoComplete="current-password" value={cur} onChange={e => setCur(e.target.value)} required /></div>
-          <div><Label>كلمة المرور الجديدة</Label><Input type={type} autoComplete="new-password" value={nw} onChange={e => setNw(e.target.value)} required minLength={8} placeholder="8 أحرف على الأقل" /></div>
-          <div><Label>تأكيد كلمة المرور الجديدة</Label><Input type={type} autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} required />
-            {mismatch && <div className="mt-1 text-xs text-red-700">غير مطابقة للجديدة</div>}</div>
-          <label className="flex items-center gap-2 text-xs text-[var(--muted)]"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} />إظهار كلمات المرور</label>
-          {msg && <div className={`rounded-xl border p-3 text-sm ${msg.ok ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-900"}`}>{msg.text}</div>}
-          <Button type="submit" className="w-full" disabled={busy || mismatch}>{busy ? "جارٍ الحفظ…" : "تغيير كلمة المرور"}</Button>
+          <label className="block"><span className={LABEL}>كلمة المرور الحالية</span><input className={FIELD} type={type} autoComplete="current-password" value={cur} onChange={e => setCur(e.target.value)} required /></label>
+          <label className="block"><span className={LABEL}>كلمة المرور الجديدة</span><input className={FIELD} type={type} autoComplete="new-password" value={nw} onChange={e => setNw(e.target.value)} required minLength={8} placeholder="8 أحرف على الأقل" /></label>
+          <label className="block"><span className={LABEL}>تأكيد كلمة المرور الجديدة</span><input className={FIELD} type={type} autoComplete="new-password" value={again} onChange={e => setAgain(e.target.value)} required />
+            {mismatch && <span className="mt-1 block text-xs text-[var(--danger)]">غير مطابقة للجديدة</span>}</label>
+          <label className="flex items-center gap-2 text-xs text-[var(--muted)]"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} className="accent-[var(--accent-strong)]" />إظهار كلمات المرور</label>
+          {msg && <Note m={msg} />}
+          <button type="submit" className="es-btn-accent w-full disabled:opacity-50" disabled={busy || mismatch}>{busy ? "جارٍ الحفظ…" : "تغيير كلمة المرور"}</button>
         </form>
-        <div className="mt-3 text-xs text-[var(--muted)]">نسيت كلمة المرور؟ تواصل مع المدير من لوحة الإدارة ← المناديب ← كلمة المرور</div>
-      </Card>
+        <div className="mt-3 text-xs text-[var(--muted)]">نسيت كلمة المرور؟ تواصل مع المدير لإعادة تعيينها.</div>
+      </section>
     </div>
   );
 }

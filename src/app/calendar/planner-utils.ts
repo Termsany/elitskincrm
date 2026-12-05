@@ -33,15 +33,15 @@ export function buildItems(a: Agenda, layers: Record<Kind, boolean>): Item[] {
 }
 
 export const KIND_META: Record<Kind, { label: string; dot: string; chip: string; icon: string }> = {
-  plan: { label: "زيارات الخطة", dot: "bg-[var(--navy)]", chip: "border-[var(--navy)]/20 bg-[var(--sky-light)]", icon: "🩺" },
-  visit: { label: "زيارات خارج الخطة", dot: "bg-slate-500", chip: "border-slate-200 bg-slate-50", icon: "✔" },
-  event: { label: "المواعيد", dot: "bg-violet-600", chip: "border-violet-200 bg-violet-50", icon: "🕑" },
-  followup: { label: "المتابعات", dot: "bg-amber-500", chip: "border-amber-200 bg-amber-50", icon: "↻" },
-  task: { label: "المهام", dot: "bg-sky-600", chip: "border-sky-200 bg-sky-50", icon: "☑" },
+  plan: { label: "زيارات الخطة", dot: "bg-[var(--accent-strong)]", chip: "bg-[var(--accent-soft)]", icon: "doctors" },
+  visit: { label: "زيارات خارج الخطة", dot: "bg-[var(--muted)]", chip: "bg-[var(--surface-2)]", icon: "check" },
+  event: { label: "المواعيد", dot: "bg-[var(--ink)]", chip: "bg-[var(--surface-3)]", icon: "clock" },
+  followup: { label: "المتابعات", dot: "bg-[var(--warn)]", chip: "bg-[color-mix(in_oklab,var(--warn)_14%,var(--surface))]", icon: "repeat" },
+  task: { label: "المهام", dot: "bg-[var(--accent)]", chip: "bg-[var(--surface-2)]", icon: "tasks" },
 };
 export const PLAN_STATE: Record<ItemState, { label: string; cls: string }> = {
-  done: { label: "تمت", cls: "bg-emerald-600 text-white" },
-  missed: { label: "فائتة", cls: "bg-red-600 text-white" },
-  today: { label: "اليوم", cls: "bg-amber-500 text-white" },
-  upcoming: { label: "مخططة", cls: "bg-white text-[var(--navy)] border border-[var(--navy)]/20" },
+  done: { label: "تمت", cls: "bg-[var(--accent-strong)] text-[var(--surface)]" },
+  missed: { label: "فائتة", cls: "bg-[var(--danger)] text-[var(--surface)]" },
+  today: { label: "اليوم", cls: "bg-[var(--warn)] text-[var(--surface)]" },
+  upcoming: { label: "مخططة", cls: "bg-[var(--surface)] text-[var(--ink-soft)]" },
 };

@@ -16,11 +16,6 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <AppShell role={user.role} email={user.email} name={user.name} jobTitle={user.job_title} productName={user.product_name} active="/plans">
       <PlanningTabs active="calendar" isAdmin={user.role === "admin"} />
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-extrabold text-[var(--navy)]">الخطة · التقويم</h1>
-        </div>
-      </div>
       <WorkPlanner isAdmin={user.role === "admin"} currentUserId={user.id} reps={reps} doctors={doctors.rows as any} initialDate={date} />
     </AppShell>
   );

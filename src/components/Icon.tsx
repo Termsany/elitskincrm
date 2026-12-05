@@ -38,6 +38,8 @@ import {
   Settings,
   Mic,
   ChevronDown,
+  Moon,
+  Sun,
   type LucideIcon,
 } from "lucide-react";
 
@@ -79,6 +81,8 @@ const ICONS: Record<string, LucideIcon> = {
   circle: Circle,
   expand: Maximize2,
   chevron: ChevronDown,
+  moon: Moon,
+  sun: Sun,
   dots: Ellipsis,
   filter: ListFilter,
   settings: Settings,

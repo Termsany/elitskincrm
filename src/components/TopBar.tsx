@@ -48,7 +48,7 @@ export default function TopBar({ title, role, name, email, roleLabel, initials, 
         </div>
         <div className="my-1 h-px bg-[var(--border)]" />
         <Link href="/account" onClick={() => setOpen(false)} className="es-menu-item"><Icon name="account" size={18} />الإعدادات وكلمة المرور</Link>
-        <button type="button" onClick={flipTheme} aria-pressed={dark} className="es-menu-item"><span aria-hidden className="w-[18px] text-center">{dark ? "☀" : "☾"}</span>{dark ? "الوضع الفاتح" : "الوضع الليلي"}</button>
+        <button type="button" onClick={flipTheme} aria-pressed={dark} className="es-menu-item"><span aria-hidden className="flex w-[18px] justify-center"><Icon name={dark ? "sun" : "moon"} size={16} /></span>{dark ? "الوضع الفاتح" : "الوضع الليلي"}</button>
         <button type="button" disabled={busy} onClick={() => void logout()} className="es-menu-item text-[var(--danger)] disabled:opacity-60"><span aria-hidden className="w-[18px] text-center">↪</span>{busy ? "جارٍ تسجيل الخروج…" : "تسجيل الخروج"}</button>
       </div>}
     </div>
