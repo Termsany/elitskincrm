@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { bellFeed, markAllRead, markSeen } from "@/lib/notifications/feed";
 
@@ -9,8 +9,8 @@ const NO_STORE = { "cache-control": "private, no-store" };
 
 /** The bell: live cards, rows that need the reader, and the last 30 days of updates. */
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   return NextResponse.json(await bellFeed(user), { headers: NO_STORE });
 }
 
@@ -19,8 +19,8 @@ export async function GET() {
  * { id }: mark one read. { snooze: id, days }: hide one until 08:00 Riyadh after `days` days; it then comes back and is pushed again.
  */
 export async function PATCH(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
   if (body?.seen) { await markSeen(user); return NextResponse.json({ ok: true }); }
   if (body?.all) return NextResponse.json({ ok: true, marked: await markAllRead(user.id) });

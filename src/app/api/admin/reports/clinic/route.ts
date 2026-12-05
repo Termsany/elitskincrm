@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { isDone, lastVisitSql } from "@/lib/rep-metrics";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const u = await getCurrentUser();
-  if (!u || u.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user: u, denied } = await requireAdmin();
+  if (denied) return denied;
   const id = new URL(req.url).searchParams.get("id");
-  if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+  if (!id) return NextResponse.json({ error: "اختر العيادة" }, { status: 400 });
 
   const [clinic, doctors, products, recentVisits] = await Promise.all([
     query<{ name: string; city: string }>("SELECT name, COALESCE(city,'') city FROM clinics WHERE id=$1", [id]),
@@ -32,6 +32,6 @@ export async function GET(req: Request) {
   ]);
 
   const c = clinic.rows[0];
-  if (!c) return NextResponse.json({ error: "not found" }, { status: 404 });
+  if (!c) return NextResponse.json({ error: "العيادة غير موجودة" }, { status: 404 });
   return NextResponse.json({ name: c.name, city: c.city, doctors: doctors.rows, products: products.rows, recentVisits: recentVisits.rows });
 }

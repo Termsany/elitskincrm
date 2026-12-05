@@ -16,7 +16,7 @@ function safeError(e: unknown) {
   return "تعذر تنفيذ العملية، حاول مرة أخرى";
 }
 export async function GET(req: Request) {
-  const u = await admin(); if (!u) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const u = await admin(); if (!u) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const sp = new URL(req.url).searchParams, today = nowParts();
   const year = Number(sp.get("year")) || Number(today.slice(0, 4));
   const month = /^20\d\d-(0[1-9]|1[0-2])$/.test(sp.get("month") || "") ? sp.get("month")! : today.slice(0, 7);
@@ -24,7 +24,7 @@ export async function GET(req: Request) {
   catch (e) { return NextResponse.json({ error: safeError(e) }, { status: 400 }); }
 }
 export async function POST(req: Request) {
-  const u = await admin(); if (!u) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const u = await admin(); if (!u) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const b = await req.json().catch(() => null) as Record<string, unknown> | null;
   try {
     if (b?.action === "set_target") {
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
       return NextResponse.json(await setProductTarget(u.id, { rep_id: String(b.rep_id), period: String(b.period), lines: b.lines as never }));
     }
     if (b?.action === "set_product_price") {
-      if (u.manager) return NextResponse.json({ error: "Forbidden" }, { status: 403 }); // prices are owner master data
+      if (u.manager) return NextResponse.json({ error: "غير مسموح" }, { status: 403 }); // prices are owner master data
       const price = Number(b.unit_price); if (!UUID_RE.test(String(b.product_id)) || !Number.isFinite(price) || price <= 0 || price > 1e7) throw new Error("سعر غير صحيح");
       await query("UPDATE products SET unit_price=$2 WHERE id=$1", [b.product_id, Math.round(price * 100) / 100]);
       return NextResponse.json({ ok: true });

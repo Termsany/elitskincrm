@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { coverageRows, frequencies, monthDays, monthFrac } from "@/lib/rep-metrics";
@@ -10,8 +10,8 @@ import { coverageSummary } from "@/lib/plan-week-core";
  * doctors a rep paused for the month are left out for that rep. ?month=YYYY-MM for an earlier month.
  */
 export async function GET(req: Request) {
-  const u = await getCurrentUser();
-  if (!u || u.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { denied } = await requireAdmin();
+  if (denied) return denied;
   const today = riyadhToday(), m = new URL(req.url).searchParams.get("month") || "";
   const month = /^20\d\d-(0[1-9]|1[0-2])$/.test(m) && m <= today.slice(0, 7) ? m : today.slice(0, 7);
   const end = month === today.slice(0, 7) ? today : `${month}-${String(monthDays(month)).padStart(2, "0")}`;

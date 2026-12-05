@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { badId, validIds } from "@/lib/ids";
 import { canAccessTask } from "@/lib/task-access";
 import { commentSchema } from "@/lib/validation";
 import { notify } from "@/lib/notifications/notify";
 export async function POST(req: Request, { params }: { params: Promise<{id:string}> }){if(!validIds(await params))return badId();
-  const user=await getCurrentUser(); if(!user) return NextResponse.json({error:"Unauthorized"},{status:401});
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const {id}=await params;
-  if(!(await canAccessTask(id,user))) return NextResponse.json({error:"Not found"},{status:404});
+  if(!(await canAccessTask(id,user))) return NextResponse.json({error:"غير موجود"},{status:404});
   const parsed=commentSchema.safeParse(await req.json().catch(()=>null));
   if(!parsed.success) return NextResponse.json({error:"اكتب تعليقًا (2000 حرف كحد أقصى)"},{status:400});
   const b=parsed.data.body;

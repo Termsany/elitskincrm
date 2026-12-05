@@ -1,4 +1,4 @@
-import {NextResponse} from "next/server";import {getCurrentUser} from "@/lib/session";import {query} from "@/lib/db";
+import {NextResponse} from "next/server";import { requireUser } from "@/lib/guard";import {query} from "@/lib/db";
 import {canAccessTask} from "@/lib/task-access";
 import {calendarEventSchema} from "@/lib/validation";
 function validDates(start:unknown,end:unknown){const s=new Date(String(start||"")),e=new Date(String(end||""));return Number.isFinite(s.getTime())&&Number.isFinite(e.getTime())&&e>s?{s,e}:null}
@@ -12,7 +12,8 @@ async function linksAccessible(user:{id:string;role:string},b:{task_id?:string|n
   if(b.doctor_id&&!(await query("SELECT 1 FROM doctors WHERE id=$1",[b.doctor_id])).rowCount)return false;
   return true;
 }
-export async function POST(req:Request){const user=await getCurrentUser();if(!user)return NextResponse.json({error:"Unauthorized"},{status:401});
+export async function POST(req:Request){const { user, denied } = await requireUser();
+  if (denied) return denied;
   const p=calendarEventSchema.safeParse(await req.json().catch(()=>null));if(!p.success)return bad(p.error.issues[0]?.message||"بيانات غير صحيحة");const b=p.data;
   const dates=validDates(b.starts_at,b.ends_at);if(!dates)return bad("الفترة الزمنية غير صحيحة");
   const owner=user.role==="admin"&&b.owner_id?b.owner_id:user.id,title=b.title;

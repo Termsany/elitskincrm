@@ -27,12 +27,12 @@ function items(value: unknown): Item[] | null | undefined {
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
-  if (!user) return json({ error: "Unauthorized" }, 401);
+  if (!user) return json({ error: "غير مسجل الدخول" }, 401);
   const { id } = await params;
   if (!UUID.test(id)) return json({ error: "معرّف غير صحيح" }, 400);
   // Only admin can edit, or owner can edit own visit within 24h of recording it (visited_at can be back-dated)
   const existing = await query("SELECT sales_rep_id, created_at FROM visits WHERE id=$1", [id]);
-  if (!existing.rows[0]) return json({ error: "Not found" }, 404);
+  if (!existing.rows[0]) return json({ error: "غير موجود" }, 404);
   const owner = existing.rows[0] as { sales_rep_id: string; created_at: string };
   const isAdmin = user.role === "admin";
   const isOwner = owner.sales_rep_id === user.id;
@@ -40,7 +40,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!isAdmin && !(isOwner && within24h)) return json({ error: "غير مسموح" }, 403);
 
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
-  if (!body || typeof body !== "object") return json({ error: "Invalid" }, 400);
+  if (!body || typeof body !== "object") return json({ error: "بيانات غير صالحة" }, 400);
 
   // ── validate everything before touching the database ──
   const sets: string[] = []; const vals: unknown[] = []; let idx = 1;
@@ -85,7 +85,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   try {
     await client.query("BEGIN");
     const locked = await client.query("SELECT id FROM visits WHERE id=$1 FOR UPDATE", [id]);
-    if (!locked.rows[0]) { await client.query("ROLLBACK"); return json({ error: "Not found" }, 404); }
+    if (!locked.rows[0]) { await client.query("ROLLBACK"); return json({ error: "غير موجود" }, 404); }
     // Orders already approved/rejected by an admin are final — never delete or reset them.
     if (orders !== undefined) {
       const current = await client.query("SELECT id, approval_status FROM visit_items WHERE visit_id=$1 AND kind='order' FOR UPDATE", [id]);
@@ -122,14 +122,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 /** The owner deletes a visit; the sales manager is refused (manager-scope reports his real role here). */
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "admin" || user.manager) return json({ error: "Forbidden" }, 403);
+  if (!user || user.role !== "admin" || user.manager) return json({ error: "غير مسموح" }, 403);
   const { id } = await params;
   if (!UUID.test(id)) return json({ error: "معرّف غير صحيح" }, 400);
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     const visit = await client.query("SELECT id FROM visits WHERE id=$1 FOR UPDATE", [id]);
-    if (!visit.rows[0]) { await client.query("ROLLBACK"); return json({ error: "Not found" }, 404); }
+    if (!visit.rows[0]) { await client.query("ROLLBACK"); return json({ error: "غير موجود" }, 404); }
     // Deleting a visit cascades to its items: refuse when an order was already decided.
     const orders = await client.query("SELECT id, approval_status FROM visit_items WHERE visit_id=$1 AND kind='order' FOR UPDATE", [id]);
     if ((orders.rows as Array<{ approval_status: string }>).some(o => o.approval_status !== "pending")) {

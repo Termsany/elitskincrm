@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { openFollowups } from "@/lib/followups";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { UUID_RE } from "@/lib/fmt";
 import { lastVisitSql, visitDay } from "@/lib/rep-metrics";
@@ -10,16 +10,16 @@ import { riyadhToday } from "@/lib/riyadh-day";
 
 // What a rep should know at the clinic door: doctor profile, history, open follow-ups, today's plan, what to present.
 export async function GET(req: Request) {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   const id = new URL(req.url).searchParams.get("doctorId") || "";
-  if (!UUID_RE.test(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!UUID_RE.test(id)) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
   // days since the last done visit (the rep's own; any rep's for an admin), in Riyadh days as on the doctors list
   const doctor = (await query(`SELECT d.id, d.name, d.clinic_name, d.city, d.specialty, d.classification, d.phone, pf.visits_per_month,
       ($2::date - ${visitDay("lv")})::int days_since
     FROM doctors d ${freqJoin()} LEFT JOIN LATERAL (SELECT ${lastVisitSql("d.id", u.role === "admin" ? undefined : "$3")} visited_at) lv ON true WHERE d.id=$1`,
     u.role === "admin" ? [id, riyadhToday()] : [id, riyadhToday(), u.id])).rows[0];
-  if (!doctor) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!doctor) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
 
   // a rep reads only his own visit notes; other reps' visits show date, products and samples without the notes
   const admin = u.role === "admin";

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { denied } = await requireUser();
+  if (denied) return denied;
   const { searchParams } = new URL(req.url);
   const q = (searchParams.get("q") || "").trim();
   const city = (searchParams.get("city") || "").trim();

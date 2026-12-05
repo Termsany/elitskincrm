@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireAdmin, requireUser } from "@/lib/guard";
 import { pool, query } from "@/lib/db";
 import { canTransitionRequest, REQUEST_CATEGORIES, REQUEST_PRIORITY_LABEL, requestStatusLabel, type RequestStatus } from "@/lib/request-workflow";
 import { badId, validIds } from "@/lib/ids";
@@ -10,8 +10,8 @@ const priorities = new Set(Object.keys(REQUEST_PRIORITY_LABEL));
 const categories = new Set(Object.keys(REQUEST_CATEGORIES));
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {if(!validIds(await params))return badId();
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const { id } = await params;
   const result = await query(
     "SELECT requester_id,file_data,file_name,file_mime,signed_file_data,signed_file_name,signed_file_mime FROM service_requests WHERE id=$1",
@@ -20,7 +20,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!result.rows[0]) return NextResponse.json({ error: "الطلب غير موجود" }, { status: 404 });
   const row = result.rows[0];
   if (user.role !== "admin" && row.requester_id !== user.id) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   }
   const kind = new URL(req.url).searchParams.get("kind") === "signed" ? "signed" : "original";
   const data = kind === "signed" ? row.signed_file_data : row.file_data;
@@ -37,12 +37,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 }
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {if(!validIds(await params))return badId();
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user, denied } = await requireAdmin();
+  if (denied) return denied;
   const { id } = await params;
   const form = await req.formData().catch(() => null);
-  if (!form) return NextResponse.json({ error: "Invalid form" }, { status: 400 });
+  if (!form) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
 
   const nextStatus = String(form.get("status") || "");
   const response = String(form.get("response") || "").trim().slice(0, 5000);

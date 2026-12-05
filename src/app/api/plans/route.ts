@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { UUID_RE } from "@/lib/fmt";
 import { itemDone } from "@/lib/rep-metrics";
@@ -9,8 +9,8 @@ import { itemDone } from "@/lib/rep-metrics";
  * built visit by visit (agenda plan-items) or filled from the due list (plans/auto).
  */
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const sp = new URL(req.url).searchParams;
   const vals: unknown[] = [], conds: string[] = [];
   const rep = user.role === "admin" ? sp.get("repId") : user.id;

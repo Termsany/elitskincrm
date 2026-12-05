@@ -20,7 +20,7 @@ const getDummyHash = () => (dummyHash ??= hashPassword(createSessionToken()));
 
 function tooMany(retryAfterMs: number) {
   return NextResponse.json(
-    { error: "Too many attempts. Try later." },
+    { error: "محاولات كثيرة. حاول مرة أخرى بعد قليل" },
     { status: 429, headers: { "Retry-After": String(Math.ceil(retryAfterMs / 1000)) } },
   );
 }
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   if (!ipRl.allowed) return tooMany(ipRl.retryAfterMs);
 
   let body: unknown;
-  try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
+  try { body = await req.json(); } catch { return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 }); }
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
       const acctRl = await hitRateLimitDb(acctKey, ACCT_LIMIT, ACCT_WINDOW_MS, ACCT_WINDOW_MS);
       if (!acctRl.allowed) return tooMany(acctRl.retryAfterMs);
     }
-    return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+    return NextResponse.json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" }, { status: 401 });
   }
 
   // Successful login clears the account's failure counter.

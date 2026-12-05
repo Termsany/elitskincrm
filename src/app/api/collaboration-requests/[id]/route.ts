@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { pool, query } from "@/lib/db";
 import { UUID_RE } from "@/lib/fmt";
 import { notify } from "@/lib/notifications/notify";
@@ -8,10 +8,11 @@ import { riyadhDay } from "@/lib/riyadh-day";
 const DECIDED = "تم اتخاذ قرار بشأن هذا الطلب بالفعل — حدّث الصفحة";
 
 export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){
-  const u=await getCurrentUser();if(!u)return NextResponse.json({error:"Unauthorized"},{status:401});
-  const {id}=await params;if(!UUID_RE.test(id))return NextResponse.json({error:"Invalid"},{status:400});const b=await req.json().catch(()=>null) as any;
-  const x=await query(`SELECT * FROM collaboration_requests WHERE id=$1`,[id]);if(!x.rows[0])return NextResponse.json({error:"Not found"},{status:404});
-  const cr=x.rows[0] as any;const allowed=u.role==="admin"||cr.target_user_id===u.id;if(!allowed)return NextResponse.json({error:"Forbidden"},{status:403});
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
+  const {id}=await params;if(!UUID_RE.test(id))return NextResponse.json({error:"بيانات غير صالحة"},{status:400});const b=await req.json().catch(()=>null) as any;
+  const x=await query(`SELECT * FROM collaboration_requests WHERE id=$1`,[id]);if(!x.rows[0])return NextResponse.json({error:"غير موجود"},{status:404});
+  const cr=x.rows[0] as any;const allowed=u.role==="admin"||cr.target_user_id===u.id;if(!allowed)return NextResponse.json({error:"غير مسموح"},{status:403});
   const status=String(b?.status||"");if(!["accepted","rejected","cancelled"].includes(status))return NextResponse.json({error:"حالة غير صحيحة"},{status:400});
   if(cr.status!=="pending")return NextResponse.json({error:DECIDED},{status:409});
   if(status!=="accepted"){

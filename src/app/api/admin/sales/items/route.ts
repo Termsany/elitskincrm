@@ -5,7 +5,7 @@ import { UUID_RE } from "@/lib/ids";
 import { riyadhToday } from "@/lib/fmt";
 
 /** Daftra items → CRM product. Sales are credited to the reps who carry the product (see migration 060). CRM only. */
-const forbid = () => NextResponse.json({ error: "Forbidden" }, { status: 403 });
+const forbid = () => NextResponse.json({ error: "غير مسموح" }, { status: 403 });
 
 export async function GET(req: Request) {
   const u = await getCurrentUser(); if (!u || u.role !== "admin") return forbid();

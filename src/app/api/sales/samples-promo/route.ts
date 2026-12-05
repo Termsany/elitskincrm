@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { riyadhToday } from "@/lib/fmt";
 
 const FINANCE_URL = process.env.FINANCE_APP_URL || "https://finance.eliteskinsa.com";
@@ -7,8 +7,8 @@ const SHARED_KEY = process.env.SHARED_API_KEY;
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export async function GET(req: Request) {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   if (u.role !== "sales_rep") return NextResponse.json({ error: "للمندوبين فقط" }, { status: 403 });
   if (!SHARED_KEY) return NextResponse.json({ error: "الربط مع «المالية» غير مُعدّ" }, { status: 500 });
 

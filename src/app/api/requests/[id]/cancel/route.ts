@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { pool } from "@/lib/db";
 import { canCancelServiceRequest } from "@/lib/request-cancellation";
 import { notify } from "@/lib/notifications/notify";
@@ -7,9 +7,9 @@ import { notify } from "@/lib/notifications/notify";
 type ExistingRequest = { requester_id: string; status: string; title: string };
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (user.role !== "sales_rep") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
+  if (user.role !== "sales_rep") return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const { id } = await params;
   const client = await pool.connect();
   try {

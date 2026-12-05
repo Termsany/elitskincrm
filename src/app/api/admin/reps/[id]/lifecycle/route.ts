@@ -37,7 +37,7 @@ async function getCounts(db:{query:(text:string,values?:unknown[])=>Promise<{row
 function isSafeUpload(filePath:string,root:string){const base=path.resolve(root)+path.sep;return path.resolve(filePath).startsWith(base);}
 
 export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){
- const admin=await getCurrentUser();if(!admin||admin.role!=="admin"||admin.manager)return NextResponse.json({error:"Forbidden"},{status:403});
+ const admin=await getCurrentUser();if(!admin||admin.role!=="admin"||admin.manager)return NextResponse.json({error:"غير مسموح"},{status:403});
  const {id}=await params;if(!idPattern.test(id))return NextResponse.json({error:"المعرف غير صالح"},{status:400});
  const body=await req.json().catch(()=>null) as {action?:string}|null;
  if(!body||!['deactivate','reactivate'].includes(body.action||''))return NextResponse.json({error:"الإجراء غير صالح"},{status:400});
@@ -51,7 +51,7 @@ export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){
 }
 
 export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
- const admin=await getCurrentUser();if(!admin||admin.role!=="admin"||admin.manager)return NextResponse.json({error:"Forbidden"},{status:403});
+ const admin=await getCurrentUser();if(!admin||admin.role!=="admin"||admin.manager)return NextResponse.json({error:"غير مسموح"},{status:403});
  const {id}=await params;if(!idPattern.test(id))return NextResponse.json({error:"المعرف غير صالح"},{status:400});
  const body=await req.json().catch(()=>null) as {action?:string;enteredName?:string;phrase?:string;expectedCounts?:Record<string,unknown>}|null;
  if(!body||!['preview','reset'].includes(body.action||''))return NextResponse.json({error:"الإجراء غير صالح"},{status:400});

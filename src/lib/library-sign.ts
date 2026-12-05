@@ -31,7 +31,7 @@ async function toPdf(data: Buffer, mime: string) {
 }
 
 export async function signDocument(u: Who, src: string, id: string, placements: Placement[], opts: { footer: boolean; visibility: string; name?: string; requestId?: string }) {
-  if (opts.requestId && u.role !== "admin") return { status: 403, error: "Forbidden" };
+  if (opts.requestId && u.role !== "admin") return { status: 403, error: "غير مسموح" };
   if (!placements.length || placements.length > 40) return { status: 400, error: "ضع توقيع أو ختم واحد على الأقل" };
   for (const p of placements) {
     if (![p.page, p.x, p.y, p.w, p.h].every(Number.isFinite) || p.page < 1 || p.x < 0 || p.y < 0 || p.w <= 0.01 || p.h <= 0.005 || p.x + p.w > 1.001 || p.y + p.h > 1.001)

@@ -16,7 +16,7 @@ const TASKS = `SELECT t.id, t.title, COALESCE(array_agg(a.user_id::text) FILTER 
  * and one overdue notice per task and assignee that later runs refresh in place (a read one stays read).
  */
 export async function GET(request: Request) {
-  if (!cronAuthorized(request)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!cronAuthorized(request)) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const { today, tomorrow } = taskReminderDateWindow();
   const dueSoon = await query<TaskRow>(TASKS.replace("%COND%", "t.due_date=$1"), [tomorrow]);
   let created = 0;

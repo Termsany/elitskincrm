@@ -42,8 +42,9 @@ import {GET as repGet,POST as repPost} from '@/app/api/forecast/targets/route';
 import {GET as adminGet,POST as adminPost} from '@/app/api/admin/forecast/targets/route';
 it('denies both target API surfaces before any database activity',async()=>{
  state.user=null;
- for(const fn of [repGet,adminGet])expect((await fn!(new Request('http://localhost?year=2026'))).status).toBe(403);
- for(const fn of [repPost,adminPost])expect((await fn!(new Request('http://localhost',{method:'POST',body:'{}'}))).status).toBe(403);
+ // anonymous: 401 from the admin guard, 403 from the rep-only check
+ for(const fn of [repGet,adminGet])expect([401,403]).toContain((await fn!(new Request('http://localhost?year=2026'))).status);
+ for(const fn of [repPost,adminPost])expect([401,403]).toContain((await fn!(new Request('http://localhost',{method:'POST',body:'{}'}))).status);
  state.user={id:'11111111-1111-4111-8111-111111111111',role:'sales_rep'};
  expect((await adminPost(new Request('http://localhost',{method:'POST',body:'{}'}))).status).toBe(403);
  state.user={id:'11111111-1111-4111-8111-111111111111',role:'admin'};

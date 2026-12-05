@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { hitRateLimitDb } from "@/lib/rate-limit";
 import { pushSubscribeSchema, pushUnsubscribeSchema } from "@/lib/push";
@@ -9,8 +9,8 @@ const MAX_DEVICES = 10;
 
 /** Saves this device's push subscription for the signed-in user (a device that changes hands moves to the new user). */
 export async function POST(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const rl = await hitRateLimitDb(`push-sub:${user.id}`, 20, 15 * 60 * 1000);
   if (!rl.allowed) return NextResponse.json({ error: "محاولات كثيرة، حاول لاحقًا" }, { status: 429 });
   const parsed = pushSubscribeSchema.safeParse(await req.json().catch(() => null));
@@ -29,8 +29,8 @@ export async function POST(req: Request) {
 
 /** Removes this device's subscription — only when it belongs to the signed-in user. */
 export async function DELETE(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const parsed = pushUnsubscribeSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "بيانات الاشتراك غير صالحة" }, { status: 400 });
   const r = await query("DELETE FROM push_subscriptions WHERE endpoint=$1 AND user_id=$2", [parsed.data.endpoint, user.id]);

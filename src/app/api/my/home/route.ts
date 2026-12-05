@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { repPlanShare } from "@/lib/plan-link";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { rankedDoctors } from "@/lib/doctor-suggest";
@@ -14,9 +14,9 @@ import { dueFollowupDoctorsSql } from "@/lib/followups-sql";
 
 /** Everything the rep home needs in one call: today's plan (every counted plan, as the week strip), doctors with a follow-up due, late doctors, month target + 6-month trend, open tasks, next week's plan. */
 export async function GET() {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (u.role !== "sales_rep") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
+  if (u.role !== "sales_rep") return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const today = riyadhToday(), m6 = `${addDays(`${today.slice(0, 7)}-01`, -155).slice(0, 7)}-01`, ws = nextWeekStart(today), we = weekDays(ws)[4];
   const [plan, fu, stale, pace, trend, byProduct, tasks, next, taskList, recent] = await Promise.all([
     query<{ id: string; doctor_id: string; doctor_name: string; clinic_name: string | null; city: string | null; phone: string | null; classification: string | null; note: string | null; done_at: string | null; sort_order: number | null }>(`

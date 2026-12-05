@@ -8,12 +8,12 @@ async function admin() { const u = await getCurrentUser(); return u && u.role ==
 
 /** Duplicate clinics / doctors: suggestions (GET), merge (POST), "not the same" (PUT). Admin only. */
 export async function GET() {
-  if (!await admin()) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!await admin()) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   return NextResponse.json(await mergeSuggestions());
 }
 
 export async function POST(req: Request) {
-  const u = await admin(); if (!u) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const u = await admin(); if (!u) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const b = await req.json().catch(() => null) as { kind?: string; keep?: string; drop?: string } | null;
   if (!b || (b.kind !== "clinic" && b.kind !== "doctor") || !UUID_RE.test(b.keep || "") || !UUID_RE.test(b.drop || "")) return NextResponse.json({ error: "بيانات غير صحيحة" }, { status: 400 });
   try {
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
 }
 
 export async function PUT(req: Request) {
-  const u = await admin(); if (!u) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const u = await admin(); if (!u) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const b = await req.json().catch(() => null) as { kind?: string; a?: string; b?: string } | null;
   if (!b || (b.kind !== "clinic" && b.kind !== "doctor") || !UUID_RE.test(b.a || "") || !UUID_RE.test(b.b || "")) return NextResponse.json({ error: "بيانات غير صحيحة" }, { status: 400 });
   const [x, y] = [b.a!, b.b!].sort();

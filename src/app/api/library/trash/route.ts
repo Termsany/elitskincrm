@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { listTrash, TRASH_DAYS } from "@/lib/library-trash";
 
 export async function GET() {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   return NextResponse.json({ items: await listTrash(u), days: TRASH_DAYS });
 }

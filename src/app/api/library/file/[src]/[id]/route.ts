@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { readLibraryFile } from "@/lib/library";
 
 const INLINE = new Set(["application/pdf", "image/png", "image/jpeg", "image/webp"]);
 export async function GET(req: Request, { params }: { params: Promise<{ src: string; id: string }> }) {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   const { src, id } = await params;
   const f = await readLibraryFile(u, src, id);
   if (!f) return NextResponse.json({ error: "الملف غير موجود أو غير مسموح لك" }, { status: 404 });

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query, transaction } from "@/lib/db";
 import { UUID_RE } from "@/lib/fmt";
 import { notify } from "@/lib/notifications/notify";
 
 export async function GET(req: Request){
-  const user = await getCurrentUser();
-  if(!user) return NextResponse.json({error:"Unauthorized"},{status:401});
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status");
   const showArchived = searchParams.get("archived")==="true";

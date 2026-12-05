@@ -16,7 +16,7 @@ const schema = z.object({
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await getCurrentUser();
-  if (!admin || admin.role !== "admin" || admin.manager) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!admin || admin.role !== "admin" || admin.manager) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const { id } = await params;
   if (!UUID_RE.test(id)) return NextResponse.json({ error: "المعرف غير صالح" }, { status: 400 });
   const parsed = schema.safeParse(await req.json().catch(() => null));

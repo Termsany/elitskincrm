@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { pool, query } from "@/lib/db";
 import { planItemsNow, planRequests } from "@/lib/plan-changes";
 import { notify } from "@/lib/notifications/notify";
@@ -13,15 +13,15 @@ const DECISIONS = ["approved", "rejected", "needs_revision"];
 /** One plan: its visits (with done = a completed / follow-up visit that day), comments, and the pending change request with its history. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!validIds(await params)) return badId();
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const { id } = await params;
   const r = await query(`SELECT p.id, p.user_id, u.name user_name, p.period::text period, p.period_start::text period_start, p.period_end::text period_end, p.status::text status,
       COALESCE(p.admin_note,'') admin_note, p.created_at, p.approved_at, u2.name approved_by_name
     FROM plans p JOIN users u ON u.id=p.user_id LEFT JOIN users u2 ON u2.id=p.approved_by WHERE p.id=$1`, [id]);
   const plan = r.rows[0] as Record<string, unknown> | undefined;
-  if (!plan) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (user.role !== "admin" && String(plan.user_id) !== user.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!plan) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
+  if (user.role !== "admin" && String(plan.user_id) !== user.id) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const [items, comments, current] = await Promise.all([
     query(`SELECT pi.id, pi.planned_date::text planned_date, pi.doctor_id, d.name doctor_name, d.clinic_name, d.city, NULLIF(upper(d.classification),'') cls, pr.name product_name, COALESCE(pi.note,'') note,
         ${itemDone("pi", "pp")} done
@@ -39,11 +39,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
  */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!validIds(await params)) return badId();
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const { id } = await params;
   const body = await req.json().catch(() => null) as { status?: unknown; admin_note?: unknown; submit?: unknown } | null;
-  if (!body) return NextResponse.json({ error: "Invalid" }, { status: 400 });
+  if (!body) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
 
   if (user.role === "admin") {
     const status = String(body.status || ""), note = String(body.admin_note || "").trim().slice(0, 1000);
@@ -53,7 +53,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     try {
       await client.query("BEGIN");
       const cur = (await client.query(`SELECT user_id, status::text status, period::text period, period_start::text ps, period_end::text pe FROM plans WHERE id=$1 FOR UPDATE`, [id])).rows[0];
-      if (!cur) { await client.query("ROLLBACK"); return NextResponse.json({ error: "Not found" }, { status: 404 }); }
+      if (!cur) { await client.query("ROLLBACK"); return NextResponse.json({ error: "غير موجود" }, { status: 404 }); }
       if (cur.status !== "pending") { await client.query("ROLLBACK"); return NextResponse.json({ error: "تم اتخاذ قرار على هذه الخطة بالفعل — حدّث الصفحة" }, { status: 409 }); }
       await client.query(`SELECT pg_advisory_xact_lock(hashtext($1::text))`, [cur.user_id]);
       if (status === "approved") {
@@ -70,13 +70,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     } catch (e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
   }
 
-  if (body.submit !== true) return NextResponse.json({ error: "Invalid" }, { status: 400 });
+  if (body.submit !== true) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
   const sent = await query(`UPDATE plans SET status='pending', updated_at=now() WHERE id=$1 AND user_id=$2 AND status::text IN ('draft','needs_revision')
       AND EXISTS (SELECT 1 FROM plan_items pi WHERE pi.plan_id=plans.id) RETURNING period_start::text ps`, [id, user.id]);
   if (!sent.rowCount) {
     const cur = (await query<{ user_id: string; status: string; n: number }>(`SELECT user_id, status::text status, (SELECT count(*)::int FROM plan_items pi WHERE pi.plan_id=plans.id) n FROM plans WHERE id=$1`, [id])).rows[0];
-    if (!cur) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    if (cur.user_id !== user.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!cur) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
+    if (cur.user_id !== user.id) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
     if (!cur.n) return NextResponse.json({ error: "أضف زيارة واحدة على الأقل قبل الإرسال" }, { status: 400 });
     return NextResponse.json({ error: "أُرسلت هذه الخطة بالفعل — حدّث الصفحة" }, { status: 409 });
   }
@@ -86,12 +86,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!validIds(await params)) return badId();
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const { id } = await params;
   const existing = await query(`SELECT user_id, status FROM plans WHERE id=$1`, [id]);
-  if (!existing.rows[0]) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (user.role !== "admin" && String(existing.rows[0].user_id) !== user.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!existing.rows[0]) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
+  if (user.role !== "admin" && String(existing.rows[0].user_id) !== user.id) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   if (user.role !== "admin" && String(existing.rows[0].status) === "approved") return NextResponse.json({ error: "الخطة المعتمدة لا يمكن حذفها إلا بواسطة المدير" }, { status: 400 });
   // Hard delete: items, comments, notifications and change requests cascade, so the plan disappears for admin and rep alike.
   await query(`DELETE FROM plans WHERE id=$1`, [id]);

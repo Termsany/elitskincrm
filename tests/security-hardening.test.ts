@@ -115,8 +115,8 @@ describe('sales manager limits', () => {
     const wi = await import('@/app/api/work-items/route');
     await wi.GET();
     const req = db.query.mock.calls.find(c => String(c[0]).includes('service_requests'))!;
-    expect(String(req[0])).toContain('r.kind <> ALL($2::text[])');
-    expect(req[1]).toEqual([expect.any(Array), ['leave', 'exit_reentry', 'advance', 'salary_letter'], 'u-mgr']);
+    expect(String(req[0])).toContain('r.kind <> ALL($1::text[])');
+    expect(req[1]).toEqual([['leave', 'exit_reentry', 'advance', 'salary_letter'], 'u-mgr']);
   });
   it('cannot read rep promo spend or product cost', async () => {
     session.user = { id: 'u-mgr', role: 'sales_manager', name: 'M', manager: true }; // as the session reports him on a denied path

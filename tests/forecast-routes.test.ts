@@ -7,7 +7,7 @@ import {POST as adminPost} from '@/app/api/admin/forecast/route';
 describe('forecast route authorization',()=> {
  beforeEach(()=>{state.user=null;state.calls=[]});
  it('denies anonymous requests before database access',async()=>{
-  for(const result of [await repGet(new Request('http://localhost/api/forecast?month=2026-10')),await repPost(new Request('http://localhost/api/forecast',{method:'POST',body:'{}'})),await adminPost(new Request('http://localhost/api/admin/forecast',{method:'POST',body:'{}'}))]) expect(result.status).toBe(403);
+  for(const result of [await repGet(new Request('http://localhost/api/forecast?month=2026-10')),await repPost(new Request('http://localhost/api/forecast',{method:'POST',body:'{}'})),await adminPost(new Request('http://localhost/api/admin/forecast',{method:'POST',body:'{}'}))]) expect([401,403]).toContain(result.status);
   expect(state.calls).toEqual([]);
  });
  it('denies rep admin actions and admin rep mutation',async()=>{

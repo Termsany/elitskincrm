@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/guard";
 import { daftraConfigured, syncDaftra } from "@/lib/daftra";
 import { query } from "@/lib/db";
 import { cronAuthorized } from "@/lib/cron-auth";
@@ -10,8 +10,8 @@ import { daftraAlertMessage, syncNeedsAlert, type SyncState } from "@/lib/daftra
 export const maxDuration = 300;
 /** Admin-triggered sync with Daftra (waits for completion). */
 export async function POST() {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { denied } = await requireAdmin();
+  if (denied) return denied;
   if (!daftraConfigured()) return NextResponse.json({ error: "ربط دفترة غير مُعدّ على السيرفر" }, { status: 503 });
   try { return NextResponse.json(await syncDaftra()); }
   catch (e) { console.error("daftra sync", e); return NextResponse.json({ error: "تعذرت المزامنة مع دفترة — حاول بعد قليل" }, { status: 502 }); }
@@ -21,7 +21,7 @@ export async function POST() {
 const WAIT_MS = 270_000;
 /** Scheduled hourly sync (reminder worker, bearer CRON_SECRET). Alerts active admins at most once a day when it keeps failing. */
 export async function GET(req: Request) {
-  if (!cronAuthorized(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!cronAuthorized(req)) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   if (!daftraConfigured()) return NextResponse.json({ skipped: "not_configured" });
   let outcome: "ok" | "failed" | "timeout" = "ok";
   let timer: ReturnType<typeof setTimeout> | undefined;

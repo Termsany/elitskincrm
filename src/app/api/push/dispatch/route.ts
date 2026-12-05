@@ -5,7 +5,7 @@ import { dispatchPending } from "@/lib/push";
 export const maxDuration = 120;
 /** Scheduled (every minute, reminder worker): sends new in-app notifications to the owners' phones. */
 export async function GET(req: Request) {
-  if (!cronAuthorized(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!cronAuthorized(req)) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   let total = { claimed: 0, delivered: 0, sent: 0, failed: 0, removed: 0 };
   // a few batches per call, so a burst (e.g. a notice to every rep) goes out within the minute
   for (let i = 0; i < 5; i++) {

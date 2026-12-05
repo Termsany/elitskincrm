@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { agenda, DAY_RE, UUID_RE } from "@/lib/agenda";
 
 export async function GET(req: Request) {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   const sp = new URL(req.url).searchParams;
   const from = sp.get("from") || "", to = sp.get("to") || "";
   if (!DAY_RE.test(from) || !DAY_RE.test(to) || from > to) return NextResponse.json({ error: "التاريخ غير صحيح" }, { status: 400 });

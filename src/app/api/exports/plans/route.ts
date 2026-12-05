@@ -1,17 +1,18 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { csvSafe } from "@/lib/csv";
 import { PLAN_STATUS, planPeriodLabel } from "@/lib/plan-week-core";
 function esc(v:unknown){ return `"${csvSafe(v).replace(/"/g,'""')}"`; }
 export async function GET(req: Request){
-  const user=await getCurrentUser(); if(!user) return NextResponse.json({error:"Unauthorized"},{status:401});
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const { searchParams }=new URL(req.url);
   const id=searchParams.get("id");
-  if(!id) return NextResponse.json({error:"id required"},{status:400});
+  if(!id) return NextResponse.json({error:"اختر الخطة"},{status:400});
   const plan=await query(`SELECT p.*, p.period_start::text period_start, p.period_end::text period_end, p.status::text status, p.period::text period, u.name user_name FROM plans p JOIN users u ON u.id=p.user_id WHERE p.id=$1`,[id]);
-  if(!plan.rows[0]) return NextResponse.json({error:"Not found"},{status:404});
-  if(user.role!=="admin" && String(plan.rows[0].user_id)!==user.id) return NextResponse.json({error:"Forbidden"},{status:403});
+  if(!plan.rows[0]) return NextResponse.json({error:"غير موجود"},{status:404});
+  if(user.role!=="admin" && String(plan.rows[0].user_id)!==user.id) return NextResponse.json({error:"غير مسموح"},{status:403});
   const items=await query(`SELECT pi.planned_date, pi.priority, pi.note, d.name doctor_name, d.clinic_name, d.city, p.name product_name FROM plan_items pi JOIN doctors d ON d.id=pi.doctor_id LEFT JOIN products p ON p.id=pi.product_id WHERE pi.plan_id=$1 ORDER BY pi.planned_date`,[id]);
   const format=searchParams.get("format")||"xlsx";
   if(format==="csv"){

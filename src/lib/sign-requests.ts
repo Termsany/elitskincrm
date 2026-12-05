@@ -30,22 +30,22 @@ export async function listSignRequests(u: Who) {
 }
 
 export async function decideSignRequest(u: Who, id: string, action: string, note: string) {
-  if (!UUID_RE.test(id)) return { status: 404, error: "Not found" };
+  if (!UUID_RE.test(id)) return { status: 404, error: "غير موجود" };
   const s = (await query(`SELECT * FROM sign_requests WHERE id=$1`, [id])).rows[0];
   if (!s || s.status !== "pending") return { status: 409, error: "الطلب مغلق بالفعل" };
   if (action === "cancel") {
-    if (s.requested_by !== u.id) return { status: 403, error: "Forbidden" };
+    if (s.requested_by !== u.id) return { status: 403, error: "غير مسموح" };
     await query(`UPDATE sign_requests SET status='cancelled', decided_at=now(), decided_by=$2 WHERE id=$1`, [id, u.id]);
     return { status: 200, ok: true };
   }
   if (action === "reject") {
-    if (u.role !== "admin") return { status: 403, error: "Forbidden" };
+    if (u.role !== "admin") return { status: 403, error: "غير مسموح" };
     if (note.trim().length < 3) return { status: 400, error: "اكتب سبب الرفض للمندوب" };
     await query(`UPDATE sign_requests SET status='rejected', admin_note=$2, decided_at=now(), decided_by=$3 WHERE id=$1`, [id, note.trim().slice(0, 300), u.id]);
     await notify({ kind: "sign_request_rejected", to: s.requested_by, entity: { type: "sign_request", id }, message: `المدير رفض توقيع «${s.file_name}»: ${note.trim().slice(0, 80)}` });
     return { status: 200, ok: true };
   }
-  return { status: 400, error: "Invalid" };
+  return { status: 400, error: "بيانات غير صالحة" };
 }
 
 /** Called inside the signing transaction when the manager signs from a request. */

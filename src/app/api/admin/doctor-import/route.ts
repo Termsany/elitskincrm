@@ -11,7 +11,7 @@ async function admin() { const u = await getCurrentUser(); return u && u.role ==
 
 /** Template to fill in (GET). */
 export async function GET(req: Request) {
-  if (!await admin()) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!await admin()) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   if (new URL(req.url).searchParams.get("history") === "1") {
     const h = await query(`SELECT i.id, i.file_name, i.summary, i.created_at, i.undone_at, u.name actor,
         i.undone_at IS NULL AND i.id = (SELECT id FROM doctor_imports ORDER BY created_at DESC LIMIT 1) can_undo
@@ -33,7 +33,7 @@ export async function GET(req: Request) {
 
 /** Upload: ?apply=1 writes the changes, otherwise only returns what would change. */
 export async function POST(req: Request) {
-  const u = await admin(); if (!u) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const u = await admin(); if (!u) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const sp = new URL(req.url).searchParams;
   const apply = sp.get("apply") === "1";
   const form = await req.formData().catch(() => null);

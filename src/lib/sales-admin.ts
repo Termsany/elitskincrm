@@ -2,6 +2,7 @@
 import { pool, query } from "@/lib/db";
 import { setAnnual, setOverride, adminTargetView } from "@/lib/target-planning";
 import { adminView } from "@/lib/forecast";
+import { forecastErrorText } from "@/lib/forecast-errors";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -32,12 +33,7 @@ export function priceTarget(lines: TargetLineIn[], prices: Map<string, number>) 
   });
 }
 
-const ERR: Record<string, string> = {
-  "Distribution already submitted; annual target locked": "أرسل المندوب توزيع الهدف السنوي — اعتمده أو ارفضه أولًا لتتمكن من تغيير الهدف",
-  "Annual target required": "حدد الهدف السنوي للمندوب أولًا",
-  "Overrides exceed annual target": "أهداف الأشهر التي حددتها أكبر من الهدف السنوي",
-};
-export const arabicError = (e: unknown) => { const m = e instanceof Error ? e.message : String(e); const k = Object.keys(ERR).find(x => m.startsWith(x.split(";")[0])); return k ? ERR[k] : m; };
+export const arabicError = forecastErrorText;
 
 export async function setProductTarget(actor: string, b: { rep_id: string; period: string; lines: TargetLineIn[] }) {
   if (!/^20\d\d(-(0[1-9]|1[0-2]))?$/.test(b.period)) throw new Error("فترة غير صحيحة");

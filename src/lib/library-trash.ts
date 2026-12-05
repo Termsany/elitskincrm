@@ -48,7 +48,7 @@ export async function deleteItems(u: Who, items: Array<{ src: string; id: string
   try {
     await client.query("BEGIN");
     for (const it of items.slice(0, 100)) {
-      if (!UUID_RE.test(it.id)) { failed.push({ ...it, error: "Invalid" }); continue; }
+      if (!UUID_RE.test(it.id)) { failed.push({ ...it, error: "بيانات غير صالحة" }); continue; }
       const f = await loadForDelete(client, u, it.src, it.id);
       if (!f) { failed.push({ ...it, error: "غير مسموح أو غير موجود" }); continue; }
       let data: Buffer | null = null; let snapshot: Record<string, unknown> = {};
@@ -89,7 +89,7 @@ export async function listTrash(u: Who) {
 }
 
 export async function restoreItem(u: Who, trashId: string) {
-  if (!UUID_RE.test(trashId)) return { status: 404, error: "Not found" };
+  if (!UUID_RE.test(trashId)) return { status: 404, error: "غير موجود" };
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -129,7 +129,7 @@ export async function restoreItem(u: Who, trashId: string) {
 }
 
 export async function purgeItem(u: Who, trashId: string) {
-  if (!UUID_RE.test(trashId)) return { status: 404, error: "Not found" };
+  if (!UUID_RE.test(trashId)) return { status: 404, error: "غير موجود" };
   const t = (await query(`SELECT src, item_id, deleted_by::text deleted_by FROM library_trash WHERE id=$1`, [trashId])).rows[0];
   if (!t || !(u.role === "admin" || t.deleted_by === u.id)) return { status: 404, error: "غير موجود" };
   await query(`DELETE FROM library_trash WHERE id=$1`, [trashId]);

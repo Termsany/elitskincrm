@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { HR_KINDS } from "@/lib/hr"; // HR requests (amounts, leave) stay with the owner, not the sales manager
 import { openRequestSql } from "@/lib/request-workflow";
@@ -11,8 +11,8 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const isAdmin = user.role === "admin";
   const now = new Date();
 

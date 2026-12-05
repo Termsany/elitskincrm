@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { unlink } from "node:fs/promises";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query, pool } from "@/lib/db";
 import { badId, validIds } from "@/lib/ids";
 import { categories, parseExpense, ExpenseError } from "@/lib/expenses";
@@ -10,8 +10,8 @@ const err = (e: unknown) => e instanceof ExpenseError ? NextResponse.json({ erro
 /** The owning rep can edit an expense only while it is still pending. */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!validIds(await params)) return badId();
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const { id } = await params;
   try {
     const x = parseExpense(await req.json().catch(() => null), await categories());
@@ -24,8 +24,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!validIds(await params)) return badId();
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const { id } = await params;
   const client = await pool.connect(); let files: string[] = [];
   try {

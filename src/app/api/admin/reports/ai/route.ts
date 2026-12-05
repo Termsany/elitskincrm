@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/guard";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { AiError, loadAi, streamAnswer, type ChatMsg } from "@/lib/ai-provider";
 import { hitRateLimitDb } from "@/lib/rate-limit";
@@ -17,7 +17,8 @@ const trim = (v: unknown): unknown => Array.isArray(v) ? v.slice(0, 20).map(trim
 
 /** "Explain this report" / free questions, answered from the report's own numbers (streamed). */
 export async function POST(req: Request) {
-  const u = await getCurrentUser(); if (!u || u.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user: u, denied } = await requireAdmin();
+  if (denied) return denied;
   const cfg = await loadAi(); if (!cfg) return NextResponse.json({ error: "اربط المستشار بالذكاء الاصطناعي أولًا" }, { status: 503 });
   const b = await req.json().catch(() => null) as { view?: string; from?: string; to?: string; repId?: string; city?: string; messages?: Array<{ role?: string; content?: string }> } | null;
   const view = (VIEWS.includes(b?.view as View) ? b!.view : "summary") as View;

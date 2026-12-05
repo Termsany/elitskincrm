@@ -10,8 +10,8 @@ export async function GET() {
   try {
     // Uses the existing DB-backed session: expiry, active account and current role.
     const user = await getCurrentUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
-    if (user.role !== 'admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403, headers });
+    if (!user) return NextResponse.json({ error: "غير مسجل الدخول" }, { status: 401, headers });
+    if (user.role !== 'admin') return NextResponse.json({ error: "غير مسموح" }, { status: 403, headers });
     const result = await query<Omit<ActionCenterData, 'queueLimit'>>(ACTION_CENTER_SQL, actionCenterValues(user.manager ? HR_KINDS : []));
     if (!result.rows[0]) throw new Error('Missing action center snapshot');
     return NextResponse.json({ ...result.rows[0], queueLimit: ACTION_QUEUE_LIMIT }, { headers });

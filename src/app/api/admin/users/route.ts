@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
-import { getCurrentUser } from "@/lib/session";
+import { requireOwner } from "@/lib/guard";
 import { hashPassword } from "@/lib/auth";
 import { userUpsertSchema } from "@/lib/validation";
 
 export async function POST(req: Request) {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "admin" || user.manager) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user, denied } = await requireOwner();
+  if (denied) return denied;
   const body = await req.json().catch(()=>null);
   const parsed = userUpsertSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });

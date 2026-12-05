@@ -1,18 +1,18 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 export async function GET() {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   const r = await query(`SELECT id, kind, name, mime_type, is_default, created_at FROM document_assets WHERE owner_id=$1 AND active ORDER BY kind, is_default DESC, created_at DESC`, [u.id]);
   return NextResponse.json({ assets: r.rows, canStamp: u.role === "admin" });
 }
 /** Signature drawn on the pad (JSON data URL) or an uploaded PNG/JPG signature/stamp (multipart). */
 export async function POST(req: Request) {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   let kind = "", name = "", data: Buffer | null = null, mime = "", isDefault = false;
   if ((req.headers.get("content-type") || "").includes("application/json")) {
     const b = await req.json().catch(() => null) as { kind?: string; name?: string; dataUrl?: string; is_default?: boolean } | null;

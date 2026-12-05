@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { addDays, UUID_RE } from "@/lib/fmt";
@@ -22,16 +22,18 @@ async function summary(userId: string, day: string) {
 
 /** Rep's office time for a day (default today) and how it changes the day's expected visits. */
 export async function GET(req: Request) {
-  const u = await getCurrentUser(); if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (u.role !== "sales_rep") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
+  if (u.role !== "sales_rep") return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const d = new URL(req.url).searchParams.get("day") || ""; const today = riyadhToday();
   return NextResponse.json(await summary(u.id, DAY_RE.test(d) && d <= today ? d : today));
 }
 
 /** Log office time: { kind, minutes | from+to, day?, note? } — today or up to 7 days back. */
 export async function POST(req: Request) {
-  const u = await getCurrentUser(); if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (u.role !== "sales_rep") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
+  if (u.role !== "sales_rep") return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const b = await req.json().catch(() => null) as Record<string, unknown> | null;
   const today = riyadhToday();
   const kind = String(b?.kind || ""), day = String(b?.day || today), note = String(b?.note || "").trim().slice(0, 300);
@@ -54,10 +56,11 @@ export async function POST(req: Request) {
 
 /** Remove one of the rep's own entries (within the 7-day window). */
 export async function DELETE(req: Request) {
-  const u = await getCurrentUser(); if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (u.role !== "sales_rep") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
+  if (u.role !== "sales_rep") return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const id = new URL(req.url).searchParams.get("id") || ""; const today = riyadhToday();
-  if (!UUID_RE.test(id)) return NextResponse.json({ error: "Bad id" }, { status: 400 });
+  if (!UUID_RE.test(id)) return NextResponse.json({ error: "معرّف غير صحيح" }, { status: 400 });
   const r = await query<{ day: string }>(`DELETE FROM office_time WHERE id=$1 AND user_id=$2 AND day >= $3::date RETURNING day::text AS day`, [id, u.id, addDays(today, -7)]);
   if (!r.rows.length) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
   return NextResponse.json(await summary(u.id, r.rows[0].day));

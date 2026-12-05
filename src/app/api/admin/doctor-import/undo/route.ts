@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireOwner } from "@/lib/guard";
 import { pool } from "@/lib/db";
 import { UUID_RE } from "@/lib/fmt";
 import { undoSnapshot, type Snapshot } from "@/lib/doctor-import-apply";
 
 /** Undo the latest Excel doctor upload (only the latest one, and only once). Admin only. */
 export async function POST(req: Request) {
-  const u = await getCurrentUser();
-  if (!u || u.role !== "admin" || u.manager) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user: u, denied } = await requireOwner();
+  if (denied) return denied;
   const b = await req.json().catch(() => null) as { id?: string } | null;
   if (!b || !UUID_RE.test(b.id || "")) return NextResponse.json({ error: "بيانات غير صحيحة" }, { status: 400 });
   const client = await pool.connect();

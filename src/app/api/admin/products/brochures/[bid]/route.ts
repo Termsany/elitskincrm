@@ -6,11 +6,11 @@ import { checkHtmlUpload } from "@/lib/product-html";
 
 async function guard(params: Promise<{ bid: string }>) {
   const u = await getCurrentUser();
-  if (!u || u.role !== "admin") return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  if (!u || u.role !== "admin") return { error: NextResponse.json({ error: "غير مسموح" }, { status: 403 }) };
   const { bid } = await params;
-  if (!UUID_RE.test(bid)) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
+  if (!UUID_RE.test(bid)) return { error: NextResponse.json({ error: "غير موجود" }, { status: 404 }) };
   const r = await query<{ product_id: string }>("SELECT product_id FROM product_brochures WHERE id=$1", [bid]);
-  if (!r.rows[0]) return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };
+  if (!r.rows[0]) return { error: NextResponse.json({ error: "غير موجود" }, { status: 404 }) };
   return { bid, productId: r.rows[0].product_id };
 }
 
@@ -36,7 +36,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ bid: s
       [g.bid, buf, mime, name, buf.length, pages]);
   } else {
     const body = await req.json().catch(() => null) as { title?: string; active?: boolean } | null;
-    if (!body) return NextResponse.json({ error: "Invalid" }, { status: 400 });
+    if (!body) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
     const sets: string[] = [], vals: unknown[] = [g.bid];
     if (typeof body.title === "string") { vals.push(body.title.trim().slice(0, 120)); sets.push(`title=$${vals.length}`); }
     if (typeof body.active === "boolean") { vals.push(body.active); sets.push(`active=$${vals.length}`); }

@@ -20,7 +20,7 @@ type RepSpend = {
 export async function GET(req: Request) {
   const u = await getCurrentUser();
   if (!u || u.role !== "admin")
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ error: "غير مسجل الدخول" }, { status: 403 });
 
   const sp = new URL(req.url).searchParams;
   const month = sp.get("month") || riyadhToday().slice(0, 7);

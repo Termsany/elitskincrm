@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { REPORT_ORDER, findReport, getReportRows, type Col, type ReportDef } from "@/lib/report-extra";
 import { hubSummary, parseHub, prevOf } from "@/lib/report-hub";
@@ -34,9 +34,8 @@ const numFmt = (c: Col) => c.type === "datetime" ? "yyyy-mm-dd hh:mm" : c.type =
 const width = (c: Col) => c.type === "datetime" ? 17 : c.type === "date" ? 12 : c.type === "int" || c.type === "pct" ? 11 : c.type === "money" ? 14 : /notes|note|issues|presented_products|products|approval_note/.test(c.key) ? 40 : 20;
 
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user, denied } = await requireAdmin();
+  if (denied) return denied;
   const today = riyadhToday(), f = parseHub(new URL(req.url).searchParams, today), prev = prevOf(f);
   const defs = REPORT_ORDER.map(findReport) as ReportDef[];
   const filters = [

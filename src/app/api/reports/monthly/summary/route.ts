@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { riyadhToday } from "@/lib/fmt";
 import { AiError, loadAi, streamAnswer } from "@/lib/ai-provider";
 import { hitRateLimitDb } from "@/lib/rate-limit";
@@ -10,11 +10,11 @@ export const dynamic = "force-dynamic";
 
 /** «ملخص ذكي» of a monthly rep report: 3–5 lines from the configured AI, only on request. Same access as the report page. */
 export async function POST(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const b = await req.json().catch(() => null) as { rep?: unknown; month?: unknown } | null;
   const access = reportAccess(user, typeof b?.rep === "string" ? b.rep : null);
-  if (!access.ok || !access.repId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!access.ok || !access.repId) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const cfg = await loadAi();
   if (!cfg) return NextResponse.json({ error: "لم يُربط الذكاء الاصطناعي بعد" }, { status: 503 });
   const rl = await hitRateLimitDb(`monthly-ai:${user.id}`, 20, 60 * 60 * 1000);

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { analyzeVisit } from "@/lib/visit-insights";
 import { query } from "@/lib/db";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { visitSchema, visitedAtError } from "@/lib/validation";
 import { canCreateVisit } from "@/lib/permissions";
 import { validateVisitProducts } from "@/lib/visit-entry";
@@ -10,8 +10,8 @@ import { followupClosedSql } from "@/lib/followups-sql";
 import { notify } from "@/lib/notifications/notify";
 
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const { searchParams } = new URL(req.url);
   const limit = Math.min(parseInt(searchParams.get("limit") || "30", 10) || 30, 100);
   const offset = Math.max(parseInt(searchParams.get("offset") || "0", 10) || 0, 0);
@@ -62,9 +62,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!canCreateVisit(user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
+  if (!canCreateVisit(user.role)) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const body = await req.json().catch(()=>null);
   const parsed = visitSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });

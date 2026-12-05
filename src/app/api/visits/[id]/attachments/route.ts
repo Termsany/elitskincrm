@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { writeFile, mkdir, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -12,16 +12,16 @@ const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_FILES_PER_VISIT = 20;
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }){
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const { id } = await params;
-  if (!UUID_RE.test(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!UUID_RE.test(id)) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
   const v = await query("SELECT sales_rep_id FROM visits WHERE id=$1", [id]);
-  if (!v.rows[0]) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (user.role !== "admin" && v.rows[0].sales_rep_id !== user.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!v.rows[0]) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
+  if (user.role !== "admin" && v.rows[0].sales_rep_id !== user.id) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
 
   const form = await req.formData().catch(()=>null);
-  if (!form) return NextResponse.json({ error: "Invalid form" }, { status: 400 });
+  if (!form) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
   const file = form.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "الملف مطلوب" }, { status: 400 });
   if (file.size <= 0) return NextResponse.json({ error: "الملف فارغ" }, { status: 400 });

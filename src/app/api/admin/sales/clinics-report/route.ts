@@ -6,7 +6,7 @@ import { riyadhToday } from "@/lib/fmt";
 export async function GET(req: Request) {
   const u = await getCurrentUser();
   if (!u || u.role !== "admin")
-    return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+    return NextResponse.json({ error: "غير مسجل الدخول" }, { status: 403 });
   const receivables = !u.manager; // customer balances are company receivables: owner only
 
   const sp = new URL(req.url).searchParams;

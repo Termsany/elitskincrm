@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/guard";
 import { inbox } from "@/lib/admin-dashboard";
 import { morningSummary, morningText } from "@/lib/morning-summary";
 import { riyadhToday } from "@/lib/visit-intel";
@@ -14,13 +14,14 @@ import { cronAuthorized } from "@/lib/cron-auth";
  * GET: the worker (CRON_SECRET) or an admin — never re-sends. POST by an admin: a manual run that refreshes today's messages.
  */
 export async function GET(req: Request) {
-  if (!cronAuthorized(req)) { const u = await getCurrentUser(); if (!u || u.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 }); }
+  if (!cronAuthorized(req)) { const { denied } = await requireAdmin();
+  if (denied) return denied; }
   return run(false);
 }
 
 export async function POST() {
-  const u = await getCurrentUser();
-  if (!u || u.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { denied } = await requireAdmin();
+  if (denied) return denied;
   return run(true);
 }
 

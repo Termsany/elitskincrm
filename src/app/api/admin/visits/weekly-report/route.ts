@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { periodRange } from "@/lib/visit-intel";
 import { reportData, buildWorkbook, saveReportToLibrary } from "@/lib/visit-report";
@@ -15,13 +16,13 @@ import { cronAuthorized } from "@/lib/cron-auth";
 export async function GET(req: Request) {
   const viaCron = cronAuthorized(req);
   const u = viaCron ? null : await getCurrentUser();
-  if (!viaCron && (!u || u.role !== "admin")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!viaCron && (!u || u.role !== "admin")) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   return run(u?.id ?? null, false);
 }
 
 export async function POST() {
-  const u = await getCurrentUser();
-  if (!u || u.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user: u, denied } = await requireAdmin();
+  if (denied) return denied;
   return run(u.id, true);
 }
 

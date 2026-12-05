@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import ExcelJS from "exceljs";
-import { getCurrentUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/guard";
 import { UUID_RE } from "@/lib/ids";
 import { listExpenses, STATUS_LABEL } from "@/lib/expenses";
 
 const DAY = /^20\d\d-\d\d-\d\d$/;
 /** Excel export of expenses for accounting: one row per expense, VAT split out. */
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { denied } = await requireAdmin();
+  if (denied) return denied;
   const sp = new URL(req.url).searchParams;
   const from = sp.get("from") || "", to = sp.get("to") || "", repId = sp.get("repId") || undefined, status = sp.get("status") || "all";
   if (!DAY.test(from) || !DAY.test(to) || from > to || (repId && !UUID_RE.test(repId))) return NextResponse.json({ error: "فترة غير صحيحة" }, { status: 400 });

@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { createSignRequest, listSignRequests } from "@/lib/sign-requests";
 
 export async function GET() {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   return NextResponse.json({ requests: await listSignRequests(u) });
 }
 export async function POST(req: Request) {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   const b = await req.json().catch(() => null) as { items?: Array<{ src?: string; id?: string }>; src?: string; id?: string; note?: string; want?: string } | null;
   const items = (b?.items?.length ? b.items : [{ src: b?.src, id: b?.id }]).map(x => ({ src: String(x.src || ""), id: String(x.id || "") })).filter(x => x.src && x.id).slice(0, 10);
   if (!items.length) return NextResponse.json({ error: "اختر ملفًا" }, { status: 400 });

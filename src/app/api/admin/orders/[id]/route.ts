@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/guard";
 import { pool } from "@/lib/db";
 import { canTransitionOrder, type OrderApprovalStatus } from "@/lib/order-approval";
 import { notify } from "@/lib/notifications/notify";
@@ -7,8 +7,8 @@ import { notify } from "@/lib/notifications/notify";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user, denied } = await requireAdmin();
+  if (denied) return denied;
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "معرّف غير صحيح" }, { status: 400 });
   const body = await req.json().catch(() => null) as { status?: unknown; note?: unknown } | null;

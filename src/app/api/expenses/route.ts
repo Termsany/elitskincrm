@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { UUID_RE } from "@/lib/ids";
 import { categories, listExpenses, parseExpense, ExpenseError } from "@/lib/expenses";
@@ -10,8 +10,8 @@ const err = (e: unknown) => e instanceof ExpenseError ? NextResponse.json({ erro
 
 /** Rep: own expenses. Admin: everyone's, with filters. */
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const sp = new URL(req.url).searchParams;
   const repId = user.role === "admin" ? sp.get("repId") || undefined : user.id;
   if (repId && !UUID_RE.test(repId)) return NextResponse.json({ error: "مندوب غير صحيح" }, { status: 400 });
@@ -27,8 +27,8 @@ export async function GET(req: Request) {
 
 /** Rep submits a new expense (receipts are uploaded right after to /api/expenses/:id/receipts). */
 export async function POST(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   if (user.role !== "sales_rep") return NextResponse.json({ error: "تسجيل المصروفات للمناديب" }, { status: 403 });
   try {
     const body = await req.json().catch(() => null);

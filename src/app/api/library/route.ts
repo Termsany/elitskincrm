@@ -1,21 +1,21 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { listLibrary, detectType, cleanName, cleanFolder, sha256, MAX_UPLOAD } from "@/lib/library";
 
 export async function GET(req: Request) {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   const sp = new URL(req.url).searchParams;
   const out = await listLibrary(u, { q: sp.get("q") || "", src: sp.get("src") || "", type: sp.get("type") || "", folder: sp.get("folder") || "", scope: sp.get("scope") || "", sort: sp.get("sort") || "" });
   return NextResponse.json(out);
 }
 
 export async function POST(req: Request) {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   const form = await req.formData().catch(() => null);
-  if (!form) return NextResponse.json({ error: "Invalid form" }, { status: 400 });
+  if (!form) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
   const files = form.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
   if (!files.length) return NextResponse.json({ error: "اختر ملفًا واحدًا على الأقل" }, { status: 400 });
   if (files.length > 10) return NextResponse.json({ error: "الحد 10 ملفات في المرة" }, { status: 400 });

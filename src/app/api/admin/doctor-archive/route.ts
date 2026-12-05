@@ -8,7 +8,7 @@ async function admin() { const u = await getCurrentUser(); return u && u.role ==
 
 /** Archived (inactive, not merged) doctors with their visit history (GET); bring some back (POST { ids }). Admin only. */
 export async function GET() {
-  if (!await admin()) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!await admin()) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const r = await query(`SELECT d.id, d.name, d.clinic_name, d.city, d.specialty, d.classification, d.phone, d.email,
       (SELECT count(*)::int FROM visits v WHERE v.doctor_id=d.id AND ${isDone()}) visits,
       (${lastVisitSql("d.id")} AT TIME ZONE 'Asia/Riyadh')::date::text last_visit
@@ -17,7 +17,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const u = await admin(); if (!u) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const u = await admin(); if (!u) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const b = await req.json().catch(() => null) as { ids?: unknown } | null;
   const ids = Array.isArray(b?.ids) ? b!.ids.filter((x): x is string => typeof x === "string" && UUID_RE.test(x)).slice(0, 2000) : [];
   if (!ids.length) return NextResponse.json({ error: "اختر طبيبًا" }, { status: 400 });

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { pool, query } from "@/lib/db";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { defaultRequestDueAt, REQUEST_CATEGORIES, REQUEST_PRIORITY_LABEL } from "@/lib/request-workflow";
 import { sniffDocUpload } from "@/lib/upload-sniff";
 import { notify } from "@/lib/notifications/notify";
@@ -23,8 +23,8 @@ async function referenceIsAccessible(type: string, id: string, userId: string) {
 }
 
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const where = user.role === "admin" ? "WHERE r.kind NOT IN ('leave','exit_reentry','advance','salary_letter')" : "WHERE r.requester_id=$1";
   const values = user.role === "admin" ? [] : [user.id];
   const eventScope = user.role === "admin" ? "" : "AND e.visibility='shared'";
@@ -51,11 +51,11 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (user.role !== "sales_rep") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
+  if (user.role !== "sales_rep") return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const form = await req.formData().catch(() => null);
-  if (!form) return NextResponse.json({ error: "Invalid form" }, { status: 400 });
+  if (!form) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
 
   const title = String(form.get("title") || "").trim();
   const body = String(form.get("body") || "").trim();

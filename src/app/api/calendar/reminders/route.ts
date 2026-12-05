@@ -9,7 +9,7 @@ const WINDOWS = `(VALUES ('calendar_24h', now()+interval '23 hours 45 minutes', 
 
 /** Every minute (reminder worker): reminders 24 hours, 1 hour and 15 minutes before a scheduled appointment, once each. */
 export async function GET(req: Request) {
-  if (!cronAuthorized(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!cronAuthorized(req)) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const r = await query<{ id: string; owner_id: string; title: string; day: string; kind: "calendar_24h" | "calendar_1h" | "calendar_15m"; prefix: string }>(
     `SELECT e.id, e.owner_id, e.title, (e.starts_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, k.kind, k.prefix
      FROM calendar_events e CROSS JOIN LATERAL ${WINDOWS}

@@ -19,7 +19,7 @@ export default function LoginPage() {
     const res = await fetch("/api/auth/login", { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify({ email, password }) });
     const j = await res.json().catch(()=>null);
     setLoading(false);
-    if (!res.ok) { setErr(j?.error ? (typeof j.error==="string"? j.error : "Invalid credentials") : "خطأ في تسجيل الدخول"); return; }
+    if (!res.ok) { setErr(j?.error ? (typeof j.error==="string"? j.error : "البريد الإلكتروني أو كلمة المرور غير صحيحة") : "خطأ في تسجيل الدخول"); return; }
     router.push("/"); router.refresh();
   }
 

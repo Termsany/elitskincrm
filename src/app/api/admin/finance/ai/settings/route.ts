@@ -21,13 +21,13 @@ async function fromBody(b: Body | null) {
 
 /** Current choice (never the key itself). */
 export async function GET() {
-  if (!await admin()) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!await admin()) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   return NextResponse.json({ status: await aiStatus(), providers: PROVIDERS }, { headers: { "cache-control": "no-store" } });
 }
 
 /** Test a key and list the models it can use. */
 export async function POST(req: Request) {
-  if (!await admin()) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!await admin()) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const c = await fromBody(await req.json().catch(() => null));
   if ("err" in c) return NextResponse.json({ error: c.err }, { status: 400 });
   try { return NextResponse.json({ ok: true, models: await listModels(c) }); }
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
 
 /** Save provider, key and model. */
 export async function PUT(req: Request) {
-  const u = await admin(); if (!u) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const u = await admin(); if (!u) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const b = await req.json().catch(() => null) as Body | null;
   const c = await fromBody(b);
   if ("err" in c) return NextResponse.json({ error: c.err }, { status: 400 });
@@ -51,7 +51,7 @@ export async function PUT(req: Request) {
 
 /** Disconnect: forget the saved key. */
 export async function DELETE() {
-  const u = await admin(); if (!u) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const u = await admin(); if (!u) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   await query("DELETE FROM ai_settings WHERE id=1");
   await query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'delete','ai_settings','1','{}')", [u.id]);
   return NextResponse.json({ ok: true, status: await aiStatus() });

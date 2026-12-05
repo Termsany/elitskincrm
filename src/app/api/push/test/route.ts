@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { hitRateLimitDb } from "@/lib/rate-limit";
 import { sendTestPush } from "@/lib/push";
 
 /** Sends a test notification to the signed-in user's own devices. */
 export async function POST() {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const rl = await hitRateLimitDb(`push-test:${user.id}`, 5, 10 * 60 * 1000);
   if (!rl.allowed) return NextResponse.json({ error: "محاولات كثيرة، حاول لاحقًا" }, { status: 429 });
   try {

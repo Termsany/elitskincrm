@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { repWeek } from "@/lib/plan-week";
 import { currentWeekStart, weekday } from "@/lib/plan-week-core";
@@ -9,7 +9,8 @@ const DAY_RE = /^20\d\d-\d\d-\d\d$/;
 
 /** One rep's week (rep: own; admin: ?repId). ?start= a Sunday, defaults to the current week. */
 export async function GET(req: Request) {
-  const u = await getCurrentUser(); if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   const sp = new URL(req.url).searchParams; const today = riyadhToday();
   const rep = u.role === "admin" ? sp.get("repId") || "" : u.id;
   if (!UUID_RE.test(rep)) return NextResponse.json({ error: "اختر المندوب" }, { status: 400 });

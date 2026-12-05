@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  * At most one per person per month (unique index, migration 082), so a repeated run sends nothing new.
  */
 export async function GET(req: Request) {
-  if (!cronAuthorized(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!cronAuthorized(req)) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const today = riyadhToday();
   const people = (await query<{ id: string; role: string }>("SELECT id, role::text role FROM users WHERE active AND role::text IN ('sales_rep','admin','sales_manager')")).rows;
   const list = monthlyNotifications(today, people.filter(p => p.role === "sales_rep"), people.filter(p => p.role !== "sales_rep"));

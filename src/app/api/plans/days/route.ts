@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { ADMIN_PLAN_EDIT_ERROR, DAY_RE, riyadhToday } from "@/lib/agenda";
 import { isClosedDay } from "@/lib/plan-week-core";
 
 /** Rep: open a Friday or Saturday of his plan (it then takes visits like a work day), or close it again while it has none. No approval needed. */
 async function guard(req: Request): Promise<NextResponse | { userId: string; date: string }> {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   if (u.role === "admin") return NextResponse.json({ error: ADMIN_PLAN_EDIT_ERROR }, { status: 403 });
   const b = await req.json().catch(() => null) as { date?: unknown } | null;
   const date = typeof b?.date === "string" ? b.date : "";

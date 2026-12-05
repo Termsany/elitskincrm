@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query, transaction } from "@/lib/db";
 import { addDays, UUID_RE } from "@/lib/fmt";
 import { taskReminderDateWindow } from "@/lib/plan-reminders";
@@ -9,8 +10,8 @@ import { notify } from "@/lib/notifications/notify";
 function isAdmin(user:{role:string}){ return user.role==="admin"; }
 
 export async function GET(_req: Request, { params }: { params: Promise<{id:string}> }){if(!validIds(await params))return badId();
-  const user = await getCurrentUser();
-  if(!user) return NextResponse.json({error:"Unauthorized"},{status:401});
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const {id}=await params;
   const r=await query(`
     SELECT t.*, u2.name creator_name, d.name doctor_name, d.clinic_name, d.city doctor_city,
@@ -144,7 +145,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{id:stri
 
 export async function DELETE(req: Request, { params }: { params: Promise<{id:string}> }){if(!validIds(await params))return badId();
   const user = await getCurrentUser();
-  if(!user || !isAdmin(user)) return NextResponse.json({error:"Forbidden"},{status:403});
+  if(!user || !isAdmin(user)) return NextResponse.json({error:"غير مسموح"},{status:403});
   const {id}=await params;
   await query(`DELETE FROM tasks WHERE id=$1`, [id]);
   return NextResponse.json({ok:true});

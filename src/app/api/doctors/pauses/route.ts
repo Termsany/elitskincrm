@@ -7,7 +7,7 @@ import { allowedMonth, riyadhMonthStart } from "@/lib/doctor-pauses";
 /** Doctors a rep marked "inactive" for a month (excluded from that rep's coverage). */
 const MONTH = /^20\d\d-(0[1-9]|1[0-2])-01$/;
 async function resolve(req: Request, body?: { repId?: unknown; month?: unknown }) {
-  const u = await getCurrentUser(); if (!u) return { err: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+  const u = await getCurrentUser(); if (!u) return { err: NextResponse.json({ error: "غير مسجل الدخول" }, { status: 401 }) };
   const sp = new URL(req.url).searchParams;
   const month = String(body?.month ?? sp.get("month") ?? riyadhMonthStart());
   if (!MONTH.test(month)) return { err: NextResponse.json({ error: "شهر غير صحيح" }, { status: 400 }) };
@@ -18,7 +18,7 @@ async function resolve(req: Request, body?: { repId?: unknown; month?: unknown }
     const ok = await query("SELECT 1 FROM users WHERE id=$1 AND role='sales_rep'", [r]);
     if (!ok.rows[0]) return { err: NextResponse.json({ error: "المندوب غير موجود" }, { status: 400 }) };
     rep = r;
-  } else if (u.role !== "sales_rep") return { err: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  } else if (u.role !== "sales_rep") return { err: NextResponse.json({ error: "غير مسموح" }, { status: 403 }) };
   return { u, rep, month };
 }
 

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { currentSessionHash, getCurrentUser, revokeSessions } from "@/lib/session";
+import { currentSessionHash, revokeSessions } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { verifyPassword, hashPassword } from "@/lib/auth";
 import { hitRateLimitDb } from "@/lib/rate-limit";
 const LIMIT = 5, WINDOW_MS = 15 * 60 * 1000;
 export async function POST(req: Request){
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const body = await req.json().catch(()=>null) as Record<string,unknown>|null;
   if (typeof body?.currentPassword !== "string" || typeof body?.newPassword !== "string" || !body.currentPassword || !body.newPassword) return NextResponse.json({ error: "بيانات ناقصة" }, { status: 400 });
   const cur=body.currentPassword, nw=body.newPassword;

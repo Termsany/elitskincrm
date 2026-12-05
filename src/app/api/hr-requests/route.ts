@@ -12,13 +12,13 @@ const bad = (error: string, status = 400) => NextResponse.json({ error }, { stat
 /** Rep: own employee requests, leave balance and this month's deductions. Admin: everything to decide + payroll for ?month. */
 export async function GET(req: Request) {
   const user = await getCurrentUser();
-  if (!user) return bad("Unauthorized", 401);
+  if (!user) return bad("غير مسجل الدخول", 401);
   const today = riyadhToday(), year = Number(today.slice(0, 4)), month = today.slice(0, 7);
   if (user.role === "sales_rep") {
     const [requests, bal, pay] = await Promise.all([hrRequests({ userId: user.id }), leaveBalances([user.id], year), payrollMonth(month, user.id)]);
     return NextResponse.json({ today, requests, balance: bal[user.id] || null, payroll: pay[0] || null, month });
   }
-  if (user.role !== "admin") return bad("Forbidden", 403);
+  if (user.role !== "admin") return bad("غير مسموح", 403);
   const sp = new URL(req.url).searchParams;
   const m = /^\d{4}-\d{2}$/.test(sp.get("month") || "") ? sp.get("month")! : month;
   const reps = (await query<{ id: string; name: string; hire_date: string | null; salary: number }>(
@@ -50,8 +50,8 @@ async function leaveProblem(run: Run, userId: string, hrType: string, start: str
 /** Rep creates an employee request (multipart form). */
 export async function POST(req: Request) {
   const user = await getCurrentUser();
-  if (!user) return bad("Unauthorized", 401);
-  if (user.role !== "sales_rep") return bad("Forbidden", 403);
+  if (!user) return bad("غير مسجل الدخول", 401);
+  if (user.role !== "sales_rep") return bad("غير مسموح", 403);
   const form = await req.formData().catch(() => null);
   if (!form) return bad("بيانات غير صالحة");
   const s = (k: string) => String(form.get(k) || "").trim();
@@ -134,8 +134,8 @@ export async function POST(req: Request) {
 /** Admin: set a rep's annual entitlement override (null = by law) and carried-over days. */
 export async function PUT(req: Request) {
   const user = await getCurrentUser();
-  if (!user) return bad("Unauthorized", 401);
-  if (user.role !== "admin") return bad("Forbidden", 403);
+  if (!user) return bad("غير مسجل الدخول", 401);
+  if (user.role !== "admin") return bad("غير مسموح", 403);
   const b = await req.json().catch(() => null) as { rep_id?: string; annual_leave_days?: number | null; leave_carryover?: number } | null;
   if (!b?.rep_id || !/^[0-9a-f-]{36}$/i.test(b.rep_id)) return bad("مندوب غير صالح");
   const ov = b.annual_leave_days === null || b.annual_leave_days === undefined || (b.annual_leave_days as unknown) === "" ? null : Math.round(Number(b.annual_leave_days));

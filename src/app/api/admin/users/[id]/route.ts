@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
-import { currentSessionHash, getCurrentUser, revokeSessions } from "@/lib/session";
+import { currentSessionHash, revokeSessions } from "@/lib/session";
+import { requireOwner } from "@/lib/guard";
 import { badId, validIds } from "@/lib/ids";
 import { hashPassword } from "@/lib/auth";
 import { userUpsertSchema } from "@/lib/validation";
 import { validateUserAdminEdit } from "@/lib/user-admin";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "admin" || user.manager) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user, denied } = await requireOwner();
+  if (denied) return denied;
   if (!validIds(await params)) return badId();
   const { id } = await params;
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
-  if (!body) return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+  if (!body) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
   const parsed = userUpsertSchema.partial().safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   const d = parsed.data;
@@ -93,8 +94,8 @@ const RECORDS: Array<[label: string, sql: string]> = [
  * A user with records is refused with what is left; stopping the account keeps him and his history.
  */
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "admin" || user.manager) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user, denied } = await requireOwner();
+  if (denied) return denied;
   if (!validIds(await params)) return badId();
   const { id } = await params;
   if (id === user.id) return NextResponse.json({ error: "لا يمكنك حذف حسابك" }, { status: 400 });
