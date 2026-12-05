@@ -73,11 +73,12 @@ export function mergeClinics(keep: string, drop: string, by: string) {
       await c.query("UPDATE clinics SET source_key=NULL WHERE id=$1", [drop]);
       await c.query("UPDATE clinics SET source_key=$1 WHERE id=$2", [d.source_key, keep]);
     }
-    // planning tables: where both have a row for the same key, the kept clinic's row wins
-    await c.query(`DELETE FROM forecast_prices p WHERE p.clinic_id=$2 AND EXISTS (SELECT 1 FROM forecast_prices q WHERE q.clinic_id=$1 AND q.month=p.month AND q.product_id=p.product_id)`, [keep, drop]);
-    await c.query(`DELETE FROM forecast_lines p WHERE p.clinic_id=$2 AND EXISTS (SELECT 1 FROM forecast_lines q WHERE q.clinic_id=$1 AND q.version_id=p.version_id AND q.product_id=p.product_id)`, [keep, drop]);
-    await c.query(`DELETE FROM rep_target_lines p WHERE p.clinic_id=$2 AND EXISTS (SELECT 1 FROM rep_target_lines q WHERE q.clinic_id=$1 AND q.version_id=p.version_id AND q.product_id=p.product_id)`, [keep, drop]);
-    for (const t of ["forecast_prices", "forecast_lines", "rep_target_lines"]) await c.query(`UPDATE ${t} SET clinic_id=$1 WHERE clinic_id=$2`, [keep, drop]);
+    // the reps' clinic split of their targets: both clinics' shares of a month and product add up (same basis);
+    // otherwise the kept clinic's row wins, so a month's split never grows
+    await c.query(`UPDATE sales_target_clinics q SET value = q.value + p.value FROM sales_target_clinics p
+      WHERE q.clinic_id=$1 AND p.clinic_id=$2 AND q.month=p.month AND q.product_id=p.product_id AND q.basis=p.basis`, [keep, drop]);
+    await c.query(`DELETE FROM sales_target_clinics p WHERE p.clinic_id=$2 AND EXISTS (SELECT 1 FROM sales_target_clinics q WHERE q.clinic_id=$1 AND q.month=p.month AND q.product_id=p.product_id)`, [keep, drop]);
+    await c.query("UPDATE sales_target_clinics SET clinic_id=$1 WHERE clinic_id=$2", [keep, drop]);
     if (!k.city.trim() && d.city.trim()) await c.query("UPDATE clinics SET city=$1 WHERE id=$2", [d.city, keep]);
     await c.query("UPDATE clinics SET active=false, merged_into=$1 WHERE id=$2", [keep, drop]);
     await c.query("UPDATE clinics SET merged_into=$1 WHERE merged_into=$2", [keep, drop]);

@@ -80,7 +80,7 @@ function uploadWithProgress(visitId: string, file: File, onProgress: (percent: n
   });
 }
 
-export default function NewVisitClient({ doctors, products, assignedProductId, role, initialDoctorId="", initialProductId="", initialPresented=[] }: { doctors: Doctor[]; products: Product[]; assignedProductId: string|null; role: string; initialDoctorId?:string; initialProductId?:string; initialPresented?: Presented[] }) {const toast=useToast();
+export default function NewVisitClient({ doctors, products, myProductIds, role, initialDoctorId="", initialProductId="", initialPresented=[] }: { doctors: Doctor[]; products: Product[]; myProductIds: string[]; role: string; initialDoctorId?:string; initialProductId?:string; initialPresented?: Presented[] }) {const toast=useToast();
   const router = useRouter();
   const initialDoctor=doctors.find(d=>d.id===initialDoctorId);
   const [doctorId, setDoctorId] = useState(initialDoctor?.id||"");
@@ -353,9 +353,9 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
   const productsView = useMemo(() => {
     const cat = new Map((catalog || []).map(p => [p.id, p]));
     const sug = ctx?.suggested || [];
-    return [...products].sort((a, b) => (sug.indexOf(a.id) + 1 || 99) - (sug.indexOf(b.id) + 1 || 99) || Number(b.id === assignedProductId) - Number(a.id === assignedProductId) || a.name.localeCompare(b.name))
+    return [...products].sort((a, b) => (sug.indexOf(a.id) + 1 || 99) - (sug.indexOf(b.id) + 1 || 99) || Number(myProductIds.includes(b.id)) - Number(myProductIds.includes(a.id)) || a.name.localeCompare(b.name))
       .map(p => ({ ...p, cat: cat.get(p.id), suggested: sug.includes(p.id) }));
-  }, [products, catalog, ctx, assignedProductId]);
+  }, [products, catalog, ctx, myProductIds]);
   const checks = [
     { ok: !!doctorId, label: "الطبيب" },
     { ok: presented.length > 0, label: "المنتجات المشروحة", optional: true },
@@ -443,7 +443,7 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
                     {b ? <BrochureCover url={brochureUrl(b.id)} mime={b.mime} className="h-full w-full bg-[var(--surface)]" /> : !p.cat?.image_available ? <div className={`grid h-full w-full place-items-center text-sm font-semibold ${p.cat?.color ? "text-white" : "text-[var(--ink)]"}`}>{p.name.slice(0, 2).toUpperCase()}</div> : <ProductThumb id={p.id} name={p.name} />}
                     {sel && <span className="absolute inset-0 grid place-items-center bg-[color-mix(in_oklab,var(--accent)_70%,transparent)] text-[var(--accent-ink)]"><Icon name="check" size={20} /></span>}
                   </div>
-                  <div className="flex flex-col items-end gap-1">{p.suggested && <Pill tone="warn">مقترح</Pill>}{p.id === assignedProductId && <Pill tone="ok">منتجي</Pill>}</div>
+                  <div className="flex flex-col items-end gap-1">{p.suggested && <Pill tone="warn">مقترح</Pill>}{myProductIds.includes(p.id) && <Pill tone="ok">منتجي</Pill>}</div>
                 </div>
                 <div className="mt-3 truncate text-base font-medium text-[var(--ink)]" dir="auto">{p.name}</div>
                 <div className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-[var(--muted)]">{p.cat?.tagline || PRODUCT_DESC[p.name] || ""}</div>

@@ -23,8 +23,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (d.name !== undefined) { sets.push(`name=$${idx++}`); vals.push(d.name); }
   if (d.job_title !== undefined) { sets.push(`job_title=$${idx++}`); vals.push(d.job_title || ""); }
   if (d.email !== undefined) { sets.push(`email=lower($${idx++})`); vals.push(d.email); }
-  if (d.role !== undefined) { sets.push(`role=$${idx++}`); vals.push(d.role); if (d.role !== "sales_rep" && d.assigned_product_id === undefined) sets.push("assigned_product_id=NULL"); }
-  if (d.assigned_product_id !== undefined) { sets.push(`assigned_product_id=$${idx++}`); vals.push(d.assigned_product_id || null); }
+  if (d.role !== undefined) { sets.push(`role=$${idx++}`); vals.push(d.role); }
   if (d.active !== undefined) { sets.push(`active=$${idx++}`); vals.push(d.active); }
   const newPassword = !!(d.password && String(d.password).trim().length >= 8);
   if (newPassword) {
@@ -35,7 +34,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const current = await client.query("SELECT role,assigned_product_id,active,email FROM users WHERE id=$1 FOR UPDATE", [id]);
+    const current = await client.query("SELECT role,active,email FROM users WHERE id=$1 FOR UPDATE", [id]);
     if (!current.rows[0]) {
       await client.query("ROLLBACK");
       return NextResponse.json({ error: "المستخدم غير موجود" }, { status: 404 });
@@ -47,9 +46,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ error: "عدّل بيانات المندوب من صفحته في «المناديب»" }, { status: 400 });
     }
     const nextRole = d.role ?? prior.role;
-    const nextProduct = d.assigned_product_id !== undefined ? d.assigned_product_id : (nextRole === "admin" && d.role !== undefined ? null : prior.assigned_product_id);
     const nextActive = d.active !== undefined ? d.active : prior.active;
-    const validation = validateUserAdminEdit({ actorId: user.id, targetId: id, role: nextRole, assignedProductId: nextRole === "sales_rep" ? nextProduct : null, active: nextActive });
+    const validation = validateUserAdminEdit({ actorId: user.id, targetId: id, role: nextRole, active: nextActive });
     if (validation) {
       await client.query("ROLLBACK");
       return NextResponse.json({ error: validation }, { status: 400 });
@@ -63,7 +61,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       // new credentials: sign the user out everywhere (an admin editing himself keeps this session)
       await revokeSessions(id, id === user.id ? await currentSessionHash() : null, client);
     }
-    await client.query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'update','user',$2,$3)", [user.id, id, JSON.stringify({ role: nextRole, active: nextActive, assigned_product_id: nextRole === "sales_rep" ? nextProduct : null })]);
+    await client.query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'update','user',$2,$3)", [user.id, id, JSON.stringify({ role: nextRole, active: nextActive })]);
     await client.query("COMMIT");
     return NextResponse.json({ ok: true });
   } catch {
@@ -85,7 +83,7 @@ const RECORDS: Array<[label: string, sql: string]> = [
   ["جلسة تعريف بمنتج", "SELECT count(*) FROM detailing_sessions WHERE rep_id=$1"],
   ["طلب", "SELECT (SELECT count(*) FROM service_requests WHERE requester_id=$1) + (SELECT count(*) FROM doctor_requests WHERE requester_id=$1)"],
   ["مهمة", "SELECT count(*) FROM tasks WHERE assigned_to=$1 OR created_by=$1"],
-  ["سجل مبيعات أو هدف", "SELECT (SELECT count(*) FROM rep_target_years WHERE rep_id=$1) + (SELECT count(*) FROM rep_target_versions WHERE rep_id=$1) + (SELECT count(*) FROM forecast_versions WHERE rep_id=$1)"],
+  ["مبيعات أو منتج مسؤول عنه", "SELECT (SELECT count(*) FROM products WHERE rep_id=$1) + (SELECT count(*) FROM daftra_sales_attrib WHERE rep_id=$1)"],
   ["ملف أو مستند", "SELECT (SELECT count(*) FROM library_files WHERE owner_id=$1) + (SELECT count(*) FROM document_assets WHERE owner_id=$1) + (SELECT count(*) FROM sign_requests WHERE requested_by=$1)"],
   ["سجل دوام أو موعد", "SELECT (SELECT count(*) FROM office_time WHERE user_id=$1) + (SELECT count(*) FROM calendar_events WHERE owner_id=$1)"],
 ];

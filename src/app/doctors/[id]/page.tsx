@@ -46,7 +46,7 @@ export default async function DoctorProfilePage({ params }: { params: Promise<{ 
       query<{ p: string | null }>(`SELECT COALESCE(
  (SELECT pi.product_id FROM plan_items pi JOIN plans pl ON pl.id=pi.plan_id WHERE pl.user_id=$1 AND pi.doctor_id=$2 AND pl.status::text<>'rejected' AND pi.planned_date >= $3::date AND pi.product_id IS NOT NULL ORDER BY pi.planned_date LIMIT 1),
  (SELECT pp.product_id FROM visit_presented_products pp JOIN visits v ON v.id=pp.visit_id WHERE v.sales_rep_id=$1 AND v.doctor_id=$2 ORDER BY v.visited_at DESC, (pp.reaction='interested') DESC LIMIT 1),
- (SELECT assigned_product_id FROM users WHERE id=$1))::text p`, [user.id, id, today]).then(r => r.rows[0]?.p || null).catch(() => null),
+ (SELECT p.id FROM products p WHERE p.rep_id=$1 AND p.active ORDER BY p.sort_order, p.name LIMIT 1))::text p`, [user.id, id, today]).then(r => r.rows[0]?.p || null).catch(() => null),
     ]);
     return { ranked, fu, prod };
   })();

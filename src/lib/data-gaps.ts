@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
 import { clinicsOfClientSql } from "@/lib/clinic-groups";
+import { annualByRep } from "@/lib/targets";
 
 /** Missing setup data the admin should fill (each item links to where it is fixed). Salary lines are hidden from the sales manager. */
 export type Gap = { key: string; tone: "red" | "amber" | "blue"; title: string; text: string; href: string; names?: string[]; deactivate?: Array<{ id: string; name: string; email: string }> };
@@ -7,10 +8,12 @@ export type Gap = { key: string; tone: "red" | "amber" | "blue"; title: string; 
 export async function dataGaps(meId: string, year: number, opts: { manager?: boolean } = {}): Promise<Gap[]> {
   const q = async <T extends Record<string, unknown>>(sql: string, v: unknown[] = []) => (await query<T>(sql, v)).rows;
   const [reps, unlinked, docs, idle, noBranch] = await Promise.all([
-    q<{ id: string; name: string; salary: number; hire_date: string | null; target: number | null; has_product: boolean }>(`SELECT u.id, u.name, COALESCE(u.salary,0)::float8 salary, u.hire_date::text hire_date,
-        (SELECT annual_amount::float8 FROM rep_target_years t WHERE t.rep_id=u.id AND t.year=$1) target,
-        (u.assigned_product_id IS NOT NULL OR EXISTS (SELECT 1 FROM rep_products rp WHERE rp.rep_id=u.id)) has_product
-      FROM users u WHERE u.role='sales_rep' AND u.active ORDER BY u.name`, [year]),
+    q<{ id: string; name: string; salary: number; hire_date: string | null; has_product: boolean }>(`SELECT u.id, u.name, COALESCE(u.salary,0)::float8 salary, u.hire_date::text hire_date,
+        EXISTS (SELECT 1 FROM products p WHERE p.rep_id=u.id AND p.active) has_product
+      FROM users u WHERE u.role='sales_rep' AND u.active ORDER BY u.name`).then(async rows => {
+        const t = await annualByRep(year, rows.map(r => r.id));
+        return rows.map(r => ({ ...r, target: t.get(r.id)?.amount || null }));
+      }),
     q<{ n: number; value: number }>(`SELECT count(DISTINCT i.client_id)::int n, COALESCE(sum(i.total),0)::float8 value FROM daftra_invoices i
       WHERE NOT EXISTS (SELECT 1 FROM daftra_client_links l WHERE l.client_id=i.client_id AND l.clinic_id IS NOT NULL)`).catch(() => [{ n: 0, value: 0 }]),
     q<{ nocls: number; noclinic: number }>(`SELECT count(*) FILTER (WHERE COALESCE(classification,'')='')::int nocls, count(*) FILTER (WHERE clinic_id IS NULL)::int noclinic
@@ -25,7 +28,7 @@ export async function dataGaps(meId: string, year: number, opts: { manager?: boo
   const noTarget = (r: (typeof reps)[number]) => !r.target;
   if (reps.some(noTarget)) out.push({ key: "targets", tone: "red", title: `${names(noTarget).length} مندوب دون هدف ${year}`, text: "دون هدف لا تظهر نسبة التحقيق ولا المقارنة في التقارير", href: "/sales?tab=targets", names: names(noTarget) });
   const noProduct = (r: (typeof reps)[number]) => !r.has_product;
-  if (reps.some(noProduct)) out.push({ key: "product", tone: "red", title: `${names(noProduct).length} مندوب غير مربوط بمنتج`, text: "تُحتسب مبيعات دفترة للمندوب عن طريق المنتج", href: "/sales?tab=items", names: names(noProduct) });
+  if (reps.some(noProduct)) out.push({ key: "product", tone: "red", title: `${names(noProduct).length} مندوب غير مربوط بمنتج`, text: "تُحتسب مبيعات دفترة وأهدافها للمندوب المسؤول عن المنتج", href: "/sales?tab=links", names: names(noProduct) });
   if (!opts.manager) {
     const noSalary = (r: (typeof reps)[number]) => !(r.salary > 0);
     if (reps.some(noSalary)) out.push({ key: "salary", tone: "amber", title: `${names(noSalary).length} مندوب دون راتب`, text: "يظهر خصم الإجازة بدون راتب والسلف صفرًا", href: `/admin/reps/${firstId(noSalary)}?tab=account`, names: names(noSalary) });

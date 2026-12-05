@@ -12,7 +12,7 @@ export default function ManagersCard({ initial }: { initial: M[] }) {
   const [f, setF] = useState({ name: "", email: "", password: "" });
   async function add(e: React.FormEvent) {
     e.preventDefault(); setBusy(true);
-    const r = await fetch("/api/admin/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: f.name.trim(), email: f.email.trim(), role: "sales_manager", job_title: "SALES MANAGER", assigned_product_id: null, password: f.password, active: true }) }).catch(() => null);
+    const r = await fetch("/api/admin/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: f.name.trim(), email: f.email.trim(), role: "sales_manager", job_title: "SALES MANAGER", password: f.password, active: true }) }).catch(() => null);
     const j = r ? await r.json().catch(() => null) : null; setBusy(false);
     if (!r?.ok) { toast(typeof j?.error === "string" ? j.error : "تعذر إضافة المدير", "error"); return; }
     window.location.reload();

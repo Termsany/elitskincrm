@@ -56,12 +56,11 @@ export default async function RepPage({ params, searchParams }: { params: Promis
   } else {
     const month = today.slice(0, 7);
     const [acct, products, leave, pay] = await Promise.all([
-      query<{ name: string; email: string; job_title: string; assigned_product_id: string | null; product_ids: string[]; university: string; hire_date: string | null; iqama_expiry: string | null; salary: number }>(`
-        SELECT u.name, u.email, COALESCE(u.job_title,'') job_title, u.assigned_product_id::text assigned_product_id,
-          COALESCE((SELECT array_agg(rp.product_id::text) FROM rep_products rp WHERE rp.rep_id=u.id),'{}') product_ids,
+      query<{ name: string; email: string; job_title: string; university: string; hire_date: string | null; iqama_expiry: string | null; salary: number }>(`
+        SELECT u.name, u.email, COALESCE(u.job_title,'') job_title,
           COALESCE(u.university,'') university, u.hire_date::text hire_date, u.iqama_expiry::text iqama_expiry, COALESCE(u.salary,0)::float8 salary
         FROM users u WHERE u.id=$1`, [id]),
-      query<{ id: string; name: string }>("SELECT id::text id, name FROM products WHERE active ORDER BY name"),
+      query<{ id: string; name: string }>("SELECT id::text id, name FROM products WHERE active AND rep_id=$1 ORDER BY sort_order, name", [id]),
       leaveBalances([id], Number(today.slice(0, 4))),
       payrollMonth(month, id),
     ]);

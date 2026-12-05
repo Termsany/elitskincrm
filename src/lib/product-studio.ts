@@ -40,7 +40,7 @@ export async function studioProducts() {
   const r = await query(`SELECT p.id,p.name,p.active,p.tagline,p.category,p.color,p.sort_order,COALESCE(p.description,'') description,
       COALESCE(p.detailing_points,'') detailing_points,COALESCE(p.key_questions,'') key_questions,COALESCE(p.detailing_version,'') detailing_version,
       p.content_updated_at,p.created_at,(p.image_data IS NOT NULL) image_available, ${BROCHURES_JSON("")} brochures,
-      (SELECT count(*)::int FROM users u WHERE u.assigned_product_id=p.id AND u.role='sales_rep' AND u.active) reps_count,
+      (SELECT count(*)::int FROM users u WHERE u.id=p.rep_id AND u.role='sales_rep' AND u.active) reps_count,
       (SELECT json_build_object(
           'presented', count(*), 'interested', count(*) FILTER (WHERE pp.reaction='interested'),
           'neutral', count(*) FILTER (WHERE pp.reaction='neutral'), 'not_interested', count(*) FILTER (WHERE pp.reaction='not_interested'),
@@ -54,7 +54,7 @@ export async function studioProducts() {
           FROM detailing_views dv JOIN detailing_sessions s ON s.id=dv.session_id
           WHERE dv.product_id=p.id AND s.started_at > now() - interval '90 days' GROUP BY 1,2 ORDER BY 3 DESC LIMIT 5) x),'[]'::json) top_pages,
       (EXISTS(SELECT 1 FROM visit_items WHERE product_id=p.id) OR EXISTS(SELECT 1 FROM visit_presented_products WHERE product_id=p.id)
-        OR EXISTS(SELECT 1 FROM users WHERE assigned_product_id=p.id)) in_use
+        OR p.rep_id IS NOT NULL) in_use
     FROM products p ORDER BY p.sort_order, p.name`);
   return r.rows;
 }

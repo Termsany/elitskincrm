@@ -2,7 +2,7 @@ import { query } from "@/lib/db";
 import { addDays } from "@/lib/fmt";
 import { repScores, PART_AR, PARTS } from "@/lib/rep-score";
 import { coverageRows, DONE, visitCounts } from "@/lib/rep-metrics";
-import { monthTargets } from "@/lib/sales-pace";
+import { targetsByMonth } from "@/lib/targets";
 import { reorderDue } from "@/lib/smart";
 import { classCoverage, expenseRollup, pctOf, changePct, reportEnd, salesSummary, shiftMonth, monthLabel } from "@/lib/monthly-report-core";
 
@@ -15,12 +15,12 @@ export { activeReps } from "@/lib/reps";
 /**
  * Everything the monthly rep report prints, for one rep and one month (up to today while the month runs).
  * It reuses the app's own definitions: the score (rep-score), visits and coverage of every doctor (rep-metrics),
- * month targets (sales-pace, same precedence as the sales hub), own-product sales (daftra_sales_v.rep_id),
+ * month targets (lib/targets, as on the sales page), own-product sales (daftra_sales_v.rep_id),
  * the open follow-up rules (follow_up_done_at / later completed visit / doctor_followups) and reorder rhythm (smart).
  * Expenses are left out for the sales manager (`expenses: false`). Returns null when the id is not an active rep.
  */
 export async function monthlyReport(repId: string, month: string, today: string, opts: { expenses: boolean }) {
-  const rep = (await query<{ id: string; name: string; product: string | null }>(`SELECT u.id, u.name, p.name product FROM users u LEFT JOIN products p ON p.id=u.assigned_product_id
+  const rep = (await query<{ id: string; name: string; product: string | null }>(`SELECT u.id, u.name, (SELECT string_agg(p.name, ' · ' ORDER BY p.sort_order, p.name) FROM products p WHERE p.rep_id=u.id AND p.active) product FROM users u
     WHERE u.id=$1 AND u.role='sales_rep' AND u.active`, [repId])).rows[0];
   if (!rep) return null;
   const m1 = `${month}-01`, end = reportEnd(month, today), running = month === today.slice(0, 7);
@@ -47,7 +47,7 @@ export async function monthlyReport(repId: string, month: string, today: string,
     followupStats(repId, m1, end, overdueBefore),
     query<{ m: string; v: number }>(`SELECT to_char(month,'YYYY-MM') m, COALESCE(sum(value),0)::float8 v FROM daftra_sales_v
       WHERE rep_id=$1 AND month >= LEAST($2::date, $3::date) AND invoice_date <= $4::date GROUP BY 1`, [repId, `${year}-01-01`, `${prev}-01`, end]).catch(() => ({ rows: [] as Array<{ m: string; v: number }> })),
-    Promise.all(months.map(async mm => [mm, (await monthTargets([repId], mm).catch(() => new Map<string, number>())).get(repId) || 0] as const)),
+    targetsByMonth([repId], months).then(t => months.map(mm => [mm, t.get(mm)?.get(repId) || 0] as const)),
     query<{ name: string; city: string | null; v: number; invoices: number }>(`SELECT COALESCE(c.name, s.client_name) name, c.city, sum(s.value)::float8 v, count(DISTINCT s.invoice_id)::int invoices
       FROM daftra_sales_v s LEFT JOIN clinics c ON c.id=s.clinic_id WHERE s.rep_id=$1 AND s.invoice_date BETWEEN $2::date AND $3::date GROUP BY 1,2 ORDER BY 3 DESC LIMIT 8`, [repId, m1, end]).catch(() => ({ rows: [] as Array<{ name: string; city: string | null; v: number; invoices: number }> })),
     query<{ name: string; v: number; qty: number; prev: number }>(`SELECT COALESCE(p.name, s.item) name,

@@ -3,6 +3,7 @@ import { query } from "@/lib/db";
 import { sharedKeyOk } from "@/lib/shared-key";
 import { riyadhToday } from "@/lib/fmt";
 import { countedExpenseSql } from "@/lib/expense-rules";
+import { annualByRep, monthTargets } from "@/lib/targets";
 
 const forbid = () => NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
@@ -53,30 +54,15 @@ export async function GET(req: Request) {
         AND e.expense_date >= ($1||'-01')::date AND e.expense_date < ($1||'-01')::date + interval '1 month'
       ORDER BY e.expense_date DESC LIMIT 300`, [month]),
 
-    query<{
-      rep_name: string; annual: number; month_target: number; month_actual: number;
-    }>(`SELECT u.name rep_name,
-        COALESCE(t.annual_amount,0)::float8 annual,
-        COALESCE(ovr.amount, dist.amount, 0)::float8 month_target,
-        COALESCE(act.value,0)::float8 month_actual
-      FROM users u
-      LEFT JOIN rep_target_years t ON t.rep_id=u.id AND t.year=$1
-      LEFT JOIN rep_target_overrides ovr ON ovr.rep_id=u.id AND ovr.year=$1
-        AND to_char(ovr.month,'YYYY-MM')=$2
-      LEFT JOIN LATERAL (
-        SELECT m.amount FROM rep_target_versions v
-        JOIN rep_target_months m ON m.version_id=v.id
-        WHERE v.rep_id=u.id AND v.year=$1 AND v.level='annual' AND v.status='approved'
-          AND to_char(m.month,'YYYY-MM')=$2
-        ORDER BY v.version DESC LIMIT 1
-      ) dist ON true
-      LEFT JOIN LATERAL (
-        SELECT sum(fs.quantity*fs.unit_price*(CASE WHEN fs.kind='return' THEN -1 ELSE fs.direction END))::float8 value
-        FROM daftra_sales_v fs
-        WHERE fs.rep_id=u.id AND fs.status='approved' AND to_char(fs.month,'YYYY-MM')=$2
-      ) act ON true
-      WHERE u.role='sales_rep' AND u.active
-      ORDER BY u.name`, [year, month]),
+    // targets from lib/targets (the sum of each rep's products), sales from Daftra
+    (async () => {
+      const reps = (await query<{ id: string; rep_name: string; month_actual: number }>(`SELECT u.id, u.name rep_name,
+          COALESCE((SELECT sum(fs.value) FROM daftra_sales_v fs WHERE fs.rep_id=u.id AND to_char(fs.month,'YYYY-MM')=$1),0)::float8 month_actual
+        FROM users u WHERE u.role='sales_rep' AND u.active ORDER BY u.name`, [month])).rows;
+      const ids = reps.map(r => r.id);
+      const [annual, monthT] = await Promise.all([annualByRep(year, ids), monthTargets(ids, month)]);
+      return { rows: reps.map(r => ({ rep_name: r.rep_name, annual: annual.get(r.id)?.amount ?? 0, month_target: monthT.get(r.id) ?? 0, month_actual: r.month_actual })) };
+    })(),
   ]);
 
   return NextResponse.json({

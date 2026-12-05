@@ -18,7 +18,7 @@ type Group = { key: string; label: string; icon: string; href: string; count: nu
 /** Everything waiting for the manager, from every module, as one inbox. What counts as waiting comes from lib/admin-pending (shared with the action center and the report hub). */
 export async function inbox(): Promise<Group[]> {
   const q = async (sql: string, vals: unknown[] = []) => (await query(sql, vals)).rows as Array<Record<string, any>>;
-  const [plans, changes, signs, samples, doctorReqs, service, tasks, sales] = await Promise.all([
+  const [plans, changes, signs, samples, doctorReqs, service, tasks] = await Promise.all([
     q(`SELECT p.id::text id, p.period::text period, to_char(p.period_start,'DD/MM') start, u.name owner, p.created_at at FROM plans p JOIN users u ON u.id=p.user_id WHERE ${pendingPlanSql("p")} ORDER BY p.created_at`)
       .then(rows => rows.map(r => ({ ...r, title: `خطة ${planPeriodLabel(r.period)} · ${r.start}` }))),
     q(`SELECT r.plan_id::text id, 'تعديل على خطة معتمدة' || CASE WHEN r.note<>'' THEN ' — ' || left(r.note,50) ELSE '' END title, u.name owner, r.created_at at FROM plan_edit_requests r JOIN users u ON u.id=r.requested_by WHERE r.status='pending' ORDER BY r.created_at`),
@@ -27,8 +27,6 @@ export async function inbox(): Promise<Group[]> {
     q(`SELECT d.id::text id, CASE WHEN d.kind='create' THEN 'إضافة طبيب: ' ELSE 'تعديل طبيب: ' END || COALESCE(NULLIF(d.payload->>'name',''),'طلب') title, u.name owner, d.created_at at FROM doctor_requests d JOIN users u ON u.id=d.requester_id WHERE ${pendingDoctorRequestSql("d")} ORDER BY d.created_at`),
     q(`SELECT r.id::text id, r.title, u.name owner, r.created_at at FROM service_requests r JOIN users u ON u.id=r.requester_id WHERE ${pendingServiceRequestSql("r")} ORDER BY r.created_at`),
     q(`SELECT t.id::text id, t.title || ' · كانت ' || to_char(t.due_date,'DD/MM') title, NULL owner, t.created_at at FROM tasks t WHERE ${overdueTaskSql("$1::date", "t")} ORDER BY t.due_date`, [riyadhToday()]),
-    q(`SELECT 'f'||v.id::text id, 'توقع مبيعات' title, u.name owner, v.created_at at FROM forecast_versions v JOIN users u ON u.id=v.rep_id WHERE v.status IN ('pending','submitted')
-       UNION ALL SELECT 't'||t.id::text, 'توزيع هدف', u.name, t.created_at FROM rep_target_versions t JOIN users u ON u.id=t.rep_id WHERE t.status='pending' ORDER BY 4`).catch(() => []),
   ]);
   const hr = await q(`SELECT r.id::text id, r.title, u.name owner, r.created_at at, (r.status IN ('pending','reopened','in_progress','deferred')) bulk FROM service_requests r JOIN users u ON u.id=r.requester_id
     WHERE ${pendingHrRequestSql("r")} ORDER BY r.created_at`).catch(() => []);
@@ -43,7 +41,6 @@ export async function inbox(): Promise<Group[]> {
     g("signs", "طلبات توقيع", "🖋️", "/library?view=signreq", signs, () => "/library?view=signreq"),
     g("samples", "عينات وطلبات", "🧪", "/visits?tab=visits", samples, r => `/visits?visit=${r.vid}`),
     g("expenses", "مصروفات للاعتماد", "💵", "/expenses?tab=review", expenses, () => "/expenses?tab=review"),
-    g("sales", "مبيعات وتوقعات", "💰", "/sales?tab=workspace", sales as Array<Record<string, any>>, () => "/sales?tab=workspace"),
     g("doctors", "طلبات أطباء", "🩺", "/admin/requests", doctorReqs, () => "/admin/requests"),
     g("service", "طلبات خدمة", "📨", "/admin/requests", service, r => `/admin/requests?request=${r.id}`),
     g("tasks", "مهام متأخرة", "⏰", "/tasks?view=full", tasks, r => `/tasks?view=full&task=${r.id}`),

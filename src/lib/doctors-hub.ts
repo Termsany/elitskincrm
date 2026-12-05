@@ -29,7 +29,7 @@ export async function hubDoctors(u: { id: string; role: string }, days: number, 
   let vRep = ""; if (scope) { vals.push(scope); vRep = ` AND v.sales_rep_id=$${vals.length}`; }
   const planRep = scope ? `AND p.user_id=$${vals.length}` : "";
   // a rep sees Daftra purchases of his own products only
-  const ownProducts = u.role === "admin" ? "" : `AND pp.product_id IN (SELECT rp.product_id FROM rep_products rp WHERE rp.rep_id=$${vals.length} UNION SELECT ou.assigned_product_id FROM users ou WHERE ou.id=$${vals.length})`;
+  const ownProducts = u.role === "admin" ? "" : `AND pp.product_id IN (SELECT op.id FROM products op WHERE op.rep_id=$${vals.length})`;
   const r = await query<HubDoctor>(`
     WITH v AS (SELECT v.* FROM visits v WHERE true ${vRep}),
     agg AS (SELECT v.doctor_id,

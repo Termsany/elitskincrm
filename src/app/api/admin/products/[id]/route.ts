@@ -17,5 +17,5 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 }
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { denied } = await requireAdmin();
-  if (denied) return denied;const{id}=await params;const used=await query(`SELECT EXISTS(SELECT 1 FROM users WHERE assigned_product_id=$1) OR EXISTS(SELECT 1 FROM visit_items WHERE product_id=$1) used`,[id]);if(used.rows[0]?.used){await query("UPDATE products SET active=false WHERE id=$1",[id]);return NextResponse.json({ok:true,action:"deactivated"});}await query("DELETE FROM products WHERE id=$1",[id]);return NextResponse.json({ok:true,action:"deleted"});
+  if (denied) return denied;const{id}=await params;const used=await query(`SELECT EXISTS(SELECT 1 FROM products WHERE id=$1 AND rep_id IS NOT NULL) OR EXISTS(SELECT 1 FROM visit_items WHERE product_id=$1) OR EXISTS(SELECT 1 FROM sales_targets WHERE product_id=$1) used`,[id]);if(used.rows[0]?.used){await query("UPDATE products SET active=false WHERE id=$1",[id]);return NextResponse.json({ok:true,action:"deactivated"});}await query("DELETE FROM products WHERE id=$1",[id]);return NextResponse.json({ok:true,action:"deleted"});
 }

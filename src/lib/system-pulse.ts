@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
-import { targetsByMonth, formerRepSales } from "@/lib/sales-pace";
+import { formerRepSales } from "@/lib/sales-pace";
+import { targetsByMonth } from "@/lib/targets";
 import { PACE_BEHIND_PCT, PACE_GOOD_PCT } from "@/lib/pace-rules";
 import { overdueDoctorsAll, staleDoctors, alertCount } from "@/lib/my-alerts";
 import { planAdherence, visitCounts } from "@/lib/rep-metrics";
@@ -39,7 +40,7 @@ export function proratedTarget(months: Array<{ month: string; amount: number }>,
 
 export async function systemPulse(from: string, to: string, repId: string | null, today: string) {
   const { pFrom, pTo } = previousRange(from, to);
-  const repsQ = await query<{ id: string; name: string; product: string | null }>(`SELECT u.id, u.name, p.name product FROM users u LEFT JOIN products p ON p.id=u.assigned_product_id
+  const repsQ = await query<{ id: string; name: string; product: string | null }>(`SELECT u.id, u.name, (SELECT string_agg(p.name, ' · ' ORDER BY p.sort_order, p.name) FROM products p WHERE p.rep_id=u.id AND p.active) product FROM users u
     WHERE u.role='sales_rep' AND u.active ${repId ? "AND u.id=$1" : ""} ORDER BY u.name`, repId ? [repId] : []);
   const reps = repsQ.rows, ids = reps.map(r => r.id);
   const months: string[] = [];

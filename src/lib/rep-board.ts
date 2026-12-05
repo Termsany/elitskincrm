@@ -17,10 +17,10 @@ export async function repBoard(today: string, opts: { manager: boolean; month?: 
   if (opts.repId) { vals.push(opts.repId); where.push(`u.id=$${vals.length}::uuid`); }
   if (opts.active) where.push("u.active");
   const reps = (await query<{ id: string; name: string; email: string; job_title: string; active: boolean; last_login_at: string | null; product: string | null; last_visit: string | null; pending: number }>(`
-    SELECT u.id::text id, u.name, u.email, COALESCE(u.job_title,'') job_title, u.active, u.last_login_at, p.name product,
+    SELECT u.id::text id, u.name, u.email, COALESCE(u.job_title,'') job_title, u.active, u.last_login_at, (SELECT string_agg(p.name, ' · ' ORDER BY p.sort_order, p.name) FROM products p WHERE p.rep_id=u.id AND p.active) product,
       (SELECT max((v.visited_at AT TIME ZONE 'Asia/Riyadh')::date)::text FROM visits v WHERE v.sales_rep_id=u.id) last_visit,
       ((SELECT count(*) FROM plans pl WHERE pl.user_id=u.id AND pl.status='pending') + (SELECT count(*) FROM plan_edit_requests r JOIN plans pl ON pl.id=r.plan_id WHERE pl.user_id=u.id AND r.status='pending'))::int pending
-    FROM users u LEFT JOIN products p ON p.id=u.assigned_product_id WHERE ${where.join(" AND ")} ORDER BY u.active DESC, u.name`, vals)).rows;
+    FROM users u WHERE ${where.join(" AND ")} ORDER BY u.active DESC, u.name`, vals)).rows;
   const ids = reps.map(r => r.id);
   if (!ids.length) return { month, rows: [] };
   const week = weekStartOf(today);

@@ -1,4 +1,5 @@
 import { query } from "@/lib/db";
+import { annualByRep } from "@/lib/targets";
 import { riyadhDateParts } from "@/lib/plan-reminders";
 
 class AnnualReportFilterError extends Error {}
@@ -16,21 +17,23 @@ export function annualReportSelection(params: URLSearchParams) {
   return {year, repId: params.get('repId'), search: (params.get('search') ?? '').trim().toLowerCase()};
 }
 
-/** Annual target against approved Daftra sales for every rep (active or not) for one calendar year. */
+/** Annual target (lib/targets: the sum of the rep's products) against Daftra sales for every rep (active or not) for one calendar year. */
 async function annualSales(year: number, repId: string | null, search: string) {
-  const values: unknown[] = [year, `${year}-01-01`, `${year + 1}-01-01`];
+  const values: unknown[] = [`${year}-01-01`, `${year + 1}-01-01`];
   const conditions = ["u.role='sales_rep'"];
   if (repId) { values.push(repId); conditions.push(`u.id=$${values.length}`); }
   if (search) { values.push(`%${search}%`); conditions.push(`LOWER(u.name) LIKE $${values.length}`); }
-  return (await query(`SELECT u.id AS rep_id,u.name AS rep_name,
-    COALESCE(y.annual_amount,0)::numeric AS annual_sales_target,
-    COALESCE(s.achieved,0)::numeric AS achieved,
-    GREATEST(COALESCE(y.annual_amount,0)-COALESCE(s.achieved,0),0)::numeric AS remaining
-    FROM users u LEFT JOIN rep_target_years y ON y.rep_id=u.id AND y.year=$1
+  const [rows, targets] = await Promise.all([query<{ rep_id: string; rep_name: string; achieved: string }>(`SELECT u.id AS rep_id,u.name AS rep_name,
+    COALESCE(s.achieved,0)::numeric AS achieved
+    FROM users u
     LEFT JOIN (SELECT fs.rep_id, SUM(fs.value) AS achieved
-      FROM daftra_sales_v fs WHERE fs.status='approved' AND fs.month >= $2::date AND fs.month < $3::date
+      FROM daftra_sales_v fs WHERE fs.status='approved' AND fs.month >= $1::date AND fs.month < $2::date
       GROUP BY fs.rep_id) s ON s.rep_id=u.id
-    WHERE ${conditions.join(' AND ')} ORDER BY remaining DESC,u.name`, values)).rows;
+    WHERE ${conditions.join(' AND ')} ORDER BY u.name`, values), annualByRep(year)]);
+  return rows.rows.map(r => {
+    const target = Math.round((targets.get(r.rep_id)?.amount ?? 0) * 100) / 100, achieved = Number(r.achieved);
+    return { rep_id: r.rep_id, rep_name: r.rep_name, annual_sales_target: target, achieved, remaining: Math.max(0, Math.round((target - achieved) * 100) / 100) };
+  }).sort((a, b) => b.remaining - a.remaining || a.rep_name.localeCompare(b.rep_name));
 }
 
 /** Rows for the workbook sheets. `reportType=sales` returns the annual sheet only; otherwise the visit sheets for from/to, rep and city. */

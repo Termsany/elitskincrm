@@ -8,12 +8,11 @@ import { fdate, pct, rateTone } from "@/app/plans/PlanParts";
 import { TONE, FIELD, Stat } from "@/components/ui";
 import { scoreTone, StatusDot, Trend } from "./RepParts";
 
-type Product = { id: string; name: string };
 /** Needs a look: a low score, a plan or change waiting for a decision, or behind on A doctors. */
 const attention = (r: RepRow) => r.active && ((r.score !== null && r.score < 60) || r.pending > 0 || (!!r.a && r.a.done < r.a.need));
 
 /** «المناديب»: every rep's today, week, month score and target on one list; the owner also adds reps here. */
-export default function RepsList({ rows, products }: { rows: RepRow[]; products: Product[] | null }) {
+export default function RepsList({ rows, canAdd }: { rows: RepRow[]; canAdd: boolean }) {
   const [q, setQ] = useState(""); const [filter, setFilter] = useState<"active" | "attention" | "stopped">("active");
   const [adding, setAdding] = useState(false);
   const active = rows.filter(r => r.active);
@@ -28,9 +27,9 @@ export default function RepsList({ rows, products }: { rows: RepRow[]; products:
     <section className="es-card es-card-in">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="es-card-title flex-1">المناديب</h1>
-        {products && <button type="button" onClick={() => setAdding(x => !x)} className="es-btn-accent">{adding ? "إلغاء" : "إضافة مندوب"}</button>}
+        {canAdd && <button type="button" onClick={() => setAdding(x => !x)} className="es-btn-accent">{adding ? "إلغاء" : "إضافة مندوب"}</button>}
       </div>
-      {adding && products && <AddRep products={products} />}
+      {adding && canAdd && <AddRep />}
       <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Stat label="في الميدان اليوم" value={active.filter(r => r.status === "active").length} unit={`من ${active.length}`} sub={`${sum(r => r.doneToday)} زيارة منفذة`} />
         <Stat label="خطة اليوم" value={todayPct ?? "—"} unit={todayPct === null ? undefined : "%"} sub={todayP ? `${todayD} من ${todayP} زيارة` : "لا زيارات مخططة"} />
@@ -71,10 +70,10 @@ function Cell({ label, p, sub }: { label: string; p: number | null; sub: string 
     {sub && <div className="truncate text-[10px] tabular-nums opacity-80">{sub}</div>}</div>;
 }
 
-/** The owner adds a rep: name, email, main product and a password to hand over. */
-function AddRep({ products }: { products: Product[] }) {
+/** The owner adds a rep: name, email and a password to hand over. His products are given in «المبيعات ← الربط». */
+function AddRep() {
   const toast = useToast(); const router = useRouter();
-  const [f, setF] = useState({ name: "", email: "", job_title: "MED REP", assigned_product_id: products[0]?.id || "", password: "" }); const [busy, setBusy] = useState(false);
+  const [f, setF] = useState({ name: "", email: "", job_title: "MED REP", password: "" }); const [busy, setBusy] = useState(false);
   async function save(e: React.FormEvent) {
     e.preventDefault(); setBusy(true);
     const r = await fetch("/api/admin/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...f, role: "sales_rep", active: true }) }).catch(() => null);
@@ -83,10 +82,9 @@ function AddRep({ products }: { products: Product[] }) {
     router.push(`/admin/reps/${j.id}?tab=account`);
   }
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-  return <form onSubmit={save} className="es-fade mt-4 grid gap-2.5 rounded-2xl bg-[var(--surface-2)] p-3 sm:grid-cols-2 lg:grid-cols-5">
+  return <form onSubmit={save} className="es-fade mt-4 grid gap-2.5 rounded-2xl bg-[var(--surface-2)] p-3 sm:grid-cols-2 lg:grid-cols-4">
     <input required minLength={2} value={f.name} onChange={set("name")} placeholder="الاسم" aria-label="الاسم" className={FIELD} />
     <input required type="email" value={f.email} onChange={set("email")} placeholder="البريد" aria-label="البريد" dir="ltr" className={FIELD} />
-    <select value={f.assigned_product_id} onChange={set("assigned_product_id")} aria-label="المنتج" className={FIELD}>{products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
     <input required minLength={8} value={f.password} onChange={set("password")} placeholder="كلمة المرور (8 أحرف أو أكثر)" aria-label="كلمة المرور" dir="ltr" autoComplete="new-password" className={FIELD} />
     <button type="submit" disabled={busy} className="es-btn-accent">{busy ? "جارٍ الحفظ…" : "حفظ"}</button>
   </form>;

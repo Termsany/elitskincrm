@@ -41,7 +41,7 @@ export async function GET(req: Request) {
     WHERE v.doctor_id=$1 AND pp.reaction='interested' GROUP BY 1 ORDER BY last DESC`, [id])).rows.map(r => r.product_id);
   const seen = new Set(history.flatMap((h: Record<string, unknown>) => (h.presented as Array<{ product_id: string }>).map(p => p.product_id)));
   const active = (await query<{ id: string }>("SELECT id FROM products WHERE active ORDER BY sort_order, name")).rows.map(r => r.id);
-  const order = [plan?.product_id, u.assigned_product_id, ...liked, ...active.filter(p => !seen.has(p))].filter((x): x is string => !!x && active.includes(x));
+  const order = [plan?.product_id, ...u.product_ids, ...liked, ...active.filter(p => !seen.has(p))].filter((x): x is string => !!x && active.includes(x));
   const suggested = [...new Set(order)].slice(0, 3);
 
   const last = history[0] as Record<string, unknown> | undefined;

@@ -11,14 +11,13 @@ export async function POST(req: Request) {
   const parsed = userUpsertSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   const d = parsed.data;
-  if (d.role === "sales_rep" && !d.assigned_product_id) return NextResponse.json({ error: "المنتج مطلوب للمندوب" }, { status: 400 });
   const pw = (d.password || "").trim();
   if (!pw) return NextResponse.json({ error: "كلمة المرور مطلوبة" }, { status: 400 });
   const hash = await hashPassword(pw);
   try {
     const r = await query(
-      "INSERT INTO users(name,email,password_hash,role,job_title,assigned_product_id,active) VALUES($1,lower($2),$3,$4,$5,$6,COALESCE($7,true)) RETURNING id",
-      [d.name, d.email, hash, d.role, d.job_title || "", d.assigned_product_id || null, d.active]
+      "INSERT INTO users(name,email,password_hash,role,job_title,active) VALUES($1,lower($2),$3,$4,$5,COALESCE($6,true)) RETURNING id",
+      [d.name, d.email, hash, d.role, d.job_title || "", d.active]
     );
     await query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'create','user',$2,$3)`,[user.id,r.rows[0].id,JSON.stringify({name:d.name,email:d.email,role:d.role})]);
     return NextResponse.json({ id: r.rows[0].id }, { status: 201 });
