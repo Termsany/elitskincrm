@@ -252,6 +252,8 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
   /* accent: Elite Skin teal */
   --accent: #33b3a6; --accent-strong: #1f9488; --accent-ink: #07302c; --accent-text: #13756b; --accent-soft: #d4ece8;
   --hero-from: #bfe3dd; --hero-to: #e3e8e8;
+  /* full-screen presentation stage: dark in both themes (like a projector) */
+  --stage: #0b1d20; --on-stage: #ffffff;
 
   /* legacy tokens → mapped onto the new surfaces (names kept: the whole app reads them) */
   --navy: #10484f; --navy-3: #15646a;

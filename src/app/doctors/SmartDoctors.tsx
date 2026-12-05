@@ -5,11 +5,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { HubDoctor } from "@/lib/doctors-hub";
 import type { ClinicBalance } from "@/lib/clinic-balances";
-import type { Prio, Tag, Tone } from "@/lib/doctor-priority";
+import { PRIO_ICON, PRIO_TEXT, type Prio, type Tag } from "@/lib/doctor-priority";
+import { Icon } from "@/components/Icon";
+import { TONE as T } from "@/components/ui";
 
 const short = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
-const TONE: Record<Tone, string> = { red: "text-red-700", amber: "text-amber-800", teal: "text-teal-700", gold: "text-amber-700", slate: "text-slate-600", navy: "text-[var(--navy)]", green: "text-emerald-700" };
-const RX: Record<string, [string, string]> = { interested: ["👍", "bg-emerald-50 text-emerald-800"], neutral: ["😐", "bg-slate-100 text-slate-700"], not_interested: ["👎", "bg-red-50 text-red-700"] };
+const RX: Record<string, string> = { interested: T.ok, neutral: T.mute, not_interested: T.bad };
 
 /** Last 6 calendar months, oldest first, as YYYY-MM. */
 export function last6(today: string) {
@@ -19,23 +20,23 @@ export function last6(today: string) {
 
 type TileDef = { tag: Tag; label: string; sub: string; icon: string; tone: string; on: string };
 const TILES: TileDef[] = [
-  { tag: "a_late", label: "A المتأخرون", sub: "تجاوزوا موعدهم", icon: "⚠️", tone: "text-red-600", on: "bg-red-600 text-white border-red-600" },
-  { tag: "followup", label: "متابعات مستحقة", sub: "اليوم أو فات موعدها", icon: "↻", tone: "text-amber-700", on: "bg-amber-600 text-white border-amber-600" },
-  { tag: "hot", label: "مهتمون لم يشتروا", sub: "عُرض عليهم دون طلب", icon: "🔥", tone: "text-teal-700", on: "bg-teal-600 text-white border-teal-600" },
-  { tag: "reorder", label: "عيادات حان موعد طلبها", sub: "حسب عادتها في دفترة", icon: "📦", tone: "text-amber-700", on: "bg-[#c9a24a] text-white border-[#c9a24a]" },
-  { tag: "never", label: "لم تتم زيارتهم إطلاقًا", sub: "فرص جديدة", icon: "✨", tone: "text-slate-600", on: "bg-slate-700 text-white border-slate-700" },
+  { tag: "a_late", label: "A المتأخرون", sub: "تجاوزوا موعدهم", icon: "warn", tone: "text-[var(--danger)]", on: "bg-[var(--danger)] text-[var(--surface)]" },
+  { tag: "followup", label: "متابعات مستحقة", sub: "اليوم أو فات موعدها", icon: "repeat", tone: "text-[var(--warn)]", on: "bg-[var(--warn)] text-[var(--surface)]" },
+  { tag: "hot", label: "مهتمون لم يشتروا", sub: "عُرض عليهم دون طلب", icon: "sparkle", tone: "text-[var(--accent-text)]", on: "bg-[var(--accent)] text-[var(--accent-ink)]" },
+  { tag: "reorder", label: "عيادات حان موعد طلبها", sub: "حسب عادتها في دفترة", icon: "products", tone: "text-[var(--warn)]", on: "bg-[var(--warn)] text-[var(--surface)]" },
+  { tag: "never", label: "لم تتم زيارتهم إطلاقًا", sub: "فرص جديدة", icon: "flag", tone: "text-[var(--muted)]", on: "bg-[var(--ink)] text-[var(--surface)]" },
 ];
 
 export function SmartTiles({ counts, active, onPick, loading }: { counts: Record<string, number>; active: string; onPick: (t: Tag | "") => void; loading: boolean }) {
   return (
     <section aria-label="اليوم" className="-mx-1">
-      <div className="mb-2 flex items-baseline gap-2 px-1"><h2 className="text-base font-extrabold text-[var(--navy)]">اليوم</h2>
-        {active && <button type="button" onClick={() => onPick("")} className="mr-auto text-xs font-bold text-[var(--navy)] underline-offset-2 hover:underline">مسح الفلتر ✕</button>}</div>
+      <div className="mb-2 flex items-baseline gap-2 px-1"><h2 className="es-card-title">اليوم</h2>
+        {active && <button type="button" onClick={() => onPick("")} className="mr-auto inline-flex items-center gap-1 text-xs font-medium text-[var(--ink)] underline-offset-2 hover:underline">مسح الفلتر<Icon name="x" size={12} /></button>}</div>
       <div className="flex snap-x gap-2 overflow-x-auto px-1 pb-1">
         {TILES.map((t, i) => { const on = active === t.tag; const n = counts[t.tag] ?? 0; return (
           <button key={t.tag} type="button" onClick={() => onPick(on ? "" : t.tag)} aria-pressed={on} style={{ animationDelay: `${i * 45}ms` }}
-            className={`es-card-in min-w-[168px] snap-start rounded-[20px] border p-3 text-right shadow-sm transition hover:-translate-y-0.5 ${on ? t.on : "border-[var(--border)] bg-white"} ${!n && !on ? "opacity-60" : ""}`}>
-            <div className="flex items-center justify-between gap-2"><span className="text-sm font-extrabold">{t.icon} {t.label}</span><b className={`text-2xl leading-none ${on ? "" : t.tone}`}>{loading ? "…" : n}</b></div>
+            className={`es-card-in min-w-[168px] snap-start rounded-[20px] p-3.5 text-right transition ${on ? t.on : "bg-[var(--surface)] hover:bg-[var(--surface-2)]"} ${!n && !on ? "opacity-60" : ""}`}>
+            <div className="flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-sm font-semibold"><Icon name={t.icon} size={16} className={on ? "" : t.tone} />{t.label}</span><b className={`es-num text-2xl leading-none ${on ? "" : t.tone}`}>{loading ? "…" : n}</b></div>
             <div className={`mt-1 text-[10.5px] ${on ? "opacity-90" : "text-[var(--muted)]"}`}>{t.sub}</div>
           </button>); })}
       </div>
@@ -54,46 +55,46 @@ export function SmartCard({ d, p, b, months, today, fav, toggleFav, onOpen, sele
   // the priority line already says "reorder due" — don't say it twice
   const orderLine = line && !(line.tone === "warn" && p.tags.includes("reorder")) ? [LINE_TEXT[line.tone], line.text] : null;
   return (
-    <article className={`rounded-[26px] border bg-white shadow-sm transition ${selected ? "border-teal-400 ring-2 ring-teal-100" : "border-[var(--border)] hover:shadow-md"} ${d.paused ? "opacity-60" : ""}`}>
+    <article className={`rounded-[24px] bg-[var(--surface)] transition ${selected ? "ring-2 ring-[var(--accent-strong)]" : ""} ${d.paused ? "opacity-60" : ""}`}>
       <div className="flex items-start gap-3 p-4 pb-3">
-        <input type="checkbox" checked={checked} onChange={onCheck} aria-label={`تحديد ${d.name}`} className="mt-1 h-5 w-5 shrink-0 accent-[var(--navy)]" />
+        <input type="checkbox" checked={checked} onChange={onCheck} aria-label={`تحديد ${d.name}`} className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent-strong)]" />
         <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-right">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-extrabold ${d.classification === "A" ? "bg-[var(--navy)] text-white" : d.classification === "B" ? "bg-[var(--sky-soft)] text-[var(--navy)]" : "bg-slate-100 text-slate-600"}`}>{d.classification || "—"}</span>
-            <span className="truncate text-base font-extrabold text-[var(--navy)]" dir="auto">{d.name}</span>
-            {d.in_plan_next && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-bold text-amber-800">🗓 {short(d.in_plan_next)}</span>}
-            {fav && <span className="text-amber-500">★</span>}
+            <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-semibold ${d.classification === "A" ? "bg-[var(--accent)] text-[var(--accent-ink)]" : d.classification === "B" ? "bg-[var(--accent-soft)] text-[var(--ink)]" : "bg-[var(--surface-2)] text-[var(--muted)]"}`}>{d.classification || "—"}</span>
+            <span className="truncate text-base font-semibold text-[var(--ink)]" dir="auto">{d.name}</span>
+            {d.in_plan_next && <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium ${T.warn}`}><Icon name="calendar" size={12} />{short(d.in_plan_next)}</span>}
+            {fav && <Icon name="star" size={15} className="text-[var(--warn)]" />}
           </div>
           <div className="mt-0.5 truncate text-xs text-[var(--muted)]" dir="auto">{[d.specialty, d.clinic_name, d.city].filter(Boolean).join(" · ")}</div>
-          {d.email && <div className="mt-0.5 truncate text-[11px] text-teal-700" dir="ltr">{d.email}</div>}
-          <div className={`mt-2 text-[13px] font-bold leading-6 ${TONE[p.tone]}`}>{p.icon} {p.reason}</div>
+          {d.email && <div className="mt-0.5 truncate text-[11px] text-[var(--accent-text)]" dir="ltr">{d.email}</div>}
+          <div className={`mt-2 flex items-start gap-1.5 text-[13px] font-medium leading-6 ${PRIO_TEXT[p.tone]}`}><Icon name={PRIO_ICON[p.icon] || "dots"} size={15} className="mt-1 shrink-0" /><span>{p.reason}</span></div>
           {d.last_note && <div className="mt-1 line-clamp-1 text-[12px] text-[var(--ink-soft)]" dir="auto">«{d.last_note}»</div>}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <span className="flex items-center gap-1" aria-label="زيارات آخر 6 أشهر">{months.map((m, i) => { const on = seen.has(m); const cur = i === months.length - 1; return <span key={m} title={m} className={`h-2.5 w-2.5 rounded-full ${on ? "bg-teal-500" : cur ? "bg-slate-200" : d.days_since === null ? "bg-slate-200" : "bg-white ring-2 ring-red-300"}`} />; })}</span>
+            <span className="flex items-center gap-1" aria-label="زيارات آخر 6 أشهر">{months.map((m, i) => { const on = seen.has(m); const cur = i === months.length - 1; return <span key={m} title={m} className={`h-2.5 w-2.5 rounded-full ${on ? "bg-[var(--accent-strong)]" : cur ? "bg-[var(--surface-3)]" : d.days_since === null ? "bg-[var(--surface-3)]" : "bg-[var(--surface)] ring-2 ring-[var(--danger)]"}`} />; })}</span>
             <span className="text-[11px] text-[var(--muted)]">{d.days_since === null ? "لم تتم زيارة" : d.days_since === 0 ? "تمت زيارته اليوم" : `آخر زيارة منذ ${d.days_since} يوم`}</span>
           </div>
           {(d.reactions?.length > 0 || orderLine) && <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {(d.reactions || []).slice(0, 3).map(r => { const [ic, c] = RX[r.reaction] || RX.neutral; return <span key={r.name} className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${c}`} dir="auto">{ic} {r.name}</span>; })}
-            {orderLine && <span className={`mr-auto text-[11.5px] font-bold ${orderLine[0]}`}>{orderLine[1]}</span>}
+            {(d.reactions || []).slice(0, 3).map(r => { const c = RX[r.reaction] || RX.neutral; return <span key={r.name} className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${c}`} dir="auto">{r.name}</span>; })}
+            {orderLine && <span className={`mr-auto text-[11.5px] font-semibold ${orderLine[0]}`}>{orderLine[1]}</span>}
           </div>}
         </button>
       </div>
-      <div className="flex items-center gap-2 border-t border-[var(--border)] px-3 py-2.5">
-        {!isAdmin ? <Link href={`/visits/new?doctorId=${d.id}`} className="flex min-h-10 items-center rounded-xl bg-[var(--navy)] px-4 text-sm font-bold text-white">▶ تسجيل زيارة</Link>
-          : <Link href={`/doctors/${d.id}`} className="flex min-h-10 items-center rounded-xl bg-[var(--navy)] px-4 text-sm font-bold text-white">الملف</Link>}
-        {onTomorrow && <button type="button" onClick={() => setPick(x => !x)} disabled={added} className={`flex min-h-10 items-center rounded-xl border px-3 text-sm font-bold transition ${added ? "es-pop border-emerald-200 bg-emerald-50 text-emerald-700" : "border-[var(--border)] text-[var(--navy)] hover:border-teal-400"}`}>{added ? "✓ أُضيف إلى الخطة" : "＋ إلى الخطة"}</button>}
-        {phone && <a href={`tel:${phone}`} aria-label="اتصال" className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)]">📞</a>}
-        {d.email && <a href={`mailto:${d.email}`} aria-label={`بريد إلكتروني ${d.email}`} title={d.email} className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)]">✉️</a>}
-        <button type="button" onClick={() => setMore(x => !x)} aria-expanded={more} aria-label="خيارات أخرى" className="mr-auto grid h-10 w-10 place-items-center rounded-xl text-lg text-[var(--muted)] hover:bg-[var(--bg)]">⋯</button>
+      <div className="flex items-center gap-2 px-3 pb-3">
+        {!isAdmin ? <Link href={`/visits/new?doctorId=${d.id}`} className="es-btn-accent !min-h-10 !rounded-xl !px-4 !text-sm">تسجيل زيارة</Link>
+          : <Link href={`/doctors/${d.id}`} className="es-btn-accent !min-h-10 !rounded-xl !px-4 !text-sm">الملف</Link>}
+        {onTomorrow && <button type="button" onClick={() => setPick(x => !x)} disabled={added} className={`es-btn-soft !min-h-10 !rounded-xl !px-3 !text-sm ${added ? "es-pop !bg-[var(--accent-soft)] !text-[var(--accent-text)]" : ""}`}>{added ? <><Icon name="check" size={15} />أُضيف إلى الخطة</> : "+ إلى الخطة"}</button>}
+        {phone && <a href={`tel:${phone}`} aria-label="اتصال" className="es-iconbtn"><Icon name="phone" size={18} /></a>}
+        {d.email && <a href={`mailto:${d.email}`} aria-label={`بريد إلكتروني ${d.email}`} title={d.email} className="es-iconbtn"><Icon name="send" size={18} /></a>}
+        <button type="button" onClick={() => setMore(x => !x)} aria-expanded={more} aria-label="خيارات أخرى" className="es-iconbtn mr-auto"><Icon name="dots" size={18} /></button>
       </div>
-      {pick && !added && onTomorrow && <div className="es-pop flex flex-wrap gap-1.5 border-t border-[var(--border)] bg-[var(--sky-light)] px-3 py-2.5">
-        {planDays(today).map(day => <button key={day} type="button" onClick={() => { setPick(false); onTomorrow(day); }} className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-[var(--navy)]">{day === today ? "اليوم" : day === addDays(today, 1) ? "غدًا" : DAY_AR[weekday(day)]} <span className="font-normal text-[var(--muted)]">{Number(day.slice(8, 10))}/{Number(day.slice(5, 7))}</span></button>)}
+      {pick && !added && onTomorrow && <div className="es-pop mx-3 mb-3 flex flex-wrap gap-1.5 rounded-2xl bg-[var(--accent-soft)] p-2.5">
+        {planDays(today).map(day => <button key={day} type="button" onClick={() => { setPick(false); onTomorrow(day); }} className="rounded-xl bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)]">{day === today ? "اليوم" : day === addDays(today, 1) ? "غدًا" : DAY_AR[weekday(day)]} <span className="font-normal text-[var(--muted)]">{Number(day.slice(8, 10))}/{Number(day.slice(5, 7))}</span></button>)}
       </div>}
-      {more && <div className="es-pop flex flex-wrap gap-1.5 border-t border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-xs font-bold">
-        <button type="button" onClick={toggleFav} className="rounded-lg bg-white px-3 py-2">{fav ? "★ إزالة من المفضلة" : "☆ إضافة إلى المفضلة"}</button>
-        {onPause && <button type="button" onClick={() => onPause(!d.paused)} className="rounded-lg bg-white px-3 py-2">{d.paused ? `▶ إعادة تفعيله لشهر ${monthName}` : `⏸ إيقافه لشهر ${monthName}`}</button>}
-        <button type="button" onClick={onEdit} className="rounded-lg bg-white px-3 py-2">{isAdmin ? "تعديل البيانات" : "طلب تعديل"}</button>
-        <Link href={`/doctors/${d.id}`} className="rounded-lg bg-white px-3 py-2">الملف الكامل</Link>
+      {more && <div className="es-pop mx-3 mb-3 flex flex-wrap gap-1.5 rounded-2xl bg-[var(--surface-2)] p-2.5 text-xs font-medium text-[var(--ink)]">
+        <button type="button" onClick={toggleFav} className="inline-flex items-center gap-1 rounded-xl bg-[var(--surface)] px-3 py-2"><Icon name="star" size={14} />{fav ? "إزالة من المفضلة" : "إضافة إلى المفضلة"}</button>
+        {onPause && <button type="button" onClick={() => onPause(!d.paused)} className="rounded-xl bg-[var(--surface)] px-3 py-2">{d.paused ? `إعادة تفعيله لشهر ${monthName}` : `إيقافه لشهر ${monthName}`}</button>}
+        <button type="button" onClick={onEdit} className="rounded-xl bg-[var(--surface)] px-3 py-2">{isAdmin ? "تعديل البيانات" : "طلب تعديل"}</button>
+        <Link href={`/doctors/${d.id}`} className="rounded-xl bg-[var(--surface)] px-3 py-2">الملف الكامل</Link>
       </div>}
     </article>
   );
@@ -110,15 +111,15 @@ export function PlanWeekCard({ list, prio }: { list: HubDoctor[]; prio: Map<stri
     const r = await fetch("/api/plans/auto", { method: "POST" }); const j = await r.json().catch(() => null); setBusy(false);
     if (!r.ok) { setMsg(j?.error || "تعذر إنشاء الخطة"); return; }
     const made = Array.isArray(j?.created) ? j.created.length : Number(j?.created || 0);
-    setMsg(made ? "✓ تم إنشاء مسودة خطة الأسبوع القادم — راجعها وأرسلها للاعتماد" : "لديك خطة للأسبوع القادم بالفعل — افتحها وعدّل عليها");
+    setMsg(made ? "تم إنشاء مسودة خطة الأسبوع القادم. راجعها وأرسلها للاعتماد." : "لديك خطة للأسبوع القادم بالفعل. افتحها وعدّل عليها.");
   }
   return (
-    <section className="es-card-in rounded-[26px] border border-[var(--border)] bg-gradient-to-l from-[var(--sky-light)] to-white p-4 shadow-sm">
-      <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white text-lg shadow-sm">🎯</span>
-        <div className="min-w-0 flex-1"><div className="font-extrabold text-[var(--navy)]">خطط أسبوعك</div>
-          <div className="mt-0.5 text-xs leading-5 text-[var(--muted)]">لديك <b className="text-[var(--navy)]">{cand.length}</b> طبيب يحتاجون إلى زيارة وليسوا في خطتك: {byCity.map(([c, n]) => `${n} في ${c}`).join("، ")}</div></div></div>
-      {msg ? <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--navy)]">{msg}<Link href="/plans" className="rounded-lg bg-[var(--navy)] px-3 py-1.5 text-white">فتح الخطة ‹</Link></div>
-        : <button type="button" onClick={() => void run()} disabled={busy} className="mt-3 min-h-10 w-full rounded-xl bg-[var(--navy)] text-sm font-bold text-white disabled:opacity-50">{busy ? "جارٍ الترتيب…" : "رتّبهم على أيام الأسبوع القادم ←"}</button>}
+    <section className="es-card es-card-in">
+      <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-text)]"><Icon name="plans" size={20} /></span>
+        <div className="min-w-0 flex-1"><div className="es-card-title">خطط أسبوعك</div>
+          <div className="mt-0.5 text-xs leading-5 text-[var(--muted)]">لديك <b className="text-[var(--ink)]">{cand.length}</b> طبيب يحتاجون إلى زيارة وليسوا في خطتك: {byCity.map(([c, n]) => `${n} في ${c}`).join("، ")}</div></div></div>
+      {msg ? <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--ink)]">{msg}<Link href="/plans" className="es-btn-accent !min-h-9 !rounded-xl !px-3 !text-xs">فتح الخطة</Link></div>
+        : <button type="button" onClick={() => void run()} disabled={busy} className="es-btn-accent mt-3 w-full disabled:opacity-50">{busy ? "جارٍ الترتيب…" : "رتّبهم على أيام الأسبوع القادم"}</button>}
     </section>
   );
 }
@@ -128,13 +129,13 @@ export function TeamCoverage({ rows, reps }: { rows: HubDoctor[]; reps: Array<{ 
   const tot = (c: string) => rows.filter(d => d.classification === c && !d.paused).length || 1;
   if (!reps.length) return null;
   return (
-    <section className="rounded-[26px] border border-[var(--border)] bg-white p-4 shadow-sm">
-      <div className="mb-3 font-extrabold text-[var(--navy)]">👥 تغطية الفريق <span className="text-[11px] font-normal text-[var(--muted)]">(في الفترة)</span></div>
+    <section className="es-card">
+      <div className="mb-3 es-card-title">تغطية الفريق <span className="text-[11px] font-normal text-[var(--muted)]">(في الفترة)</span></div>
       <div className="space-y-3">{reps.map(r => <div key={r.id}>
-        <div className="mb-1 text-xs font-bold" dir="auto">{r.name}</div>
+        <div className="mb-1 text-xs font-semibold" dir="auto">{r.name}</div>
         <div className="grid grid-cols-3 gap-2">{["A", "B", "C"].map(c => { const n = rows.filter(d => d.classification === c && (d.reps || "").split("، ").includes(r.name)).length; const pct = Math.round(n / tot(c) * 100); return (
           <div key={c}><div className="flex justify-between text-[10px] text-[var(--muted)]"><span>{c}</span><b className="text-[var(--ink)]">{pct}%</b></div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg)]"><div className={`es-grow h-full rounded-full ${pct >= 70 ? "bg-emerald-500" : pct >= 40 ? "bg-amber-500" : "bg-red-400"}`} style={{ width: `${Math.max(3, pct)}%` }} /></div></div>); })}</div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-2)]"><div className={`es-grow h-full rounded-full ${pct >= 70 ? "bg-[var(--accent-strong)]" : pct >= 40 ? "bg-[var(--warn)]" : "bg-[var(--danger)]"}`} style={{ width: `${Math.max(3, pct)}%` }} /></div></div>); })}</div>
       </div>)}</div>
     </section>
   );
@@ -156,6 +157,6 @@ export function ClinicMini({ clinicId, clinicName }: { clinicId: string | null; 
   const lines = clinicLines({ status: a.status, days_since: a.orders.days_since, change: a.sales?.change ?? null, top: a.products.map(p => p.item) });
   if (!lines.length) return null;
   return (
-    <div className="space-y-1.5">{lines.map(l => <div key={l.text} className={`rounded-xl px-3 py-2 text-[12.5px] font-bold ring-1 ${LINE_TONE[l.tone]}`} dir="auto">{l.text}</div>)}</div>
+    <div className="space-y-1.5">{lines.map(l => <div key={l.text} className={`rounded-xl px-3 py-2 text-[12.5px] font-medium ${LINE_TONE[l.tone]}`} dir="auto">{l.text}</div>)}</div>
   );
 }

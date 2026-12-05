@@ -6,6 +6,10 @@ export type PBal = { overdue: number; due: boolean; last_order: string | null } 
 export type Tag = "a_late" | "late" | "followup" | "hot" | "reorder" | "never" | "planned";
 export type Tone = "red" | "amber" | "teal" | "gold" | "slate" | "navy" | "green";
 export type Prio = { score: number; reason: string; icon: string; tone: Tone; tags: Tag[] };
+/** Icon name (components/Icon) for each priority symbol. */
+export const PRIO_ICON: Record<string, string> = { "⏸": "pause", "↻": "repeat", "⚠️": "warn", "🔥": "sparkle", "⏰": "clock", "📦": "products", "✨": "sparkle", "🗓": "calendar", "✓": "check" };
+/** Text colour for each priority tone. */
+export const PRIO_TEXT: Record<Tone, string> = { red: "text-[var(--danger)]", amber: "text-[var(--warn)]", teal: "text-[var(--accent-text)]", gold: "text-[var(--warn)]", slate: "text-[var(--muted)]", navy: "text-[var(--ink)]", green: "text-[var(--accent-text)]" };
 
 const DAY = 864e5;
 const t = (d: string) => Date.parse(`${d.slice(0, 10)}T12:00:00Z`);

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { loadPdf, pageBitmap } from "./pdf";
+import { Icon } from "@/components/Icon";
 
 /** One brochure page, fitted to the stage. Swipe / arrows / double-tap zoom. */
 export default function BrochureViewer({ url, mime, page, onPage, onPages, dark = true }: {
@@ -73,15 +74,15 @@ export default function BrochureViewer({ url, mime, page, onPage, onPages, dark 
     }
   }
 
-  const btn = `absolute top-1/2 -translate-y-1/2 z-10 h-14 w-14 rounded-full grid place-items-center text-2xl font-bold transition disabled:opacity-0 ${dark ? "bg-white/10 text-white hover:bg-white/20" : "bg-black/5 text-[var(--navy)] hover:bg-black/10"}`;
+  const btn = `absolute top-1/2 -translate-y-1/2 z-10 h-14 w-14 rounded-full grid place-items-center text-2xl font-semibold transition disabled:opacity-0 ${dark ? "bg-[var(--on-stage)]/10 text-[var(--on-stage)] hover:bg-[var(--on-stage)]/20" : "bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--surface-3)]"}`;
   if (isHtml) return (
     <div className="relative h-full w-full" dir="ltr" style={{ overflow: "clip" }}>
       {/* Interactive HTML brochure: scripts run in an opaque-origin sandbox, cut off from the CRM. */}
       <iframe key={url} src={url} title="بروشور تفاعلي" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay"
         referrerPolicy="no-referrer" onLoad={() => setState("ready")}
-        className={`absolute inset-0 h-full w-full border-0 ${dark ? "bg-white" : "bg-white rounded-lg"} transition-opacity duration-300 ${state === "ready" ? "opacity-100" : "opacity-0"}`} />
-      {state === "loading" && <div className="absolute inset-0 grid place-items-center pointer-events-none"><div className={`h-10 w-10 rounded-full border-4 ${dark ? "border-white/20 border-t-white" : "border-black/10 border-t-[var(--navy)]"} animate-spin`} /></div>}
-      {state === "error" && <div className={`absolute inset-0 grid place-items-center text-sm ${dark ? "text-white/80" : "text-red-700"}`}>تعذر فتح العرض — تأكد من الاتصال أو جهّز المنتجات للعمل بدون إنترنت</div>}
+        className={`absolute inset-0 h-full w-full border-0 ${dark ? "bg-[var(--on-stage)]" : "bg-[var(--on-stage)] rounded-lg"} transition-opacity duration-300 ${state === "ready" ? "opacity-100" : "opacity-0"}`} />
+      {state === "loading" && <div className="absolute inset-0 grid place-items-center pointer-events-none"><div className={`h-10 w-10 rounded-full border-4 ${dark ? "border-[var(--on-stage)]/20 border-t-[var(--on-stage)]" : "border-[var(--surface-3)] border-t-[var(--accent-strong)]"} animate-spin`} /></div>}
+      {state === "error" && <div className={`absolute inset-0 grid place-items-center text-sm ${dark ? "text-[var(--on-stage)]/80" : "text-[var(--danger)]"}`}>تعذر فتح العرض. تأكد من الاتصال، أو جهّز المنتجات للعمل دون إنترنت.</div>}
     </div>
   );
   return (
@@ -89,17 +90,17 @@ export default function BrochureViewer({ url, mime, page, onPage, onPages, dark 
       <div ref={stage} onPointerDown={onPointerDown} onPointerUp={onPointerUp}
         className={`absolute inset-0 ${zoom > 1 ? "overflow-auto cursor-grab" : "overflow-hidden grid place-items-center"}`} style={{ touchAction: zoom > 1 ? "pan-x pan-y" : "pan-y" }}>
         {isPdf
-          ? <canvas key={bmp?.i || 0} ref={canvas} className={`${zoom > 1 ? "m-2" : ""} rounded-md shadow-2xl ${dir > 0 ? "animate-[slideL_.22s_ease-out]" : dir < 0 ? "animate-[slideR_.22s_ease-out]" : "animate-[fadeIn_.2s_ease-out]"}`} />
+          ? <canvas key={bmp?.i || 0} ref={canvas} className={`${zoom > 1 ? "m-2" : ""} rounded-md ${dir > 0 ? "animate-[slideL_.22s_ease-out]" : dir < 0 ? "animate-[slideR_.22s_ease-out]" : "animate-[fadeIn_.2s_ease-out]"}`} />
           // eslint-disable-next-line @next/next/no-img-element
-          : <img src={url} alt="" draggable={false} className="max-h-full max-w-full rounded-md shadow-2xl object-contain" style={zoom > 1 ? { maxHeight: "none", maxWidth: "none", width: "200%" } : undefined} onLoad={() => setState("ready")} onError={() => setState("error")} />}
+          : <img src={url} alt="" draggable={false} className="max-h-full max-w-full rounded-md object-contain" style={zoom > 1 ? { maxHeight: "none", maxWidth: "none", width: "200%" } : undefined} onLoad={() => setState("ready")} onError={() => setState("error")} />}
       </div>
-      {state === "loading" && <div className="absolute inset-0 grid place-items-center pointer-events-none"><div className={`h-10 w-10 rounded-full border-4 ${dark ? "border-white/20 border-t-white" : "border-black/10 border-t-[var(--navy)]"} animate-spin`} /></div>}
-      {state === "error" && <div className={`absolute inset-0 grid place-items-center text-sm ${dark ? "text-white/80" : "text-red-700"}`}>تعذر فتح البروشور — تأكد من الاتصال أو جهّز المنتجات للعمل بدون إنترنت</div>}
+      {state === "loading" && <div className="absolute inset-0 grid place-items-center pointer-events-none"><div className={`h-10 w-10 rounded-full border-4 ${dark ? "border-[var(--on-stage)]/20 border-t-[var(--on-stage)]" : "border-[var(--surface-3)] border-t-[var(--accent-strong)]"} animate-spin`} /></div>}
+      {state === "error" && <div className={`absolute inset-0 grid place-items-center text-sm ${dark ? "text-[var(--on-stage)]/80" : "text-[var(--danger)]"}`}>تعذر فتح البروشور. تأكد من الاتصال، أو جهّز المنتجات للعمل دون إنترنت.</div>}
       {pages > 1 && <>
         <button aria-label="الصفحة السابقة" onClick={() => go(page - 1)} disabled={page <= 1} className={`${btn} left-2`}>‹</button>
         <button aria-label="الصفحة التالية" onClick={() => go(page + 1)} disabled={page >= pages} className={`${btn} right-2`}>›</button>
       </>}
-      {zoom > 1 && <button onClick={() => setZoom(1)} className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 rounded-full bg-black/60 text-white text-xs px-3 py-1.5">العودة إلى الحجم الطبيعي</button>}
+      {zoom > 1 && <button onClick={() => setZoom(1)} className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 rounded-full bg-[var(--stage)]/70 text-[var(--on-stage)] text-xs px-3 py-1.5">العودة إلى الحجم الطبيعي</button>}
       <style>{`@keyframes slideL{from{opacity:.3;transform:translateX(40px)}to{opacity:1;transform:none}}@keyframes slideR{from{opacity:.3;transform:translateX(-40px)}to{opacity:1;transform:none}}@keyframes fadeIn{from{opacity:0}to{opacity:1}}`}</style>
     </div>
   );
@@ -126,9 +127,9 @@ export function PageThumb({ url, n, height = 96, active, onClick }: { url: strin
     return () => { dead = true; task?.cancel?.(); };
   }, [seen, url, n, height]);
   return (
-    <button ref={box} onClick={onClick} className={`relative shrink-0 rounded-md overflow-hidden bg-white/90 transition ${active ? "ring-2 ring-[var(--sky)] scale-105" : "opacity-70 hover:opacity-100"}`} style={{ height, minWidth: height * 0.7 }}>
+    <button ref={box} onClick={onClick} className={`relative shrink-0 rounded-md overflow-hidden bg-[var(--on-stage)] transition ${active ? "ring-2 ring-[var(--accent)] scale-105" : "opacity-70 hover:opacity-100"}`} style={{ height, minWidth: height * 0.7 }}>
       <canvas ref={ref} className="block" />
-      <span className="absolute bottom-0.5 right-0.5 rounded bg-black/60 text-white text-[10px] px-1">{n}</span>
+      <span className="absolute bottom-0.5 right-0.5 rounded bg-[var(--stage)]/70 text-[var(--on-stage)] text-[10px] px-1">{n}</span>
     </button>
   );
 }
@@ -154,8 +155,8 @@ export function BrochureCover({ url, mime, className = "" }: { url: string; mime
     io.observe(el); return () => { dead = true; io.disconnect(); task?.cancel?.(); };
   }, [url, mime]);
   if (mime === "text/html") return (
-    <div ref={box} style={{ containerType: "size" }} className={`relative overflow-hidden grid place-items-center bg-gradient-to-br from-[#0f3d43] to-[#1b6f78] text-white ${className}`}>
-      <div className="text-center px-1 leading-none"><div className="text-[clamp(18px,40cqmin,30px)] leading-none">🌐</div><div className="text-[clamp(8px,16cqmin,11px)] font-extrabold mt-1 whitespace-nowrap">تفاعلي</div></div>
+    <div ref={box} style={{ containerType: "size" }} className={`es-hero relative overflow-hidden grid place-items-center text-[var(--accent-text)] ${className}`}>
+      <div className="flex flex-col items-center px-1 leading-none"><Icon name="sparkle" size={22} /><div className="text-[clamp(8px,16cqmin,11px)] font-semibold mt-1 whitespace-nowrap">تفاعلي</div></div>
     </div>
   );
   return (

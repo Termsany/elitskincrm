@@ -8,4 +8,4 @@ export const PACE_BEHIND_PCT = 85;
 export const PACE_GOOD_PCT = 95;
 type PaceStatus = "good" | "warn" | "bad" | "none";
 export const paceStatus = (pct: number | null): PaceStatus => pct === null ? "none" : pct >= PACE_GOOD_PCT ? "good" : pct >= PACE_BEHIND_PCT ? "warn" : "bad";
-export const PACE_COLOR: Record<PaceStatus, string> = { good: "#1aa865", warn: "#e99608", bad: "#ef4b4e", none: "#3b90e8" };
+export const PACE_COLOR: Record<PaceStatus, string> = { good: "var(--accent-strong)", warn: "var(--warn)", bad: "var(--danger)", none: "var(--muted)" };

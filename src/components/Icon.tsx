@@ -37,6 +37,7 @@ import {
   ListFilter,
   Settings,
   Mic,
+  ChevronDown,
   type LucideIcon,
 } from "lucide-react";
 
@@ -77,6 +78,7 @@ const ICONS: Record<string, LucideIcon> = {
   warn: AlertTriangle,
   circle: Circle,
   expand: Maximize2,
+  chevron: ChevronDown,
   dots: Ellipsis,
   filter: ListFilter,
   settings: Settings,
