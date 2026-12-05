@@ -50,10 +50,10 @@ export function defaultRequestDueAt(priority: string, now = new Date()): Date {
 }
 
 export function requestSlaState(
-  request: Pick<WorkflowRequest, 'status' | 'due_at'>,
+  request: Pick<WorkflowRequest, 'status' | 'due_at'> & { kind?: string },
   now = new Date(),
 ): 'none' | 'on_track' | 'due_soon' | 'overdue' | 'closed' {
-  if (['completed', 'closed', 'cancelled', 'rejected'].includes(request.status)) return 'closed';
+  if (!isOpenRequest(request)) return 'closed';
   if (!request.due_at) return 'none';
   const due = new Date(request.due_at).getTime();
   if (!Number.isFinite(due)) return 'none';
@@ -65,6 +65,13 @@ export function requestSlaState(
 
 /** Not finished yet: the request still sits in someone's queue (the work hub and the requests list count these). */
 export const OPEN_REQUEST_STATUSES: RequestStatus[] = ['pending', 'in_progress', 'needs_info', 'approved', 'deferred', 'reopened'];
+/** Leave and salary advances are settled once approved; letters and visas stay open until they are issued. */
+const SETTLED_ON_APPROVAL = ['leave', 'advance'];
+export const isOpenRequest = (r: { status: string; kind?: string }) =>
+  (OPEN_REQUEST_STATUSES as string[]).includes(r.status) && !(r.status === 'approved' && SETTLED_ON_APPROVAL.includes(r.kind || ''));
+/** isOpenRequest as an SQL condition on a service_requests alias. */
+export const openRequestSql = (r = 'r') =>
+  `${r}.status IN (${OPEN_REQUEST_STATUSES.map(s => `'${s}'`).join(',')}) AND NOT (${r}.status='approved' AND ${r}.kind IN (${SETTLED_ON_APPROVAL.map(k => `'${k}'`).join(',')}))`;
 
 export const REQUEST_CATEGORIES: Record<string, string> = {
   general: 'عام', hr: 'موارد بشرية', products: 'منتجات', documents: 'مستندات', support: 'دعم',
@@ -84,3 +91,11 @@ export const requestStatusLabel: Record<RequestStatus, string> = {
   reopened: 'معاد فتحه',
   closed: 'مغلق',
 };
+
+/** An approved request can be revoked only before it takes effect: a leave before its first day, an advance before its first instalment month. */
+export function canRevokeHrApproval(r: { kind: string; status: string; start_date: string | null }, today: string) {
+  if (r.status !== "approved") return false;
+  if (r.kind === "leave") return !!r.start_date && r.start_date > today;
+  if (r.kind === "advance") return !!r.start_date && r.start_date.slice(0, 7) > today.slice(0, 7);
+  return true; // a letter or visa not issued yet
+}

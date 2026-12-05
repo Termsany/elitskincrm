@@ -4,6 +4,7 @@ import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import type { Balance, HrRow, PayLine } from "@/lib/hr";
 import { HR_OPEN_STATUSES as OPEN } from "@/lib/admin-pending";
+import { canRevokeHrApproval } from "@/lib/request-workflow";
 import { StatusPill, dshort, facts, kindOf, mlabel, rel, sar } from "./hr-ui";
 
 type Rep = { id: string; name: string; hire_date: string | null; salary: number };
@@ -54,13 +55,13 @@ export default function HrAdminBoard({ focus }: { focus?: string }) {
   const payTotal = d.payroll.reduce((s, p) => s + p.unpaid + p.advance, 0);
 
   async function decide(r: HrRow, action: string) {
-    if ((action === "reject" || action === "needs_info") && note.trim().length < 3) { toast("اكتب السبب للمندوب", "error"); return; }
+    if ((action === "reject" || action === "needs_info" || action === "revoke") && note.trim().length < 3) { toast("اكتب السبب للمندوب", "error"); return; }
     setBusy(r.id);
     const fd = new FormData(); fd.set("action", action); fd.set("note", note.trim()); if (doc) fd.set("file", doc);
     const res = await fetch(`/api/hr-requests/${r.id}`, { method: "PATCH", body: fd }); const j = await res.json().catch(() => null);
     setBusy("");
     if (!res.ok) { toast(j?.error || "تعذر الحفظ", "error"); return; }
-    toast(action === "approve" ? `تم اعتماد طلب ${r.requester_name} ✓` : action === "complete" ? "تم التسليم ✓" : action === "reject" ? "تم رفض الطلب" : "تم إرسال استفسارك إلى المندوب", "success");
+    toast(action === "approve" ? `تم اعتماد طلب ${r.requester_name} ✓` : action === "complete" ? "تم التسليم ✓" : action === "reject" ? "تم رفض الطلب" : action === "revoke" ? "تم إلغاء الاعتماد" : "تم إرسال استفسارك إلى المندوب", "success");
     setGone(g => [...g, r.id]); setAct(null); setNote(""); setDoc(null);
     setTimeout(() => void load(month), 450);
   }
@@ -155,6 +156,11 @@ export default function HrAdminBoard({ focus }: { focus?: string }) {
         <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b className="text-sm">{r.requester_name}</b><span className="text-[12px] text-[var(--muted)]">{k.label}</span><StatusPill s={r.status} /></div>
           <div className="text-[11.5px] text-[var(--muted)]">{facts(r).join(" · ")}{r.response ? ` — ${r.response}` : ""}</div></div>
         {r.signed_file_name && <a href={`/api/requests/${r.id}?kind=signed`} className="text-[11.5px] font-bold text-[var(--sky-deep)]">المستند ⬇</a>}
+        {canRevokeHrApproval(r, today) && !(act?.id === r.id && act.action === "revoke") && <button type="button" onClick={() => { setAct({ id: r.id, action: "revoke" }); setNote(""); }} className="rounded-lg border border-[var(--border)] px-2.5 py-1 text-[11.5px] font-bold text-red-700">إلغاء الاعتماد</button>}
+        {act?.id === r.id && act.action === "revoke" && <div className="w-full space-y-2">
+          <textarea autoFocus rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder="سبب إلغاء الاعتماد (سيصل إلى المندوب)" className="w-full rounded-xl border border-[var(--border)] px-3 py-2 text-sm" />
+          <div className="flex gap-2"><button type="button" disabled={busy === r.id} onClick={() => void decide(r, "revoke")} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-extrabold text-white disabled:opacity-60">{busy === r.id ? "…" : "تأكيد الإلغاء"}</button><button type="button" onClick={() => setAct(null)} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-bold">تراجع</button></div>
+        </div>}
       </li>; })}</ul>}</div>}
 
     {tab === "pay" && <PayTab d={d} month={month} setMonth={m => { setMonth(m); void load(m); }} reload={() => load(month)} />}

@@ -7,7 +7,7 @@ import { riyadhDay } from '../src/lib/riyadh-day';
 
 const now = new Date('2026-10-26T09:00:00.000Z');
 const req = (over: Partial<RequestRow> = {}): RequestRow => ({
-  id: 'r1', title: 'طلب', status: 'pending', priority: 'normal', due_at: '2026-10-28T09:00:00.000Z',
+  id: 'r1', kind: 'manual_request', title: 'طلب', status: 'pending', priority: 'normal', due_at: '2026-10-28T09:00:00.000Z',
   requester_id: 'rep-1', assigned_to: null, assigned_name: null, requester_name: 'مندوب', updated_at: '2026-10-26T08:00:00.000Z', ...over,
 });
 const task = (over: Partial<TaskRow> = {}): TaskRow => ({

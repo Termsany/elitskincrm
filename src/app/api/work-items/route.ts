@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { HR_KINDS } from "@/lib/hr"; // HR requests (amounts, leave) stay with the owner, not the sales manager
-import { OPEN_REQUEST_STATUSES } from "@/lib/request-workflow";
+import { openRequestSql } from "@/lib/request-workflow";
 import {
   requestToWorkItem, sortWorkItems, summarizeWorkItems, taskToWorkItem,
   type RequestRow, type TaskRow,
@@ -17,14 +17,14 @@ export async function GET() {
   const now = new Date();
 
   const requestSql = isAdmin
-    ? `SELECT r.id,r.title,r.status,r.priority,r.due_at,r.requester_id,r.assigned_to,r.updated_at,
+    ? `SELECT r.id,r.kind,r.title,r.status,r.priority,r.due_at,r.requester_id,r.assigned_to,r.updated_at,
          u.name requester_name,a.name assigned_name
        FROM service_requests r JOIN users u ON u.id=r.requester_id LEFT JOIN users a ON a.id=r.assigned_to
-       WHERE r.status = ANY($1::text[])${user.manager ? " AND (r.kind <> ALL($2::text[]) OR r.requester_id=$3)" : ""}`
-    : `SELECT r.id,r.title,r.status,r.priority,r.due_at,r.requester_id,r.assigned_to,r.updated_at,
+       WHERE ${openRequestSql("r")}${user.manager ? " AND (r.kind <> ALL($1::text[]) OR r.requester_id=$2)" : ""}`
+    : `SELECT r.id,r.kind,r.title,r.status,r.priority,r.due_at,r.requester_id,r.assigned_to,r.updated_at,
          u.name requester_name,a.name assigned_name
        FROM service_requests r JOIN users u ON u.id=r.requester_id LEFT JOIN users a ON a.id=r.assigned_to
-       WHERE r.status = ANY($1::text[]) AND r.requester_id=$2`;
+       WHERE ${openRequestSql("r")} AND r.requester_id=$1`;
   const taskSql = isAdmin
     ? `SELECT t.id,t.title,t.status::text status,t.priority::text priority,t.due_date::text due_date,t.updated_at,
          c.name creator_name,
@@ -38,7 +38,7 @@ export async function GET() {
        WHERE t.archived=false AND ta.status IN ('pending','in_progress')`;
 
   const [requests, tasks, unread] = await Promise.all([
-    query<RequestRow>(requestSql, isAdmin ? (user.manager ? [OPEN_REQUEST_STATUSES, [...HR_KINDS], user.id] : [OPEN_REQUEST_STATUSES]) : [OPEN_REQUEST_STATUSES, user.id]),
+    query<RequestRow>(requestSql, isAdmin ? (user.manager ? [[...HR_KINDS], user.id] : []) : [user.id]),
     query<TaskRow>(taskSql, isAdmin ? [] : [user.id]),
     query<{ entity_type: string | null; entity_id: string | null; task_id: string | null; n: number }>(
       `SELECT entity_type, entity_id, task_id::text task_id, count(*)::int n FROM task_notifications

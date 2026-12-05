@@ -26,7 +26,7 @@ export type WorkItem = {
 export type WorkSummary = { overdue: number; needs_action: number; due_today: number; waiting: number; total: number };
 
 export type RequestRow = {
-  id: string; title: string; status: string; priority: string; due_at: string | Date | null;
+  id: string; kind: string; title: string; status: string; priority: string; due_at: string | Date | null;
   requester_id: string; assigned_to: string | null; assigned_name: string | null; requester_name: string | null;
   updated_at: string | Date;
 };
@@ -52,7 +52,7 @@ function iso(value: string | Date | null): string | null {
 
 export function requestToWorkItem(row: RequestRow, role: string, userId: string, unread = 0, now = new Date()): WorkItem {
   const dueAt = iso(row.due_at);
-  const overdue = requestSlaState({ status: row.status, due_at: dueAt }, now) === 'overdue';
+  const overdue = requestSlaState({ status: row.status, kind: row.kind, due_at: dueAt }, now) === 'overdue';
   const adminActs = ['pending', 'reopened'].includes(row.status) || (row.status === 'in_progress' && row.assigned_to === userId);
   const needsAction = role === 'admin' ? adminActs : row.requester_id === userId && row.status === 'needs_info';
   return {
