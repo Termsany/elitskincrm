@@ -6,11 +6,11 @@ import { Icon } from "@/components/Icon";
 
 import {personalTask,isTaskOverdue} from "@/lib/task-personal-state";
 import {taskReminderDateWindow} from "@/lib/plan-reminders";
+import {TASK_STATUS_LABEL as statusLabel} from "@/lib/work-items";
 type Task = { id:string; title:string; description:string; status:string; priority:string; due_date:string|null; progress:number; rating:number|null; archived:boolean; repeat_interval:string; created_at:string; creator_name:string; doctor_name:string|null; clinic_name:string|null; assignees:Array<{user_id:string; name:string; status:string}>; checklist_total:number; checklist_done:number; comments_count:number; attachments_count:number };
 type Rep = { id:string; name:string };
 type Doctor = { id:string; name:string; clinic_name:string };
 
-const statusLabel:Record<string,string>={pending:"قيد الانتظار", in_progress:"قيد التنفيذ", completed:"مكتملة", failed:"لم تكتمل", archived:"مؤرشفة"};
 const statusTone:Record<string,"success"|"warn"|"danger"|"neutral"|"info">={pending:"warn", in_progress:"info", completed:"success", failed:"danger", archived:"neutral"};
 const prioLabel:Record<string,string>={low:"منخفضة", medium:"متوسطة", high:"عالية", urgent:"عاجلة"};
 

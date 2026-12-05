@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  requestToWorkItem, riyadhDay, sortWorkItems, summarizeWorkItems, taskToWorkItem,
+  requestToWorkItem, sortWorkItems, summarizeWorkItems, taskToWorkItem,
   type RequestRow, type TaskRow,
 } from '../src/lib/work-items';
+import { riyadhDay } from '../src/lib/riyadh-day';
 
 const now = new Date('2026-10-26T09:00:00.000Z');
 const req = (over: Partial<RequestRow> = {}): RequestRow => ({

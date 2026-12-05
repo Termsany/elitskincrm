@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { WorkItem, WorkSummary, WorkTab } from "@/lib/work-items";
+import { REQUEST_PRIORITY_LABEL as priorityLabel } from "@/lib/request-workflow";
+import { riyadhDay } from "@/lib/riyadh-day";
 import AdminActionCenter from "@/app/AdminActionCenter";
 
 type Payload = { items: WorkItem[]; summary: WorkSummary; generated_at: string };
 type Chip = "all" | "overdue" | "needs_action" | "due_today" | "waiting";
 
-const priorityLabel: Record<string, string> = { urgent: "عاجل", high: "مرتفع", normal: "عادي", low: "منخفض" };
 const priorityTone: Record<string, string> = {
   urgent: "bg-red-50 text-red-700 border-red-200", high: "bg-amber-50 text-amber-700 border-amber-200",
   normal: "bg-sky-50 text-sky-700 border-sky-200", low: "bg-slate-50 text-slate-600 border-slate-200",
@@ -18,9 +19,6 @@ const PAGE = 40;
 function formatDue(value: string | null) {
   if (!value) return "بدون موعد";
   return new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
-}
-function riyadhDay(value: string | Date) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date(value));
 }
 
 export default function WorkHubClient({ isAdmin }: { isAdmin: boolean }) {

@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { pool, query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { defaultRequestDueAt } from "@/lib/request-workflow";
+import { defaultRequestDueAt, REQUEST_CATEGORIES, REQUEST_PRIORITY_LABEL } from "@/lib/request-workflow";
 import { sniffDocUpload } from "@/lib/upload-sniff";
 import { notify } from "@/lib/notifications/notify";
 
-const priorities = new Set(["low", "normal", "high", "urgent"]);
-const categories = new Set(["general", "hr", "products", "documents", "support", "doctor", "visit", "plan", "samples"]);
+const priorities = new Set(Object.keys(REQUEST_PRIORITY_LABEL));
+const categories = new Set(Object.keys(REQUEST_CATEGORIES));
 const references = new Set(["doctor", "visit", "plan", "product", "task"]);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

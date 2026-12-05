@@ -6,6 +6,8 @@
 
 /** Employee requests (leave, exit & re-entry visa, salary advance, salary letter); owner only, never the sales manager. */
 export const HR_KINDS = ["leave", "exit_reentry", "advance", "salary_letter"] as const;
+/** HR request states still awaiting the owner's decision. */
+export const HR_OPEN_STATUSES = ["pending", "in_progress", "needs_info", "reopened", "deferred"];
 const list = (xs: readonly string[]) => xs.map(x => `'${x}'`).join(",");
 
 /** A plan sent for approval. */

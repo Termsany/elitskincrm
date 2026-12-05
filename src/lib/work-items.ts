@@ -1,4 +1,5 @@
 import { requestSlaState, requestStatusLabel, type RequestStatus } from './request-workflow';
+import { riyadhDay } from './riyadh-day';
 
 type WorkItemType = 'request' | 'task';
 type WorkItemPriority = 'low' | 'normal' | 'high' | 'urgent';
@@ -34,18 +35,14 @@ export type TaskRow = {
   assignee_names: string | null; creator_name: string | null; updated_at: string | Date;
 };
 
-const taskStatusLabel: Record<string, string> = {
-  pending: 'جديدة', in_progress: 'قيد التنفيذ', completed: 'مكتملة', failed: 'تعذر التنفيذ',
+/** Task states as the reps and the admin read them, in the work hub and the full task list. */
+export const TASK_STATUS_LABEL: Record<string, string> = {
+  pending: 'قيد الانتظار', in_progress: 'قيد التنفيذ', completed: 'مكتملة', failed: 'لم تكتمل', archived: 'مؤرشفة',
 };
 const priorityMap: Record<string, WorkItemPriority> = { low: 'low', medium: 'normal', normal: 'normal', high: 'high', urgent: 'urgent' };
 const priorityRank: Record<WorkItemPriority, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
 
-export const OPEN_REQUEST_STATUSES = ['pending', 'in_progress', 'needs_info', 'approved', 'deferred', 'reopened'];
 const OPEN_TASK_STATUSES = ['pending', 'in_progress'];
-
-export function riyadhDay(value: string | Date): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
-}
 
 function iso(value: string | Date | null): string | null {
   if (!value) return null;
@@ -75,7 +72,7 @@ export function taskToWorkItem(row: TaskRow, role: string, unread = 0, now = new
   const overdue = open && !!dueAt && new Date(dueAt).getTime() < now.getTime();
   return {
     key: `task:${row.id}`, type: 'task', id: row.id, title: row.title, status: row.status,
-    status_label: taskStatusLabel[row.status] || row.status,
+    status_label: TASK_STATUS_LABEL[row.status] || row.status,
     priority: priorityMap[row.priority] || 'normal', due_at: dueAt, overdue,
     needs_action: role !== 'admin' && open,
     owner_name: row.assignee_names, requester_name: row.creator_name, unread,

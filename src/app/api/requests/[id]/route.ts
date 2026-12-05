@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { pool, query } from "@/lib/db";
-import { canTransitionRequest, requestStatusLabel, type RequestStatus } from "@/lib/request-workflow";
+import { canTransitionRequest, REQUEST_CATEGORIES, REQUEST_PRIORITY_LABEL, requestStatusLabel, type RequestStatus } from "@/lib/request-workflow";
 import { badId, validIds } from "@/lib/ids";
 import { HR_KINDS } from "@/lib/hr";
 import { notify } from "@/lib/notifications/notify";
 
-const priorities = new Set(["low", "normal", "high", "urgent"]);
-const categories = new Set(["general", "hr", "products", "documents", "support", "doctor", "visit", "plan", "samples"]);
+const priorities = new Set(Object.keys(REQUEST_PRIORITY_LABEL));
+const categories = new Set(Object.keys(REQUEST_CATEGORIES));
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {if(!validIds(await params))return badId();
   const user = await getCurrentUser();

@@ -3,12 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import type { Balance, HrRow, PayLine } from "@/lib/hr";
+import { HR_OPEN_STATUSES as OPEN } from "@/lib/admin-pending";
 import { StatusPill, dshort, facts, kindOf, mlabel, rel, sar } from "./hr-ui";
 
 type Rep = { id: string; name: string; hire_date: string | null; salary: number };
 type Data = { today: string; month: string; requests: HrRow[]; balances: Record<string, Balance>; payroll: PayLine[]; reps: Rep[] };
 type Tab = "decide" | "away" | "log" | "pay";
-const OPEN = ["pending", "reopened", "in_progress", "needs_info", "deferred"];
 const DONE = ["approved", "completed", "closed"];
 const initials = (n: string) => n.split(/\s+/).map(x => x[0]).slice(0, 2).join("").toUpperCase();
 const addM = (m: string, n: number) => { const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1)); return d.toISOString().slice(0, 7); };

@@ -5,7 +5,7 @@ import { query } from "@/lib/db";
  * with their own kinds. Leave balance follows Saudi labour law (21 days, 30 after five years of service);
  * unpaid leave and advance instalments are deducted from the monthly salary (salary ÷ 30 per day).
  */
-import { HR_KINDS } from "@/lib/admin-pending";
+import { HR_KINDS, HR_OPEN_STATUSES } from "@/lib/admin-pending";
 export { HR_KINDS };
 type HrKind = (typeof HR_KINDS)[number];
 export const isHrKind = (k: string): k is HrKind => (HR_KINDS as readonly string[]).includes(k);
@@ -14,7 +14,7 @@ export const VISA_TYPES = { single: "مفردة", multiple: "متعددة" } as 
 export const LETTER_TYPES = { bank: "للبنك", embassy: "للسفارة", other: "جهة أخرى" } as const;
 /** Statuses where the request counts (balance used, salary deducted). */
 const GRANTED = ["approved", "completed", "closed"];
-export const OPEN = ["pending", "in_progress", "needs_info", "reopened", "deferred"];
+export const OPEN = HR_OPEN_STATUSES;
 
 const DAY = 864e5;
 const t = (d: string) => Date.parse(`${d}T00:00:00Z`);

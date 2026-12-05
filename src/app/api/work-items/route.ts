@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { HR_KINDS } from "@/lib/hr"; // HR requests (amounts, leave) stay with the owner, not the sales manager
+import { OPEN_REQUEST_STATUSES } from "@/lib/request-workflow";
 import {
-  OPEN_REQUEST_STATUSES, requestToWorkItem, sortWorkItems, summarizeWorkItems, taskToWorkItem,
+  requestToWorkItem, sortWorkItems, summarizeWorkItems, taskToWorkItem,
   type RequestRow, type TaskRow,
 } from "@/lib/work-items";
 

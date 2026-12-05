@@ -1,4 +1,4 @@
-import { query, pool } from "@/lib/db";
+import { query, transaction } from "@/lib/db";
 import type { Q } from "@/lib/plan-changes";
 import { applyReplace, CLOSED_DAY_ERROR, closedDates, mergeIntoPending, requestWhat } from "@/lib/plan-changes";
 import { notify } from "@/lib/notifications/notify";
@@ -86,15 +86,7 @@ export function planRange(period: string, ps: string, pe: string) {
   return { from: ps < sun ? ps : sun, to: pe > sat ? pe : sat };
 }
 
-async function tx<T>(fn: (db: Q) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const out = await fn(client as unknown as Q);
-    await client.query("COMMIT");
-    return out;
-  } catch (e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
-}
+const tx = <T>(fn: (db: Q) => Promise<T>) => transaction(c => fn(c as unknown as Q));
 
 /** Inside a transaction that holds the plan row: fold the op into the pending request, or open a new one. */
 async function requestChange(db: Q, planId: string, u: Who, op: Record<string, unknown>, original: Record<string, unknown> | null, note: string, fallbackNote: string) {

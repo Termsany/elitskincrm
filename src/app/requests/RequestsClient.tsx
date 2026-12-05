@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, Card, Input, Label, Select, Textarea } from "@/components/ui";
 import { Icon } from "@/components/Icon";
-import { allowedRequestTransitions, requestSlaState, requestStatusLabel, type RequestStatus } from "@/lib/request-workflow";
+import { allowedRequestTransitions, OPEN_REQUEST_STATUSES, REQUEST_CATEGORIES as categories, REQUEST_PRIORITY_LABEL as priorities, requestSlaState, requestStatusLabel, type RequestStatus } from "@/lib/request-workflow";
 import { requestDueToRiyadhInput, riyadhInputToIso } from "@/lib/request-dates";
 
 type RequestRow = {
@@ -45,18 +45,6 @@ type EventRow = {
 type Assignee = { id: string; name: string };
 type ViewMode = "list" | "board";
 
-const categories: Record<string, string> = {
-  general: "عام",
-  hr: "موارد بشرية",
-  products: "منتجات",
-  documents: "مستندات",
-  support: "دعم",
-  doctor: "طبيب أو عيادة",
-  visit: "زيارة",
-  plan: "خطة",
-  samples: "عينات ومواد",
-};
-const priorities: Record<string, string> = { low: "منخفض", normal: "عادي", high: "مرتفع", urgent: "عاجل" };
 const priorityClass: Record<string, string> = {
   low: "bg-slate-50 text-slate-600 border-slate-200",
   normal: "bg-sky-50 text-sky-700 border-sky-200",
@@ -193,7 +181,7 @@ export default function RequestsClient({ isAdmin }: { isAdmin: boolean }) {
   const counts = useMemo(() => ({
     all: rows.length,
     action: rows.filter(row => isAdmin ? ["pending", "reopened"].includes(row.status) : row.status === "needs_info").length,
-    active: rows.filter(row => ["pending", "reopened", "in_progress", "needs_info", "approved", "deferred"].includes(row.status)).length,
+    active: rows.filter(row => OPEN_REQUEST_STATUSES.includes(row.status)).length,
     overdue: rows.filter(row => requestSlaState(row) === "overdue").length,
     completed: rows.filter(row => ["completed", "closed"].includes(row.status)).length,
   }), [rows, isAdmin]);
@@ -205,7 +193,7 @@ export default function RequestsClient({ isAdmin }: { isAdmin: boolean }) {
     if (filter === "action") return isAdmin ? ["pending", "reopened"].includes(row.status) : row.status === "needs_info";
     if (filter === "overdue") return requestSlaState(row) === "overdue";
     if (filter === "completed") return ["completed", "closed"].includes(row.status);
-    return ["pending", "reopened", "in_progress", "needs_info", "approved", "deferred"].includes(row.status);
+    return OPEN_REQUEST_STATUSES.includes(row.status);
   }), [rows, queryText, filter, isAdmin]);
 
   async function submitRequest() {

@@ -63,6 +63,15 @@ export function requestSlaState(
   return 'on_track';
 }
 
+/** Not finished yet: the request still sits in someone's queue (the work hub and the requests list count these). */
+export const OPEN_REQUEST_STATUSES: RequestStatus[] = ['pending', 'in_progress', 'needs_info', 'approved', 'deferred', 'reopened'];
+
+export const REQUEST_CATEGORIES: Record<string, string> = {
+  general: 'عام', hr: 'موارد بشرية', products: 'منتجات', documents: 'مستندات', support: 'دعم',
+  doctor: 'طبيب أو عيادة', visit: 'زيارة', plan: 'خطة', samples: 'عينات ومواد',
+};
+export const REQUEST_PRIORITY_LABEL: Record<string, string> = { low: 'منخفض', normal: 'عادي', high: 'مرتفع', urgent: 'عاجل' };
+
 export const requestStatusLabel: Record<RequestStatus, string> = {
   pending: 'جديد',
   in_progress: 'قيد المعالجة',

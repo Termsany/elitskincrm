@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { pool, query } from "@/lib/db";
+import { query, transaction } from "@/lib/db";
 import { clinicPairs, doctorPairs, type MClinic, type MDoctor, type Pair } from "@/lib/merge-match";
 import { isDone, lastVisitSql } from "@/lib/rep-metrics";
 
@@ -40,17 +40,10 @@ async function mergeDoctorsTx(c: PoolClient, keep: string, drop: string, by: str
   return moved;
 }
 
-async function tx<T>(fn: (c: PoolClient) => Promise<T>) {
-  const c = await pool.connect();
-  try { await c.query("BEGIN"); const out = await fn(c); await c.query("COMMIT"); return out; }
-  catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; }
-  finally { c.release(); }
-}
-
-export const mergeDoctors = (keep: string, drop: string, by: string) => tx(c => mergeDoctorsTx(c, keep, drop, by));
+export const mergeDoctors = (keep: string, drop: string, by: string) => transaction(c => mergeDoctorsTx(c, keep, drop, by));
 
 export function mergeClinics(keep: string, drop: string, by: string) {
-  return tx(async c => {
+  return transaction(async c => {
     if (keep === drop) throw new MergeError("اختر عيادتين مختلفتين");
     const r = await c.query<{ id: string; name: string; city: string; active: boolean; merged_into: string | null; daftra_client_id: string | null; source_key: string | null }>(
       "SELECT id, name, city, active, merged_into, daftra_client_id, source_key FROM clinics WHERE id = ANY($1::uuid[]) FOR UPDATE", [[keep, drop]]);
