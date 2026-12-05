@@ -72,7 +72,7 @@ function eventStatusLabel(event: DoctorTimelineEvent): string {
 }
 
 export default function DoctorTimeline({ events, isAdmin }: { events: DoctorTimelineEvent[]; isAdmin: boolean }) {
-  if (!events.length) return <EmptyBox>لا يوجد سجل بعد</EmptyBox>;
+  if (!events.length) return <EmptyBox>لا يوجد سجل تفاعل بعد</EmptyBox>;
   return <ol className="space-y-2">
     {events.map((event, index) => {
       const meta = typeMeta[event.type];

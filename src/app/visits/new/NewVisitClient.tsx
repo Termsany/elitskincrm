@@ -635,7 +635,7 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
                   return <button key={v} type="button" onClick={() => react(p.id, v)} aria-pressed={on} className={`nv-tap min-h-12 rounded-2xl text-[13px] font-medium transition ${on ? RX_ON[v] : "bg-[var(--surface-2)] text-[var(--ink-soft)]"}`}>{REACTION_LABELS[v]}</button>; })}</div>
               </div>; })}
             <button type="button" onClick={() => { setPresented([]); setSampleRows([]); setWiz(2); }} className="w-full py-2 text-center text-sm font-medium text-[var(--muted)] hover:text-[var(--ink)]">لم أعرض منتجات</button>
-            {presented.length > 0 && createPortal(<div className="nv-sheet fixed inset-x-0 bottom-[4.75rem] z-40 px-3" dir="rtl"><div className="mx-auto max-w-lg rounded-[24px] bg-[var(--surface)] p-3 text-[var(--ink)] shadow-[0_24px_48px_-16px_rgba(16,40,44,.35)]">
+            {presented.length > 0 && createPortal(<div className="nv-sheet fixed inset-x-0 bottom-[4.75rem] z-40 px-3" dir="rtl"><div className="mx-auto max-w-lg rounded-[24px] bg-[var(--surface)] p-3 text-[var(--ink)] shadow-lg">
               <p className="mb-2 text-center text-sm font-medium">سُجّل {presented.length} منتج — منتج آخر؟</p>
               <div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="nv-tap es-btn-soft min-h-12">منتج آخر</button>
                 <button type="button" onClick={() => setWiz(2)} className="nv-tap es-btn-accent min-h-12">التالي</button></div></div></div>, document.body)}
@@ -698,7 +698,7 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
             {errBox}
             {locked && <button type="button" onClick={() => setDone(true)} className="es-btn-soft w-full !bg-[var(--surface)]">المتابعة دون الملفات</button>}
             {createPortal(<div className="fixed inset-x-0 bottom-[4.75rem] z-40 px-3" dir="rtl"><div className="mx-auto max-w-lg">
-              <button type="submit" form="nv-form" disabled={!canSave} className="es-btn-accent min-h-14 w-full !text-lg shadow-[0_18px_36px_-16px_rgba(16,40,44,.45)] disabled:opacity-50">{saveLabel}</button></div></div>, document.body)}
+              <button type="submit" form="nv-form" disabled={!canSave} className="es-btn-accent min-h-14 w-full !text-lg disabled:opacity-50">{saveLabel}</button></div></div>, document.body)}
           </section>}
         </div>
         </div>

@@ -5,7 +5,7 @@ import { TONE, type Tone } from "@/components/ui";
 export { L };
 export const BAND: Record<string, { label: string; ring: string; chip: string; bar: string; text: string }> = {
   excellent: { label: "ممتازة", ring: "var(--accent-strong)", chip: TONE.ok, bar: "bg-[var(--accent-strong)]", text: "text-[var(--accent-text)]" },
-  good: { label: "جيدة", ring: "var(--color-amber-500)", chip: TONE.warn, bar: "bg-amber-500", text: "text-[var(--warn)]" },
+  good: { label: "جيدة", ring: "var(--warn)", chip: TONE.warn, bar: "bg-[var(--warn)]", text: "text-[var(--warn)]" },
   weak: { label: "ضعيفة", ring: "var(--danger)", chip: TONE.bad, bar: "bg-[var(--danger)]", text: "text-[var(--danger)]" },
 };
 export const REACT: Record<string, { label: string; tone: Tone }> = {

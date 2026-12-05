@@ -71,12 +71,12 @@ export default function MyVisits() {
     const r = await fetch(`/api/visits/${edit.v.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ notes: edit.notes, status: edit.status, follow_up_at: edit.follow }) });
     const j = await r.json().catch(() => null);
     if (!r.ok) { toast(j?.error || "تعذر الحفظ", "error"); return; }
-    toast("تم الحفظ ✓", "success"); setEdit(null); refresh();
+    toast("تم الحفظ", "success"); setEdit(null); refresh();
   }
   async function upload(id: string, file: File) {
     const fd = new FormData(); fd.append("file", file);
     const r = await fetch(`/api/visits/${id}/attachments`, { method: "POST", body: fd });
-    toast(r.ok ? "تم الرفع ✓" : "تعذر الرفع", r.ok ? "success" : "error"); if (r.ok) void load();
+    toast(r.ok ? "تم الرفع" : "تعذر الرفع", r.ok ? "success" : "error"); if (r.ok) void load();
   }
 
   const card = (v: V) => {
