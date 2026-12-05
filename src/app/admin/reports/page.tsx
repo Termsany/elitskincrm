@@ -3,6 +3,7 @@ import { activeReps } from "@/lib/reps";
 import { AppShell } from "@/components/AppShell";
 import { redirect } from "next/navigation";
 import ReportsHub from "./ReportsHub";
+import { PageTitle } from "@/components/office/kit";
 import { aiStatus } from "@/lib/ai-provider";
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -18,7 +19,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   ]);
   return (
     <AppShell role={user.role} email={user.email} name={user.name} jobTitle={user.job_title} productName={user.product_name} active="/admin/reports">
-      <h1 className="mb-3 text-2xl font-extrabold text-[var(--navy)]">التقارير</h1>
+      <PageTitle>التقارير</PageTitle>
       <ReportsHub reps={reps} cities={cities.rows.map(r => r.city)} manager={!!user.manager} ai={ai.configured} aiSetup={!user.manager} search={sp.toString()} />
     </AppShell>
   );
