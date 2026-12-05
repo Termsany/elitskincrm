@@ -27,7 +27,7 @@ describe("push subscription validation", () => {
 describe("push payload", () => {
   it("uses a short title per kind and a safe in-app link", () => {
     const p = payloadFor({ kind: "plan_pending", message: "خطة جديدة", action_url: "https://evil.com", task_id: null, plan_id: "p1", role: "admin" });
-    expect(p).toEqual({ title: "خطة بانتظار موافقتك", body: "خطة جديدة", url: "/plans", tag: "plan_pending" });
+    expect(p).toEqual({ title: "خطة بانتظار موافقتك", body: "خطة جديدة", url: "/plans?planId=p1", tag: "plan_pending" });
     expect(payloadFor({ kind: "service_request_updated", message: "x", action_url: "/requests?id=1", task_id: null, plan_id: null, role: "sales_rep" }).url).toBe("/requests?id=1");
     expect(payloadFor({ kind: "anything", message: "x", action_url: null, task_id: null, plan_id: null, role: "sales_manager" }).url).toBe("/admin/requests");
     expect(payloadFor({ kind: "x", message: "م".repeat(500), action_url: null, task_id: null, plan_id: null, role: "sales_rep" }).body.length).toBe(300);

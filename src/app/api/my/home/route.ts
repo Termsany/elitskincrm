@@ -5,7 +5,7 @@ import { query } from "@/lib/db";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { rankedDoctors } from "@/lib/doctor-suggest";
 import { salesPace } from "@/lib/smart";
-import { nextWeekStart, workDays } from "@/lib/auto-plan";
+import { nextWeekStart, weekDays } from "@/lib/plan-week-core";
 import { addDays } from "@/lib/fmt";
 import { officeByDay } from "@/lib/office-time";
 
@@ -15,7 +15,7 @@ export async function GET() {
   const u = await getCurrentUser();
   if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (u.role !== "sales_rep") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const today = riyadhToday(), m6 = `${addDays(`${today.slice(0, 7)}-01`, -155).slice(0, 7)}-01`, ws = nextWeekStart(today), we = workDays(ws)[4];
+  const today = riyadhToday(), m6 = `${addDays(`${today.slice(0, 7)}-01`, -155).slice(0, 7)}-01`, ws = nextWeekStart(today), we = weekDays(ws)[4];
   const [plan, fu, stale, pace, trend, byProduct, tasks, next, taskList, recent] = await Promise.all([
     query<{ id: string; doctor_id: string; doctor_name: string; clinic_name: string | null; city: string | null; phone: string | null; classification: string | null; note: string | null; done_at: string | null; sort_order: number | null }>(`
       SELECT pi.id, pi.doctor_id, d.name doctor_name, d.clinic_name, d.city, NULLIF(d.phone,'') phone, upper(d.classification) classification, pi.note, pi.sort_order,

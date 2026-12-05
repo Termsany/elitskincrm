@@ -14,7 +14,7 @@ const TONE: Record<string, { bg: string; fg: string; bar: string }> = {
   blue: { bg: "", fg: "var(--ink-soft)", bar: "#5b8db8" },
 };
 const toneOf = (t: string) => TONE[/red|danger|bad/.test(t) ? "red" : /amber|warn|orange|yellow/.test(t) ? "amber" : /green|ok|good/.test(t) ? "green" : "blue"];
-const dayName = (d: string, w: "short" | "long" = "short") => new Intl.DateTimeFormat(L, { weekday: w, timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+const dayName = (d: string) => new Intl.DateTimeFormat(L, { weekday: "short", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
 const dnum = (d: string) => Number(d.slice(8, 10));
 
 /** Gold glow + pulse used by the primary CTA; disabled for reduced-motion. */
@@ -29,11 +29,11 @@ export function RepStyles() {
 }
 
 export function SmartStrip({ week }: { week: RepWeek | null }) {
-  const s = week?.suggestions.slice(0, 4) || [];
+  const s = week?.due.filter(x => !x.planned).slice(0, 4) || [];
   if (!s.length) return null;
   return <section className={`${card} p-4 sm:p-5`} style={{ animationDelay: "40ms" }}>
     <div className="mb-4 flex items-center gap-2.5">
-      <h2 className="es-card-title flex-1">اقتراحات ذكية لك</h2>
+      <h2 className="es-card-title flex-1">أطباء مستحقون</h2>
       <Link href="/plans" className="text-[11.5px] font-bold text-[var(--sky-deep)]">الخطة ‹</Link>
     </div>
     <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible xl:grid-cols-4">
@@ -43,7 +43,7 @@ export function SmartStrip({ week }: { week: RepWeek | null }) {
           <b className="truncate text-sm font-medium text-[var(--ink)]" dir="auto">{x.name}{x.cls ? <span className="mr-1.5 rounded-md bg-[var(--surface)] px-1.5 text-[10px]">{x.cls}</span> : null}</b>
           <span className="truncate text-[11px] text-[var(--muted)]" dir="auto">{[x.clinic, x.city].filter(Boolean).join(" · ")}</span>
           <span className="line-clamp-2 min-h-[2.4em] text-[11.5px] font-medium" style={{ color: t.fg }}>{x.reason}</span>
-          <span className="mt-1 flex items-center justify-between text-[11px] font-semibold text-[var(--navy)]"><span>{x.day ? `يُفضّل ${dayName(x.day, "long")}` : "زيارة"}</span><span>زيارة ‹</span></span>
+          <span className="mt-1 flex items-center justify-between text-[11px] font-semibold text-[var(--navy)]"><span className="tabular-nums text-[var(--muted)]">{x.done}/{x.required} هذا الشهر</span><span>زيارة ‹</span></span>
         </Link>; })}
     </div>
   </section>;
@@ -57,8 +57,8 @@ export function WeekStrip({ week }: { week: RepWeek | null }) {
       <h2 className="es-card-title flex-1">أسبوعي</h2>
       <span className="text-[11.5px] text-[var(--muted)]">{k.done} من {k.planned} نُفّذت{k.missed ? ` · ${k.missed} فائتة` : ""}</span>
     </div>
-    <div className="grid grid-cols-5 gap-2">
-      {week.days.slice(0, 7).map(d => { const today = d.date === week.today, past = d.date < week.today, pct = d.count ? Math.round(d.done / d.count * 100) : 0;
+    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${week.days.filter(d => !d.closed || d.count).length}, minmax(0, 1fr))` }}>
+      {week.days.filter(d => !d.closed || d.count).map(d => { const today = d.date === week.today, past = d.date < week.today, pct = d.count ? Math.round(d.done / d.count * 100) : 0;
         return <Link key={d.date} href={`/plans?start=${week.start}`} className={`flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 transition ${today ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface-2)] hover:bg-[var(--surface-3)]"} ${past && !today ? "opacity-70" : ""}`}>
           <span className={`text-[10.5px] font-medium ${today ? "opacity-80" : "text-[var(--muted)]"}`}>{dayName(d.date)}</span>
           <b className="text-[22px] font-light leading-none tabular-nums">{dnum(d.date)}</b>

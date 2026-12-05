@@ -48,4 +48,3 @@ export const PLAN_STATE: Record<string, { label: string; cls: string }> = {
   today: { label: "اليوم", cls: "bg-amber-500 text-white" },
   planned: { label: "مخططة", cls: "bg-white text-[var(--navy)] border border-[var(--navy)]/20" },
 };
-export const PLAN_STATUS_LABEL: Record<string, string> = { approved: "معتمدة", pending: "بانتظار الموافقة", needs_revision: "مطلوب تعديل", draft: "مسودة", rejected: "مرفوضة" };

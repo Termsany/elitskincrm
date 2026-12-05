@@ -1,7 +1,6 @@
 "use client";
 import { clinicLines, LINE_TEXT, LINE_TONE } from "@/lib/clinic-line";
-import { planDays } from "@/app/plans/AreaBoard";
-import { addDays, DAY_AR, weekday } from "@/lib/plan-week-core";
+import { addDays, DAY_AR, planDays, weekday } from "@/lib/plan-week-core";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { HubDoctor } from "@/lib/doctors-hub";

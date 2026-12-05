@@ -32,8 +32,8 @@ export async function inbox(): Promise<Group[]> {
     ({ key, label, icon, href, count: rows.length, bulk: BULK.includes(key), items: rows.slice(0, 30).map(r => ({ id: r.id, title: r.title, owner: r.owner, at: r.at, href: link(r), bulk: BULK.includes(key) && r.bulk !== false })) });
   return [
     g("hr", "طلبات الموظفين", "🌴", "/admin/requests#hr", hr, r => `/admin/requests?hr=${r.id}#hr`),
-    g("plans", "خطط للاعتماد", "🗓️", "/plans?status=pending", plans, r => `/plans?planId=${r.id}`),
-    g("changes", "تعديلات على خطط", "✎", "/plans?status=pending", changes, r => `/plans?planId=${r.id}`),
+    g("plans", "خطط للاعتماد", "🗓️", "/plans", plans, r => `/plans?planId=${r.id}`),
+    g("changes", "تعديلات على خطط", "✎", "/plans", changes, r => `/plans?planId=${r.id}`),
     g("signs", "طلبات توقيع", "🖋️", "/library?view=signreq", signs, () => "/library?view=signreq"),
     g("samples", "عينات وطلبات", "🧪", "/visits?tab=visits", samples, r => `/visits?visit=${r.vid}`),
     g("expenses", "مصروفات للاعتماد", "💵", "/expenses?tab=review", expenses, () => "/expenses?tab=review"),

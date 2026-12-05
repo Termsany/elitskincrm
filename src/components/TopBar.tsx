@@ -36,7 +36,7 @@ export default function TopBar({ title, role, name, email, roleLabel, initials, 
       ? <button type="button" onClick={() => window.dispatchEvent(new Event("open-command-palette"))} className="es-search-pill w-[300px] xl:w-[340px]">{search}</button>
       : <Link href="/doctors" className="es-search-pill w-[280px]">{search}</Link>}
     <NotificationsBell role={role} />
-    <Link href={isAdmin ? "/plans" : "/visits/new"} className="es-btn-accent">{isAdmin ? "خطة جديدة" : "تسجيل زيارة"}<Icon name="new-visit" size={18} /></Link>
+    <Link href={isAdmin ? "/plans" : "/visits/new"} className="es-btn-accent">{isAdmin ? "خطط الفريق" : "تسجيل زيارة"}<Icon name={isAdmin ? "plans" : "new-visit"} size={18} /></Link>
     <div ref={box} className="relative">
       <button ref={btn} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true" aria-label={`الحساب: ${name}`} title={name} className="es-avatar">{initials || "ES"}</button>
       {open && <div className="es-menu" role="group" aria-label="الحساب">

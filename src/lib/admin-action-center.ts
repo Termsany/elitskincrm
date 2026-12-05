@@ -1,7 +1,7 @@
 import { overdueFollowupsSql } from './followups-sql';
 
 export const ACTION_CARDS = [
-  { key: 'pendingPlans', label: 'خطط بانتظار الموافقة', href: '/plans?status=pending', detail: 'الحالة: بانتظار الموافقة فقط', action: 'مراجعة الخطط' },
+  { key: 'pendingPlans', label: 'خطط بانتظار الموافقة', href: '/plans', detail: 'الحالة: بانتظار الموافقة فقط', action: 'مراجعة الخطط' },
   { key: 'pendingDoctorRequests', label: 'طلبات الأطباء المعلقة', href: '/admin/requests', detail: 'طلبات الإضافة والتعديل بانتظار الموافقة', action: 'مراجعة طلبات الأطباء' },
   { key: 'activeServiceRequests', label: 'طلبات الخدمة النشطة', href: '/admin/requests', detail: 'قيد الانتظار أو قيد التنفيذ', action: 'متابعة الطلبات' },
   { key: 'overdueTasks', label: 'مهام متأخرة', href: '/tasks', detail: 'غير مؤرشفة، قيد الانتظار أو التنفيذ، استحقاقها قبل اليوم', action: 'متابعة المهام' },

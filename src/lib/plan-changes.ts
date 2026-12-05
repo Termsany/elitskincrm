@@ -1,13 +1,10 @@
-import { pool, query } from "@/lib/db";
-import { applyRequestOps, dayKeys, diffCounts, diffPlanItems, diffSummaryText, type PlanItemLike } from "@/lib/plan-diff";
+import { query } from "@/lib/db";
+import { applyRequestOps, diffCounts, diffPlanItems, diffSummaryText, type PlanItemLike } from "@/lib/plan-diff";
+import { isClosedDay } from "@/lib/plan-week-core";
 import { UUID_RE as UUID } from "@/lib/fmt";
-import { riyadhToday } from "@/lib/fmt";
 
 type Who = { id: string; role: string; name: string };
-type Q = { query: (sql: string, vals?: unknown[]) => Promise<{ rows: any[]; rowCount: number | null }> };
-const DAY = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-const PRIORITIES = new Set(["low", "medium", "high", "urgent"]);
-const today = () => riyadhToday();
+export type Q = { query: (sql: string, vals?: unknown[]) => Promise<{ rows: any[]; rowCount: number | null }> };
 
 export async function planItemsNow(db: Q, planId: string): Promise<PlanItemLike[]> {
   const r = await db.query(`SELECT pi.id, pi.doctor_id::text doctor_id, pi.planned_date::text planned_date, pi.product_id::text product_id, pi.priority::text priority, COALESCE(pi.note,'') note,
@@ -22,90 +19,46 @@ async function enrich(items: PlanItemLike[]) {
   const ds = dIds.length ? (await query(`SELECT id::text id, name, clinic_name, city FROM doctors WHERE id = ANY($1::uuid[])`, [dIds])).rows as Array<Record<string, string>> : [];
   const ps = pIds.length ? (await query(`SELECT id::text id, name FROM products WHERE id = ANY($1::uuid[])`, [pIds])).rows as Array<Record<string, string>> : [];
   const dm = new Map(ds.map(d => [d.id, d])), pm = new Map(ps.map(p => [p.id, p.name]));
-  return { items: items.map(x => ({ ...x, doctor_name: dm.get(x.doctor_id)?.name || x.doctor_name || "", clinic_name: dm.get(x.doctor_id)?.clinic_name || x.clinic_name || "", city: dm.get(x.doctor_id)?.city || x.city || "", product_name: x.product_id ? pm.get(String(x.product_id)) || x.product_name || "" : "" })), missingDoctor: dIds.length !== ds.length };
+  return items.map(x => ({ ...x, doctor_name: dm.get(x.doctor_id)?.name || x.doctor_name || "", clinic_name: dm.get(x.doctor_id)?.clinic_name || x.clinic_name || "", city: dm.get(x.doctor_id)?.city || x.city || "", product_name: x.product_id ? pm.get(String(x.product_id)) || x.product_name || "" : "" }));
 }
 
-async function notifyAdmins(planId: string, kind: string, message: string) {
-  const admins = (await query(`SELECT id FROM users WHERE role IN ('admin','sales_manager') AND active`)).rows as Array<{ id: string }>;
-  for (const a of admins) await query(`INSERT INTO task_notifications(user_id,task_id,plan_id,kind,message,action_url) VALUES($1,NULL,$2,$3,$4,$5)`, [a.id, planId, kind, message, `/plans?planId=${planId}`]);
+/** Notify every active admin/manager about a plan, linked to it. `once`: skip admins who still have an unread one of this kind for the plan. */
+export async function notifyAdmins(planId: string, kind: string, message: string, once = false) {
+  await query(`INSERT INTO task_notifications(user_id,task_id,plan_id,kind,message,action_url)
+    SELECT u.id, NULL, $1, $2, $3, $4 FROM users u WHERE u.role IN ('admin','sales_manager') AND u.active
+      AND NOT ($5::boolean AND EXISTS (SELECT 1 FROM task_notifications n WHERE n.user_id=u.id AND n.plan_id=$1 AND n.kind=$2 AND n.is_read=false))`,
+    [planId, kind, message, `/plans?planId=${planId}`, once]);
 }
 
-export function opsCounts(ops: Array<Record<string, unknown>>) {
+/** Friday/Saturday are closed unless the rep opened that day. */
+export const CLOSED_DAY_ERROR = "هذا اليوم عطلة — افتحه أولًا من خطتك ثم أضف الزيارات إليه";
+/** The dates among `dates` that are closed for this rep (Fri/Sat not opened). */
+export async function closedDates(db: Q, userId: string, dates: string[]): Promise<string[]> {
+  const weekend = [...new Set(dates.map(d => d.slice(0, 10)))].filter(isClosedDay);
+  if (!weekend.length) return [];
+  const open = new Set((await db.query(`SELECT day::text d FROM plan_open_days WHERE user_id=$1 AND day = ANY($2::date[])`, [userId, weekend])).rows.map(r => String(r.d)));
+  return weekend.filter(d => !open.has(d));
+}
+/** The Fri/Sat days the rep opened between two dates. */
+export async function openedDays(userId: string, from: string, to: string): Promise<string[]> {
+  return (await query<{ d: string }>(`SELECT day::text d FROM plan_open_days WHERE user_id=$1 AND day BETWEEN $2::date AND $3::date ORDER BY day`, [userId, from, to])).rows.map(r => r.d);
+}
+
+function opsCounts(ops: Array<Record<string, unknown>>) {
   const rep = ops.find(o => o.op === "replace");
   if (rep?.summary) return rep.summary as { added: number; removed: number; moved: number; changed: number };
   return { added: ops.filter(o => o.op === "add").length, removed: ops.filter(o => o.op === "remove").length, moved: ops.filter(o => o.op === "move").length, changed: 0 };
 }
 
-/** Pure: validate and normalise the visits a rep sends for a plan covering [ps, pe]. */
-export function normalizePlanItems(raw: unknown, ps: string, pe: string): { items: PlanItemLike[] } | { error: string } {
-  if (!Array.isArray(raw) || !raw.length) return { error: "يجب أن تتضمن الخطة زيارة واحدة على الأقل" };
-  if (raw.length > 50) return { error: "الحد 50 زيارة" };
-  const items: PlanItemLike[] = [];
-  for (const r of raw as Array<Record<string, unknown>>) {
-    if (!r || typeof r !== "object") return { error: "بيانات زيارة غير صحيحة" };
-    const it = { doctor_id: String(r.doctor_id || ""), planned_date: String(r.planned_date || "").slice(0, 10), product_id: UUID.test(String(r.product_id || "")) ? String(r.product_id) : null, priority: PRIORITIES.has(String(r.priority)) ? String(r.priority) : "medium", note: String(r.note || "").slice(0, 300) };
-    if (!UUID.test(it.doctor_id) || !DAY.test(it.planned_date)) return { error: "بيانات زيارة غير صحيحة" };
-    if (it.planned_date < ps || it.planned_date > pe) return { error: `يجب أن تكون جميع الزيارات داخل فترة الخطة (${ps} → ${pe})` };
-    items.push(it);
-  }
-  return { items };
+/** One line describing a change request, for notifications and the review lists. */
+export function requestWhat(ops: Array<Record<string, unknown>>) {
+  if (ops.some(o => o.op === "replace")) return `تعديل الخطة (${diffSummaryText(opsCounts(ops))})`;
+  return ops.map(o => o.op === "move" ? `نقل ${o.doctor_name} من ${o.from} إلى ${o.to}` : o.op === "add" ? `إضافة ${o.doctor_name} يوم ${o.to}`
+    : o.op === "remove" ? `حذف ${o.doctor_name || "زيارة"}${o.date ? ` (${o.date})` : ""}` : "").filter(Boolean).join("، ");
 }
 
-/** True when every doctor id exists. */
-export async function doctorsExist(db: Q, items: Array<{ doctor_id: string }>) {
-  const ids = [...new Set(items.map(x => x.doctor_id))];
-  if (!ids.length) return true;
-  const r = await db.query(`SELECT count(*)::int n FROM doctors WHERE id = ANY($1::uuid[])`, [ids]);
-  return Number(r.rows[0]?.n) === ids.length;
-}
-
-/** Rep edits an APPROVED plan → stored as one pending request; the approved version stays active until the manager decides. */
-export async function submitPlanChange(u: Who, planId: string, raw: unknown, noteRaw: unknown) {
-  const p = (await query(`SELECT id, user_id::text user_id, status::text status, period_start::text ps, period_end::text pe FROM plans WHERE id=$1`, [planId])).rows[0] as Record<string, string> | undefined;
-  if (!p) return { status: 404, error: "الخطة غير موجودة" };
-  if (p.user_id !== u.id) return { status: 403, error: "Forbidden" };
-  if (p.status !== "approved") return { status: 400, error: "الخطة غير معتمدة — عدّلها مباشرة" };
-  const note = String(noteRaw || "").trim();
-  if (note.length < 5) return { status: 400, error: "اكتب سبب التعديل ليتضح للمدير (5 أحرف على الأقل)" };
-  const parsed = normalizePlanItems(raw, p.ps, p.pe);
-  if ("error" in parsed) return { status: 400, error: parsed.error };
-  const items = parsed.items;
-  const { items: named, missingDoctor } = await enrich(items);
-  if (missingDoctor) return { status: 400, error: "يوجد طبيب غير موجود" };
-  const cur = await planItemsNow({ query }, planId);
-  const t = today();
-  if (dayKeys(cur, t) !== dayKeys(named, t)) return { status: 400, error: "لا يمكن تعديل الأيام الماضية — التعديل من اليوم فصاعدًا" };
-  const counts = diffCounts(diffPlanItems(cur, named));
-  if (!counts.total) return { status: 400, error: "لا يوجد أي تغيير عن الخطة المعتمدة" };
-  const ops = [{ op: "replace", items: named, summary: { added: counts.added, removed: counts.removed, moved: counts.moved, changed: counts.changed } }];
-  const original = cur.map(x => ({ item_id: x.id, doctor_id: x.doctor_id, doctor_name: x.doctor_name, planned_date: x.planned_date, product_id: x.product_id, priority: x.priority, note: x.note }));
-  const client = await pool.connect();
-  let replaced = false;
-  try {
-    await client.query("BEGIN");
-    const locked = await client.query(`SELECT status::text status FROM plans WHERE id=$1 FOR UPDATE`, [planId]);
-    if (locked.rows[0]?.status !== "approved") { await client.query("ROLLBACK"); return { status: 409, error: "تغيّرت حالة الخطة — حدّث الصفحة" }; }
-    const ex = await client.query(`SELECT id FROM plan_edit_requests WHERE plan_id=$1 AND status='pending' FOR UPDATE`, [planId]);
-    if (ex.rows[0]) { replaced = true; await client.query(`UPDATE plan_edit_requests SET proposed_items=$2, original_items=$3, note=$4, requested_by=$5, created_at=now() WHERE id=$1`, [ex.rows[0].id, JSON.stringify(ops), JSON.stringify(original), note, u.id]); }
-    else await client.query(`INSERT INTO plan_edit_requests(plan_id, requested_by, note, proposed_items, original_items, status) VALUES($1,$2,$3,$4,$5,'pending')`, [planId, u.id, note, JSON.stringify(ops), JSON.stringify(original)]);
-    await client.query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'change_request','plan',$2,$3)`, [u.id, planId, JSON.stringify(counts)]);
-    await client.query("COMMIT");
-  } catch (e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
-  await notifyAdmins(planId, "plan_edit_request", `${u.name} طلب تعديل خطته المعتمدة (${diffSummaryText(counts)}) — ${note.slice(0, 60)}`);
-  return { status: 202, requested: true, counts, replaced };
-}
-
-/** Called by the agenda (drag/move/add) when a request for the plan is already pending: fold the new op into it. */
-export async function mergeIntoPending(planId: string, op: Record<string, unknown>, original: Record<string, unknown> | null, note: string, db?: Q): Promise<boolean> {
-  if (!db) {
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN");
-      const done: boolean = await mergeIntoPending(planId, op, original, note, client as unknown as Q);
-      await client.query("COMMIT");
-      return done;
-    } catch (e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
-  }
+/** Inside the agenda transaction, when a request for the plan is already pending: fold the new op into it. */
+export async function mergeIntoPending(planId: string, op: Record<string, unknown>, original: Record<string, unknown> | null, note: string, db: Q): Promise<boolean> {
   // lock the pending request so two quick edits cannot overwrite each other
   const ex = (await db.query(`SELECT id, proposed_items, original_items FROM plan_edit_requests WHERE plan_id=$1 AND status='pending' ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [planId])).rows[0] as { id: string; proposed_items: Array<Record<string, unknown>>; original_items: Array<Record<string, unknown>> } | undefined;
   if (!ex) return false;
@@ -143,7 +96,7 @@ export async function planRequests(planId: string, current: PlanItemLike[]) {
   const pending = rows.find(r => r.status === "pending");
   let request = null;
   if (pending) {
-    const { items: proposed } = await enrich(applyRequestOps(current, pending.proposed_items));
+    const proposed = await enrich(applyRequestOps(current, pending.proposed_items));
     const diff = diffPlanItems(current, proposed);
     request = { id: pending.id, note: pending.note, created_at: pending.created_at, requested_by_name: pending.requested_by_name, proposed, diff, counts: diffCounts(diff) };
   }

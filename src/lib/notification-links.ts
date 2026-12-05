@@ -15,8 +15,8 @@ export function notificationHref(notification: NotificationLink, role: string): 
     const first = explicit.split(/[?#]/)[0].split('/')[1] ?? '';
     if (APP_SECTIONS.has(first)) return explicit;
   }
-  if (notification.kind.startsWith('plan_change')) return '/calendar';
-  if (notification.plan_id || notification.kind.startsWith('plan_')) return '/plans';
+  if (notification.plan_id) return `/plans?planId=${encodeURIComponent(notification.plan_id)}`;
+  if (notification.kind.startsWith('plan_')) return '/plans';
   if (notification.task_id || ['assigned', 'update', 'comment', 'reminder', 'overdue'].includes(notification.kind)) return '/tasks';
   return role === 'admin' ? '/admin/requests' : '/requests';
 }

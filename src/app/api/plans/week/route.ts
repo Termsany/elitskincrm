@@ -14,5 +14,5 @@ export async function GET(req: Request) {
   const rep = u.role === "admin" ? sp.get("repId") || "" : u.id;
   if (!UUID_RE.test(rep)) return NextResponse.json({ error: "اختر المندوب" }, { status: 400 });
   const s = sp.get("start") || ""; const start = DAY_RE.test(s) && weekday(s) === 0 ? s : currentWeekStart(today);
-  return NextResponse.json(await repWeek(rep, start, today));
+  return NextResponse.json(await repWeek(rep, start, today, { light: u.role === "admin" }));
 }

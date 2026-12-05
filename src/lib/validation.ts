@@ -87,34 +87,6 @@ export const taskMultiSchema = z.object({
 export const checklistSchema = z.object({ title: z.string().trim().min(1).max(200) });
 export const commentSchema = z.object({ body: z.string().trim().min(1).max(2000) });
 
-export const planSchema = z.object({
-  period: z.enum(['weekly','monthly']),
-  period_start: z.string().min(8),
-  period_end: z.string().min(8),
-  items: z.array(z.object({
-    doctor_id: z.string().uuid(),
-    planned_date: z.string().min(8),
-    product_id: z.string().uuid().optional().or(z.literal("")),
-    note: z.string().max(500).optional(),
-    priority: z.enum(['low','medium','high','urgent']).optional(),
-  })).min(1).max(50),
-  target_visits: z.coerce.number().int().min(1).max(100).optional(),
-  template_name: z.string().max(80).optional(),
-});
-export const planStatusSchema = z.object({
-  status: z.enum(['approved','rejected','needs_revision']),
-  admin_note: z.string().max(1000).optional(),
-});
-export const planRevisionSchema = z.object({
-  note: z.string().trim().min(5).max(1000),
-  items: z.array(z.object({
-    doctor_id: z.string().uuid(),
-    planned_date: z.string().min(8),
-    product_id: z.string().uuid().optional().or(z.literal("")),
-    note: z.string().max(500).optional(),
-  })).min(1).max(50).optional(),
-});
-
 export const monthlySaleSchema = z.object({
   sale_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
   amount: z.coerce.number().finite().min(0),

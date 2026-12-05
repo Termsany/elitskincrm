@@ -6,7 +6,7 @@ import { GlyphIcon, Icon } from "@/components/Icon";
 type R = { kind: string; icon: string; title: string; sub: string; href: string };
 const ACTIONS: R[] = [
   { kind: "action", icon: "⚡", title: "المناديب اليوم", sub: "من يعمل ومن تأخّر", href: "/visits" },
-  { kind: "action", icon: "🗓️", title: "خطة جديدة لمندوب", sub: "الخطط والاعتماد", href: "/plans" },
+  { kind: "action", icon: "🗓️", title: "مراجعة خطط الفريق", sub: "الاعتماد والإنجاز اليومي", href: "/plans" },
   { kind: "action", icon: "📋", title: "جميع الزيارات", sub: "فلاتر وجودة وتنبيهات", href: "/visits?tab=visits" },
   { kind: "action", icon: "📊", title: "تقرير زيارات", sub: "PDF أو Excel", href: "/visits?tab=reports" },
   { kind: "action", icon: "📈", title: "تحليلات الزيارات", sub: "ترتيب المناديب والمنتجات", href: "/visits?tab=insights" },

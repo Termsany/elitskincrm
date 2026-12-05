@@ -1,45 +1,42 @@
-import { getCurrentUser } from "@/lib/session";
 import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/session";
+import { query } from "@/lib/db";
 import { AppShell } from "@/components/AppShell";
-import PlansClient from "./PlansClient";
 import PlanningTabs, { type PlanTab } from "@/components/PlanningTabs";
-import Link from "next/link";
+import { UUID_RE } from "@/lib/fmt";
+import { weekday, weekStartOf } from "@/lib/plan-week-core";
 import WeekBoard from "./WeekBoard";
 import TeamBoard from "./TeamBoard";
-import AreaBoard from "./AreaBoard";
+import CoverageBoard from "./CoverageBoard";
+import PlanHistory from "./PlanHistory";
 import ScoreBoard from "./ScoreBoard";
-import MapBoard from "./MapBoard";
 
-export default async function PlansPage({searchParams}:{searchParams:Promise<{status?:string;period?:string;planId?:string;repId?:string;view?:string;tab?:string}>}){
-  const user=await getCurrentUser();
-  if(!user) redirect("/login");
-  const sp=await searchParams;
-  const isAdmin=user.role==="admin";
-  const shell=(active: PlanTab, body: React.ReactNode)=>(
+type SP = { planId?: string; repId?: string; start?: string; view?: string; tab?: string };
+const DAY = /^20\d\d-\d\d-\d\d$/;
+
+export default async function PlansPage({ searchParams }: { searchParams: Promise<SP> }) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const sp = await searchParams;
+  const isAdmin = user.role === "admin";
+  const shell = (active: PlanTab, body: React.ReactNode) => (
     <AppShell role={user.role} email={user.email} name={user.name} jobTitle={user.job_title} productName={user.product_name} active="/plans">
       <PlanningTabs active={active} isAdmin={isAdmin} />
       {body}
     </AppShell>
   );
-  // the week / team board is the default; the full plans list (build, edit, approve history) stays one tap away and opens for deep links
-  if(sp.view!=="list" && !sp.planId && !sp.status && !sp.period){
-    if(sp.tab==="area") return shell("area", <AreaBoard isAdmin={isAdmin} />);
-    if(sp.tab==="map" && isAdmin) return shell("map", <MapBoard />);
-    // the admin evaluates reps in one place: Reports → المناديب
-    if(sp.tab==="score" && isAdmin) redirect("/admin/reports?view=reps");
-    if(sp.tab==="score") return shell("score", <ScoreBoard isAdmin={false} ai={false} aiSetup={false} />);
-    return shell(isAdmin ? "team" : "week", <>
-      <div className="mb-3 flex justify-end"><Link href="/plans?view=list" className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-xs font-bold text-[var(--navy)]">{isAdmin ? "كل الخطط والاعتماد ←" : "كل خططي وتعديلها ←"}</Link></div>
-      {isAdmin ? <TeamBoard /> : <WeekBoard />}
-    </>);
+  if (sp.view === "list") return shell("history", <PlanHistory isAdmin={isAdmin} />);
+  if (isAdmin && (sp.tab === "coverage" || sp.tab === "map")) return shell("coverage", <CoverageBoard />);
+  // the admin ranks the reps in Reports → المناديب
+  if (sp.tab === "score") { if (isAdmin) redirect("/admin/reports?view=reps"); return shell("score", <ScoreBoard />); }
+
+  // a link to one plan (notifications) opens its week: for the admin on that rep, for the rep in his own plan
+  let start = sp.start && DAY.test(sp.start) && weekday(sp.start) === 0 ? sp.start : "";
+  let repId = sp.repId && UUID_RE.test(sp.repId) ? sp.repId : "";
+  if (sp.planId && UUID_RE.test(sp.planId)) {
+    const p = (await query<{ user_id: string; ps: string }>("SELECT user_id, period_start::text ps FROM plans WHERE id=$1", [sp.planId])).rows[0];
+    if (p && (isAdmin || p.user_id === user.id)) { start = weekStartOf(p.ps); repId = p.user_id; }
   }
-  const { query } = await import("@/lib/db");
-  const reps = isAdmin ? await query("SELECT id, name, active FROM users WHERE role='sales_rep' ORDER BY active DESC, name") : {rows:[]};
-  const doctors = await query("SELECT id, name, clinic_name, city, classification FROM doctors WHERE status='active' ORDER BY name");
-  const products = await query(isAdmin ? "SELECT id, name FROM products ORDER BY name" : "SELECT id, name FROM products WHERE active=true ORDER BY name");
-  return shell(isAdmin ? "team" : "week", <>
-    <Link href="/plans" className="mb-2 inline-block text-xs font-bold text-teal-700">→ {isAdmin ? "خطط الفريق هذا الأسبوع" : "خطتي هذا الأسبوع"}</Link>
-    <h1 className="text-2xl font-extrabold text-[var(--navy)]">الخطط والاعتماد</h1>
-    <PlansClient isAdmin={isAdmin} reps={reps.rows as any} doctors={doctors.rows as any} products={products.rows as any} currentUserId={user.id} initialStatus={sp.status||""} initialPeriod={sp.period||""} initialPlanId={sp.planId||""} initialRepId={sp.repId||""} />
-  </>);
+  return isAdmin ? shell("team", <TeamBoard key={`${start}:${repId}`} initialStart={start} initialRep={repId} />)
+    : shell("week", <WeekBoard key={start} initialStart={start} />);
 }

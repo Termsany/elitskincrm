@@ -3,15 +3,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useToast } from "@/components/Toast";
 import { riyadhDateTime, shiftCalendarEvent } from "@/lib/calendar-riyadh";
-import { KIND_META, PLAN_STATE, PLAN_STATUS_LABEL, WEEK, addDays, buildItems, dow, fmtDay, fmtTime, monthGridStart, todayRiyadh, weekStart, type Agenda, type Item, type Kind, type PlanRow } from "./planner-utils";
+import { PLAN_STATUS, type DueDoctor } from "@/lib/plan-week-core";
+import { KIND_META, PLAN_STATE, WEEK, addDays, buildItems, dow, fmtDay, fmtTime, monthGridStart, todayRiyadh, weekStart, type Agenda, type Item, type Kind } from "./planner-utils";
 
 type Opt = { id: string; name: string };
 type Doc = { id: string; name: string; clinic_name: string | null; city: string | null; classification: string | null };
 type View = "day" | "week" | "month" | "team";
 type Mode = "phone" | "tablet" | "desktop";
-type ChangeReq = { id: string; plan_id: string; note: string; proposed_items: Array<Record<string, string>>; created_at: string; requested_by_name: string };
+type ChangeReq = { id: string; plan_id: string; note: string; what: string; created_at: string; requested_by_name: string };
 type Collab = { id: string; requester_id: string; requester_name: string; target_user_id: string | null; target_name: string | null; title: string; body: string; starts_at: string; status: string };
-type Suggest = { doctor_id: string; doctor_name: string; classification: string; clinic_name: string | null; city: string | null; days_since: number | null; gap_days: number };
+type Suggest = DueDoctor;
 type AddKind = "visit" | "event" | "help";
 
 function useMode(): Mode {
@@ -23,11 +24,11 @@ function useMode(): Mode {
   return m;
 }
 
-export default function WorkPlanner({ isAdmin, currentUserId, reps, doctors, products }: { isAdmin: boolean; currentUserId: string; reps: Opt[]; doctors: Doc[]; products: Opt[] }) {
+export default function WorkPlanner({ isAdmin, currentUserId, reps, doctors, products, initialDate = "" }: { isAdmin: boolean; currentUserId: string; reps: Opt[]; doctors: Doc[]; products: Opt[]; initialDate?: string }) {
   const toast = useToast();
   const mode = useMode();
   const today = todayRiyadh();
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(initialDate || today);
   const [view, setView] = useState<View>("week");
   const [userView, setUserView] = useState(false);
   const [repId, setRepId] = useState("");
@@ -66,10 +67,11 @@ export default function WorkPlanner({ isAdmin, currentUserId, reps, doctors, pro
     fetch("/api/agenda/requests").then(r => r.ok ? r.json() : null).then(j => j && setChanges(j.requests)).catch(() => {});
     fetch("/api/collaboration-requests").then(r => r.ok ? r.json() : null).then(j => j && setCollab((j.requests || []).filter((x: Collab) => x.status === "pending"))).catch(() => {});
   }, [reload]);
+  // the rep's due doctors (same list as «خطتي»); the admin reviews plans and does not add visits
   useEffect(() => {
-    if (isAdmin && !repId) { setSugs([]); return; }
-    fetch(`/api/agenda/suggestions${isAdmin ? `?repId=${repId}` : ""}`).then(r => r.ok ? r.json() : null).then(j => j && setSugs(j.doctors)).catch(() => {});
-  }, [isAdmin, repId, reload]);
+    if (isAdmin) return;
+    fetch("/api/plans/week", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => j && setSugs(j.due.filter((d: DueDoctor) => !d.planned))).catch(() => {});
+  }, [isAdmin, reload]);
 
   const items = useMemo(() => data ? buildItems(data, layers) : [], [data, layers]);
   const byDay = useMemo(() => { const m: Record<string, Item[]> = {}; for (const i of items) (m[i.date] ||= []).push(i); return m; }, [items]);
@@ -97,7 +99,7 @@ export default function WorkPlanner({ isAdmin, currentUserId, reps, doctors, pro
     const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date: d, doctorId, productId: productId || undefined, note }) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 202) toast("الخطة معتمدة — أُرسل طلب الإضافة إلى المدير", "info");
-    else if (r.ok) toast(j.newPlan && j.pending ? "أُنشئت خطة يومية جديدة — بانتظار موافقة المدير" : "تمت إضافة الزيارة للخطة", "success");
+    else if (r.ok) toast(j.newPlan ? "أُضيفت إلى مسودة خطة الأسبوع — أرسلها للاعتماد من «خطتي»" : "أُضيفت الزيارة إلى الخطة", "success");
     else { toast(j.error || "تعذر الإضافة", "error"); return false; }
     refresh(); return true;
   }
@@ -124,7 +126,7 @@ export default function WorkPlanner({ isAdmin, currentUserId, reps, doctors, pro
   const views: Array<[View, string]> = mode === "phone" ? [["day", "يوم"], ["month", "شهر"]] : [["day", "يوم"], ["week", "أسبوع"], ["month", "شهر"], ...(isAdmin ? [["team", "الفريق"] as [View, string]] : [])];
   const pendingCount = changes.length + collab.filter(c => isAdmin || c.target_user_id === currentUserId).length;
 
-  const side = <Sidebar {...{ isAdmin, currentUserId, date, setDate: (d: string) => { setDate(d); if (mode === "phone") setTools(false); }, byDay, layers, setLayers, items, sugs, setDrag, onAddDoc: (id: string) => setAdd({ kind: "visit", date: date < today ? today : date, doctorId: id }), changes, reviewChange, collab, reviewCollab, repSelected: !isAdmin || !!repId }} />;
+  const side = <Sidebar {...{ isAdmin, currentUserId, date, setDate: (d: string) => { setDate(d); if (mode === "phone") setTools(false); }, byDay, layers, setLayers, items, sugs, setDrag, onAddDoc: (id: string) => setAdd({ kind: "visit", date: date < today ? today : date, doctorId: id }), changes, reviewChange, collab, reviewCollab }} />;
 
   return (
     <div className="mt-4 space-y-3 pb-24 lg:pb-0">
@@ -199,7 +201,7 @@ function Card({ i, compact, isAdmin, onClick, draggable, onDragStart }: { i: Ite
         </div>
         {badge}
         {i.kind === "plan" && i.row.change_pending && <span title="يوجد طلب تعديل بانتظار المدير" className="text-[10px]">⏳</span>}
-        {i.kind === "plan" && i.row.plan_status !== "approved" && <span title={PLAN_STATUS_LABEL[i.row.plan_status]} className="text-[10px]">📝</span>}
+        {i.kind === "plan" && i.row.plan_status !== "approved" && <span title={PLAN_STATUS[i.row.plan_status]} className="text-[10px]">📝</span>}
       </div>
     </div>
   );
@@ -351,14 +353,14 @@ function TeamBoard({ reps, data, from, today, onOpen }: { reps: Opt[]; data: Age
 }
 
 // ───────────────────────── sidebar ─────────────────────────
-function Sidebar({ isAdmin, currentUserId, date, setDate, byDay, layers, setLayers, items, sugs, setDrag, onAddDoc, changes, reviewChange, collab, reviewCollab, repSelected }: {
+function Sidebar({ isAdmin, currentUserId, date, setDate, byDay, layers, setLayers, items, sugs, setDrag, onAddDoc, changes, reviewChange, collab, reviewCollab }: {
   isAdmin: boolean; currentUserId: string; date: string; setDate: (d: string) => void; byDay: Record<string, Item[]>; layers: Record<Kind, boolean>; setLayers: (f: (l: Record<Kind, boolean>) => Record<Kind, boolean>) => void;
   items: Item[]; sugs: Suggest[]; setDrag: (d: { type: "doctor"; id: string } | null) => void; onAddDoc: (id: string) => void; changes: ChangeReq[]; reviewChange: (id: string, s: "approved" | "rejected") => void;
-  collab: Collab[]; reviewCollab: (id: string, s: "accepted" | "rejected") => void; repSelected: boolean;
+  collab: Collab[]; reviewCollab: (id: string, s: "accepted" | "rejected") => void;
 }) {
   const [q, setQ] = useState("");
   const counts = useMemo(() => { const c: Record<string, number> = {}; for (const i of items) c[i.kind] = (c[i.kind] || 0) + 1; return c; }, [items]);
-  const s = sugs.filter(x => !q.trim() || `${x.doctor_name} ${x.clinic_name || ""} ${x.city || ""}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const s = sugs.filter(x => !q.trim() || `${x.name} ${x.clinic} ${x.city}`.toLowerCase().includes(q.trim().toLowerCase()));
   const mine = collab.filter(c => isAdmin || c.target_user_id === currentUserId || c.requester_id === currentUserId);
   return <>
     <MiniMonth date={date} setDate={setDate} byDay={byDay} />
@@ -371,7 +373,7 @@ function Sidebar({ isAdmin, currentUserId, date, setDate, byDay, layers, setLaye
       <div className="font-bold text-sm">{isAdmin ? "بانتظار قرارك" : "طلباتك المعلقة"}</div>
       {changes.map(c => <div key={c.id} className="rounded-xl bg-white border border-amber-100 p-2 text-sm">
         <div className="font-bold">{c.requested_by_name}</div>
-        {c.proposed_items.map((o, k) => <div key={k} className="text-xs">{o.op === "replace" ? <a href={`/plans?planId=${c.plan_id}`} className="font-bold text-[var(--navy)] underline">تعديل شامل للخطة — افتح المقارنة ‹</a> : o.op === "move" ? `نقل ${o.doctor_name}: ${o.from} ← ${o.to}` : o.op === "add" ? `إضافة ${o.doctor_name} يوم ${o.to}` : "حذف زيارة"}</div>)}
+        <a href={`/plans?planId=${c.plan_id}`} className="block text-xs hover:underline">{c.what}</a>
         {c.note && <div className="text-[11px] text-[var(--muted)]">«{c.note}»</div>}
         {isAdmin ? <div className="flex gap-1.5 mt-1.5"><button onClick={() => reviewChange(c.id, "approved")} className="flex-1 rounded-lg bg-emerald-600 text-white py-1 text-xs font-bold">موافقة</button><button onClick={() => reviewChange(c.id, "rejected")} className="flex-1 rounded-lg border border-red-200 text-red-700 py-1 text-xs font-bold">رفض</button></div>
           : <div className="text-[11px] text-amber-700 mt-1">⏳ بانتظار رد المدير</div>}
@@ -382,22 +384,20 @@ function Sidebar({ isAdmin, currentUserId, date, setDate, byDay, layers, setLaye
           : <div className="text-[11px] text-amber-700 mt-1">⏳ بانتظار الرد</div>}
       </div>)}
     </div>}
-    <div className="rounded-2xl border border-[var(--border)] bg-white p-3">
-      <div className="font-bold text-sm">أطباء بحاجة إلى زيارة</div>
-      <div className="text-[11px] text-[var(--muted)] mb-2">{!repSelected ? "اختر مندوبًا من الأعلى لعرض أطبائه" : isAdmin ? "" : "اسحب الطبيب على يوم، أو اضغط + لإضافته للخطة"}</div>
-      {repSelected && <>
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 بحث" className="w-full rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm mb-2" />
-        <div className="space-y-1 max-h-80 overflow-y-auto">
-          {s.map(x => <div key={x.doctor_id} draggable={!isAdmin} onDragStart={() => !isAdmin && setDrag({ type: "doctor", id: x.doctor_id })} onDragEnd={() => setDrag(null)} className={`flex items-center gap-2 rounded-lg border border-[var(--border)] px-2 py-1.5 ${isAdmin ? "" : "cursor-grab hover:bg-[var(--bg)]"}`}>
-            <span className="rounded bg-[var(--sky-soft)] text-[var(--navy)] text-[10px] font-extrabold px-1.5">{x.classification}</span>
-            <div className="min-w-0 flex-1"><div className="text-sm font-bold truncate">{x.doctor_name}</div><div className="text-[10px] text-[var(--muted)] truncate">{x.days_since === null ? "لم تتم زيارته من قبل" : `آخر زيارة منذ ${x.days_since} يوم`}</div></div>
-            {!isAdmin && <button onClick={() => onAddDoc(x.doctor_id)} className="h-7 w-7 rounded-lg bg-[var(--navy)] text-white text-sm shrink-0" title="إضافة للخطة">+</button>}
-          </div>)}
-          {!s.length && <div className="text-xs text-[var(--muted)] text-center py-3">جميع الأطباء في مواعيدهم 👌</div>}
-        </div>
-      </>}
-    </div>
-    <div className="flex gap-2 text-xs"><Link href="/plans" className="flex-1 rounded-xl border border-[var(--border)] bg-white py-2 text-center font-bold">الخطط والاعتماد ‹</Link></div>
+    {!isAdmin && <div className="rounded-2xl border border-[var(--border)] bg-white p-3">
+      <div className="font-bold text-sm">أطباء مستحقون</div>
+      <div className="text-[11px] text-[var(--muted)] mb-2">اسحب الطبيب على يوم، أو اضغط + لإضافته للخطة</div>
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="بحث" aria-label="بحث في الأطباء المستحقين" className="w-full rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm mb-2" />
+      <div className="space-y-1 max-h-80 overflow-y-auto">
+        {s.map(x => <div key={x.doctor_id} draggable onDragStart={() => setDrag({ type: "doctor", id: x.doctor_id })} onDragEnd={() => setDrag(null)} className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-2 py-1.5 cursor-grab hover:bg-[var(--bg)]">
+          <span className="rounded bg-[var(--sky-soft)] text-[var(--navy)] text-[10px] font-extrabold px-1.5">{x.cls || "C"}</span>
+          <div className="min-w-0 flex-1"><div className="text-sm font-bold truncate" dir="auto">{x.name}</div><div className="text-[10px] text-[var(--muted)] truncate">{x.done}/{x.required} هذا الشهر{x.reason ? ` · ${x.reason}` : ""}</div></div>
+          <button onClick={() => onAddDoc(x.doctor_id)} className="h-7 w-7 rounded-lg bg-[var(--navy)] text-white text-sm shrink-0" aria-label={`أضف ${x.name} إلى الخطة`}>+</button>
+        </div>)}
+        {!s.length && <div className="text-xs text-[var(--muted)] text-center py-3">أكملت زيارات هذا الشهر</div>}
+      </div>
+    </div>}
+    <div className="flex gap-2 text-xs"><Link href="/plans" className="flex-1 rounded-xl border border-[var(--border)] bg-white py-2 text-center font-bold">{isAdmin ? "خطط الفريق ‹" : "خطتي ‹"}</Link></div>
   </>;
 }
 
@@ -438,7 +438,7 @@ function Detail({ item: i, mode, isAdmin, today, onClose, onMove, onMoveEvent, o
         </div>
         <div className="grid grid-cols-2 gap-2 text-sm">
           <Info l="اليوم" v={fmtDay(r.date, { weekday: "short", day: "numeric", month: "short" })} /><Info l="المنتج" v={r.product_name || "—"} />
-          <Info l="الأولوية" v={r.priority === "high" ? "عالية" : r.priority === "low" ? "منخفضة" : "متوسطة"} /><Info l="الخطة" v={`${PLAN_STATUS_LABEL[r.plan_status] || r.plan_status}`} />
+          <Info l="الأولوية" v={r.priority === "high" ? "عالية" : r.priority === "low" ? "منخفضة" : "متوسطة"} /><Info l="الخطة" v={`${PLAN_STATUS[r.plan_status] || r.plan_status}`} />
           {isAdmin && <Info l="المندوب" v={r.rep_name} />}{phone && <Info l="الهاتف" v={<a href={`tel:${phone}`} className="text-[var(--navy)] font-bold" dir="ltr">{r.phone}</a>} />}
         </div>
         {r.note && <div className="rounded-xl bg-[var(--bg)] p-3 text-sm">📝 {r.note}</div>}

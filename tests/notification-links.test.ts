@@ -21,8 +21,8 @@ describe('notification deep links', () => {
     expect(notificationHref({ kind: 'x', action_url: '/\\evil.example' }, 'admin')).toBe('/admin/requests');
   });
 
-  it('preserves existing plan and task destinations', () => {
-    expect(notificationHref({ kind: 'plan_approved', plan_id: 'plan-1' }, 'sales_rep')).toBe('/plans');
+  it('links a plan notification to its plan, and tasks to tasks', () => {
+    expect(notificationHref({ kind: 'plan_approved', plan_id: 'plan-1' }, 'sales_rep')).toBe('/plans?planId=plan-1');
     expect(notificationHref({ kind: 'assigned', task_id: 'task-1' }, 'sales_rep')).toBe('/tasks');
   });
 });

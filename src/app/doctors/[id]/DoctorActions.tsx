@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/Toast";
 import { FollowupRow } from "@/components/FollowupRow";
 import type { OpenFollowup } from "@/lib/followups";
-import { planDays } from "@/app/plans/AreaBoard";
-import { addDays, DAY_AR, weekday } from "@/lib/plan-week-core";
+import { addDays, DAY_AR, planDays, weekday } from "@/lib/plan-week-core";
 
 const FAV = "elite_doctor_favorites";
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;

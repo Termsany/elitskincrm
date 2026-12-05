@@ -4,9 +4,11 @@ import { AppShell } from "@/components/AppShell";
 import WorkPlanner from "./WorkPlanner";
 import PlanningTabs from "@/components/PlanningTabs";
 
-export default async function CalendarPage() {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  const sp = await searchParams;
+  const date = sp.date && /^20\d\d-\d\d-\d\d$/.test(sp.date) ? sp.date : "";
   const { query } = await import("@/lib/db");
   const reps = await query("SELECT id, name FROM users WHERE role='sales_rep' AND active=true ORDER BY name");
   const doctors = await query("SELECT id, name, clinic_name, city, classification FROM doctors WHERE status='active' ORDER BY name");
@@ -19,7 +21,7 @@ export default async function CalendarPage() {
           <h1 className="text-2xl font-extrabold text-[var(--navy)]">الخطة · التقويم</h1>
         </div>
       </div>
-      <WorkPlanner isAdmin={user.role === "admin"} currentUserId={user.id} reps={reps.rows as any} doctors={doctors.rows as any} products={products.rows as any} />
+      <WorkPlanner isAdmin={user.role === "admin"} currentUserId={user.id} reps={reps.rows as any} doctors={doctors.rows as any} products={products.rows as any} initialDate={date} />
     </AppShell>
   );
 }

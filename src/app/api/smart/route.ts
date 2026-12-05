@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { discountAlerts, reorderDue, salesPace } from "@/lib/smart";
-import { nextWeekStart, workDays } from "@/lib/auto-plan";
+import { nextWeekStart, weekDays } from "@/lib/plan-week-core";
 import { riyadhToday } from "@/lib/visit-intel";
 
 /** Smart lists: reorder-due clinics, sales pace (+ discount alerts for the admin). */
 export async function GET() {
   const u = await getCurrentUser();
   if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const today = riyadhToday(), ws = nextWeekStart(today), we = workDays(ws)[4];
+  const today = riyadhToday(), ws = nextWeekStart(today), we = weekDays(ws)[4];
   if (u.role === "sales_rep") {
     const [reorder, pace, plan] = await Promise.all([reorderDue(today, { repId: u.id }), salesPace(today, u.id),
       query<{ id: string; status: string }>("SELECT id, status::text status FROM plans WHERE user_id=$1 AND status::text<>'rejected' AND period_start<=$3::date AND period_end>=$2::date ORDER BY created_at DESC LIMIT 1", [u.id, ws, we])]);

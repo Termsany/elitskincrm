@@ -1,7 +1,8 @@
 import { query } from "@/lib/db";
 import { salesPace } from "@/lib/smart";
 import { addDays } from "@/lib/fmt";
-import { cityKey, coverageRows, frequencies, monthDays, monthFrac, need, repCities } from "@/lib/territory";
+import { cityKey, coverageRows, frequencies, monthDays, monthFrac, repCities } from "@/lib/territory";
+import { need } from "@/lib/plan-week-core";
 
 import { DEFAULT_WEIGHTS, parts, score, type Raw, type Weights } from "@/lib/rep-score-core";
 
