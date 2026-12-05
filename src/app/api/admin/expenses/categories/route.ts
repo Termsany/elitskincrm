@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { UUID_RE } from "@/lib/ids";
 import { categories } from "@/lib/expenses";
 
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { denied } = await requireAdmin();
+  if (denied) return denied;
   return NextResponse.json({ categories: await categories(true) });
 }
 
 /** PATCH { id, monthly_cap: number|null, receipt_required_above: number, active: boolean } */
 export async function PATCH(req: Request) {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user, denied } = await requireAdmin();
+  if (denied) return denied;
   const b = await req.json().catch(() => null) as Record<string, unknown> | null;
   if (!b || typeof b.id !== "string" || !UUID_RE.test(b.id)) return NextResponse.json({ error: "بند غير صحيح" }, { status: 400 });
   const cap = b.monthly_cap === null || b.monthly_cap === "" ? null : Number(b.monthly_cap);

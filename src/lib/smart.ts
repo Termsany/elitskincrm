@@ -1,8 +1,7 @@
 import { query } from "@/lib/db";
-import { planTargets } from "@/lib/plan-link";
+import { salesPace as workPace, paceBehind } from "@/lib/sales-pace";
 import { load as loadAccounts, scopedAccount } from "@/lib/clinic-account";
 import { clinicsOfClientSql } from "@/lib/clinic-groups";
-import { addDays } from "@/lib/fmt";
 
 const DAY = 864e5;
 const t = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -49,32 +48,25 @@ export async function reorderDue(today: string, opts: { repId?: string; ahead?: 
   return out.sort((x, y) => x.days_to - y.days_to || y.monthly_avg - x.monthly_avg);
 }
 
+/** Pace per rep. `day`/`days` are working days passed / working days in the month (Sun–Thu, minus the rep's leave). */
 export type Pace = { rep_id: string; name: string; target: number; mtd: number; projected: number; pct: number | null; behind: boolean; day: number; days: number };
 
-/** Month-to-date Daftra sales per rep projected to month end at the current pace, against the month target. */
+/**
+ * Month-to-date Daftra sales per rep projected to month end, against the month target. One computation for the whole app:
+ * this is a light view of lib/sales-pace (working days, sales-hub target precedence), so the home card, the morning summary
+ * and the daily pace message never disagree.
+ */
 export async function salesPace(today: string, repId?: string): Promise<Pace[]> {
-  const month = today.slice(0, 7), m1 = `${month}-01`;
-  const days = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate(), day = Number(today.slice(8, 10));
-  const rows = (await query<{ id: string; name: string; target: number; mtd: number; ovr: boolean }>(`SELECT u.id, u.name,
-      EXISTS (SELECT 1 FROM rep_target_overrides o WHERE o.rep_id=u.id AND o.month=$1::date) ovr,
-      COALESCE((SELECT o.amount FROM rep_target_overrides o WHERE o.rep_id=u.id AND o.month=$1::date),
-        (SELECT tm.amount FROM rep_target_versions v JOIN rep_target_months tm ON tm.version_id=v.id WHERE v.rep_id=u.id AND v.year=EXTRACT(year FROM $1::date)::int AND v.level='annual' AND v.status='approved' AND tm.month=$1::date ORDER BY v.version DESC LIMIT 1),
-        (SELECT y.annual_amount / 12.0 FROM rep_target_years y WHERE y.rep_id=u.id AND y.year=EXTRACT(year FROM $1::date)::int), 0)::float8 target,
-      COALESCE((SELECT sum(s.value) FROM daftra_sales_v s WHERE s.rep_id=u.id AND s.invoice_date >= $1::date AND s.invoice_date <= $2::date), 0)::float8 mtd
-    FROM users u WHERE u.role='sales_rep' AND u.active ${repId ? "AND u.id=$3" : ""} ORDER BY u.name`, repId ? [m1, today, repId] : [m1, today])).rows;
-  const share = (await planTargets([month])).get(month);
-  return rows.map(r => {
-    if (share?.has(r.id) && !r.ovr) r.target = share.get(r.id)!; // the rep's part of the month plan is their month target
-    const projected = day > 0 ? r.mtd / day * days : 0, pct = r.target > 0 ? Math.round(projected / r.target * 100) : null;
-    return { rep_id: r.id, name: r.name, target: r.target, mtd: r.mtd, projected: Math.round(projected), pct, behind: pct !== null && day >= 7 && pct < 85, day, days };
-  });
+  const p = await workPace(today, repId ?? null, { sources: false });
+  return p.reps.map(r => ({ rep_id: r.rep_id, name: r.name, target: r.target, mtd: r.actual, projected: r.projected, pct: r.pct, behind: paceBehind(r), day: r.days_passed, days: r.work_days }))
+    .sort((x, y) => x.name.localeCompare(y.name, "ar"));
 }
 
 export type DiscountLine = { invoice_id: number; invoice_no: string; date: string; customer: string; item: string; quantity: number; unit_price: number; discount_pct: number; lost: number; reps: string | null };
 
-/** Daftra invoice lines sold above the allowed discount (fin_settings.max_discount_pct), most money lost first. */
+/** Daftra invoice lines sold above the allowed discount (sales_settings.max_discount_pct), most money lost first. */
 export async function discountAlerts(sinceDays = 60) {
-  const max = Number((await query<{ m: number }>("SELECT max_discount_pct::float8 m FROM fin_settings LIMIT 1").catch(() => ({ rows: [{ m: 15 }] }))).rows[0]?.m ?? 15);
+  const max = Number((await query<{ m: number }>("SELECT max_discount_pct::float8 m FROM sales_settings WHERE id=1").catch(() => ({ rows: [{ m: 15 }] }))).rows[0]?.m ?? 15);
   const rows = (await query<DiscountLine>(`SELECT * FROM (
       SELECT ii.invoice_id, i.no invoice_no, i.invoice_date::text date, i.client_name customer, ii.item, ii.quantity::float8 quantity, ii.unit_price::float8 unit_price,
         round(((1 - ii.net / NULLIF(ii.unit_price * ii.quantity, 0)) * 100)::numeric, 1)::float8 discount_pct,
@@ -86,4 +78,3 @@ export async function discountAlerts(sinceDays = 60) {
   return { max, lines: rows, lost: Math.round(rows.reduce((s, r) => s + r.lost, 0)) };
 }
 
-export { addDays };

@@ -1,24 +1,34 @@
 import { NextResponse } from "next/server";
-import { query } from "@/lib/db";
-import { getCurrentUser } from "@/lib/session";
+import { transaction } from "@/lib/db";
+import { requireAdmin } from "@/lib/guard";
+import { badId, validIds } from "@/lib/ids";
+import { doctorUpdateSchema } from "@/lib/validation";
+
+/** Admin edit of a doctor's card: validated fields only, one audit row with the old and new values. */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!validIds(await params)) return badId();
+  const { user, denied } = await requireAdmin();
+  if (denied) return denied;
   const { id } = await params;
-  const body = await req.json().catch(()=>null) as Record<string, unknown> | null;
-  if (!body) return NextResponse.json({ error: "Invalid" }, { status: 400 });
-  const allowed = ["name","clinic_name","city","specialty","classification","phone","status"] as const;
-  const sets: string[]=[]; const vals: unknown[]=[]; let i=1;
-  for (const k of allowed) if (body[k] !== undefined) { sets.push(`${k}=$${i++}`); vals.push(String(body[k] ?? "").trim()); }
-  if (!sets.length) return NextResponse.json({ error: "لا تغييرات" }, { status: 400 });
-  vals.push(id);
-  await query(`UPDATE doctors SET ${sets.join(", ")} WHERE id=$${i}`, vals);
-  return NextResponse.json({ ok: true });
-}
-export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const { id } = await params;
-  await query("DELETE FROM doctors WHERE id=$1", [id]);
-  return NextResponse.json({ ok: true });
+  const parsed = doctorUpdateSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "بيانات غير صالحة" }, { status: 400 });
+  const input = Object.fromEntries(Object.entries(parsed.data).filter(([, v]) => v !== undefined)) as Record<string, string>;
+  const keys = Object.keys(input);
+  if (!keys.length) return NextResponse.json({ error: "لا تغييرات" }, { status: 400 });
+
+  const out = await transaction(async c => {
+    const cur = (await c.query(`SELECT ${keys.join(",")} FROM doctors WHERE id=$1 FOR UPDATE`, [id])).rows[0] as Record<string, unknown> | undefined;
+    if (!cur) return null;
+    const changed = keys.filter(k => String(cur[k] ?? "") !== input[k]);
+    if (!changed.length) return { changed };
+    const sets = changed.map((k, i) => `${k}=$${i + 1}`);
+    // a new clinic name or city re-links the clinic automatically (the sync trigger skips manual links)
+    if (changed.includes("clinic_name") || changed.includes("city")) sets.push("clinic_link_manual=false");
+    await c.query(`UPDATE doctors SET ${sets.join(", ")} WHERE id=$${changed.length + 1}`, [...changed.map(k => input[k]), id]);
+    const details = Object.fromEntries(changed.map(k => [k, { from: cur[k] ?? "", to: input[k] }]));
+    await c.query(`INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'update','doctor',$2,$3)`, [user.id, id, JSON.stringify(details)]);
+    return { changed };
+  });
+  if (!out) return NextResponse.json({ error: "الطبيب غير موجود" }, { status: 404 });
+  return NextResponse.json({ ok: true, changed: out.changed });
 }

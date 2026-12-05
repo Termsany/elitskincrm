@@ -19,11 +19,11 @@ export default async function VisitsReportPrint({ searchParams }: { searchParams
   const flagged = d.visits.filter(v => v.flags.some(f => f.tone === "red"));
   const scored = d.bands.excellent + d.bands.good + d.bands.weak || 1;
   const insights: string[] = [];
-  if (k.bursts) insights.push(`${k.bursts} زيارة اتسجلت بشكل جماعي من نفس المكان لعيادات مختلفة — محتاجة مراجعة.`);
-  if (planned && done / planned < 0.7) insights.push(`الالتزام بالخطة ${Math.round(done / planned * 100)}% بس — أقل من المستهدف 70%.`);
-  if (d.products[0]) insights.push(`أكتر منتج اتعرض: ${d.products[0].name} (${d.products[0].total} مرة · اهتمام ${d.products[0].positivePct}%).`);
+  if (k.bursts) insights.push(`${k.bursts} زيارة سُجّلت بشكل جماعي من المكان نفسه لعيادات مختلفة — تحتاج إلى مراجعة.`);
+  if (planned && done / planned < 0.7) insights.push(`الالتزام بالخطة ${Math.round(done / planned * 100)}% فقط — أقل من المستهدف 70%.`);
+  if (d.products[0]) insights.push(`أكثر منتج عُرض: ${d.products[0].name} (${d.products[0].total} مرة · اهتمام ${d.products[0].positivePct}%).`);
   const best = d.reps[0]; if (best && d.reps.length > 1) insights.push(`أعلى جودة زيارات: ${best.rep_name} (${best.avgQuality}/100).`);
-  if (k.detailMin === 0 && k.visits) insights.push("مفيش عرض بروشورات اتسجل من صفحة المنتجات في الفترة دي.");
+  if (k.detailMin === 0 && k.visits) insights.push("لم يُسجَّل عرض بروشورات من صفحة المنتجات في هذه الفترة.");
   return <div dir="rtl" className="report">
     <style>{`
       @page { size: A4; margin: 14mm 12mm; }
@@ -44,7 +44,7 @@ export default async function VisitsReportPrint({ searchParams }: { searchParams
     <AutoPrint />
     <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", borderBottom: "3px solid #10484f", paddingBottom: 12 }}>
       <div><div style={{ fontSize: 22, fontWeight: 900, color: "#10484f" }}>تقرير الزيارات</div><div style={{ fontSize: 12.5, color: "#637274", marginTop: 4 }}>{from === to ? fmt(from, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : `${fmt(from)} — ${fmt(to)}`} · {d.repName || "كل الفريق"}</div></div>
-      <div style={{ textAlign: "left" }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/brand/logo-full.png" alt="eliteSkin" style={{ height: 54, width: "auto", display: "block", marginInlineStart: "auto" }} /><div style={{ fontSize: 10, color: "#889799" }}>اتعمل {new Date().toLocaleString("ar-EG-u-nu-latn", { timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short" })}</div></div>
+      <div style={{ textAlign: "left" }}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/brand/logo-full.png" alt="eliteSkin" style={{ height: 54, width: "auto", display: "block", marginInlineStart: "auto" }} /><div style={{ fontSize: 10, color: "#889799" }}>أُنشئ {new Date().toLocaleString("ar-EG-u-nu-latn", { timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short" })}</div></div>
     </header>
     <h2>الصورة العامة</h2>
     <div className="grid">
@@ -73,7 +73,7 @@ export default async function VisitsReportPrint({ searchParams }: { searchParams
     {d.products.length > 0 && <><h2>المنتجات وردود فعل الأطباء</h2><table><thead><tr><th>المنتج</th><th>مرات العرض</th><th style={{ width: "45%" }}>ردود الفعل</th><th>اهتمام</th></tr></thead><tbody>
       {d.products.map(p => <tr key={p.product_id}><td><b>{p.name}</b></td><td>{p.total}</td><td><div style={{ display: "flex", height: 10, borderRadius: 5, overflow: "hidden", background: "#edf2f3" }}><div style={{ width: `${p.interested / p.total * 100}%`, background: "#02884e" }} /><div style={{ width: `${p.neutral / p.total * 100}%`, background: "#889799" }} /><div style={{ width: `${p.other / p.total * 100}%`, background: "#ef4b4e" }} /></div></td><td>{p.positivePct}%</td></tr>)}
     </tbody></table></>}
-    {flagged.length > 0 && <><h2>زيارات محتاجة مراجعة ({flagged.length})</h2><table><thead><tr><th>التاريخ</th><th>المندوب</th><th>الطبيب / العيادة</th><th>السبب</th></tr></thead><tbody>
+    {flagged.length > 0 && <><h2>زيارات تحتاج إلى مراجعة ({flagged.length})</h2><table><thead><tr><th>التاريخ</th><th>المندوب</th><th>الطبيب / العيادة</th><th>السبب</th></tr></thead><tbody>
       {flagged.slice(0, 40).map(v => <tr key={v.id}><td>{fmt(v.day, { day: "numeric", month: "short" })} {v.hm}</td><td>{v.rep_name}</td><td>{v.doctor_name}<div style={{ color: "#637274" }}>{v.clinic_name}</div></td><td style={{ color: "#a51e27" }}>{v.flags.filter(f => f.tone === "red").map(f => f.label).join(" · ")}</td></tr>)}
     </tbody></table></>}
     <h2>تفاصيل الزيارات ({d.visits.length})</h2>

@@ -18,10 +18,10 @@ log() { echo "$(date -uIs) $*"; }
 
 # Puts a failure message in every active admin's notification bell inside the app (best effort).
 notify_admins() {
-  printf '%s\n' "INSERT INTO task_notifications(user_id, task_id, kind, message, action_url) SELECT id, NULL, 'deploy_failed', :'msg', '/' FROM users WHERE role::text='admin' AND active=true;" \
+  printf '%s\n' "INSERT INTO task_notifications(user_id, task_id, kind, message, action_url) SELECT id, NULL, 'deploy_failed', :'msg', '/admin' FROM users WHERE role::text='admin' AND active=true;" \
     | docker compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -v msg="$1" -U "$POSTGRES_USER" -d "$POSTGRES_DB"' _ "$1" >/dev/null 2>&1 || true
 }
-fail() { log "FAIL: $1"; notify_admins "⚠ تحديث البرنامج على السيرفر فشل: $2"; exit 1; }
+fail() { log "FAIL: $1"; notify_admins "⚠ فشل تحديث البرنامج على الخادم: $2"; exit 1; }
 
 # One deploy at a time (workflow runs and manual/cron runs can overlap).
 exec 9>.git/deploy.lock
@@ -43,12 +43,12 @@ if [ "$deployed" = "$remote_head" ]; then
 fi
 
 if [ -n "$(git status --porcelain)" ]; then
-  fail "working tree has uncommitted changes — refusing to auto-deploy over them. Resolve manually." "فيه تعديلات يدوية على السيرفر منعت التحديث. النسخة القديمة لسه شغالة."
+  fail "working tree has uncommitted changes — refusing to auto-deploy over them. Resolve manually." "توجد تعديلات يدوية على الخادم منعت التحديث. النسخة السابقة ما زالت تعمل."
 fi
 
 # Fast-forward only: never discards commits, never force-overwrites history.
 if ! git merge --ff-only origin/main --quiet; then
-  fail "local main has diverged from origin/main (not a fast-forward) — needs manual resolution." "نسخة السيرفر مختلفة عن GitHub ومحتاجة تدخل يدوي. النسخة القديمة لسه شغالة."
+  fail "local main has diverged from origin/main (not a fast-forward) — needs manual resolution." "نسخة الخادم تختلف عن GitHub وتحتاج إلى تدخل يدوي. النسخة السابقة ما زالت تعمل."
 fi
 
 # this script may have just been updated by the merge: run the new version (once) so fixes apply now
@@ -78,7 +78,25 @@ if ! db_ok; then
 fi
 
 if ! docker compose build app; then
-  fail "image build failed for $remote_head — currently running app left untouched; will retry on the next run." "بناء النسخة الجديدة فشل (${remote_head:0:7}). النسخة القديمة لسه شغالة."
+  fail "image build failed for $remote_head — currently running app left untouched; will retry on the next run." "فشل بناء النسخة الجديدة (${remote_head:0:7}). النسخة السابقة ما زالت تعمل."
+fi
+
+# Database backup before the new containers start (their migrations run at container start).
+# A failed backup does not block the deploy when a usable backup from the last 24 hours exists;
+# otherwise the deploy stops here and the running version is left untouched.
+recent_backup() {
+  find /opt/elite-crm-backups/daily /opt/elite-crm-backups/predeploy /opt/elite-crm/backups/daily \
+    -maxdepth 1 -name 'elite_crm-*.sql.gz' -type f -size +0 -mmin -1440 2>/dev/null | sort | tail -n 1 || true
+}
+if bash scripts/backup-db.sh predeploy; then
+  log "pre-deploy database backup OK"
+else
+  last_backup="$(recent_backup)"
+  if [ -n "$last_backup" ]; then
+    log "WARN: pre-deploy database backup failed — continuing because a backup from the last 24 hours exists: $last_backup"
+  else
+    fail "pre-deploy database backup failed and there is no backup from the last 24 hours — not deploying $remote_head. Fix the backup (run scripts/backup-db.sh by hand to see why), then re-run the deploy." "تعذر أخذ نسخة احتياطية من قاعدة البيانات قبل التحديث ولا توجد نسخة حديثة، فأُوقف التحديث. النسخة السابقة ما زالت تعمل."
+  fi
 fi
 
 # The new release failed to come up: show why (in the GitHub job log), then put the previous image back so the site stays up.
@@ -95,7 +113,7 @@ rollback() {
     docker compose up -d --no-build app reminders || true
     for i in $(seq 1 60); do curl -fs -m 3 http://127.0.0.1:3100/api/health >/dev/null 2>&1 && { log "previous version is back up"; break; }; sleep 2; done
   fi
-  fail "$remote_head did not come up healthy — rolled back to the previous version; will retry on the next push." "النسخة الجديدة (${remote_head:0:7}) ماشتغلتش، فرجعت النسخة اللي قبلها تلقائياً والبرنامج شغال."
+  fail "$remote_head did not come up healthy — rolled back to the previous version; will retry on the next push." "تعذر تشغيل النسخة الجديدة (${remote_head:0:7})، فأُعيدت النسخة السابقة تلقائيًا والبرنامج يعمل."
 }
 
 # `up` waits for the app's health check (reminders depend on it); a failure here must not skip the rollback
@@ -107,9 +125,11 @@ for i in $(seq 1 30); do
     # remember this image as the one to roll back to if a later release doesn't come up
     docker image tag elite-crm-app elite-crm-app:good || true
     log "OK: deployed $remote_head, health check passed"
+    # reminders used to be built as its own image (elite-crm-reminders); it now runs the app image, so drop the stale one
+    docker image rm elite-crm-reminders >/dev/null 2>&1 || true
     # Daftra link status for the job log: whether the keys are set (never their values) and the last sync
     docker compose exec -T app sh -c 'echo "daftra subdomain: $([ -n "$DAFTRA_SUBDOMAIN" ] && echo set || echo MISSING), api key: $([ -n "$DAFTRA_API_KEY" ] && echo set || echo MISSING)"' 2>/dev/null || true
-    printf '%s\n' "SELECT 'daftra sync: ok=' || coalesce(ok::text,'never') || ', finished=' || coalesce(finished_at::text,'never') || ', invoices in db=' || (SELECT count(*) FROM daftra_invoices) || ', message=' || message FROM daftra_sync WHERE id=1; SELECT 'books start: ' || coalesce((SELECT books_start::text FROM fin_settings WHERE id=1),'none') || ', sales invoices: ' || count(*) || ' from ' || coalesce(min(invoice_date)::text,'-') || ' to ' || coalesce(max(invoice_date)::text,'-') || ', since books start: ' || count(*) FILTER (WHERE invoice_date >= coalesce((SELECT books_start FROM fin_settings WHERE id=1), '1900-01-01')) || ', this month: ' || count(*) FILTER (WHERE invoice_date >= date_trunc('month', now() AT TIME ZONE 'Asia/Riyadh')) FROM daftra_invoices;" \
+    printf '%s\n' "SELECT 'daftra sync: ok=' || coalesce(ok::text,'never') || ', finished=' || coalesce(finished_at::text,'never') || ', invoices in db=' || (SELECT count(*) FROM daftra_invoices) || ', message=' || message FROM daftra_sync WHERE id=1; SELECT 'sales invoices: ' || count(*) || ' from ' || coalesce(min(invoice_date)::text,'-') || ' to ' || coalesce(max(invoice_date)::text,'-') || ', this month: ' || count(*) FILTER (WHERE invoice_date >= date_trunc('month', now() AT TIME ZONE 'Asia/Riyadh')) FROM daftra_invoices;" \
       | docker compose exec -T db sh -c 'psql -qtA -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 2>/dev/null || true
     exit 0
   fi

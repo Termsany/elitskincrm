@@ -1,5 +1,6 @@
 /** Matching Daftra customers to CRM clinics (fuzzy name tokens + the saved links). Read-only toward Daftra. */
 import { query } from "@/lib/db";
+import { activeReps } from "@/lib/reps";
 
 
 const STOP = new Set(["شركة", "مؤسسة", "مجمع", "مجموعة", "عيادات", "عيادة", "مركز", "مستشفى", "طبي", "الطبي", "الطبية", "طبية", "لطب", "وتقويم", "و", "ال", "co", "company", "clinic", "clinics", "center", "centre", "medical", "complex", "group", "hospital", "polyclinic", "est", "ltd", "the", "for", "and", "of",
@@ -31,13 +32,13 @@ export async function clientLinks(today: string) {
       LEFT JOIN LATERAL (SELECT v.sales_rep_id rep_id, u.name rep_name, count(*) n FROM visits v JOIN doctors d ON d.id=v.doctor_id JOIN users u ON u.id=v.sales_rep_id
         WHERE (d.clinic_id=c.id OR lower(btrim(d.clinic_name))=lower(btrim(c.name))) AND v.visited_at > now() - interval '180 days' AND u.role='sales_rep' AND u.active
         GROUP BY 1,2 ORDER BY n DESC LIMIT 1) top ON true WHERE c.active ORDER BY docs DESC, c.name`),
-    query<{ id: string; name: string }>("SELECT id, name FROM users WHERE role='sales_rep' AND active ORDER BY name"),
+    activeReps(),
     query<{ client_id: string; result: string; promise_date: string | null; note: string; created_at: string; rep_name: string }>(`SELECT DISTINCT ON (f.client_id) f.client_id, f.result, f.promise_date::text, f.note, f.created_at, u.name rep_name
       FROM collection_followups f JOIN users u ON u.id=f.rep_id ORDER BY f.client_id, f.created_at DESC`),
   ]);
   const L = new Map(links.rows.map(l => [String(l.client_id), l])), F = new Map(fu.rows.map(f => [String(f.client_id), f]));
   return {
-    reps: reps.rows, clinics: clinics.rows.map(c => ({ id: c.id, name: c.name, city: c.city, docs: c.docs })),
+    reps, clinics: clinics.rows.map(c => ({ id: c.id, name: c.name, city: c.city, docs: c.docs })),
     clients: cl.rows.map(c => {
       // a clinic with doctors beats a same-named empty one (duplicates created from Daftra names): the doctor page and alerts need doctors
       let best: { clinic_id: string; clinic_name: string; rep_id: string | null; rep_name: string | null; score: number; docs: number } | null = null;
@@ -52,4 +53,3 @@ export async function clientLinks(today: string) {
   };
 }
 
-/** Open invoices of the customers linked to one rep (or all linked customers for the admin). */

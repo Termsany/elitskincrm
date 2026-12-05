@@ -1,3 +1,22 @@
-import {timingSafeEqual} from "node:crypto";import {NextResponse} from "next/server";import {query} from "@/lib/db";
-function valid(req:Request,secret:string){const a=Buffer.from(req.headers.get("authorization")||""),b=Buffer.from(`Bearer ${secret}`);return a.length===b.length&&timingSafeEqual(a,b)}
-export async function GET(req:Request){const secret=process.env.CRON_SECRET?.trim();if(secret&&!valid(req,secret))return NextResponse.json({error:"Unauthorized"},{status:401});const r=await query(`SELECT e.id,e.owner_id,e.title,e.starts_at,k.kind,k.prefix FROM calendar_events e CROSS JOIN LATERAL (VALUES ('calendar_24h',now()+interval '23 hours 45 minutes',now()+interval '24 hours','موعدك غدًا: '),('calendar_1h',now()+interval '45 minutes',now()+interval '1 hour','موعدك بعد ساعة: '),('calendar_15m',now(),now()+interval '16 minutes','موعدك بعد 15 دقيقة: ')) k(kind,window_start,window_end,prefix) WHERE e.status='scheduled' AND e.starts_at>k.window_start AND e.starts_at<=k.window_end`);let created=0;for(const e of r.rows){const date=new Date(e.starts_at).toISOString().slice(0,10);const x=await query(`INSERT INTO task_notifications(user_id,calendar_event_id,kind,message,notification_date) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id`,[e.owner_id,e.id,e.kind,`${e.prefix}${e.title}`,date]);created+=x.rowCount||0}return NextResponse.json({created})}
+import { NextResponse } from "next/server";
+import { query } from "@/lib/db";
+import { cronAuthorized } from "@/lib/cron-auth";
+import { notify } from "@/lib/notifications/notify";
+
+const WINDOWS = `(VALUES ('calendar_24h', now()+interval '23 hours 45 minutes', now()+interval '24 hours', 'موعدك غدًا: '),
+  ('calendar_1h', now()+interval '45 minutes', now()+interval '1 hour', 'موعدك بعد ساعة: '),
+  ('calendar_15m', now(), now()+interval '16 minutes', 'موعدك بعد 15 دقيقة: ')) k(kind, window_start, window_end, prefix)`;
+
+/** Every minute (reminder worker): reminders 24 hours, 1 hour and 15 minutes before a scheduled appointment, once each. */
+export async function GET(req: Request) {
+  if (!cronAuthorized(req)) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
+  const r = await query<{ id: string; owner_id: string; title: string; day: string; kind: "calendar_24h" | "calendar_1h" | "calendar_15m"; prefix: string }>(
+    `SELECT e.id, e.owner_id, e.title, (e.starts_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, k.kind, k.prefix
+     FROM calendar_events e CROSS JOIN LATERAL ${WINDOWS}
+     WHERE e.status='scheduled' AND e.starts_at > k.window_start AND e.starts_at <= k.window_end`);
+  let created = 0;
+  for (const e of r.rows) {
+    created += (await notify({ kind: e.kind, to: e.owner_id, message: `${e.prefix}${e.title}`, calendarEventId: e.id, day: e.day, url: `/calendar?date=${e.day}` })).created;
+  }
+  return NextResponse.json({ created });
+}

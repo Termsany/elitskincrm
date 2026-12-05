@@ -12,6 +12,11 @@ const securityHeaders = [
 const nextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  experimental: {
+    // src/proxy.ts runs on /api, and Next buffers request bodies for the proxy up to this size (default 10MB).
+    // Uploads accept up to 15MB (library, requests) and 19MB (brochures). Nginx client_max_body_size must be 20m too.
+    proxyClientMaxBodySize: "20mb",
+  },
   async headers() { return [{ source: "/:path*", headers: securityHeaders }]; },
 };
 export default nextConfig;

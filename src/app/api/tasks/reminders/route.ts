@@ -1,69 +1,31 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
 import { taskReminderDateWindow } from "@/lib/plan-reminders";
 import { query } from "@/lib/db";
+import { cronAuthorized } from "@/lib/cron-auth";
+import { notify } from "@/lib/notifications/notify";
 
-type TaskRow = { id: string; title: string };
-type AssigneeRow = { user_id: string };
+type TaskRow = { id: string; title: string; assignees: string[] };
 
-function hasValidCronAuthorization(request: Request, secret: string) {
-  const actual = Buffer.from(request.headers.get("authorization") ?? "");
-  const expected = Buffer.from(`Bearer ${secret}`);
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
+/** Open tasks with their assignees (inactive users are left out by notify). */
+const TASKS = `SELECT t.id, t.title, COALESCE(array_agg(a.user_id::text) FILTER (WHERE a.user_id IS NOT NULL), '{}') AS assignees
+  FROM tasks t LEFT JOIN task_assignees a ON a.task_id=t.id
+  WHERE t.status IN ('pending','in_progress') AND t.archived=false AND %COND% GROUP BY t.id, t.title`;
 
-async function createReminder(userId: string, taskId: string, kind: "reminder" | "overdue", message: string, date: string) {
-  const result = await query(
-    `INSERT INTO task_notifications(user_id, task_id, kind, message, notification_date)
-     VALUES($1,$2,$3,$4,$5)
-     ON CONFLICT (user_id, task_id, notification_date, kind)
-     WHERE task_id IS NOT NULL AND notification_date IS NOT NULL
-     DO NOTHING RETURNING id`,
-    [userId, taskId, kind, message, date],
-  );
-  return result.rowCount ?? 0;
-}
-
-// Cron callers must configure CRON_SECRET. Without one, only an authenticated admin may run this manually.
+/**
+ * Daily from 08:00 Riyadh (reminder worker): a reminder the day before a task is due (once per task, assignee and day),
+ * and one overdue notice per task and assignee that later runs refresh in place (a read one stays read).
+ */
 export async function GET(request: Request) {
-  const cronSecret = process.env.CRON_SECRET?.trim();
-  if (cronSecret) {
-    if (!hasValidCronAuthorization(request, cronSecret)) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  } else {
-    const user = await getCurrentUser();
-    if (!user || user.role !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-  }
-
+  if (!cronAuthorized(request)) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const { today, tomorrow } = taskReminderDateWindow();
-  const dueSoon = await query<TaskRow>(
-    `SELECT t.id, t.title FROM tasks t
-     WHERE t.due_date=$1 AND t.status IN ('pending','in_progress') AND t.archived=false`,
-    [tomorrow],
-  );
+  const dueSoon = await query<TaskRow>(TASKS.replace("%COND%", "t.due_date=$1"), [tomorrow]);
   let created = 0;
-  for (const task of dueSoon.rows) {
-    const assignees = await query<AssigneeRow>(`SELECT user_id FROM task_assignees WHERE task_id=$1`, [task.id]);
-    for (const assignee of assignees.rows) {
-      created += await createReminder(assignee.user_id, task.id, "reminder", `تذكير: مهمة تستحق غدا — ${task.title}`, today);
-    }
+  for (const t of dueSoon.rows) {
+    created += (await notify({ kind: "reminder", to: t.assignees, taskId: t.id, message: `تذكير: مهمة تستحق غدًا — ${t.title}`, day: today })).created;
   }
-
-  const overdue = await query<TaskRow>(
-    `SELECT t.id, t.title FROM tasks t
-     WHERE t.due_date < $1 AND t.status IN ('pending','in_progress') AND t.archived=false`,
-    [today],
-  );
-  for (const task of overdue.rows) {
-    const assignees = await query<AssigneeRow>(`SELECT user_id FROM task_assignees WHERE task_id=$1`, [task.id]);
-    for (const assignee of assignees.rows) {
-      created += await createReminder(assignee.user_id, task.id, "overdue", `متأخرة: ${task.title}`, today);
-    }
+  const overdue = await query<TaskRow>(TASKS.replace("%COND%", "t.due_date < $1"), [today]);
+  for (const t of overdue.rows) {
+    created += (await notify({ kind: "overdue", to: t.assignees, taskId: t.id, message: `متأخرة: ${t.title}`, day: today, refresh: true })).created;
   }
-
   return NextResponse.json({ created, dueSoon: dueSoon.rows.length, overdue: overdue.rows.length });
 }

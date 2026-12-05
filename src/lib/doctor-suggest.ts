@@ -2,7 +2,7 @@ import { hubDoctors, type HubDoctor } from "@/lib/doctors-hub";
 import { clinicBalances, type ClinicBalance } from "@/lib/clinic-balances";
 import { priority, type Prio } from "@/lib/doctor-priority";
 
-export type Ranked = HubDoctor & { prio: Prio };
+type Ranked = HubDoctor & { prio: Prio };
 
 /**
  * One ranking for "who to visit next" (follow-ups, overdue by class, interested without an order, clinic reorder due, never visited).

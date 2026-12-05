@@ -6,4 +6,4 @@
  * hydrates, and when it does, React 19 loses its place in <head> and every page fails hydration with
  * "Minified React error #418 (HTML)". Timing made it show mostly on the second page of a session.
  */
-export const THEME_BOOT = `try{var t=localStorage.getItem('es-theme');if(t==='dark')document.documentElement.dataset.theme='dark'}catch(e){}`;
+export const THEME_BOOT = `try{var t=localStorage.getItem('es-theme');if(t==='dark')document.documentElement.dataset.theme='dark';}catch(e){}`;

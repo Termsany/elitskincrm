@@ -1,21 +1,22 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/guard";
 import { query } from "@/lib/db";
+import { isDone, lastVisitSql } from "@/lib/rep-metrics";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const u = await getCurrentUser();
-  if (!u || u.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user: u, denied } = await requireAdmin();
+  if (denied) return denied;
   const id = new URL(req.url).searchParams.get("id");
-  if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+  if (!id) return NextResponse.json({ error: "اختر العيادة" }, { status: 400 });
 
   const [clinic, doctors, products, recentVisits] = await Promise.all([
     query<{ name: string; city: string }>("SELECT name, COALESCE(city,'') city FROM clinics WHERE id=$1", [id]),
     query<{ name: string; classification: string; visits: number; last_visit: string | null }>(
       `SELECT d.name, COALESCE(d.classification,'—') classification,
-        (SELECT count(*)::int FROM visits v WHERE v.doctor_id=d.id AND v.status::text IN ('completed','follow_up') AND v.visited_at > now()-interval '6 months') visits,
-        (SELECT max((v2.visited_at AT TIME ZONE 'Asia/Riyadh')::date)::text FROM visits v2 WHERE v2.doctor_id=d.id AND v2.status::text IN ('completed','follow_up')) last_visit
+        (SELECT count(*)::int FROM visits v WHERE v.doctor_id=d.id AND ${isDone()} AND v.visited_at > now()-interval '6 months') visits,
+        (${lastVisitSql("d.id")} AT TIME ZONE 'Asia/Riyadh')::date::text last_visit
       FROM doctors d WHERE d.clinic_id=$1 AND d.status='active' ORDER BY d.classification, d.name`, [id]),
     query<{ product: string; presented: number; interested: number; sampled: number }>(
       `SELECT p.name product, count(pp.id)::int presented,
@@ -31,6 +32,6 @@ export async function GET(req: Request) {
   ]);
 
   const c = clinic.rows[0];
-  if (!c) return NextResponse.json({ error: "not found" }, { status: 404 });
+  if (!c) return NextResponse.json({ error: "العيادة غير موجودة" }, { status: 404 });
   return NextResponse.json({ name: c.name, city: c.city, doctors: doctors.rows, products: products.rows, recentVisits: recentVisits.rows });
 }

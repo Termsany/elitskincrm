@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { csvSafe } from "@/lib/csv";
 function esc(v:unknown){ return `"${csvSafe(v).replace(/"/g,'""')}"`; }
 export async function GET(req: Request){
-  const user=await getCurrentUser(); if(!user || user.role!=="admin") return NextResponse.json({error:"Forbidden"},{status:403});
+  const { denied } = await requireAdmin();
+  if (denied) return denied;
   const { searchParams }=new URL(req.url);
   const format=searchParams.get("format")||"csv";
   const r=await query(`

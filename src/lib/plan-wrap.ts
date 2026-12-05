@@ -1,15 +1,16 @@
-import { query } from "@/lib/db";
+import { activeReps } from "@/lib/reps";
 import { repWeek } from "@/lib/plan-week";
 import { repScores } from "@/lib/rep-score";
 import { addDays } from "@/lib/fmt";
 import { weekday } from "@/lib/plan-week-core";
+import { notify } from "@/lib/notifications/notify";
 
 /** Pure: the rep's line for the week that just ended. */
 export function repWrapText(w: { done: number; planned: number; aDone: number; aPlanned: number; missed: number }, score: number | null, lift: string | null) {
-  const parts = [w.planned ? `نفذت ${w.done} من ${w.planned} زيارة في الخطة` : "ماكانش عندك خطة الأسبوع اللي فات"];
+  const parts = [w.planned ? `نفّذت ${w.done} من ${w.planned} زيارة في الخطة` : "لم تكن لديك خطة الأسبوع الماضي"];
   if (w.aPlanned) parts.push(`A ${w.aDone}/${w.aPlanned}`);
-  if (w.missed) parts.push(`${w.missed} فاتت واترحّلت للأسبوع ده`);
-  if (score !== null) parts.push(`تقييمك الشهر ده ${score}/100${lift ? ` — ركّز على ${lift}` : ""}`);
+  if (w.missed) parts.push(`${w.missed} فائتة رُحّلت إلى هذا الأسبوع`);
+  if (score !== null) parts.push(`تقييمك هذا الشهر ${score}/100${lift ? ` — ركّز على ${lift}` : ""}`);
   return `📊 أسبوعك: ${parts.join(" · ")}`;
 }
 
@@ -21,15 +22,13 @@ export async function sendWeekWrap(today: string, force = false) {
   try {
     if (weekday(today) !== 0 && !force) return { sent: 0, team: null };
     const start = addDays(today, -7), month = today.slice(0, 7);
-    const reps = (await query<{ id: string; name: string }>("SELECT id, name FROM users WHERE role='sales_rep' AND active ORDER BY name")).rows;
+    const reps = await activeReps();
     if (!reps.length) return { sent: 0, team: null };
     const scores = await repScores(month, today).catch(() => null);
     const { PART_AR } = await import("@/lib/rep-score-core");
     let sent = 0, done = 0, planned = 0;
     const put = async (uid: string, msg: string, url: string) => {
-      const has = (await query("SELECT 1 FROM task_notifications WHERE user_id=$1 AND kind='week_wrap' AND notification_date=$2::date LIMIT 1", [uid, today])).rowCount;
-      if (has && !force) return;
-      await query("INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,notification_date) VALUES($1,NULL,'week_wrap',$2,$3,$4::date)", [uid, msg, url, today]); sent++;
+      sent += (await notify({ kind: "week_wrap", to: uid, message: msg, url, day: today, refresh: force })).written;
     };
     for (const r of reps) {
       const w = await repWeek(r.id, start, today).catch(() => null); if (!w) continue;

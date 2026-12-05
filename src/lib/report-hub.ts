@@ -1,10 +1,13 @@
 import { query } from "@/lib/db";
 import { systemPulse } from "@/lib/system-pulse";
+import { repBoard } from "@/lib/rep-board";
 import { repScores } from "@/lib/rep-score";
 import { PART_AR } from "@/lib/rep-score-core";
 import { decliningClients } from "@/lib/clinic-account";
 import { reorderDue } from "@/lib/smart";
-import { addDays } from "@/lib/fmt";
+import { addDays, pct, sar } from "@/lib/fmt";
+import { isDone, visitDay } from "@/lib/rep-metrics";
+import { pendingPlanSql } from "@/lib/admin-pending";
 
 /**
  * The decision reports: one loader per view (summary, sales, reps, market, money), all on the same filters.
@@ -19,11 +22,9 @@ export type Kpi = { id: string; label: string; value: number; unit: "sar" | "n" 
 export type Decision = { level: "danger" | "warn"; text: string; detail: string; href: string; weight: number; assignee?: string; action?: string };
 
 const r0 = (n: number) => Math.round(n || 0);
-const pct = (a: number, b: number) => b ? Math.round(a / b * 100) : null;
 const delta = (a: number, b: number | null) => b ? Math.round((a - b) / Math.abs(b) * 100) : null;
 const span = (f: HubFilters) => Math.round((Date.parse(`${f.to}T00:00:00Z`) - Date.parse(`${f.from}T00:00:00Z`)) / 864e5) + 1;
 export const prevOf = (f: HubFilters): HubFilters => ({ ...f, from: addDays(f.from, -span(f)), to: addDays(f.from, -1) });
-const money = (n: number) => `${r0(n).toLocaleString("en-US")} ر.س`;
 
 /** Sales from daftra_sales_v grouped by one dimension, for the period and the one before it, with the filters applied. */
 async function salesBy(dim: "rep" | "city" | "client" | "item" | "month", f: HubFilters) {
@@ -45,7 +46,7 @@ async function aUnseen(f: HubFilters) {
   const vals: unknown[] = [f.from, f.to]; let w = "";
   if (f.city) { vals.push(f.city.trim().toLowerCase()); w = `AND lower(btrim(COALESCE(d.city,''))) = $3`; }
   return (await query<{ city: string; a: number; seen: number }>(`SELECT COALESCE(NULLIF(btrim(d.city),''),'بدون مدينة') city, count(*)::int a,
-      count(*) FILTER (WHERE EXISTS (SELECT 1 FROM visits v WHERE v.doctor_id=d.id AND v.status::text IN ('completed','follow_up') AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $1::date AND $2::date))::int seen
+      count(*) FILTER (WHERE EXISTS (SELECT 1 FROM visits v WHERE v.doctor_id=d.id AND ${isDone()} AND ${visitDay()} BETWEEN $1::date AND $2::date))::int seen
     FROM doctors d WHERE d.status='active' AND upper(COALESCE(d.classification,''))='A' ${w} GROUP BY 1 ORDER BY count(*) DESC`, vals)).rows;
 }
 
@@ -55,7 +56,7 @@ async function cities(f: HubFilters) {
   if (f.repId) { vals.push(f.repId); rep = `AND v.sales_rep_id = $3::uuid`; }
   return (await query<{ city: string; doctors: number; visited: number; visits: number }>(`SELECT COALESCE(NULLIF(btrim(d.city),''),'بدون مدينة') city, count(DISTINCT d.id)::int doctors,
       count(DISTINCT v.doctor_id)::int visited, count(v.id)::int visits
-    FROM doctors d LEFT JOIN visits v ON v.doctor_id=d.id AND v.status::text IN ('completed','follow_up') AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $1::date AND $2::date ${rep}
+    FROM doctors d LEFT JOIN visits v ON v.doctor_id=d.id AND ${isDone()} AND ${visitDay()} BETWEEN $1::date AND $2::date ${rep}
     WHERE d.status='active' GROUP BY 1 ORDER BY 2 DESC`, vals)).rows;
 }
 
@@ -65,7 +66,7 @@ export async function hubSummary(f: HubFilters, today: string, manager: boolean)
     repScores(f.to.slice(0, 7), today).catch(() => null),
     aUnseen(f),
     decliningClients(f.repId || null, today).catch(() => []),
-    query<{ n: number }>("SELECT count(*)::int n FROM plans WHERE status='pending'").then(r => r.rows[0]?.n || 0).catch(() => 0),
+    query<{ n: number }>(`SELECT count(*)::int n FROM plans p WHERE ${pendingPlanSql("p")}`).then(r => r.rows[0]?.n || 0).catch(() => 0),
   ]);
   const c = pulse.cards;
   const sc = (scores?.rows || []).filter(r => r.score !== null && (!f.repId || r.rep_id === f.repId));
@@ -80,42 +81,20 @@ export async function hubSummary(f: HubFilters, today: string, manager: boolean)
   ];
   const d: Decision[] = [];
   for (const t of pulse.team) if (t.target > 0 && t.sales_pct !== null && t.sales_pct < 75)
-    d.push({ level: t.sales_pct < 50 ? "danger" : "warn", text: `${t.name} محقق ${t.sales_pct}% بس من تارجته`, detail: `${money(t.sales)} من ${money(t.target)}`, href: `/admin/reports?view=reps&repId=${t.id}`, weight: t.target - t.sales, assignee: t.name, action: "يركز على أعلى العملاء اللي ما اشتروش" });
-  for (const x of decl.slice(0, 6)) d.push({ level: x.status === "stopped" ? "danger" : "warn", text: x.status === "stopped" ? `${x.name} بطّل يطلب من ${x.days_since} يوم` : `${x.name} بيطلب أقل بـ ${Math.abs(Math.round(x.change ?? 0))}%`,
-    detail: `متوسطه ${money(x.monthly_avg)} في الشهر${x.rep_name ? ` · ${x.rep_name}` : ""}`, href: x.doctor_id ? `/doctors/${x.doctor_id}` : "/admin/reports?view=market", weight: x.monthly_avg * (x.status === "stopped" ? 3 : 2), assignee: x.rep_name || undefined, action: x.status === "stopped" ? "زيارة عاجلة واستعادة العميل" : "متابعة وعرض بديل" });
-  if (aTot && aTot - aSeen > 0) d.push({ level: aSeen / aTot < 0.6 ? "danger" : "warn", text: `${aTot - aSeen} طبيب A محدش زارهم في الفترة`, detail: unseen.filter(x => x.a > x.seen).slice(0, 3).map(x => `${x.city} ${x.a - x.seen}`).join(" · "), href: "/plans?tab=map", weight: (aTot - aSeen) * 500 });
-  for (const r of sc.filter(r => r.score! < 50)) d.push({ level: "warn", text: `تقييم ${r.name} ${r.score}/100`, detail: r.lift ? `أضعف بند: ${PART_AR[r.lift]}` : "", href: `/admin/reports?view=reps&repId=${r.rep_id}`, weight: (50 - r.score!) * 300 });
-  if (pend) d.push({ level: "warn", text: `${pend} خطة مستنية اعتمادك`, detail: "", href: "/plans", weight: pend * 1000 });
-  if (c.expenses.pending_n && !manager) d.push({ level: "warn", text: `${c.expenses.pending_n} مصروف مستني موافقتك`, detail: money(c.expenses.pending), href: "/expenses", weight: c.expenses.pending });
+    d.push({ level: t.sales_pct < 50 ? "danger" : "warn", text: `${t.name} حقق ${t.sales_pct}% فقط من هدفه`, detail: `${sar(t.sales)} من ${sar(t.target)}`, href: `/admin/reps/${t.id}`, weight: t.target - t.sales, assignee: t.name, action: "التركيز على أهم العملاء الذين لم يشتروا" });
+  for (const x of decl.slice(0, 6)) d.push({ level: x.status === "stopped" ? "danger" : "warn", text: x.status === "stopped" ? `${x.name} توقف عن الطلب منذ ${x.days_since} يوم` : `${x.name} يطلب أقل بـ ${Math.abs(Math.round(x.change ?? 0))}%`,
+    detail: `متوسطه ${sar(x.monthly_avg)} شهريًا${x.rep_name ? ` · ${x.rep_name}` : ""}`, href: x.doctor_id ? `/doctors/${x.doctor_id}` : "/admin/reports?view=market", weight: x.monthly_avg * (x.status === "stopped" ? 3 : 2), assignee: x.rep_name || undefined, action: x.status === "stopped" ? "زيارة عاجلة واستعادة العميل" : "متابعة وعرض بديل" });
+  if (aTot && aTot - aSeen > 0) d.push({ level: aSeen / aTot < 0.6 ? "danger" : "warn", text: `${aTot - aSeen} طبيب A لم يزرهم أحد في الفترة`, detail: unseen.filter(x => x.a > x.seen).slice(0, 3).map(x => `${x.city} ${x.a - x.seen}`).join(" · "), href: "/plans?tab=coverage", weight: (aTot - aSeen) * 500 });
+  for (const r of sc.filter(r => r.score! < 50)) d.push({ level: "warn", text: `تقييم ${r.name} ${r.score}/100`, detail: r.lift ? `أضعف بند: ${PART_AR[r.lift]}` : "", href: `/admin/reps/${r.rep_id}`, weight: (50 - r.score!) * 300 });
+  if (pend) d.push({ level: "warn", text: `${pend} خطة بانتظار اعتمادك`, detail: "", href: "/plans", weight: pend * 1000 });
+  if (c.expenses.pending_n && !manager) d.push({ level: "warn", text: `${c.expenses.pending_n} مصروف بانتظار موافقتك`, detail: sar(c.expenses.pending), href: "/expenses", weight: c.expenses.pending });
   return { kpis, decisions: d.sort((a, b) => (a.level === b.level ? 0 : a.level === "danger" ? -1 : 1) || b.weight - a.weight).slice(0, 5), more: Math.max(0, d.length - 5) };
 }
 
-export async function hubReps(f: HubFilters, today: string) {
-  const ids_q = await query<{ id: string }>("SELECT id FROM users WHERE role='sales_rep' AND active ORDER BY name");
-  const repIds = ids_q.rows.map(r => r.id);
-  const [pulse, scores, samples, repExp] = await Promise.all([
-    systemPulse(f.from, f.to, null, today), repScores(f.to.slice(0, 7), today),
-    query<{ rep_id: string; units: number }>(`SELECT v.sales_rep_id rep_id, COALESCE(sum(vi.quantity),0)::int units
-      FROM visit_items vi JOIN visits v ON v.id=vi.visit_id WHERE vi.kind='sample' AND v.sales_rep_id = ANY($3::uuid[])
-      AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $1::date AND $2::date GROUP BY 1`, [f.from, f.to, repIds]),
-    query<{ rep_id: string; amount: number }>(`SELECT rep_id, COALESCE(sum(amount),0)::float8 amount
-      FROM expenses WHERE status IN ('approved','reimbursed') AND expense_date BETWEEN $1::date AND $2::date AND rep_id = ANY($3::uuid[]) GROUP BY 1`, [f.from, f.to, repIds]),
-  ]);
-  const sMap = new Map(samples.rows.map(x => [x.rep_id, x.units]));
-  const eMap = new Map(repExp.rows.map(x => [x.rep_id, x.amount]));
-  const rows = pulse.team.filter(t => !f.repId || t.id === f.repId).map(t => {
-    const s = scores.rows.find(x => x.rep_id === t.id);
-    const samplesN = sMap.get(t.id) ?? 0;
-    const expAmount = eMap.get(t.id) ?? 0;
-    const effortCost = expAmount + t.expenses;
-    const roi = effortCost > 0 ? Math.round(t.sales / effortCost * 10) / 10 : null;
-    return { id: t.id, name: t.name, product: t.product, score: s?.score ?? null, prev_score: s?.prev ?? null, weakest: s?.lift ? PART_AR[s.lift] : null,
-      sales: t.sales, target: t.target, sales_pct: t.sales_pct, visits: t.visits, visits_prev: t.visits_prev, planned: t.planned, plan_done: t.plan_done, plan_pct: t.plan_pct,
-      a: s ? `${s.raw.aCovered}/${Math.round(s.raw.aRequired)}` : "—", quality: s?.parts.quality === null || !s ? null : Math.round(s.parts.quality * 100),
-      cancelled: s?.raw.cancelled ?? 0, idle: s?.raw.idleDays ?? 0, expenses: t.expenses,
-      samples: samplesN, rep_expenses: r0(expAmount), roi };
-  }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-  return { month: scores.month, rows };
+/** Ranking of the active reps for the month of the period's end, from the same rows as «المناديب». */
+export async function hubReps(f: HubFilters, today: string, manager: boolean) {
+  const b = await repBoard(today, { manager, month: f.to.slice(0, 7), repId: f.repId || undefined, active: true });
+  return { month: b.month, rows: [...b.rows].sort((x, y) => (y.score ?? -1) - (x.score ?? -1)) };
 }
 
 async function clinicSales(f: HubFilters) {
@@ -125,8 +104,8 @@ async function clinicSales(f: HubFilters) {
   return (await query<{ clinic_id: string; clinic_name: string; rep_name: string; sales: number; units: number; visits: number; last_visit: string | null }>(
     `SELECT s.clinic_id::text clinic_id, c.name clinic_name, COALESCE(u.name,'—') rep_name,
             SUM(s.value)::float8 sales, SUM(s.quantity)::float8 units,
-            (SELECT count(*) FROM visits v JOIN doctors d ON d.id = v.doctor_id WHERE d.clinic_id = s.clinic_id AND v.status::text IN ('completed','follow_up') AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $1::date AND $2::date)::int visits,
-            (SELECT max((v2.visited_at AT TIME ZONE 'Asia/Riyadh')::date)::text FROM visits v2 JOIN doctors d2 ON d2.id = v2.doctor_id WHERE d2.clinic_id = s.clinic_id AND v2.status::text IN ('completed','follow_up')) last_visit
+            (SELECT count(*) FROM visits v JOIN doctors d ON d.id = v.doctor_id WHERE d.clinic_id = s.clinic_id AND ${isDone()} AND ${visitDay()} BETWEEN $1::date AND $2::date)::int visits,
+            (SELECT max(${visitDay("v2")})::text FROM visits v2 JOIN doctors d2 ON d2.id = v2.doctor_id WHERE d2.clinic_id = s.clinic_id AND ${isDone("v2")}) last_visit
      FROM daftra_sales_v s JOIN clinics c ON c.id = s.clinic_id LEFT JOIN users u ON u.id = s.rep_id
      WHERE ${where.join(" AND ")}
      GROUP BY s.clinic_id, c.name, u.name ORDER BY sales DESC`, vals).catch(() => ({ rows: [] }))).rows;
@@ -204,7 +183,7 @@ export async function hubProducts(f: HubFilters) {
 
 export async function reportHub(view: View, f: HubFilters, today: string, manager: boolean) {
   switch (view) {
-    case "reps": return hubReps(f, today);
+    case "reps": return hubReps(f, today, manager);
     case "market": return hubMarket(f, today);
     case "products": return hubProducts(f);
     default: return hubSummary(f, today, manager);

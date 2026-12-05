@@ -1,195 +1,224 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { Icon } from "@/components/Icon";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, type ApiResult } from "@/lib/api";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useToast } from "@/components/Toast";
 import type { RepWeek, WeekItem } from "@/lib/plan-week";
-import { addDays, DAY_AR, weekday } from "@/lib/plan-week-core";
+import { addDays } from "@/lib/plan-week-core";
+import { dayName, dayShort, dm, pct, StatusPill, weekRange } from "./PlanParts";
+import { ClassMark, Shimmer, TONE, Track } from "@/components/ui";
 
-const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
-const dayName = (d: string) => DAY_AR[weekday(d)];
-const range = (a: string, b: string) => `${Number(a.slice(8, 10))}–${Number(b.slice(8, 10))} ${new Intl.DateTimeFormat("ar-EG", { month: "long", timeZone: "UTC" }).format(new Date(`${b}T12:00:00Z`))}`;
-export const PLAN_STATUS: Record<string, [string, string]> = { approved: ["معتمدة ✓", "bg-emerald-50 text-emerald-700"], pending: ["مستنية الاعتماد", "bg-amber-50 text-amber-800"], needs_revision: ["محتاجة تعديل", "bg-red-50 text-red-700"],
-  draft: ["مسودة", "bg-slate-100 text-slate-600"], none: ["مفيش خطة", "bg-slate-100 text-slate-500"] };
-const TONE: Record<string, string> = { red: "bg-red-50 text-red-700", amber: "bg-amber-50 text-amber-800", teal: "bg-teal-50 text-teal-800", gold: "bg-amber-50 text-amber-700", slate: "bg-slate-100 text-slate-600", navy: "bg-[var(--sky-soft)] text-[var(--navy)]", green: "bg-emerald-50 text-emerald-700" };
-const REASONS = ["الطبيب مسافر", "العيادة مقفولة", "اتزار قبل كده", "مش محتاج زيارة دلوقتي"];
+const REASONS = ["الطبيب مسافر", "العيادة مغلقة", "زرته في يوم آخر", "لا يحتاج زيارة الآن"];
+const STATE: Record<string, [string, string]> = { done: ["تمت", TONE.ok], missed: ["فائتة", TONE.bad], today: ["اليوم", TONE.warn], upcoming: ["مخططة", TONE.mute] };
+type Day = RepWeek["days"][number];
 
-function Ring({ v }: { v: number }) {
-  const r = 22, c = 2 * Math.PI * r;
-  return <svg viewBox="0 0 56 56" className="h-14 w-14 -rotate-90"><circle cx="28" cy="28" r={r} fill="none" stroke="var(--bg)" strokeWidth="7" />
-    <circle cx="28" cy="28" r={r} fill="none" stroke="#33b3a6" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(100, v) / 100)} style={{ transition: "stroke-dashoffset 1s ease" }} /></svg>;
+/** The plan's status for the week: the one that needs the rep's (or the manager's) attention first. */
+export const weekStatus = (plans: Array<{ status: string }>) => !plans.length ? "none" : ["needs_revision", "draft", "pending", "approved"].find(s => plans.some(p => p.status === s)) || "approved";
+
+/** The day chips (Sun–Sat). Closed Fri/Sat show dimmed; the rep can open them. Doctors can be dropped on a day on desktop. */
+export function DayStrip({ days, today, day, onPick, onDrop }: { days: Day[]; today: string; day: string; onPick: (d: string) => void; onDrop?: (d: string, doctorId: string) => void }) {
+  const [over, setOver] = useState("");
+  return <div className="grid grid-cols-7 gap-1.5">{days.map(d => {
+    const on = d.date === day, p = pct(d.done, d.count), canDrop = !!onDrop && !d.closed && d.date >= today;
+    return <button key={d.date} type="button" onClick={() => onPick(d.date)} aria-pressed={on}
+      onDragOver={canDrop ? e => { e.preventDefault(); setOver(d.date); } : undefined} onDragLeave={() => setOver("")}
+      onDrop={canDrop ? e => { e.preventDefault(); setOver(""); const id = e.dataTransfer.getData("text/doctor"); if (id) onDrop!(d.date, id); } : undefined}
+      className={`flex min-w-0 flex-col items-center gap-1 rounded-2xl px-0.5 py-2.5 transition ${on ? "bg-[var(--accent)] text-[var(--accent-ink)]" : d.closed ? "bg-[var(--surface-2)] text-[var(--muted)] opacity-60" : "bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--surface-3)]"} ${over === d.date ? "ring-2 ring-[var(--accent-strong)]" : ""}`}>
+      <span className="text-[10.5px] font-medium opacity-80">{dayShort(d.date)}</span>
+      <b className="text-[19px] font-light leading-none tabular-nums">{Number(d.date.slice(8, 10))}</b>
+      <span className="text-[10px] font-medium tabular-nums">{d.closed ? "عطلة" : d.count ? `${d.done}/${d.count}` : d.date === today ? "اليوم" : "—"}</span>
+      {!d.closed && <span className={`h-1 w-7 overflow-hidden rounded-full ${on ? "bg-[color-mix(in_oklab,var(--accent-ink)_18%,transparent)]" : "bg-[var(--surface-3)]"}`}><span className="block h-full rounded-full" style={{ width: `${p ?? 0}%`, background: on ? "var(--accent-ink)" : "var(--accent-strong)" }} /></span>}
+    </button>;
+  })}</div>;
 }
-function Kpi({ label, value, sub, tone = "", ring }: { label: string; value: string; sub: string; tone?: string; ring?: number }) {
-  return <div className="es-card-in flex items-center gap-3 rounded-[22px] border border-[var(--border)] bg-white p-3.5 shadow-sm">
-    {ring !== undefined && <div className="relative shrink-0"><Ring v={ring} /><b className="absolute inset-0 grid place-items-center text-[11px] text-[var(--navy)]">{ring}%</b></div>}
-    <div className="min-w-0"><div className="text-[11px] text-[var(--muted)]">{label}</div><div className={`text-xl font-extrabold leading-tight ${tone || "text-[var(--navy)]"}`}>{value}</div><div className="text-[10.5px] text-[var(--muted)]">{sub}</div></div></div>;
+
+/** One planned visit; `actions` is the rep's row of buttons (the admin sees the row read-only). */
+export function VisitRow({ it, actions }: { it: WeekItem; actions?: React.ReactNode }) {
+  const [label, tone] = it.excused ? ["وقت مكتبي", TONE.warn] : STATE[it.state];
+  return <li className="rounded-2xl bg-[var(--surface-2)] p-3">
+    <div className="flex items-start gap-2.5">
+      <ClassMark cls={it.cls} size="sm" fallback="C" />
+      <div className="min-w-0 flex-1">
+        <Link href={`/doctors/${it.doctor_id}`} className="block truncate text-sm font-medium text-[var(--ink)] hover:underline" dir="auto">{it.doctor}</Link>
+        <div className="truncate text-[11.5px] text-[var(--muted)]" dir="auto">{[it.clinic, it.city].filter(Boolean).join(" · ")}</div>
+        {it.state !== "done" && it.reason && <div className="mt-1 truncate text-[11.5px] text-[var(--ink-soft)]">{it.reason}</div>}
+        {it.pending_change && <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${TONE.warn}`}>بانتظار موافقة المدير</span>}
+      </div>
+      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{it.state === "done" && it.done_at ? `${label} ${it.done_at}` : label}</span>
+    </div>
+    {actions}
+  </li>;
 }
 
-/** Rep's week: health, day chips, today's route with one-tap actions, missed visits, smart suggestions and next week. Admin can open it for one rep. */
-export default function WeekBoard({ repId, isAdmin = false, embedded = false, initialStart = "" }: { repId?: string; isAdmin?: boolean; embedded?: boolean; initialStart?: string }) {
+/** Rep: «خطتي» — the week day by day, the doctors still due this month, and the one-tap way to build and send the week. */
+export default function WeekBoard({ initialStart = "" }: { initialStart?: string }) {
   const toast = useToast();
+  const router = useRouter();
   const [start, setStart] = useState(initialStart);
   const [w, setW] = useState<RepWeek | null>(null);
   const [day, setDay] = useState("");
-  const [open, setOpen] = useState<{ id: string; kind: "move" | "remove" } | null>(null);
+  const [open, setOpen] = useState<{ id: string; kind: "move" | "remove" | "add" } | null>(null);
   const [busy, setBusy] = useState("");
-  const [focus, setFocus] = useState(false); const [fi, setFi] = useState(0);
+  const [q, setQ] = useState("");
+  const [cls, setCls] = useState("");
+  const [more, setMore] = useState(false);
+
   const load = useCallback(() => {
-    const qs = new URLSearchParams(); if (start) qs.set("start", start); if (repId) qs.set("repId", repId);
-    fetch(`/api/plans/week?${qs}`).then(r => r.ok ? r.json() : null).then((j: RepWeek | null) => {
+    fetch(`/api/plans/week${start ? `?start=${start}` : ""}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).then((j: RepWeek | null) => {
       if (!j) { toast("تعذر تحميل الخطة", "error"); return; }
-      setW(j); setDay(d => d && j.days.some(x => x.date === d) ? d : (j.days.find(x => x.date === j.today)?.date || j.days.find(x => x.count)?.date || j.days[0].date));
+      setW(j);
+      setDay(d => d && j.days.some(x => x.date === d) ? d : (j.days.find(x => x.date === j.today && !x.closed)?.date || j.days.find(x => x.count)?.date || j.days.find(x => !x.closed && x.date >= j.today)?.date || j.days[0].date));
     }).catch(() => toast("تعذر تحميل الخطة", "error"));
-  }, [start, repId, toast]);
+  }, [start, toast]);
   useEffect(() => { load(); }, [load]);
+  const go = (s: string) => { setStart(s); setDay(""); setOpen(null); router.replace(`/plans?start=${s}`, { scroll: false }); };
 
-  const done = (r: Response, j: { error?: string; requested?: boolean } | null, ok: string) => {
-    if (r.status === 202 || j?.requested) toast("الخطة معتمدة — اتبعت طلب للمدير يوافق عليه", "info");
-    else if (r.ok) toast(ok, "success"); else { toast(j?.error || "تعذر", "error"); return false; }
-    setOpen(null); load(); return true;
+  const after = (r: ApiResult<{ requested?: boolean }>, ok: string) => {
+    if (r.status === 202 || r.data?.requested) toast("الخطة معتمدة — أُرسل التعديل إلى المدير للموافقة", "info");
+    else if (r.ok) toast(ok, "success"); else { toast(r.error, "error"); return; }
+    setOpen(null); load();
   };
-  async function move(it: WeekItem, date: string) {
-    setBusy(it.id); const r = await fetch(`/api/agenda/plan-items/${it.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ date }) });
-    const j = await r.json().catch(() => null); setBusy(""); done(r, j, `اتنقلت ليوم ${dayName(date)}`);
-  }
-  async function remove(it: WeekItem, reason: string) {
-    setBusy(it.id); const r = await fetch(`/api/agenda/plan-items/${it.id}`, { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ reason }) });
-    const j = await r.json().catch(() => null); setBusy(""); done(r, j, "اتشالت من الخطة");
-  }
-  async function add(doctorIds: string[], date: string) {
-    setBusy(date + doctorIds[0]); let ok = 0, req = 0, fail = 0; let err = "";
-    for (const id of doctorIds) {
-      const r = await fetch("/api/agenda/plan-items", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, doctorId: id, repId: isAdmin ? repId : undefined }) });
-      if (r.status === 202) req++; else if (r.ok) ok++; else { fail++; err = (await r.json().catch(() => null))?.error || err; }
-    }
-    setBusy(""); toast([ok && `${ok} اتضافوا ليوم ${dayName(date)}`, req && `${req} اتبعتوا طلب للمدير`, fail && (err || `${fail} فشلوا`)].filter(Boolean).join(" · "), fail && !ok && !req ? "error" : "success"); load();
-  }
-  async function submitNext() {
-    if (!w?.next.id) return; const r = await fetch(`/api/plans/${w.next.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ submit: true }) });
-    const j = await r.json().catch(() => null); if (r.ok) { toast("اتبعتت للاعتماد ✓", "success"); load(); } else toast(j?.error || "تعذر", "error");
-  }
-  async function draftNext() {
-    const r = await fetch("/api/plans/auto", { method: "POST" }); const j = await r.json().catch(() => null);
-    if (r.ok) { toast("اتعملت مسودة الأسبوع الجاي — راجعها", "success"); load(); } else toast(j?.error || "تعذر", "error");
+  const send = async (url: string, method: string, body: unknown, ok: string, key: string) => {
+    setBusy(key);
+    const r = await api<{ requested?: boolean }>(url, { method, body }); setBusy("");
+    after(r, ok);
+  };
+  const add = (doctorId: string, date: string) => send("/api/agenda/plan-items", "POST", { date, doctorId }, `أُضيف إلى ${dayName(date)}`, doctorId);
+  const move = (it: WeekItem, date: string) => send(`/api/agenda/plan-items/${it.id}`, "PATCH", { date }, `نُقلت إلى ${dayName(date)}`, it.id);
+  const remove = (it: WeekItem, reason: string) => send(`/api/agenda/plan-items/${it.id}`, "DELETE", { reason }, "حُذفت من الخطة", it.id);
+  const openDay = (date: string, on: boolean) => send("/api/plans/days", on ? "POST" : "DELETE", { date }, on ? `فُتح يوم ${dayName(date)} — أضف إليه زيارات` : `أُغلق يوم ${dayName(date)}`, date);
+  const submit = (id: string) => send(`/api/plans/${id}`, "PATCH", { submit: true }, "أُرسلت الخطة للاعتماد", id);
+  const cancelReq = (id: string) => send(`/api/agenda/requests/${id}`, "DELETE", {}, "سُحب الطلب", id);
+  async function build() {
+    if (!w) return;
+    setBusy("build");
+    const r = await fetch("/api/plans/auto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ start: w.start }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => null) as { created?: Array<{ visits: number }>; skipped?: Array<{ why: string }>; error?: string } | null : null; setBusy("");
+    if (!r?.ok) { toast(j?.error || "تعذر إنشاء الخطة", "error"); return; }
+    const c = j?.created?.[0];
+    if (c) toast(`أُضيفت ${c.visits} زيارة — راجعها ثم أرسلها للاعتماد`, "success"); else toast(j?.skipped?.[0]?.why || "لا يوجد ما يُضاف", "info");
+    load();
   }
 
-  if (!w) return <div className="space-y-3">{[0, 1, 2].map(i => <div key={i} className="es-shimmer h-28 rounded-[26px]" />)}</div>;
-  const k = w.kpi; const status = w.plans.find(p => p.status === "needs_revision")?.status || w.plans.find(p => p.status === "pending")?.status || w.plans.find(p => p.status === "approved")?.status || w.plans[0]?.status || "none";
-  const [sl, sc] = PLAN_STATUS[status] || PLAN_STATUS.none;
-  const missed = w.items.filter(i => i.state === "missed" && !i.excused);
-  const dayItems = w.items.filter(i => i.date === day && (i.state !== "missed" || i.excused));
-  const cities = [...new Set(dayItems.map(i => i.city || "—"))];
-  const todayIn = w.days.some(d => d.date === w.today);
-  const futureDays = (from: string) => w.days.map(d => d.date).filter(d => d > from && d >= w.today);
-  const note = w.plans.find(p => p.status === "needs_revision")?.admin_note;
-  const todo = w.items.filter(i => i.date === w.today && i.state !== "done" && !i.excused);
+  const due = useMemo(() => {
+    if (!w) return [];
+    const s = q.trim().toLowerCase();
+    return w.due.filter(d => (!cls || (d.cls || "C") === cls) && (!s || `${d.name} ${d.clinic} ${d.city}`.toLowerCase().includes(s)));
+  }, [w, q, cls]);
+
+  if (!w) return <Shimmer h="h-28" />;
+  const status = weekStatus(w.plans), k = w.kpi;
+  const draft = w.plans.find(p => p.status === "draft" || p.status === "needs_revision");
+  const revision = w.plans.find(p => p.status === "needs_revision");
+  const openDays = w.days.filter(d => !d.closed && d.date >= w.today).map(d => d.date);
+  const live = w.end >= w.today;
+  const sel = w.days.find(d => d.date === day) || w.days[0];
+  const dayItems = w.items.filter(i => i.date === sel.date);
+  const weekPct = pct(k.done, k.planned);
+  const shown = more || q || cls ? due : due.slice(0, 12);
+
+  const picker = (dates: string[], pick: (d: string) => void, key: string) => <div className="es-pop mt-2 flex flex-wrap gap-1.5 rounded-2xl bg-[var(--surface)] p-2">
+    {dates.length ? dates.map(d => <button key={d} type="button" disabled={busy === key} onClick={() => pick(d)} className="rounded-xl bg-[var(--surface-2)] px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-3)]">
+      {d === w.today ? "اليوم" : d === addDays(w.today, 1) ? "غدًا" : dayName(d)} <span className="text-[var(--muted)]">{dm(d)}</span></button>)
+      : <span className="px-1 py-1 text-xs text-[var(--muted)]">لا توجد أيام متاحة في هذا الأسبوع</span>}
+  </div>;
 
   const row = (it: WeekItem) => {
-    const isOpen = open?.id === it.id; const targets = futureDays(it.date < w.today ? addDays(w.today, -1) : it.date);
-    return <li key={it.id} className={`rounded-2xl border p-3 transition ${it.state === "done" ? "border-emerald-200 bg-emerald-50/40" : it.excused ? "border-amber-200 bg-amber-50/40" : it.state === "missed" ? "border-red-200 bg-white" : "border-[var(--border)] bg-white"}`}>
-      <div className="flex items-start gap-2.5">
-        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl text-xs font-extrabold ${it.cls === "A" ? "bg-[var(--navy)] text-white" : it.cls === "B" ? "bg-[var(--sky-soft)] text-[var(--navy)]" : "bg-slate-100 text-slate-600"}`}>{it.cls || "—"}</span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5"><Link href={`/doctors/${it.doctor_id}`} className="truncate font-extrabold text-[var(--navy)] hover:underline" dir="auto">{it.doctor}</Link>
-            {it.product && <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10.5px] font-bold text-teal-800" dir="auto">{it.product}</span>}
-            {it.pending_change && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-bold text-amber-800">مستني موافقة المدير</span>}</div>
-          <div className="truncate text-[11.5px] text-[var(--muted)]" dir="auto">{[it.clinic, it.city].filter(Boolean).join(" · ")}{it.state === "missed" ? ` · كانت يوم ${dayName(it.date)}` : ""}</div>
-          {it.state !== "done" && it.reason && <span className={`mt-1.5 inline-block rounded-lg px-2 py-0.5 text-[11px] font-bold ${TONE[it.tone] || TONE.slate}`}>{it.icon} {it.reason}</span>}
-          {it.sales > 0 && <span className="mr-1 mt-1.5 inline-block rounded-lg bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-teal-800">💰 {it.sales.toLocaleString("en-US")} ر.س الشهر ده</span>}
-        </div>
-        <span className={`shrink-0 text-[11px] font-bold ${it.excused ? "text-amber-700" : it.state === "done" ? "text-emerald-700" : it.state === "missed" ? "text-red-600" : it.state === "today" ? "text-amber-700" : "text-[var(--muted)]"}`}>
-          {it.excused ? "⏱ وقت مكتبي" : it.state === "done" ? (it.done_at ? `✓ اتعملت ${it.done_at}` : `✓ اتعملت ${it.done_on ? dayName(it.done_on) : ""}`) : it.state === "missed" ? "فاتت" : it.state === "today" ? "النهارده" : "لسه"}</span>
+    const isOpen = open?.id === it.id;
+    const targets = openDays.filter(d => d !== it.date);
+    const actions = it.state !== "done" && live && <>
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        {(it.state === "today" || it.state === "upcoming") && <Link href={`/visits/new?doctorId=${it.doctor_id}`} className="es-btn-accent !min-h-9 !rounded-xl !px-3 !text-xs">تسجيل زيارة</Link>}
+        {it.state === "missed" && openDays.includes(w.today) && <button type="button" disabled={busy === it.id} onClick={() => void move(it, w.today)} className="es-btn-soft !min-h-9 !rounded-xl !bg-[var(--surface)] !px-3 !text-xs">نقلها إلى اليوم</button>}
+        {targets.length > 0 && <button type="button" aria-expanded={isOpen && open?.kind === "move"} onClick={() => setOpen(isOpen && open?.kind === "move" ? null : { id: it.id, kind: "move" })} className="es-btn-soft !min-h-9 !rounded-xl !bg-[var(--surface)] !px-3 !text-xs">نقل</button>}
+        {it.date >= w.today && <button type="button" aria-expanded={isOpen && open?.kind === "remove"} onClick={() => setOpen(isOpen && open?.kind === "remove" ? null : { id: it.id, kind: "remove" })} className="min-h-9 rounded-xl px-2 text-xs font-medium text-[var(--muted)] hover:text-[var(--danger)]">حذف</button>}
       </div>
-      {it.state !== "done" && <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        {!isAdmin && <Link href={`/visits/new?doctorId=${it.doctor_id}${it.product_id ? `&productId=${it.product_id}` : ""}`} className="flex min-h-9 items-center rounded-xl bg-[var(--navy)] px-3 text-xs font-bold text-white">▶ سجل زيارة</Link>}
-        {it.state === "missed" && todayIn && <button type="button" disabled={busy === it.id} onClick={() => void move(it, w.today)} className="min-h-9 rounded-xl bg-red-50 px-3 text-xs font-bold text-red-700">حطها النهارده</button>}
-        {targets.length > 0 && <button type="button" onClick={() => setOpen(isOpen && open?.kind === "move" ? null : { id: it.id, kind: "move" })} className="min-h-9 rounded-xl border border-[var(--border)] px-3 text-xs font-bold">↷ أجّلها</button>}
-        <button type="button" onClick={() => setOpen(isOpen && open?.kind === "remove" ? null : { id: it.id, kind: "remove" })} className="min-h-9 rounded-xl px-2 text-xs font-bold text-[var(--muted)] hover:text-red-600">✕ شيلها</button>
-      </div>}
-      {isOpen && <div className="es-pop mt-2 flex flex-wrap gap-1.5 rounded-xl bg-[var(--bg)] p-2">
-        {open!.kind === "move" ? targets.map(d => <button key={d} type="button" disabled={busy === it.id} onClick={() => void move(it, d)} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[var(--navy)]">{d === addDays(w.today, 1) ? "بكرة" : dayName(d)} <span className="font-normal text-[var(--muted)]">{dm(d)}</span></button>)
-          : REASONS.map(r => <button key={r} type="button" disabled={busy === it.id} onClick={() => void remove(it, r)} className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold">{r}</button>)}
-      </div>}
-    </li>;
+      {isOpen && open?.kind === "move" && picker(targets, d => void move(it, d), it.id)}
+      {isOpen && open?.kind === "remove" && <div className="es-pop mt-2 flex flex-wrap gap-1.5 rounded-2xl bg-[var(--surface)] p-2">{REASONS.map(r => <button key={r} type="button" disabled={busy === it.id} onClick={() => void remove(it, r)} className="rounded-xl bg-[var(--surface-2)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-3)]">{r}</button>)}</div>}
+    </>;
+    return <VisitRow key={it.id} it={it} actions={actions || undefined} />;
   };
 
-  const side = <>
-    {(w.fill || w.suggestions.length > 0) && <section className="es-card-in rounded-[26px] border border-[var(--border)] bg-white p-4 shadow-sm">
-      <div className="mb-3 flex items-center gap-2"><span className="grid h-8 w-8 place-items-center rounded-xl bg-amber-50">✨</span><div><h3 className="font-extrabold text-[var(--navy)]">اقتراحات ذكية</h3><p className="text-[11px] text-[var(--muted)]">دكاترة محتاجين زيارة ومش في خطتك — على اليوم اللي إنت فيه في نفس المدينة</p></div></div>
-      {w.fill && <div className="mb-3 rounded-2xl bg-teal-50 p-3"><p className="text-xs font-bold leading-5 text-[var(--navy)]">يوم {dayName(w.fill.date)} فيه {w.fill.count} زيارات بس — ضيف {w.fill.doctors.length} من المقترحين{w.fill.city ? ` في ${w.fill.city}` : ""}؟</p>
-        <button type="button" disabled={!!busy} onClick={() => void add(w.fill!.doctors, w.fill!.date)} className="mt-2 min-h-9 w-full rounded-xl bg-white text-xs font-bold text-teal-800">ضيفهم كلهم</button></div>}
-      <ul className="space-y-2">{w.suggestions.map(s => <li key={s.doctor_id} className="flex items-center gap-2.5 rounded-2xl border border-[var(--border)] p-2.5">
-        <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[11px] font-extrabold ${s.cls === "A" ? "bg-[var(--navy)] text-white" : "bg-[var(--sky-soft)] text-[var(--navy)]"}`}>{s.cls || "—"}</span>
-        <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold" dir="auto">{s.name}</div><div className="truncate text-[11px] text-[var(--muted)]">{s.icon} {s.reason}</div>{s.day && <div className="text-[10.5px] font-bold text-teal-700">{s.city || "—"} — {dayName(s.day)}</div>}</div>
-        {s.day ? <button type="button" disabled={!!busy} onClick={() => void add([s.doctor_id], s.day!)} className="shrink-0 rounded-xl border border-[var(--border)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--navy)] hover:border-teal-400">＋ {dayName(s.day)}</button>
-          : <span className="text-[10.5px] text-[var(--muted)]">الأسبوع خلص</span>}
-      </li>)}</ul>
-    </section>}
-    {!embedded && <section className="rounded-[26px] border border-[var(--border)] bg-gradient-to-l from-[var(--sky-light)] to-white p-4 shadow-sm">
-      <h3 className="font-extrabold text-[var(--navy)]">خطة الأسبوع الجاي <span className="text-[11px] font-normal text-[var(--muted)]">({dm(w.next.start)})</span></h3>
-      {w.next.id ? <>
-        <p className="mt-1 text-xs text-[var(--muted)]"><span className={`ml-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${(PLAN_STATUS[w.next.status] || PLAN_STATUS.none)[1]}`}>{(PLAN_STATUS[w.next.status] || PLAN_STATUS.none)[0]}</span> {w.next.n} زيارة · {w.next.a} دكاترة A
-          {(w.next.diffA || w.next.diffC) ? <span className="block mt-1">عن الأسبوع ده: {w.next.diffA >= 0 ? "+" : ""}{w.next.diffA} A، {w.next.diffC >= 0 ? "+" : ""}{w.next.diffC} C</span> : null}</p>
-        <div className="mt-3 flex gap-2"><Link href={`/plans?view=list&planId=${w.next.id}`} className="flex min-h-10 flex-1 items-center justify-center rounded-xl border border-[var(--border)] bg-white text-xs font-bold">راجعها</Link>
-          {w.next.status === "draft" && !isAdmin && <button type="button" onClick={() => void submitNext()} className="min-h-10 flex-1 rounded-xl bg-[var(--navy)] text-xs font-bold text-white">ابعتها للاعتماد كما هي</button>}</div>
-      </> : <><p className="mt-1 text-xs text-[var(--muted)]">لسه مفيش خطة للأسبوع الجاي.</p>{!isAdmin && <button type="button" onClick={() => void draftNext()} className="mt-3 min-h-10 w-full rounded-xl bg-[var(--navy)] text-xs font-bold text-white">اعملّي مسودة من الدكاترة المحتاجين زيارة</button>}</>}
-    </section>}
-  </>;
-
-  return (
-    <div className="space-y-4">
-      {!embedded && <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-xl font-extrabold text-[var(--navy)]">{isAdmin ? "خطة المندوب" : "خطتي"}</h2><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${sc}`}>{sl}</span>
-        <div className="mr-auto flex items-center rounded-2xl border border-[var(--border)] bg-white">
-          <button type="button" aria-label="الأسبوع اللي فات" onClick={() => setStart(addDays(w.start, -7))} className="grid h-10 w-10 place-items-center">›</button>
-          <span className="px-2 text-sm font-bold">{w.start <= w.today && w.today <= addDays(w.start, 6) ? "الأسبوع ده" : w.start > w.today ? "الأسبوع الجاي" : "أسبوع فات"} · {range(w.start, w.end)}</span>
-          <button type="button" aria-label="الأسبوع الجاي" onClick={() => setStart(addDays(w.start, 7))} className="grid h-10 w-10 place-items-center">‹</button></div>
-      </div>}
-      {note && <div className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-900"><b>المدير طالب تعديل:</b> {note} — <Link href="/plans?view=list" className="font-bold underline">عدّلها</Link></div>}
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <Kpi label="التنفيذ" value={`${k.done}/${k.planned}`} sub={k.planned ? (k.label === "ok" ? "ماشي تمام" : k.label === "risk" ? "متأخر كتير" : "متأخر شوية") : "مفيش زيارات في الخطة"} ring={k.planned ? Math.round(k.done / k.planned * 100) : 0} />
-        <Kpi label="تغطية A" value={`${k.aDone}/${k.aPlanned}`} sub={k.aDue ? `${k.aDue} دكاترة A محتاجين زيارة` : "دكاترة A في الخطة"} />
-        <Kpi label="زيارات فاتتك" value={String(k.missed)} sub={`${k.missed ? "رجّعها أو أجّلها" : "مفيش ✓"}${k.excused ? ` · ${k.excused} اتعذرت بوقت مكتبي` : ""}`} tone={k.missed ? "text-red-600" : "text-emerald-700"} />
-        <Kpi label="متوقع تخلص" value={`${k.projected}/${k.planned}`} sub={`بمعدلك ده (${k.rate}%)`} />
+  /* ── header + primary action ── */
+  const hero = <section className="es-card es-card-in">
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="min-w-0 flex-1">
+        <h1 className="es-card-title">خطة أسبوع {weekRange(w.start, w.end)}</h1>
+        <div className="mt-1.5 flex flex-wrap items-center gap-2"><StatusPill status={status} />{w.requests.length > 0 && <span className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${TONE.warn}`}>{w.requests.length} طلب تعديل بانتظار المدير</span>}</div>
       </div>
-      {w.month && w.month.target > 0 && <div className="rounded-[22px] border border-[var(--border)] bg-white p-3.5 shadow-sm">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs"><b className="text-[var(--navy)]">{isAdmin ? "تارجته" : "تارجتك"} الشهر ده</b>
-          <span className="font-bold"><span className={w.month.mtd >= w.month.expected ? "text-emerald-700" : "text-red-600"}>{w.month.mtd.toLocaleString("en-US")}</span> من {w.month.target.toLocaleString("en-US")} ر.س</span></div>
-        <div className="relative mt-2 h-2.5 overflow-hidden rounded-full bg-[var(--bg)]"><div className={`h-full rounded-full transition-all duration-700 ${w.month.mtd >= w.month.expected ? "bg-teal-500" : "bg-amber-400"}`} style={{ width: `${Math.min(100, w.month.mtd / w.month.target * 100)}%` }} />
-          <span className="absolute inset-y-0 w-0.5 bg-[var(--navy)]" style={{ right: `${Math.min(100, w.month.expected / w.month.target * 100)}%` }} title="المفروض لحد النهارده" /></div>
-      </div>}
-      {focus && todo.length > 0 && (() => { const it = todo[Math.min(fi, todo.length - 1)]; return <section className="es-pop rounded-[26px] border-2 border-teal-400 bg-white p-5 shadow-sm">
-        <div className="flex items-center justify-between text-xs text-[var(--muted)]"><b className="text-teal-700">الزيارة {Math.min(fi, todo.length - 1) + 1} من {todo.length}</b><button type="button" onClick={() => setFocus(false)} className="font-bold">✕ اقفل</button></div>
-        <div className="mt-2 text-2xl font-black text-[var(--navy)]" dir="auto">{it.doctor}</div>
-        <div className="text-sm text-[var(--muted)]" dir="auto">{[it.cls && `تصنيف ${it.cls}`, it.clinic, it.city].filter(Boolean).join(" · ")}</div>
-        <div className="mt-2 flex flex-wrap gap-1">{it.reason && <span className={`rounded-lg px-2 py-1 text-xs font-bold ${TONE[it.tone] || TONE.slate}`}>{it.icon} {it.reason}</span>}
-          {it.product && <span className="rounded-lg bg-teal-50 px-2 py-1 text-xs font-bold text-teal-800" dir="auto">{it.product}</span>}
-          {it.sales > 0 && <span className="rounded-lg bg-teal-50 px-2 py-1 text-xs font-bold text-teal-800">💰 {it.sales.toLocaleString("en-US")} ر.س الشهر ده</span>}</div>
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Link href={`/visits/new?doctorId=${it.doctor_id}${it.product_id ? `&productId=${it.product_id}` : ""}`} className="col-span-2 flex min-h-12 items-center justify-center rounded-2xl bg-[var(--navy)] text-sm font-bold text-white">▶ سجل الزيارة</Link>
-          {it.phone ? <a href={`tel:${it.phone}`} className="flex min-h-12 items-center justify-center rounded-2xl border border-[var(--border)] text-sm font-bold">📞 اتصل</a> : <span className="flex min-h-12 items-center justify-center rounded-2xl border border-dashed border-[var(--border)] text-xs text-[var(--muted)]">مفيش رقم</span>}
-          <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([it.clinic, it.city].filter(Boolean).join(" "))}`} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-center rounded-2xl border border-[var(--border)] text-sm font-bold">📍 الخريطة</a>
-        </div>
-        <div className="mt-3 flex justify-between text-xs font-bold"><button type="button" disabled={fi <= 0} onClick={() => setFi(Math.max(0, fi - 1))} className="disabled:opacity-30">› اللي قبلها</button><button type="button" disabled={fi >= todo.length - 1} onClick={() => setFi(fi + 1)} className="disabled:opacity-30">اللي بعدها ‹</button></div>
-      </section>; })()}
-      <div className={embedded ? "space-y-4" : "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]"}>
-        <div className="min-w-0 space-y-4">
-          {missed.length > 0 && <section className="rounded-[26px] border border-red-200 bg-red-50/40 p-4"><h3 className="mb-2 font-extrabold text-red-700">فاتتك ({missed.length})</h3><ul className="space-y-2">{missed.map(row)}</ul></section>}
-          <section className="rounded-[26px] border border-[var(--border)] bg-white p-4 shadow-sm">
-            <div className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1">{w.days.map(d => { const on = d.date === day; const isToday = d.date === w.today; return (
-              <button key={d.date} type="button" onClick={() => setDay(d.date)} aria-pressed={on} className={`min-w-[104px] shrink-0 rounded-2xl border px-3 py-2 text-right transition ${on ? "border-teal-500 bg-teal-50 ring-2 ring-teal-100" : "border-[var(--border)] bg-white"}`}>
-                <div className="flex items-center gap-1 text-sm font-extrabold text-[var(--navy)]">{dayName(d.date)}{isToday && <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />}</div>
-                <div className="text-[10.5px] text-[var(--muted)]">{d.count ? `✓ ${d.done}/${d.count}` : "فاضي"}{d.cities[0] ? ` · ${d.cities[0]}` : ""}</div>
-                <div className="mt-1 h-1 overflow-hidden rounded-full bg-[var(--bg)]"><div className="h-full rounded-full bg-teal-500 transition-all duration-700" style={{ width: `${d.count ? d.done / d.count * 100 : 0}%` }} /></div>
-              </button>); })}</div>
-            <div className="mb-2 flex items-baseline justify-between"><h3 className="font-extrabold text-[var(--navy)]">{day === w.today ? "مسار النهارده" : `يوم ${dayName(day)}`} <span className="text-xs font-normal text-[var(--muted)]">{dm(day)}</span>{!isAdmin && day === w.today && todo.length > 0 && !focus && <button type="button" onClick={() => { setFi(0); setFocus(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="mr-2 rounded-xl bg-teal-600 px-3 py-1 text-xs font-bold text-white">▶ ابدأ يومي</button>}</h3><span className="text-[11px] text-[var(--muted)]">{dayItems.length} زيارة · مترتبين حسب المدينة والعيادة</span></div>
-            {!dayItems.length && <div className="rounded-2xl border border-dashed border-[var(--border-strong)] p-6 text-center text-sm text-[var(--muted)]">اليوم ده فاضي{w.suggestions.some(s => s.day === day) ? " — شوف الاقتراحات" : ""}</div>}
-            {cities.map(c => <div key={c} className="mb-3 last:mb-0"><div className="mb-1.5 text-xs font-extrabold text-[var(--navy)]">{c} <span className="font-normal text-[var(--muted)]">· {dayItems.filter(i => (i.city || "—") === c).length}</span></div>
-              <ul className="space-y-2">{dayItems.filter(i => (i.city || "—") === c).map(row)}</ul></div>)}
-            {(k.unplanned > 0 || k.cancelled > 0) && <p className="mt-3 text-[11px] text-[var(--muted)]">{k.unplanned ? `${k.unplanned} زيارات اتعملت من برّه الخطة` : ""}{k.unplanned && k.cancelled ? " · " : ""}{k.cancelled ? `${k.cancelled} اتلغت` : ""}</p>}
-          </section>
-        </div>
-        <div className="space-y-4">{side}</div>
+      <div className="flex items-center gap-1.5">
+        <button type="button" aria-label="الأسبوع السابق" onClick={() => go(addDays(w.start, -7))} className="es-iconbtn"><Icon name="chevron-right" size={18} /></button>
+        <button type="button" aria-label="الأسبوع التالي" onClick={() => go(addDays(w.start, 7))} className="es-iconbtn"><Icon name="chevron-left" size={18} /></button>
       </div>
     </div>
-  );
+    {revision?.admin_note && <div className={`mt-4 rounded-2xl px-3.5 py-3 text-sm ${TONE.bad}`}><b className="font-semibold">ملاحظة المدير:</b> <span dir="auto">{revision.admin_note}</span></div>}
+    <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-3">
+      <div><div className="text-[12px] text-[var(--muted)]">نُفّذ هذا الأسبوع</div><div className="flex items-baseline"><span className="es-num es-num-md">{k.done}</span><span className="es-unit">من {k.planned} زيارة{weekPct !== null ? ` · ${weekPct}%` : ""}</span></div></div>
+      {k.missed > 0 && <div><div className="text-[12px] text-[var(--muted)]">فائتة</div><div className="flex items-baseline"><span className="es-num es-num-md text-[var(--danger)]">{k.missed}</span></div></div>}
+    </div>
+    {live && <div className="mt-5 flex flex-wrap gap-2">
+      {status === "none" && <button type="button" disabled={busy === "build"} onClick={() => void build()} className="es-btn-accent min-h-12 flex-1 sm:flex-none">{busy === "build" ? "جارٍ الإنشاء…" : "إنشاء خطة الأسبوع"}</button>}
+      {draft && <button type="button" disabled={busy === draft.id} onClick={() => void submit(draft.id)} className="es-btn-accent min-h-12 flex-1 sm:flex-none">{draft.status === "needs_revision" ? "إعادة الإرسال للاعتماد" : "إرسال للاعتماد"}</button>}
+      {draft && <button type="button" disabled={busy === "build"} onClick={() => void build()} className="es-btn-soft min-h-12">{busy === "build" ? "جارٍ الإضافة…" : "إكمال من المستحقين"}</button>}
+    </div>}
+    {w.requests.length > 0 && <ul className="mt-4 space-y-1.5">{w.requests.map(r => <li key={r.id} className="flex items-center gap-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-[12.5px]">
+      <span className="min-w-0 flex-1 truncate" dir="auto">{r.what}</span>
+      <button type="button" disabled={busy === r.id} onClick={() => void cancelReq(r.id)} className="shrink-0 text-xs font-medium text-[var(--muted)] hover:text-[var(--danger)]">سحب الطلب</button></li>)}</ul>}
+  </section>;
+
+  /* ── the selected day ── */
+  const dayCard = <section className="es-card es-card-in" style={{ animationDelay: "60ms" }}>
+    <DayStrip days={w.days} today={w.today} day={sel.date} onPick={d => { setDay(d); setOpen(null); }} onDrop={live ? (d, id) => void add(id, d) : undefined} />
+    <div className="mb-3 mt-5 flex items-center gap-2">
+      <h2 className="es-card-title flex-1">{dayName(sel.date)} {dm(sel.date)}</h2>
+      {sel.count > 0 && <span className="text-[12px] text-[var(--muted)]">{sel.done} من {sel.count}{sel.cities.length ? ` · ${sel.cities.join("، ")}` : ""}</span>}
+      {sel.opened && sel.date >= w.today && !sel.count && <button type="button" disabled={busy === sel.date} onClick={() => void openDay(sel.date, false)} className="text-xs font-medium text-[var(--muted)] hover:text-[var(--danger)]">إغلاق اليوم</button>}
+    </div>
+    {sel.closed ? <div className="rounded-2xl bg-[var(--surface-2)] p-4 text-center">
+      <p className="text-sm text-[var(--ink-soft)]">يوم عطلة</p>
+      {sel.date >= w.today && <button type="button" disabled={busy === sel.date} onClick={() => void openDay(sel.date, true)} className="es-btn-soft mt-3 !bg-[var(--surface)]">فتح اليوم</button>}
+    </div> : dayItems.length ? <ul className="space-y-2">{dayItems.map(row)}</ul>
+      : <p className="rounded-2xl bg-[var(--surface-2)] p-4 text-center text-sm text-[var(--muted)]">لا توجد زيارات في هذا اليوم</p>}
+  </section>;
+
+  /* ── month progress per class ── */
+  const month = <section className="es-card es-card-in" style={{ animationDelay: "90ms" }}>
+    <h2 className="es-card-title mb-3">زياراتي هذا الشهر</h2>
+    <div className="space-y-3">{w.classes.map(c => <div key={c.cls}>
+      <div className="mb-1.5 flex items-baseline justify-between text-[12.5px]"><span className="text-[var(--ink-soft)]">فئة {c.cls} <span className="text-[var(--muted)]">· {c.doctors} طبيب</span></span><b className="font-medium tabular-nums text-[var(--ink)]">{c.done}/{c.required}</b></div>
+      <Track value={c.done} max={c.required} /></div>)}</div>
+  </section>;
+
+  /* ── doctors still due this month ── */
+  const dueCard = <section className="es-card es-card-in" style={{ animationDelay: "120ms" }}>
+    <div className="mb-3 flex items-center gap-2"><h2 className="es-card-title flex-1">أطباء مستحقون</h2><span className="text-[12px] tabular-nums text-[var(--muted)]">{w.due.length}</span></div>
+    <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="بحث بالاسم أو العيادة أو المدينة" aria-label="بحث في الأطباء المستحقين"
+      className="h-11 w-full rounded-2xl bg-[var(--field)] px-3.5 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:ring-2 focus:ring-[var(--accent-strong)]" />
+    <div className="es-tabs mt-2.5">{["", "A", "B", "C"].map(c => <button key={c} type="button" aria-pressed={cls === c} onClick={() => setCls(c)} className="es-tabpill !h-9 !bg-[var(--surface-2)] aria-pressed:!bg-[var(--surface-3)]">{c ? `فئة ${c}` : "الكل"}</button>)}</div>
+    <ul className="mt-3 space-y-1.5">{shown.map(d => {
+      const isOpen = open?.kind === "add" && open.id === d.doctor_id;
+      return <li key={d.doctor_id} draggable={live} onDragStart={e => e.dataTransfer.setData("text/doctor", d.doctor_id)} className="rounded-2xl bg-[var(--surface-2)] p-2.5">
+        <div className="flex items-center gap-2.5">
+          <ClassMark cls={d.cls} size="sm" fallback="C" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium text-[var(--ink)]" dir="auto">{d.name}</div>
+            <div className="truncate text-[11.5px] text-[var(--muted)]" dir="auto">{[d.clinic, d.city].filter(Boolean).join(" · ")}</div>
+            <div className="mt-0.5 flex flex-wrap gap-x-2 text-[11.5px]"><span className="tabular-nums text-[var(--ink-soft)]">{d.done}/{d.required} هذا الشهر</span>{d.reason && <span className="truncate text-[var(--muted)]">{d.reason}</span>}</div>
+          </div>
+          {d.planned ? <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${TONE.ok}`}>{dayName(d.planned)}</span>
+            : live && <button type="button" aria-expanded={isOpen} aria-label={`أضف ${d.name} إلى يوم`} onClick={() => setOpen(isOpen ? null : { id: d.doctor_id, kind: "add" })} className="es-iconbtn es-iconbtn-sm !bg-[var(--surface)] text-lg">＋</button>}
+        </div>
+        {isOpen && picker(openDays, date => void add(d.doctor_id, date), d.doctor_id)}
+      </li>;
+    })}</ul>
+    {!shown.length && <p className="py-4 text-center text-sm text-[var(--muted)]">{w.due.length ? "لا توجد نتائج" : "أكملت زيارات هذا الشهر"}</p>}
+    {!more && !q && !cls && due.length > shown.length && <button type="button" onClick={() => setMore(true)} className="mt-2 w-full pt-2 text-center text-xs font-medium text-[var(--accent-text)]">عرض الكل ({due.length})</button>}
+  </section>;
+
+  return <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,1fr)]">
+    <div className="min-w-0 space-y-4">{hero}{dayCard}</div>
+    <div className="min-w-0 space-y-4">{month}{dueCard}</div>
+  </div>;
 }

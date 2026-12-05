@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { UUID_RE } from "@/lib/fmt";
 import { rankedDoctors } from "@/lib/doctor-suggest";
 
 /** After a visit with no planned visit left today: the doctor who most needs a visit, preferring the same city. */
 export async function GET(req: Request) {
-  const u = await getCurrentUser(); if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   const after = new URL(req.url).searchParams.get("after") || "";
   const ranked = (await rankedDoctors(u.id, riyadhToday()).catch(() => [])).filter(d => !d.paused && d.id !== after && d.days_since !== 0 && d.prio.score >= 20);
   const here = UUID_RE.test(after) ? ranked.find(d => d.id === after) : undefined;

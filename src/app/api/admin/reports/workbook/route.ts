@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/guard";
 import { query } from "@/lib/db";
-import { REPORT_ORDER, findReport, getReportRows, getReportSummary, parseReportFilters, type Col, type ReportDef } from "@/lib/report-extra";
+import { REPORT_ORDER, findReport, getReportRows, type Col, type ReportDef } from "@/lib/report-extra";
+import { hubSummary, parseHub, prevOf } from "@/lib/report-hub";
+import { riyadhToday } from "@/lib/riyadh-day";
 import { PURPOSE_LABELS } from "@/lib/visit-entry";
+import { visitStatusLabel } from "@/lib/visit-workflow";
 
-const STATUS: Record<string, string> = { completed: "مكتملة", planned: "مجدولة", cancelled: "ملغاة", follow_up: "متابعة" };
 const APPROVAL: Record<string, string> = { pending: "بانتظار الموافقة", approved: "معتمد", rejected: "مرفوض" };
 const PURPOSE: Record<string, string> = PURPOSE_LABELS;
 const NAVY = "FF10484F", SOFT = "FFE6F4F2", BORDER = "FFDDE6E6";
@@ -22,7 +24,7 @@ function cellValue(c: Col, v: unknown): unknown {
     case "date": { const s = String(v).slice(0, 10); return /^\d{4}-\d\d-\d\d$/.test(s) ? new Date(`${s}T00:00:00Z`) : s; }
     case "int": case "money": return Number(v);
     case "pct": return Number(v) / 100;
-    case "status": return STATUS[String(v)] || String(v);
+    case "status": return visitStatusLabel(String(v));
     case "approval": return APPROVAL[String(v)] || String(v);
     case "purpose": return PURPOSE[String(v)] || String(v);
     default: return String(v);
@@ -32,68 +34,61 @@ const numFmt = (c: Col) => c.type === "datetime" ? "yyyy-mm-dd hh:mm" : c.type =
 const width = (c: Col) => c.type === "datetime" ? 17 : c.type === "date" ? 12 : c.type === "int" || c.type === "pct" ? 11 : c.type === "money" ? 14 : /notes|note|issues|presented_products|products|approval_note/.test(c.key) ? 40 : 20;
 
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const sp = new URL(req.url).searchParams;
-  const f = parseReportFilters(sp);
-  const only = sp.get("type");
-  const ids = only ? [only] : REPORT_ORDER;
-  const defs = ids.map(findReport).filter(Boolean) as ReportDef[];
-  if (!defs.length) return NextResponse.json({ error: "Unknown report" }, { status: 400 });
-
-  // Human-readable filter line
-  const names: string[] = [];
-  if (f.repId) names.push(`المندوب: ${(await query<{ name: string }>("SELECT name FROM users WHERE id=$1", [f.repId])).rows[0]?.name || "—"}`);
-  if (f.productId) names.push(`المنتج: ${(await query<{ name: string }>("SELECT name FROM products WHERE id=$1", [f.productId])).rows[0]?.name || "—"}`);
-  if (f.city) names.push(`المدينة: ${f.city}`);
-  if (f.status) names.push(`الحالة: ${STATUS[f.status] || f.status}`);
+  const { user, denied } = await requireAdmin();
+  if (denied) return denied;
+  const today = riyadhToday(), f = parseHub(new URL(req.url).searchParams, today), prev = prevOf(f);
+  const defs = REPORT_ORDER.map(findReport) as ReportDef[];
+  const filters = [
+    f.repId ? `المندوب: ${(await query<{ name: string }>("SELECT name FROM users WHERE id=$1", [f.repId])).rows[0]?.name || "—"}` : "",
+    f.city ? `المدينة: ${f.city}` : "",
+  ].filter(Boolean);
 
   const ExcelJS = await import("exceljs");
   const wb = new ExcelJS.Workbook(); wb.creator = "Elite Skin CRM"; wb.created = new Date();
 
-  // Summary sheet (full workbook only)
-  if (!only) {
-    const s = await getReportSummary(f);
-    const ws = wb.addWorksheet("الملخص", { views: [{ rightToLeft: true }] });
-    ws.addRow(["تقرير Elite Skin CRM"]).font = { bold: true, size: 16, color: { argb: NAVY } };
-    ws.addRow([`الفترة: ${f.from} إلى ${f.to}`, `المقارنة بـ: ${s.previousRange.from} إلى ${s.previousRange.to}`]);
-    ws.addRow([names.length ? names.join(" · ") : "كل المناديب والمنتجات والمدن"]);
-    ws.addRow([]);
-    const h = ws.addRow(["المؤشر", "الفترة الحالية", "الفترة السابقة", "التغيير"]);
-    h.eachCell(c => { c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } }; });
-    const k: Array<[string, keyof typeof s.current]> = [["الزيارات", "visits"], ["المكتملة", "completed"], ["الأطباء", "doctors"], ["المناديب النشطون", "reps"], ["العينات", "samples"], ["الأوردرات", "orders"]];
-    for (const [label, key] of k) {
-      const a = s.current[key], b = s.previous[key];
-      const r = ws.addRow([label, a, b, b ? (a - b) / b : null]); r.getCell(4).numFmt = "+0%;-0%;0%";
-    }
-    ws.addRow([]);
-    const h2 = ws.addRow(["اليوم", "الزيارات", "المكتملة"]);
-    h2.eachCell(c => { c.font = { bold: true }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: SOFT } }; });
-    for (const d of s.daily) { const r = ws.addRow([new Date(`${d.day}T00:00:00Z`), d.visits, d.completed]); r.getCell(1).numFmt = "yyyy-mm-dd"; }
-    ws.addRow([]);
-    ws.addRow(["الأوراق في الملف:"]).font = { bold: true };
-    for (const d of defs) ws.addRow([d.label, d.hint]);
-    ws.getColumn(1).width = 26; ws.getColumn(2).width = 22; ws.getColumn(3).width = 22; ws.getColumn(4).width = 12;
+  // Summary sheet: the same indicators as the hub's «الملخص» tab.
+  const s = await hubSummary(f, today, !!user.manager);
+  const ws = wb.addWorksheet("الملخص", { views: [{ rightToLeft: true }] });
+  ws.addRow(["تقرير Elite Skin CRM"]).font = { bold: true, size: 16, color: { argb: NAVY } };
+  ws.addRow([`الفترة: ${f.from} إلى ${f.to}`, `المقارنة بـ: ${prev.from} إلى ${prev.to}`]);
+  ws.addRow([filters.length ? filters.join(" · ") : "كل المناديب والمدن"]);
+  ws.addRow([]);
+  const h = ws.addRow(["المؤشر", "الفترة الحالية", "الفترة السابقة", "التغيير", "المستهدف"]);
+  h.eachCell(c => { c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } }; });
+  for (const k of s.kpis) {
+    const scale = k.unit === "pct" ? 100 : 1;
+    const r = ws.addRow([k.label, k.value / scale, k.prev === null ? null : k.prev / scale, k.prev ? (k.value - k.prev) / Math.abs(k.prev) : null, k.target === null ? null : k.target / scale]);
+    const fmt = k.unit === "sar" ? "#,##0" : k.unit === "pct" ? "0%" : "0";
+    for (const i of [2, 3, 5]) r.getCell(i).numFmt = fmt;
+    r.getCell(4).numFmt = "+0%;-0%;0%";
   }
+  if (s.decisions.length) {
+    ws.addRow([]);
+    ws.addRow(["ما يحتاج إلى قرار"]).font = { bold: true };
+    for (const d of s.decisions) ws.addRow([d.text, d.detail, d.action || ""]);
+  }
+  ws.addRow([]);
+  ws.addRow(["الأوراق في الملف:"]).font = { bold: true };
+  for (const d of defs) ws.addRow([d.label, d.hint]);
+  ws.getColumn(1).width = 34; ws.getColumn(2).width = 22; ws.getColumn(3).width = 22; ws.getColumn(4).width = 12; ws.getColumn(5).width = 14;
 
   for (const def of defs) {
-    const rows = await getReportRows(def.id, f, { unlimited: true });
-    const ws = wb.addWorksheet(def.label.slice(0, 31), { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
-    const h = ws.addRow(def.columns.map(c => c.label)); h.height = 24;
-    h.eachCell(c => { c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } }; c.alignment = { vertical: "middle", horizontal: "center", wrapText: true }; });
-    for (const r of rows) ws.addRow(def.columns.map(c => cellValue(c, r[c.key])));
+    const rows = await getReportRows(def.id, f);
+    const sheet = wb.addWorksheet(def.label.slice(0, 31), { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
+    const head = sheet.addRow(def.columns.map(c => c.label)); head.height = 24;
+    head.eachCell(c => { c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } }; c.alignment = { vertical: "middle", horizontal: "center", wrapText: true }; });
+    for (const r of rows) sheet.addRow(def.columns.map(c => cellValue(c, r[c.key])));
     def.columns.forEach((c, i) => {
-      const col = ws.getColumn(i + 1); col.width = width(c);
+      const col = sheet.getColumn(i + 1); col.width = width(c);
       const fmt = numFmt(c); if (fmt) col.numFmt = fmt;
     });
-    ws.eachRow((row, n) => { if (n > 1) row.eachCell(c => { c.alignment = { vertical: "top", wrapText: true }; c.border = { bottom: { style: "thin", color: { argb: BORDER } } }; }); });
-    if (rows.length) ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: def.columns.length } };
-    else ws.addRow(["لا توجد بيانات في هذه الفترة"]);
+    sheet.eachRow((row, n) => { if (n > 1) row.eachCell(c => { c.alignment = { vertical: "top", wrapText: true }; c.border = { bottom: { style: "thin", color: { argb: BORDER } } }; }); });
+    if (rows.length) sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: def.columns.length } };
+    else sheet.addRow(["لا توجد بيانات في هذه الفترة"]);
   }
 
   const buf = await wb.xlsx.writeBuffer();
-  const name = only ? `elite-crm-${only}-${f.from}_${f.to}.xlsx` : `elite-crm-report-${f.from}_${f.to}.xlsx`;
+  const name = `elite-crm-report-${f.from}_${f.to}.xlsx`;
   return new NextResponse(buf as unknown as BodyInit, {
     headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": `attachment; filename="${name}"`, "cache-control": "no-store" },
   });

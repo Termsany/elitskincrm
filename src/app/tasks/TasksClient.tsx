@@ -1,20 +1,23 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Card, Button, Input, Label, Select, Badge, Textarea } from "@/components/ui";
+import { ACCENT_SM, AREA, DANGER_SM, Empty, FIELD, FIELD_SM, INK, LABEL, Note, OVERLAY, Pill, SHEET, SOFT_SM, Track, type Tone } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
 
 import {personalTask,isTaskOverdue} from "@/lib/task-personal-state";
 import {taskReminderDateWindow} from "@/lib/plan-reminders";
+import {TASK_STATUS_LABEL as statusLabel} from "@/lib/work-items";
 type Task = { id:string; title:string; description:string; status:string; priority:string; due_date:string|null; progress:number; rating:number|null; archived:boolean; repeat_interval:string; created_at:string; creator_name:string; doctor_name:string|null; clinic_name:string|null; assignees:Array<{user_id:string; name:string; status:string}>; checklist_total:number; checklist_done:number; comments_count:number; attachments_count:number };
 type Rep = { id:string; name:string };
 type Doctor = { id:string; name:string; clinic_name:string };
 
-const statusLabel:Record<string,string>={pending:"قيد الانتظار", in_progress:"قيد التنفيذ", completed:"مكتملة", failed:"لم تكتمل", archived:"مؤرشفة"};
-const statusTone:Record<string,"success"|"warn"|"danger"|"neutral"|"info">={pending:"warn", in_progress:"info", completed:"success", failed:"danger", archived:"neutral"};
+const statusTone:Record<string,Tone>={pending:"warn", in_progress:"ok", completed:"ok", failed:"bad", archived:"mute"};
+const prioTone:Record<string,Tone>={low:"mute", medium:"mute", high:"warn", urgent:"bad"};
+/** A block inside the task sheet. */
+const ROW_BOX="rounded-2xl bg-[var(--surface-2)] p-3";
 const prioLabel:Record<string,string>={low:"منخفضة", medium:"متوسطة", high:"عالية", urgent:"عاجلة"};
 
-export default function TasksClient({ isAdmin, reps, currentUserId }: { isAdmin:boolean; reps:Rep[]; currentUserId:string }){const toast=useToast();
+export default function TasksClient({ isAdmin, reps, currentUserId, openTaskId }: { isAdmin:boolean; reps:Rep[]; currentUserId:string; openTaskId?:string }){const toast=useToast();
   const [tasks,setTasks]=useState<Task[]>([]);
   const [loading,setLoading]=useState(true),[loadError,setLoadError]=useState("");
   const {today,tomorrow}=taskReminderDateWindow();
@@ -65,10 +68,13 @@ export default function TasksClient({ isAdmin, reps, currentUserId }: { isAdmin:
     load();
   }
 
-  async function openDetail(task:Task){
-    const r=await fetch(`/api/tasks/${task.id}`).then(x=>x.json()).catch(()=>null);
+  async function openDetail(task:Pick<Task,"id">){
+    const r=await fetch(`/api/tasks/${task.id}`).then(x=>x.ok?x.json():null).catch(()=>null);
     if(r?.task) setDetail({...r,task:personalTask(r.task,currentUserId,isAdmin)});
+    else toast("تعذّر فتح المهمة","error");
   }
+  // a link to one task (notification, calendar) opens it straight away
+  useEffect(()=>{ if(openTaskId) void openDetail({id:openTaskId}); },[openTaskId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function addChecklist(){
     if(!clInput.trim()||!detail) return;
@@ -97,195 +103,196 @@ export default function TasksClient({ isAdmin, reps, currentUserId }: { isAdmin:
 
   const taskCounts={all:tasks.length,pending:tasks.filter(t=>t.status==="pending").length,in_progress:tasks.filter(t=>t.status==="in_progress").length,completed:tasks.filter(t=>t.status==="completed").length,overdue:tasks.filter(t=>Boolean(isOverdue(t))).length};
 
+  const addCl=()=>{ if(clInput.trim()){setChecklist([...checklist, clInput.trim()]); setClInput("");} };
+  const sub="mb-2 text-[13.5px] font-semibold text-[var(--ink)]";
   return (
-    <div className="mt-4 space-y-4">
-      <p className="text-sm text-[var(--muted)]">{isAdmin?"حالة الفريق لكل مهمة":"الحالات والإجراءات تعبر عن الجزء المسند إليك من المهمة"} · الأعداد تخص النتائج المحملة (حتى 100 مهمة)</p>
-      {loading&&<p role="status">جارٍ تحميل المهام…</p>}
-      {loadError&&<div role="alert" className="rounded-xl bg-red-50 p-3 text-red-800">{loadError}<Button variant="outline" onClick={()=>void load()}>إعادة المحاولة</Button></div>}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2">{[["كل المهام","all","bg-[var(--navy)] text-white"],["لم تبدأ","pending","bg-amber-50 text-amber-800"],["قيد التنفيذ","in_progress","bg-sky-50 text-sky-800"],["مكتملة","completed","bg-emerald-50 text-emerald-800"],["متأخرة","overdue","bg-red-50 text-red-800"]].map(([label,key,style])=><button key={key} onClick={()=>setFilter(key==="all"?"":key)} className={`rounded-2xl border border-[var(--border)] p-3 text-right ${style}`}><div className="text-xs opacity-80">{label}</div><div className="text-2xl font-extrabold">{taskCounts[key as keyof typeof taskCounts]}</div></button>)}</div>
+    <div className="space-y-4">
+      <p className="text-[13px] text-[var(--muted)]">{isAdmin?"حالة الفريق لكل مهمة":"الحالات والإجراءات تعبر عن الجزء المسند إليك من المهمة"} · الأعداد تخص النتائج المحملة (حتى 100 مهمة)</p>
+      {loading&&<p role="status" className="text-[13px] text-[var(--muted)]">جارٍ تحميل المهام…</p>}
+      {loadError&&<Note tone="bad" className="flex flex-wrap items-center gap-3">{loadError}<button type="button" className="es-btn-soft !min-h-10 text-[13px]" onClick={()=>void load()}>إعادة المحاولة</button></Note>}
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">{([["كل المهام","all","text-[var(--ink)]"],["لم تبدأ","pending",INK.warn],["قيد التنفيذ","in_progress",INK.ok],["مكتملة","completed",INK.ok],["متأخرة","overdue",INK.bad]] as const).map(([label,key,tone])=>{const on=(key==="all"?"":key)===filter; return <button key={key} type="button" aria-pressed={on} onClick={()=>setFilter(key==="all"?"":key)} className={`es-card !p-3 text-right transition hover:bg-[var(--surface-2)] ${on?"ring-2 ring-[var(--accent-strong)]":""}`}><div className="text-[12px] text-[var(--muted)]">{label}</div><div className={`es-num es-num-md mt-1 ${tone}`}>{taskCounts[key as keyof typeof taskCounts]}</div></button>;})}</div>
       {isAdmin && (
-        <Card className="p-5">
-          <div className="font-bold mb-3">إنشاء مهمة — لكذا مندوب</div>
+        <section className="es-card">
+          <h2 className="es-card-title mb-4">إنشاء مهمة لمندوب أو أكثر</h2>
           <form onSubmit={createTask} className="space-y-3">
-            <div className="space-y-1.5"><Label>عنوان المهمة *</Label><Input value={title} onChange={e=>setTitle(e.target.value)} placeholder="مثال: زيارة عيادة X وعرض المنتج" required /></div>
-            <div className="space-y-1.5"><Label>التفاصيل</Label><Textarea value={desc} onChange={e=>setDesc(e.target.value)} rows={2} placeholder="اشرح المطلوب..." /></div>
-            <div className="space-y-1.5">
-              <Label>المسؤولون * (اختر أكثر من واحد)</Label>
-              <div className="rounded-xl border border-[var(--border)] p-2 max-h-[120px] overflow-auto bg-white">
+            <label className="block"><span className={LABEL}>عنوان المهمة <span className="text-[var(--danger)]">*</span></span><input className={FIELD} value={title} onChange={e=>setTitle(e.target.value)} placeholder="مثل: زيارة عيادة وعرض المنتج" required /></label>
+            <label className="block"><span className={LABEL}>التفاصيل</span><textarea className={AREA} value={desc} onChange={e=>setDesc(e.target.value)} rows={2} placeholder="اشرح المطلوب" /></label>
+            <div>
+              <span className={LABEL}>المسؤولون <span className="text-[var(--danger)]">*</span> (يمكن اختيار أكثر من مندوب)</span>
+              <div className="max-h-[132px] overflow-auto rounded-2xl bg-[var(--surface-2)] p-2">
                 {reps.map(r=>(
-                  <label key={r.id} className="flex items-center gap-2 py-1 text-sm">
-                    <input type="checkbox" checked={assigned.includes(r.id)} onChange={e=> setAssigned(e.target.checked? [...assigned, r.id]: assigned.filter(x=> x!==r.id))} />
+                  <label key={r.id} className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm text-[var(--ink)] hover:bg-[var(--surface-3)]">
+                    <input type="checkbox" className="h-4 w-4 accent-[var(--accent-strong)]" checked={assigned.includes(r.id)} onChange={e=> setAssigned(e.target.checked? [...assigned, r.id]: assigned.filter(x=> x!==r.id))} />
                     {r.name}
                   </label>
                 ))}
               </div>
-              <div className="flex items-center justify-between text-xs text-[var(--muted)]"><span>{assigned.length} مندوب محدد</span><button type="button" onClick={()=>setAssigned(assigned.length===reps.length?[]:reps.map(r=>r.id))} className="text-[var(--navy)] font-bold underline">{assigned.length===reps.length?"إلغاء تحديد الكل":"تحديد كل المناديب"}</button></div>
+              <div className="mt-1.5 flex items-center justify-between text-xs text-[var(--muted)]"><span>{assigned.length} مندوب محدد</span><button type="button" onClick={()=>setAssigned(assigned.length===reps.length?[]:reps.map(r=>r.id))} className="font-medium text-[var(--accent-text)] underline">{assigned.length===reps.length?"إلغاء تحديد الكل":"تحديد كل المناديب"}</button></div>
             </div>
-            <div className="grid md:grid-cols-4 gap-3">
-              <div className="space-y-1.5"><Label>الأولوية</Label><Select value={prio} onChange={e=>setPrio(e.target.value)}><option value="low">منخفضة</option><option value="medium">متوسطة</option><option value="high">عالية</option><option value="urgent">عاجلة</option></Select></div>
-              <div className="space-y-1.5"><Label>الاستحقاق</Label><Input type="date" value={due} onChange={e=>setDue(e.target.value)} /></div>
-              <div className="space-y-1.5"><Label>الطبيب (اختياري)</Label><Select value={doctorId} onChange={e=>setDoctorId(e.target.value)}><option value="">— بدون ربط —</option>{doctors.map(d=> <option key={d.id} value={d.id}>{d.name} — {d.clinic_name}</option>)}</Select></div>
-              <div className="space-y-1.5"><Label>تكرار</Label><Select value={repeat} onChange={e=>setRepeat(e.target.value)}><option value="none">بدون</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option></Select></div>
+            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+              <label className="block min-w-0"><span className={LABEL}>الأولوية</span><select className={FIELD} value={prio} onChange={e=>setPrio(e.target.value)}><option value="low">منخفضة</option><option value="medium">متوسطة</option><option value="high">عالية</option><option value="urgent">عاجلة</option></select></label>
+              <label className="block min-w-0"><span className={LABEL}>الاستحقاق</span><input className={FIELD} type="date" value={due} onChange={e=>setDue(e.target.value)} /></label>
+              <label className="block min-w-0"><span className={LABEL}>الطبيب (اختياري)</span><select className={FIELD} value={doctorId} onChange={e=>setDoctorId(e.target.value)}><option value="">بدون ربط</option>{doctors.map(d=> <option key={d.id} value={d.id}>{d.name} · {d.clinic_name}</option>)}</select></label>
+              <label className="block min-w-0"><span className={LABEL}>التكرار</span><select className={FIELD} value={repeat} onChange={e=>setRepeat(e.target.value)}><option value="none">بدون</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option></select></label>
             </div>
-            <div className="space-y-1.5">
-              <Label>Check-list (اختياري)</Label>
+            <div>
+              <span className={LABEL}>قائمة البنود (اختياري)</span>
               <div className="flex gap-2">
-                <Input value={clInput} onChange={e=>setClInput(e.target.value)} placeholder="بند..." className="flex-1" onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault(); if(clInput.trim()){setChecklist([...checklist, clInput.trim()]); setClInput("");}}}} />
-                <Button type="button" variant="outline" onClick={()=>{ if(clInput.trim()){setChecklist([...checklist, clInput.trim()]); setClInput("");}}}>إضافة</Button>
+                <input className={`${FIELD} flex-1`} aria-label="بند جديد" value={clInput} onChange={e=>setClInput(e.target.value)} placeholder="بند" onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault(); addCl();}}} />
+                <button type="button" className="es-btn-soft" onClick={addCl}>إضافة</button>
               </div>
-              {checklist.length>0 && <div className="flex flex-wrap gap-1 mt-1">{checklist.map((c,i)=> <span key={i} className="bg-[var(--bg)] border border-[var(--border)] rounded-full px-2 py-0.5 text-xs">{c} <button type="button" onClick={()=>setChecklist(checklist.filter((_,j)=>j!==i))} className="text-red-600">×</button></span>)}</div>}
+              {checklist.length>0 && <div className="mt-2 flex flex-wrap gap-1.5">{checklist.map((c,i)=> <span key={i} className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-2)] py-0.5 pe-1 ps-2.5 text-xs text-[var(--ink)]">{c}<button type="button" aria-label={`حذف ${c}`} onClick={()=>setChecklist(checklist.filter((_,j)=>j!==i))} className="grid h-5 w-5 place-items-center rounded-full text-[var(--muted)] hover:text-[var(--danger)]"><Icon name="x" size={12} /></button></span>)}</div>}
             </div>
-            <Button type="submit" className="w-full">إنشاء وإرسال تنبيه للجميع</Button>
+            <button type="submit" className="es-btn-accent w-full"><Icon name="send" size={17} />إنشاء وإرسال تنبيه للجميع</button>
           </form>
-        </Card>
+        </section>
       )}
 
-      <Card className="p-3 flex gap-2 flex-wrap items-center">
-        <Input value={q} onChange={e=>setQ(e.target.value)} placeholder="بحث بالعنوان..." className="flex-1 min-w-[160px]" />
-        <Button variant="outline" onClick={load}>بحث</Button>
-        <select value={filter} onChange={e=>setFilter(e.target.value)} className="rounded-xl border border-[var(--border)] px-3 py-2 text-sm">
+      <div className="es-card flex flex-wrap items-center gap-2 !p-3">
+        <input className={`${FIELD} !w-auto min-w-[160px] flex-1`} aria-label="بحث في المهام" value={q} onChange={e=>setQ(e.target.value)} placeholder="بحث بالعنوان" />
+        <button type="button" className="es-btn-soft text-[13px]" onClick={load}><Icon name="search" size={16} />بحث</button>
+        <select value={filter} onChange={e=>setFilter(e.target.value)} aria-label="الحالة" className={`${FIELD} !w-auto`}>
           <option value="">كل الحالات</option><option value="pending">قيد الانتظار</option><option value="in_progress">قيد التنفيذ</option><option value="completed">مكتملة</option><option value="failed">لم تكتمل</option>
         </select>
-        {isAdmin && <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={showArchived} onChange={e=>{setShowArchived(e.target.checked); setTimeout(load,0);}} /> المؤرشفة</label>}
-        {isAdmin && <a href="/api/exports/tasks?format=xlsx" className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm font-bold">تصدير Excel</a>}
-      </Card>
+        {isAdmin && <label className="flex items-center gap-1.5 text-sm text-[var(--ink)]"><input type="checkbox" className="h-4 w-4 accent-[var(--accent-strong)]" checked={showArchived} onChange={e=>{setShowArchived(e.target.checked); setTimeout(load,0);}} /> المؤرشفة</label>}
+        {isAdmin && <a href="/api/exports/tasks?format=xlsx" className="es-btn-soft text-[13px]"><Icon name="reports" size={16} />تصدير Excel</a>}
+      </div>
 
       <div className="grid gap-3">
-        {tasks.map(t=>(
-          <Card key={t.id} className={`p-4 ${isOverdue(t)? "border-red-300 bg-red-50/40": isDueSoon(t)? "border-amber-300 bg-amber-50/40":""}`}>
+        {tasks.map(t=>{const late=isOverdue(t), soon=isDueSoon(t); return (
+          <section key={t.id} className={`es-card !p-4 ${late? "ring-1 ring-[color-mix(in_oklab,var(--danger)_45%,transparent)]": soon? "ring-1 ring-[color-mix(in_oklab,var(--warn)_45%,transparent)]":""}`}>
             <div className="flex items-start justify-between gap-3">
-              <div className="flex-1 min-w-0 cursor-pointer" onClick={()=>openDetail(t)}>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-bold hover:underline">{t.title}</span>
-                  <Badge tone={statusTone[t.status]||"neutral"}>{statusLabel[t.status]||t.status}</Badge>
-                  <span className="text-[11px] rounded-full border px-2 py-0.5" style={{background: t.priority==="urgent"? "#fee2e2": t.priority==="high"? "#fef3c7": "#edf2f3"}}>{prioLabel[t.priority]||t.priority}</span>
-                  {isOverdue(t) && <Badge tone="danger">متأخرة</Badge>}
-                  {isDueSoon(t) && <Badge tone="warn">تستحق غدا</Badge>}
-                  {t.archived && <Badge tone="neutral">مؤرشفة</Badge>}
+              <div className="min-w-0 flex-1 cursor-pointer" onClick={()=>openDetail(t)}>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[15px] font-semibold text-[var(--ink)] hover:underline">{t.title}</span>
+                  <Pill tone={statusTone[t.status]||"mute"}>{statusLabel[t.status]||t.status}</Pill>
+                  <Pill tone={prioTone[t.priority]||"mute"}>{prioLabel[t.priority]||t.priority}</Pill>
+                  {late && <Pill tone="bad">متأخرة</Pill>}
+                  {soon && <Pill tone="warn">تستحق غدًا</Pill>}
+                  {t.archived && <Pill>مؤرشفة</Pill>}
                 </div>
-                {t.description && <div className="text-sm text-[var(--muted)] mt-1 line-clamp-2">{t.description}</div>}
-                <div className="text-xs text-[var(--muted)] mt-2 flex flex-wrap gap-2">
-                  <span>المسؤولون: <b className="text-[var(--ink)]">{t.assignees?.map((a:{name:string;status:string})=>`${a.name} (${statusLabel[a.status]||a.status})`).join("، ")||"—"}</b></span>
-                  {t.doctor_name && <span>الطبيب: {t.doctor_name} {t.clinic_name? `— ${t.clinic_name}`:""}</span>}
+                {t.description && <div className="mt-1 line-clamp-2 text-sm text-[var(--muted)]">{t.description}</div>}
+                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--muted)]">
+                  <span>المسؤولون: <b className="font-medium text-[var(--ink)]">{t.assignees?.map((a:{name:string;status:string})=>`${a.name} (${statusLabel[a.status]||a.status})`).join("، ")||"—"}</b></span>
+                  {t.doctor_name && <span>الطبيب: {t.doctor_name}{t.clinic_name? ` · ${t.clinic_name}`:""}</span>}
                   {t.due_date && <span>الاستحقاق: {new Date(t.due_date).toLocaleDateString("ar-EG-u-nu-latn")}</span>}
                   {t.checklist_total>0 && <span className="inline-flex items-center gap-1"><Icon name="check" size={13} /> {t.checklist_done}/{t.checklist_total}</span>}
-                  {t.comments_count>0 && <span>💬 {t.comments_count}</span>}
-                  {t.attachments_count>0 && <span>📎 {t.attachments_count}</span>}
+                  {t.comments_count>0 && <span>{t.comments_count} تعليق</span>}
+                  {t.attachments_count>0 && <span className="inline-flex items-center gap-1"><Icon name="file" size={13} /> {t.attachments_count}</span>}
                 </div>
-                {(t.progress>0 || t.checklist_total>0) && <div className="mt-2 h-1.5 bg-[var(--border)] rounded-full overflow-hidden"><div className="h-full bg-[var(--navy)]" style={{width:`${t.progress|| (t.checklist_total? Math.round(t.checklist_done/t.checklist_total*100):0)}%`}} /></div>}
-                {t.rating && <div className="text-xs mt-1">التقييم: {"⭐".repeat(t.rating)}</div>}
+                {(t.progress>0 || t.checklist_total>0) && <div className="mt-2.5"><Track value={t.progress|| (t.checklist_total? Math.round(t.checklist_done/t.checklist_total*100):0)} /></div>}
+                {t.rating && <div className="mt-1.5 flex items-center gap-0.5 text-xs text-[var(--muted)]">التقييم:<span className="ms-1 inline-flex text-[var(--warn)]" aria-label={`${t.rating} من 5`}>{Array.from({length:t.rating},(_,i)=><Icon key={i} name="star" size={13} fill="currentColor" />)}</span></div>}
               </div>
-              <div className="flex flex-col gap-1 shrink-0">
+              <div className="flex shrink-0 flex-col items-stretch gap-1.5">
                 {!["completed","failed"].includes(t.status) && (t.assignees?.some((a:{user_id:string})=>a.user_id===currentUserId) || isAdmin) && (
                   <>
-                    {t.status==="pending" && <Button variant="outline" onClick={()=>updateStatus(t,"in_progress")} className="text-xs py-1.5">بدء</Button>}
-                    <Button onClick={()=>updateStatus(t,"completed")} className="text-xs py-1.5 inline-flex items-center gap-1">إكمال <Icon name="check" size={14} /></Button>
-                    <Button variant="outline" onClick={()=>updateStatus(t,"failed")} className="text-xs py-1.5 border-red-200 text-red-700">لم تكتمل</Button>
+                    {t.status==="pending" && <button type="button" onClick={()=>updateStatus(t,"in_progress")} className={SOFT_SM}>بدء</button>}
+                    <button type="button" onClick={()=>updateStatus(t,"completed")} className={ACCENT_SM}>إكمال <Icon name="check" size={14} /></button>
+                    <button type="button" onClick={()=>updateStatus(t,"failed")} className={DANGER_SM}>لم تكتمل</button>
                   </>
                 )}
-                <button onClick={()=>openDetail(t)} className="text-xs text-[var(--gold)] font-bold hover:underline">التفاصيل</button>
-                {isAdmin && <button onClick={async()=>{if(!confirm("حذف؟"))return; await fetch(`/api/tasks/${t.id}`,{method:"DELETE"}); load();}} className="text-xs text-red-600 hover:underline">حذف</button>}
+                <button type="button" onClick={()=>openDetail(t)} className="text-xs font-medium text-[var(--accent-text)] hover:underline">التفاصيل</button>
+                {isAdmin && <button type="button" onClick={async()=>{if(!confirm("حذف؟"))return; const r=await fetch(`/api/tasks/${t.id}`,{method:"DELETE"}).catch(()=>null); if(!r?.ok){ const j=await r?.json().catch(()=>null); toast(j?.error||"تعذر حذف المهمة","error"); return; } toast("حُذفت المهمة","success"); load();}} className="text-xs text-[var(--danger)] hover:underline">حذف</button>}
               </div>
             </div>
-          </Card>
-        ))}
-        {!loading&&!loadError&&tasks.length===0 && <Card className="p-8 text-center text-[var(--muted)]">لا توجد مهام مطابقة للفلاتر الحالية</Card>}
+          </section>
+        );})}
+        {!loading&&!loadError&&tasks.length===0 && <div className="es-card"><Empty icon="tasks" title="لا توجد مهام مطابقة للفلاتر الحالية" /></div>}
       </div>
 
       {detail && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50 overflow-auto">
-          <div className="bg-white rounded-2xl w-full max-w-[640px] max-h-[90vh] overflow-auto">
-            <div className="sticky top-0 bg-white border-b border-[var(--border)] p-4 flex items-center justify-between">
-              <span className="font-bold">{String(detail.task.title)}</span>
-              <button onClick={()=>setDetail(null)} className="rounded-full border border-[var(--border)] h-8 w-8">×</button>
+        <div className={`${OVERLAY} z-50`} onClick={()=>setDetail(null)}>
+          <div className={`${SHEET} max-w-[640px] !p-0`} onClick={e=>e.stopPropagation()} role="dialog" aria-modal="true" aria-label={String(detail.task.title)}>
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-[var(--page)] p-4">
+              <span className="text-[17px] font-semibold text-[var(--ink)]">{String(detail.task.title)}</span>
+              <button type="button" onClick={()=>setDetail(null)} aria-label="إغلاق" className="es-iconbtn es-iconbtn-sm"><Icon name="x" size={17} /></button>
             </div>
-            <div className="p-4 space-y-4">
-              <div className="text-sm text-[var(--muted)] whitespace-pre-wrap">{String(detail.task.description||"—")}</div>
-              <div className="text-xs flex flex-wrap gap-2">
-                <Badge tone={statusTone[String(detail.task.status)]||"neutral"}>{statusLabel[String(detail.task.status)]||String(detail.task.status)}</Badge>
-                {detail.task.doctor_name && <span className="bg-[var(--bg)] border border-[var(--border)] rounded-full px-2 py-0.5">الطبيب: {String(detail.task.doctor_name)} {detail.task.clinic_name? `— ${String(detail.task.clinic_name)}`:""}</span>}
-                {detail.task.due_date && <span className="bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">الاستحقاق: {new Date(String(detail.task.due_date)).toLocaleDateString("ar-EG-u-nu-latn")}</span>}
-                {detail.task.repeat_interval && String(detail.task.repeat_interval)!=="none" && <span className="bg-sky-50 border border-sky-200 rounded-full px-2 py-0.5">تكرار: {String(detail.task.repeat_interval)==="weekly"?"أسبوعي":"شهري"}</span>}
+            <div className="space-y-3 p-4 pt-0">
+              <div className="whitespace-pre-wrap text-sm text-[var(--ink-soft)]">{String(detail.task.description||"—")}</div>
+              <div className="flex flex-wrap gap-1.5">
+                <Pill tone={statusTone[String(detail.task.status)]||"mute"}>{statusLabel[String(detail.task.status)]||String(detail.task.status)}</Pill>
+                {detail.task.doctor_name && <Pill>الطبيب: {String(detail.task.doctor_name)}{detail.task.clinic_name? ` · ${String(detail.task.clinic_name)}`:""}</Pill>}
+                {detail.task.due_date && <Pill tone="warn">الاستحقاق: {new Date(String(detail.task.due_date)).toLocaleDateString("ar-EG-u-nu-latn")}</Pill>}
+                {detail.task.repeat_interval && String(detail.task.repeat_interval)!=="none" && <Pill tone="ok">التكرار: {String(detail.task.repeat_interval)==="weekly"?"أسبوعي":"شهري"}</Pill>}
               </div>
 
-              <div>
-                <div className="font-bold text-sm mb-1">المسؤولون</div>
-                <div className="flex flex-wrap gap-1">
+              <div className={ROW_BOX}>
+                <div className={sub}>المسؤولون</div>
+                <div className="flex flex-wrap gap-1.5">
                   {(detail.task.assignees as Array<{user_id:string; name:string; status:string; failure_note:string}>||[]).map(a=>(
-                    <span key={a.user_id} className={`rounded-full px-2 py-1 text-xs border ${a.status==="completed"? "bg-emerald-50 border-emerald-200": a.status==="failed"? "bg-red-50 border-red-200": "bg-white border-[var(--border)]"}`}>{a.name} — {statusLabel[a.status]||a.status} {a.failure_note? `(${a.failure_note})`:""}</span>
+                    <Pill key={a.user_id} tone={a.status==="completed"? "ok": a.status==="failed"? "bad": "mute"} className="!whitespace-normal">{a.name} · {statusLabel[a.status]||a.status}{a.failure_note? ` (${a.failure_note})`:""}</Pill>
                   ))}
                 </div>
                 {isAdmin && (
-                  <div className="mt-2 flex gap-2">
-                    <Button variant="outline" onClick={async()=>{
+                  <div className="mt-3 flex gap-2">
+                    <button type="button" className={SOFT_SM} onClick={async()=>{
                       const ids=prompt("IDs للمندوبين مفصولة بفاصلة (انسخ من /admin)"); if(!ids) return;
                       const arr=ids.split(",").map(s=>s.trim()).filter(Boolean);
                       await fetch(`/api/tasks/${String(detail.task.id)}`,{method:"PATCH", headers:{"content-type":"application/json"}, body:JSON.stringify({assigned_ids:arr})});
                       const r=await fetch(`/api/tasks/${String(detail.task.id)}`).then(x=>x.json()); setDetail(r);
-                    }} className="text-xs">إعادة إسناد</Button>
-                    <Button variant="outline" onClick={async()=>{
+                    }}>إعادة إسناد</button>
+                    <button type="button" className={SOFT_SM} onClick={async()=>{
                       await fetch(`/api/tasks/${String(detail.task.id)}`,{method:"PATCH", headers:{"content-type":"application/json"}, body:JSON.stringify({archived: !detail.task.archived})});
                       const r=await fetch(`/api/tasks/${String(detail.task.id)}`).then(x=>x.json()); setDetail(r);
-                    }} className="text-xs">{detail.task.archived? "إلغاء الأرشفة":"أرشفة"}</Button>
+                    }}>{detail.task.archived? "إلغاء الأرشفة":"أرشفة"}</button>
                   </div>
                 )}
               </div>
 
-              <div>
-                <div className="font-bold text-sm mb-1">نسبة الإنجاز</div>
-                <div className="h-2 bg-[var(--border)] rounded-full overflow-hidden"><div className="h-full bg-emerald-600" style={{width:`${detail.task.progress||0}%`}} /></div>
-                <div className="text-xs text-[var(--muted)] mt-1">{detail.task.progress||0}%</div>
+              <div className={ROW_BOX}>
+                <div className="mb-2 flex items-baseline justify-between"><span className="text-[13.5px] font-semibold text-[var(--ink)]">نسبة الإنجاز</span><span className="text-xs tabular-nums text-[var(--muted)]">{detail.task.progress||0}%</span></div>
+                <Track value={Number(detail.task.progress||0)} />
               </div>
 
-              <div>
-                <div className="font-bold text-sm mb-1">Check-list</div>
+              <div className={ROW_BOX}>
+                <div className={sub}>قائمة البنود</div>
                 <div className="space-y-1">
                   {detail.checklist.map(c=>(
-                    <label key={c.id} className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" checked={c.is_done} onChange={e=>toggleCheck(c.id, e.target.checked)} />
-                      <span className={c.is_done? "line-through text-[var(--muted)]":""}>{c.title}</span>
+                    <label key={c.id} className="flex items-center gap-2 text-sm text-[var(--ink)]">
+                      <input type="checkbox" className="h-4 w-4 accent-[var(--accent-strong)]" checked={c.is_done} onChange={e=>toggleCheck(c.id, e.target.checked)} />
+                      <span className={c.is_done? "text-[var(--muted)] line-through":""}>{c.title}</span>
                     </label>
                   ))}
                 </div>
-                <div className="flex gap-2 mt-2">
-                  <Input value={clInput} onChange={e=>setClInput(e.target.value)} placeholder="بند جديد..." className="flex-1" onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault(); addChecklist();}}} />
-                  <Button type="button" variant="outline" onClick={addChecklist}>إضافة</Button>
+                <div className="mt-2 flex gap-2">
+                  <input className={`${FIELD_SM} !h-10 flex-1 !bg-[var(--surface)]`} aria-label="بند جديد" value={clInput} onChange={e=>setClInput(e.target.value)} placeholder="بند جديد" onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault(); addChecklist();}}} />
+                  <button type="button" className={`${SOFT_SM} !h-10 !bg-[var(--surface)]`} onClick={addChecklist}>إضافة</button>
                 </div>
               </div>
 
-              <div>
-                <div className="font-bold text-sm mb-1">المرفقات</div>
-                <label className="rounded-xl border-2 border-dashed border-[var(--border)] p-3 flex items-center justify-center text-sm text-[var(--muted)] cursor-pointer">
-                  رفع ملف/صورة
+              <div className={ROW_BOX}>
+                <div className={sub}>المرفقات</div>
+                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[var(--border)] p-3 text-sm text-[var(--muted)] hover:border-[var(--accent-strong)]">
+                  <Icon name="upload" size={16} />رفع ملف أو صورة
                   <input type="file" className="hidden" onChange={uploadFile} />
                 </label>
-                <div className="mt-1 flex flex-wrap gap-1">
-                  {detail.attachments.map((a:{id:string;file_name:string})=> <a key={a.id} href={`/api/tasks/${String(detail.task.id)}/attachments/${a.id}`} download className="bg-[var(--bg)] border border-[var(--border)] rounded-full px-2 py-0.5 text-xs underline">{a.file_name}</a>)}
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {detail.attachments.map((a:{id:string;file_name:string})=> <a key={a.id} href={`/api/tasks/${String(detail.task.id)}/attachments/${a.id}`} download className="inline-flex items-center gap-1 rounded-lg bg-[var(--surface)] px-2 py-1 text-xs font-medium text-[var(--ink)] hover:text-[var(--accent-text)]"><Icon name="file" size={13} />{a.file_name}</a>)}
                 </div>
               </div>
 
-              <div>
-                <div className="font-bold text-sm mb-1">التعليقات</div>
-                <div className="space-y-2 max-h-[160px] overflow-auto">
+              <div className={ROW_BOX}>
+                <div className={sub}>التعليقات</div>
+                <div className="max-h-[160px] space-y-2 overflow-auto">
                   {detail.comments.map(c=>(
-                    <div key={c.id} className="rounded-xl bg-[var(--bg)] border border-[var(--border)] p-2">
-                      <div className="text-xs font-bold">{c.user_name} <span className="text-[var(--muted)] font-normal">{new Date(c.created_at).toLocaleString("ar-EG-u-nu-latn")}</span></div>
-                      <div className="text-sm whitespace-pre-wrap">{c.body}</div>
+                    <div key={c.id} className="rounded-xl bg-[var(--surface)] p-2.5">
+                      <div className="text-xs font-semibold text-[var(--ink)]">{c.user_name} <span className="font-normal text-[var(--muted)]">{new Date(c.created_at).toLocaleString("ar-EG-u-nu-latn")}</span></div>
+                      <div className="whitespace-pre-wrap text-sm text-[var(--ink)]">{c.body}</div>
                     </div>
                   ))}
                   {detail.comments.length===0 && <div className="text-xs text-[var(--muted)]">لا تعليقات</div>}
                 </div>
-                <div className="flex gap-2 mt-2">
-                  <Input value={commentBody} onChange={e=>setCommentBody(e.target.value)} placeholder="اكتب تعليقا..." className="flex-1" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault(); addComment();}}} />
-                  <Button variant="outline" onClick={addComment}>إرسال</Button>
+                <div className="mt-2 flex gap-2">
+                  <input className={`${FIELD_SM} !h-10 flex-1 !bg-[var(--surface)]`} aria-label="تعليق" value={commentBody} onChange={e=>setCommentBody(e.target.value)} placeholder="اكتب تعليقًا" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault(); addComment();}}} />
+                  <button type="button" className={`${ACCENT_SM} !h-10`} onClick={addComment}>إرسال</button>
                 </div>
               </div>
 
               {isAdmin && detail.task.status==="completed" && (
-                <div>
-                  <div className="font-bold text-sm mb-1">تقييم الأداء</div>
+                <div className={ROW_BOX}>
+                  <div className={sub}>تقييم الأداء</div>
                   <div className="flex gap-1">
-                    {[1,2,3,4,5].map(n=> <button key={n} onClick={async()=>{setRating(n); await fetch(`/api/tasks/${String(detail.task.id)}`,{method:"PATCH", headers:{"content-type":"application/json"}, body:JSON.stringify({rating:n})}); const r=await fetch(`/api/tasks/${String(detail.task.id)}`).then(x=>x.json()); setDetail(r);}} className={`text-xl ${n<= (detail.task.rating as number||rating)? "":"opacity-30"}`}>⭐</button>)}
+                    {[1,2,3,4,5].map(n=> <button key={n} type="button" aria-label={`${n} من 5`} onClick={async()=>{const prev=rating; setRating(n); const res=await fetch(`/api/tasks/${String(detail.task.id)}`,{method:"PATCH", headers:{"content-type":"application/json"}, body:JSON.stringify({rating:n})}).catch(()=>null); if(!res?.ok){ setRating(prev); const j=await res?.json().catch(()=>null); toast(j?.error||"تعذر حفظ التقييم","error"); return; } const r=await fetch(`/api/tasks/${String(detail.task.id)}`).then(x=>x.ok?x.json():null).catch(()=>null); if(r) setDetail(r);}} className={`grid h-9 w-9 place-items-center rounded-xl text-[var(--warn)] hover:bg-[var(--surface)] ${n<= (detail.task.rating as number||rating)? "":"opacity-30"}`}><Icon name="star" size={20} fill="currentColor" /></button>)}
                   </div>
                 </div>
               )}

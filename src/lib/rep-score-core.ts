@@ -1,6 +1,6 @@
 /**
  * Monthly rep score out of 100 (pure part, safe for the browser), from five parts the admin can weigh:
- * plan (planned visits done that week), coverage (required visits by class in the rep's area, prorated to today; A doctors count half),
+ * plan (planned visits done that week), coverage (the visits every doctor needs by class, prorated to today; A doctors count half),
  * sales (own-product sales vs. the month target to date), quality (completed visits with a result) and discipline (cancellations, idle work days).
  * A part with nothing to measure is left out and the others are scaled up.
  */
@@ -8,7 +8,7 @@ export const PARTS = ["plan", "coverage", "sales", "quality", "discipline"] as c
 export type Part = typeof PARTS[number];
 export type Weights = Record<Part, number>;
 export const DEFAULT_WEIGHTS: Weights = { plan: 30, coverage: 25, sales: 25, quality: 10, discipline: 10 };
-export const PART_AR: Record<Part, string> = { plan: "الالتزام بالخطة", coverage: "تغطية المنطقة", sales: "المبيعات", quality: "جودة الزيارات", discipline: "الانضباط" };
+export const PART_AR: Record<Part, string> = { plan: "الالتزام بالخطة", coverage: "تغطية الأطباء", sales: "المبيعات", quality: "جودة الزيارات", discipline: "الانضباط" };
 
 export type Raw = {
   planned: number; planDone: number;

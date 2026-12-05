@@ -14,7 +14,7 @@ describe("checkHtmlUpload", () => {
   it("rejects wrong extensions, empty, oversize", () => {
     expect(checkHtmlUpload("x.php", b(page))).toMatchObject({ ok: false });
     expect(checkHtmlUpload("x.html.exe", b(page))).toMatchObject({ ok: false });
-    expect(checkHtmlUpload("x.html", Buffer.alloc(0))).toMatchObject({ ok: false, error: "الملف فاضي" });
+    expect(checkHtmlUpload("x.html", Buffer.alloc(0))).toMatchObject({ ok: false, error: "الملف فارغ" });
     expect(checkHtmlUpload("x.html", Buffer.alloc(HTML_MAX + 1, 0x61))).toMatchObject({ ok: false });
   });
   it("rejects renamed binaries and non-HTML text", () => {

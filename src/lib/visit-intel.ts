@@ -1,5 +1,9 @@
 import { query } from "@/lib/db";
+import { activeReps } from "@/lib/reps";
 import { UUID_RE, addDays } from "@/lib/fmt";
+import { countedPlan, isDone, itemDone, planAdherence, workDays } from "@/lib/rep-metrics";
+import { followupClosedSql } from "@/lib/followups-sql";
+import { isDoneStatus } from "@/lib/visit-workflow";
 
 /* ───────── Visit intelligence: quality score, location checks, bursts, summaries ───────── */
 export const DAY_RE = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -80,24 +84,24 @@ async function clinicLocations(keys: string[], hist: Pt[], bursts: Map<string, {
 
 function scoreVisit(v: EVisit) {
   const flags: Flag[] = [];
-  if (v.status === "cancelled") return { score: null, band: null, parts: { location: 0, content: 0, outcome: 0, plan: 0 }, flags };
+  if (!isDoneStatus(v.status)) return { score: null, band: null, parts: { location: 0, content: 0, outcome: 0, plan: 0 }, flags };
   let loc = 0;
   const hasGps = v.lat !== null && v.lng !== null;
-  if (!hasGps) flags.push({ code: "no_gps", label: "من غير موقع GPS", tone: "amber" });
+  if (!hasGps) flags.push({ code: "no_gps", label: "بدون موقع GPS", tone: "amber" });
   else if (v.accuracy_m !== null && v.accuracy_m > ACC_OK) flags.push({ code: "weak_gps", label: `دقة الموقع ضعيفة (${Math.round(v.accuracy_m)}م)`, tone: "amber" });
   else loc += 10;
   const isBurst = v.burst_clinics >= 3;
-  if (isBurst) flags.push({ code: "burst", label: `اتسجلت مع ${v.burst_size - 1} زيارات لـ ${v.burst_clinics - 1} عيادات تانية من نفس المكان خلال دقائق`, tone: "red" });
-  else if (v.burst_size) { flags.push({ code: "rapid", label: "اتسجلت ورا زيارة لعيادة تانية من نفس المكان خلال دقائق", tone: "amber" }); if (hasGps) loc += 5; }
+  if (isBurst) flags.push({ code: "burst", label: `سُجّلت مع ${v.burst_size - 1} زيارات لـ ${v.burst_clinics - 1} عيادات أخرى من المكان نفسه خلال دقائق`, tone: "red" });
+  else if (v.burst_size) { flags.push({ code: "rapid", label: "سُجّلت بعد زيارة لعيادة أخرى من المكان نفسه خلال دقائق", tone: "amber" }); if (hasGps) loc += 5; }
   else if (hasGps) loc += 10;
   if (v.distance_m !== null && v.distance_m > FAR_M) flags.push({ code: "far", label: `على بعد ${v.distance_m >= 1000 ? `${(v.distance_m / 1000).toFixed(1)} كم` : `${v.distance_m} م`} من موقع العيادة`, tone: "red" });
   else if (v.distance_m !== null && !isBurst) loc += 5; else if (hasGps && !isBurst) loc += 3;
   let content = 0;
   const notes = (v.notes || "").trim().length;
   content += notes >= 25 ? 12 : notes >= 8 ? 6 : 0;
-  if (notes < 8) flags.push({ code: "no_notes", label: "من غير ملاحظات", tone: "amber" });
+  if (notes < 8) flags.push({ code: "no_notes", label: "بدون ملاحظات", tone: "amber" });
   content += v.presented.length >= 2 ? 18 : v.presented.length === 1 ? 14 : 0;
-  if (!v.presented.length) flags.push({ code: "no_products", label: "مفيش منتجات اتعرضت", tone: "amber" });
+  if (!v.presented.length) flags.push({ code: "no_products", label: "لم تُعرض منتجات", tone: "amber" });
   content += v.detail_sec >= 60 ? 15 : v.detail_sec >= 20 ? 8 : 0;
   const outcome = (v.samples + v.orders > 0 ? 8 : 0) + (v.follow_up_at || v.followups ? 7 : 0);
   const plan = v.planned ? 15 : 5;
@@ -106,6 +110,9 @@ function scoreVisit(v: EVisit) {
 }
 
 export type VFilter = { from: string; to: string; repId?: string; doctorId?: string; q?: string; cls?: string; productId?: string; reaction?: string; planned?: string; band?: string; flag?: string; status?: string; visitId?: string };
+
+/** The most visits one window loads (newest first); screens say so when a window reaches it. */
+export const VISIT_CAP = 3000;
 
 /** All visits in the window, enriched + scored. Burst/location analysis always sees the rep's full day(s). */
 export async function enrichedVisits(f: VFilter): Promise<EVisit[]> {
@@ -125,7 +132,7 @@ export async function enrichedVisits(f: VFilter): Promise<EVisit[]> {
       r.rating, r.comment review_comment
     FROM visits v JOIN users u ON u.id=v.sales_rep_id JOIN doctors d ON d.id=v.doctor_id LEFT JOIN visit_reviews r ON r.visit_id=v.id
     WHERE v.visited_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Riyadh') AND v.visited_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Riyadh') ${extra}
-    ORDER BY v.visited_at DESC LIMIT 3000`, vals)).rows as Array<Record<string, any>>;
+    ORDER BY v.visited_at DESC LIMIT ${VISIT_CAP}`, vals)).rows as Array<Record<string, any>>;
   if (!rows.length) return [];
   const reps = [...new Set(rows.map(r => r.rep_id))];
   const hist = (await query(`SELECT v.id::text id, v.sales_rep_id::text rep, d.id::text doctor_id, d.clinic_id::text clinic_id, d.clinic_name, v.visited_at, v.lat, v.lng, v.accuracy_m
@@ -154,17 +161,18 @@ export async function enrichedVisits(f: VFilter): Promise<EVisit[]> {
     (!f.planned || (f.planned === "yes" ? v.planned : !v.planned)) &&
     (!f.band || v.band === f.band) &&
     (!f.flag || (f.flag === "any" ? v.flags.some(x => x.tone === "red") : f.flag === "review" ? !v.rating && v.flags.some(x => x.tone === "red") : v.flags.some(x => x.code === f.flag))) &&
-    (!f.status || (f.status === "active" ? v.status !== "cancelled" : v.status === f.status)));
+    (!f.status || (f.status === "active" ? isDoneStatus(v.status) : v.status === f.status)));
   return out;
 }
 
+/** KPIs of a list of visits. A visit counts when it is done (rep-metrics); postponed and cancelled ones are left out. */
 export function summarize(vs: EVisit[]) {
-  const act = vs.filter(v => v.status !== "cancelled");
+  const act = vs.filter(v => isDoneStatus(v.status));
   const scored = act.filter(v => v.score !== null);
   const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0;
   const pres = act.flatMap(v => v.presented);
   const kpi = {
-    visits: act.length, cancelled: vs.length - act.length, doctors: new Set(act.map(v => v.doctor_id)).size, clinics: new Set(act.map(v => v.clinic_key)).size,
+    visits: act.length, cancelled: vs.filter(v => v.status === "cancelled").length, postponed: vs.filter(v => !isDoneStatus(v.status) && v.status !== "cancelled").length, doctors: new Set(act.map(v => v.doctor_id)).size, clinics: new Set(act.map(v => v.clinic_key)).size,
     avgQuality: avg(scored.map(v => v.score!)), plannedPct: act.length ? Math.round(act.filter(v => v.planned).length / act.length * 100) : 0,
     redFlags: act.filter(v => v.flags.some(f => f.tone === "red")).length, bursts: act.filter(v => v.burst_clinics >= 3).length, far: act.filter(v => v.flags.some(f => f.code === "far")).length,
     samples: act.reduce((a, v) => a + v.samples, 0), orders: act.reduce((a, v) => a + v.orders, 0), followups: act.filter(v => v.follow_up_at || v.followups).length,
@@ -193,46 +201,38 @@ export function summarize(vs: EVisit[]) {
   return { kpi, bands, reps, products, days, classes: cls };
 }
 
-/** Plan adherence per rep for the window (planned items vs. those with a visit that day). */
-export async function planAdherence(from: string, to: string, repId?: string) {
-  const vals: unknown[] = [from, to]; let w = "";
-  if (repId && UUID_RE.test(repId)) { vals.push(repId); w = ` AND p.user_id=$3`; }
-  const r = await query(`SELECT p.user_id::text rep_id, count(*)::int planned,
-      count(*) FILTER (WHERE EXISTS(SELECT 1 FROM visits v WHERE v.sales_rep_id=p.user_id AND v.doctor_id=pi.doctor_id AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date=pi.planned_date AND v.status::text<>'cancelled'))::int done
-    FROM plan_items pi JOIN plans p ON p.id=pi.plan_id WHERE p.status::text='approved' AND pi.planned_date BETWEEN $1::date AND $2::date ${w} GROUP BY 1`, vals);
-  return r.rows as Array<{ rep_id: string; planned: number; done: number }>;
-}
-
-/** Live view: every active rep's day so far. */
+/** Live view: every active rep's day so far (done visits and today's plan, by the definitions in rep-metrics). */
 export async function todayBoard() {
   const t = riyadhToday();
-  const [vs, reps, adh, todo] = await Promise.all([
+  const reps = await activeReps();
+  const [vs, adh, todo, work] = await Promise.all([
     enrichedVisits({ from: t, to: t }),
-    query(`SELECT id::text id, name FROM users WHERE role='sales_rep' AND active ORDER BY name`),
     planAdherence(t, t),
-    query(`SELECT p.user_id::text rep_id, json_agg(json_build_object('doctor_id',pi.doctor_id,'doctor_name',d.name,'clinic',d.clinic_name,'classification',d.classification) ORDER BY pi.sort_order) items
-      FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id WHERE p.status::text='approved' AND pi.planned_date=$1::date GROUP BY 1`, [t]),
+    query(`SELECT p.user_id::text rep_id, json_agg(json_build_object('doctor_id',pi.doctor_id,'doctor_name',d.name,'clinic',d.clinic_name,'classification',d.classification,'done',${itemDone()}) ORDER BY pi.sort_order) items
+      FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id WHERE ${countedPlan()} AND pi.planned_date=$1::date GROUP BY 1`, [t]),
+    workDays(reps.map(r => r.id), t, t),
   ]);
   const now = Date.now();
-  const board = (reps.rows as Array<{ id: string; name: string }>).map(r => {
-    const mine = vs.filter(v => v.rep_id === r.id && v.status !== "cancelled").sort((a, b) => a.hm.localeCompare(b.hm));
+  const board = reps.map(r => {
+    const mine = vs.filter(v => v.rep_id === r.id && isDoneStatus(v.status)).sort((a, b) => a.hm.localeCompare(b.hm));
     const a = adh.find(x => x.rep_id === r.id) || { planned: 0, done: 0 };
-    const planList = ((todo.rows as Array<{ rep_id: string; items: Array<Record<string, string>> }>).find(x => x.rep_id === r.id)?.items || []).map(i => ({ ...i, done: mine.some(v => v.doctor_id === i.doctor_id) }));
+    const planList = ((todo.rows as Array<{ rep_id: string; items: Array<Record<string, string> & { done: boolean }> }>).find(x => x.rep_id === r.id)?.items || []);
     const last = mine[mine.length - 1];
     const sinceMin = last ? Math.round((now - new Date(last.visited_at).getTime()) / 60000) : null;
     const scores = mine.filter(v => v.score !== null).map(v => v.score!);
     const red = mine.filter(v => v.flags.some(f => f.tone === "red")).length;
-    const state = !mine.length ? "idle" : a.planned > 0 && a.done >= a.planned ? "done" : sinceMin !== null && sinceMin > 180 ? "paused" : "active";
+    // no done visit today: idle on a work day, "off" when on leave, at the office or on a weekend
+    const state = !mine.length ? (work.find(w => w.rep_id === r.id)?.idle ? "idle" : "off") : a.planned > 0 && a.done >= a.planned ? "done" : sinceMin !== null && sinceMin > 180 ? "paused" : "active";
     return { rep_id: r.id, rep_name: r.name, state, planned: a.planned, done: a.done, visits: mine.length, sinceMin, first: mine[0]?.hm || null, last: last?.hm || null,
       avgQuality: scores.length ? Math.round(scores.reduce((x, y) => x + y, 0) / scores.length) : null, redFlags: red,
       timeline: mine.map(v => ({ id: v.id, hm: v.hm, doctor: v.doctor_name, score: v.score, band: v.band, red: v.flags.some(f => f.tone === "red"), planned: v.planned })), plan: planList };
   });
-  const order: Record<string, number> = { active: 0, paused: 1, done: 2, idle: 3 };
+  const order: Record<string, number> = { active: 0, paused: 1, done: 2, idle: 3, off: 4 };
   board.sort((a, b) => order[a.state] - order[b.state] || b.visits - a.visits);
   return { date: t, summary: summarize(vs).kpi, planned: adh.reduce((x, y) => x + y.planned, 0), done: adh.reduce((x, y) => x + y.done, 0), board };
 }
 
-/** Everything about one visit (the 360° panel). */
+/** Everything about one visit (the full visit panel). */
 export async function visitDetail(id: string) {
   if (!UUID_RE.test(id)) return null;
   const base = (await query(`SELECT sales_rep_id::text rep, (visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, doctor_id::text doctor_id, visited_at FROM visits WHERE id=$1`, [id])).rows[0];
@@ -246,14 +246,14 @@ export async function visitDetail(id: string) {
     query(`SELECT title, note, due_at::text due_at, status, completed_at FROM doctor_followups WHERE visit_id=$1 ORDER BY due_at`, [id]),
     query(`SELECT v.id::text id, v.visited_at, u.name rep_name, COALESCE(v.notes,'') notes,
         COALESCE((SELECT string_agg(pr.name, '، ') FROM visit_presented_products pp JOIN products pr ON pr.id=pp.product_id WHERE pp.visit_id=v.id),'') products
-      FROM visits v JOIN users u ON u.id=v.sales_rep_id WHERE v.doctor_id=$1 AND v.visited_at < $2 AND v.status::text<>'cancelled' ORDER BY v.visited_at DESC LIMIT 3`, [v.doctor_id, base.visited_at]),
+      FROM visits v JOIN users u ON u.id=v.sales_rep_id WHERE v.doctor_id=$1 AND v.visited_at < $2 AND ${isDone()} ORDER BY v.visited_at DESC LIMIT 3`, [v.doctor_id, base.visited_at]),
     query(`SELECT id::text id, file_name, mime_type, size_bytes FROM visit_attachments WHERE visit_id=$1 ORDER BY created_at`, [id]),
     query(`SELECT p.id::text id, p.status::text status, p.period::text period FROM plan_items pi JOIN plans p ON p.id=pi.plan_id WHERE p.user_id=$1 AND pi.doctor_id=$2 AND pi.planned_date=$3::date AND p.status::text<>'rejected' LIMIT 1`, [v.rep_id, v.doctor_id, v.day]),
   ]);
-  // Did the visit's follow-up actually happen (a later visit to the same doctor)?
+  // Is the visit's follow-up closed (lib/followups-sql: closed by the rep or by his later done visit)?
   let followDone: boolean | null = null;
-  if (v.follow_up_at) followDone = !!(await query(`SELECT 1 FROM visits WHERE doctor_id=$1 AND visited_at > $2 AND status::text<>'cancelled' LIMIT 1`, [v.doctor_id, base.visited_at])).rowCount;
+  if (v.follow_up_at) followDone = !!(await query(`SELECT 1 FROM visits v WHERE v.id=$1 AND ${followupClosedSql("v")}`, [id])).rowCount;
   const review = (await query(`SELECT r.rating, r.comment, r.updated_at, u.name reviewer FROM visit_reviews r JOIN users u ON u.id=r.reviewer_id WHERE r.visit_id=$1`, [id])).rows[0] || null;
-  const day = dayVisits.filter(x => x.status !== "cancelled").sort((a, b) => a.hm.localeCompare(b.hm)).map(x => ({ id: x.id, hm: x.hm, doctor_name: x.doctor_name, clinic_name: x.clinic_name, score: x.score, band: x.band, red: x.flags.some(f => f.tone === "red") }));
+  const day = dayVisits.filter(x => isDoneStatus(x.status)).sort((a, b) => a.hm.localeCompare(b.hm)).map(x => ({ id: x.id, hm: x.hm, doctor_name: x.doctor_name, clinic_name: x.clinic_name, score: x.score, band: x.band, red: x.flags.some(f => f.tone === "red") }));
   return { visit: v, items: items.rows, views: views.rows, followups: fups.rows, followDone, previous: prev.rows, attachments: atts.rows, plan: plan.rows[0] || null, review, day };
 }

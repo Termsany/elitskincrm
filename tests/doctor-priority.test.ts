@@ -7,12 +7,12 @@ const T = "2026-11-08";
 describe("doctor priority", () => {
   it("a due follow-up beats everything and says what to do", () => {
     const p = priority({ ...base, next_follow_up: T, follow_up_note: "يستلم العينات" }, null, T);
-    expect(p.reason).toBe("متابعة النهارده: يستلم العينات"); expect(p.tags).toContain("followup");
+    expect(p.reason).toBe("متابعة اليوم: يستلم العينات"); expect(p.tags).toContain("followup");
     expect(p.score).toBeGreaterThan(priority({ ...base, classification: "A", days_since: 50 }, null, T).score);
   });
   it("A overdue is red with the days late and the clinic context", () => {
     const p = priority({ ...base, classification: "A", gap_days: 14, days_since: 26 }, { overdue: 0, due: true, last_order: "2026-10-01" }, T);
-    expect(p.reason).toBe("A · متأخر 12 يوم · العيادة جه ميعاد طلبها"); expect(p.tone).toBe("red"); expect(p.tags).toEqual(expect.arrayContaining(["a_late", "late", "reorder"]));
+    expect(p.reason).toBe("A · متأخر 12 يوم · حان موعد طلب العيادة"); expect(p.tone).toBe("red"); expect(p.tags).toEqual(expect.arrayContaining(["a_late", "late", "reorder"]));
   });
   it("interested without an order is an opportunity", () => {
     const p = priority({ ...base, hot_product: "PETITRA" }, null, T);
@@ -25,7 +25,7 @@ describe("doctor priority", () => {
     expect(priority({ ...late, paused: true }, null, T).score).toBeLessThan(0);
   });
   it("on time says when the next visit is", () => {
-    expect(priority(base, null, T).reason).toBe("في الميعاد · الزيارة الجاية بعد 20 يوم");
+    expect(priority(base, null, T).reason).toBe("في الموعد · الزيارة التالية بعد 20 يوم");
   });
 });
 

@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
 import { clinicsOfClientSql } from "@/lib/clinic-groups";
+import { annualByRep } from "@/lib/targets";
 
 /** Missing setup data the admin should fill (each item links to where it is fixed). Salary lines are hidden from the sales manager. */
 export type Gap = { key: string; tone: "red" | "amber" | "blue"; title: string; text: string; href: string; names?: string[]; deactivate?: Array<{ id: string; name: string; email: string }> };
@@ -7,10 +8,12 @@ export type Gap = { key: string; tone: "red" | "amber" | "blue"; title: string; 
 export async function dataGaps(meId: string, year: number, opts: { manager?: boolean } = {}): Promise<Gap[]> {
   const q = async <T extends Record<string, unknown>>(sql: string, v: unknown[] = []) => (await query<T>(sql, v)).rows;
   const [reps, unlinked, docs, idle, noBranch] = await Promise.all([
-    q<{ id: string; name: string; salary: number; hire_date: string | null; target: number | null; has_product: boolean }>(`SELECT u.id, u.name, COALESCE(u.salary,0)::float8 salary, u.hire_date::text hire_date,
-        (SELECT annual_amount::float8 FROM rep_target_years t WHERE t.rep_id=u.id AND t.year=$1) target,
-        (u.assigned_product_id IS NOT NULL OR EXISTS (SELECT 1 FROM rep_products rp WHERE rp.rep_id=u.id)) has_product
-      FROM users u WHERE u.role='sales_rep' AND u.active ORDER BY u.name`, [year]),
+    q<{ id: string; name: string; salary: number; hire_date: string | null; has_product: boolean }>(`SELECT u.id, u.name, COALESCE(u.salary,0)::float8 salary, u.hire_date::text hire_date,
+        EXISTS (SELECT 1 FROM products p WHERE p.rep_id=u.id AND p.active) has_product
+      FROM users u WHERE u.role='sales_rep' AND u.active ORDER BY u.name`).then(async rows => {
+        const t = await annualByRep(year, rows.map(r => r.id));
+        return rows.map(r => ({ ...r, target: t.get(r.id)?.amount || null }));
+      }),
     q<{ n: number; value: number }>(`SELECT count(DISTINCT i.client_id)::int n, COALESCE(sum(i.total),0)::float8 value FROM daftra_invoices i
       WHERE NOT EXISTS (SELECT 1 FROM daftra_client_links l WHERE l.client_id=i.client_id AND l.clinic_id IS NOT NULL)`).catch(() => [{ n: 0, value: 0 }]),
     q<{ nocls: number; noclinic: number }>(`SELECT count(*) FILTER (WHERE COALESCE(classification,'')='')::int nocls, count(*) FILTER (WHERE clinic_id IS NULL)::int noclinic
@@ -23,21 +26,21 @@ export async function dataGaps(meId: string, year: number, opts: { manager?: boo
   const names = (f: (r: (typeof reps)[number]) => boolean) => reps.filter(f).map(r => r.name);
   const firstId = (f: (r: (typeof reps)[number]) => boolean) => reps.find(f)?.id;
   const noTarget = (r: (typeof reps)[number]) => !r.target;
-  if (reps.some(noTarget)) out.push({ key: "targets", tone: "red", title: `${names(noTarget).length} مندوب من غير هدف ${year}`, text: "من غير هدف مفيش نسبة تحقيق ولا مقارنة في التقارير", href: "/sales?tab=targets", names: names(noTarget) });
+  if (reps.some(noTarget)) out.push({ key: "targets", tone: "red", title: `${names(noTarget).length} مندوب دون هدف ${year}`, text: "دون هدف لا تظهر نسبة التحقيق ولا المقارنة في التقارير", href: "/sales?tab=targets", names: names(noTarget) });
   const noProduct = (r: (typeof reps)[number]) => !r.has_product;
-  if (reps.some(noProduct)) out.push({ key: "product", tone: "red", title: `${names(noProduct).length} مندوب مش مربوط بمنتج`, text: "مبيعات دفترة بتتحسب للمندوب عن طريق المنتج", href: "/sales?tab=items", names: names(noProduct) });
+  if (reps.some(noProduct)) out.push({ key: "product", tone: "red", title: `${names(noProduct).length} مندوب غير مربوط بمنتج`, text: "تُحتسب مبيعات دفترة وأهدافها للمندوب المسؤول عن المنتج", href: "/sales?tab=links", names: names(noProduct) });
   if (!opts.manager) {
     const noSalary = (r: (typeof reps)[number]) => !(r.salary > 0);
-    if (reps.some(noSalary)) out.push({ key: "salary", tone: "amber", title: `${names(noSalary).length} مندوب من غير راتب`, text: "خصم الإجازة بدون راتب والسلف بيطلع صفر", href: `/admin/rep/${firstId(noSalary)}`, names: names(noSalary) });
+    if (reps.some(noSalary)) out.push({ key: "salary", tone: "amber", title: `${names(noSalary).length} مندوب دون راتب`, text: "يظهر خصم الإجازة بدون راتب والسلف صفرًا", href: `/admin/reps/${firstId(noSalary)}?tab=account`, names: names(noSalary) });
   }
   const noHire = (r: (typeof reps)[number]) => !r.hire_date;
-  if (reps.some(noHire)) out.push({ key: "hire", tone: "amber", title: `${names(noHire).length} مندوب من غير تاريخ تعيين`, text: "رصيد الإجازة بيتحسب 21 يوم افتراضي لحد ما يتسجل", href: `/admin/rep/${firstId(noHire)}`, names: names(noHire) });
-  if (!opts.manager && unlinked[0]?.n) out.push({ key: "daftra", tone: "amber", title: `${unlinked[0].n} عميل في دفترة مش مربوط بعيادة`, text: "مشتريات العيادة وتنبيه «بتقل» مش هيشتغلوا عليه", href: "/sales?tab=settings" });
-  if (!opts.manager && noBranch[0]?.n) out.push({ key: "branches", tone: "amber", title: `${noBranch[0].n} عميل في دفترة من غير فروع فيها أطباء`, text: "اربط فروع كل عميل (زي HOSN yarmouk و HOSN Dahran) عشان حسابه يظهر عند أطباء الفروع", href: "/sales?tab=settings", names: noBranch[0].names?.slice(0, 4) });
-  if (docs[0]?.nocls) out.push({ key: "class", tone: "blue", title: `${docs[0].nocls} طبيب من غير فئة`, text: "الفئة بتحدد كل قد إيه لازم يتزار", href: "/doctors" });
-  if (docs[0]?.noclinic) out.push({ key: "clinic", tone: "blue", title: `${docs[0].noclinic} طبيب مش مربوط بعيادة`, text: "ربطه بالعيادة بيظهر حسابها من دفترة في صفحته", href: "/doctors" });
+  if (reps.some(noHire)) out.push({ key: "hire", tone: "amber", title: `${names(noHire).length} مندوب دون تاريخ تعيين`, text: "يُحتسب رصيد الإجازة 21 يومًا افتراضيًا حتى يُسجَّل تاريخ التعيين", href: `/admin/reps/${firstId(noHire)}?tab=account`, names: names(noHire) });
+  if (!opts.manager && unlinked[0]?.n) out.push({ key: "daftra", tone: "amber", title: `${unlinked[0].n} عميل في دفترة غير مربوط بعيادة`, text: "لن تعمل عليه مشتريات العيادة وتنبيه «تتراجع»", href: "/sales?tab=settings" });
+  if (!opts.manager && noBranch[0]?.n) out.push({ key: "branches", tone: "amber", title: `${noBranch[0].n} عميل في دفترة دون فروع تضم أطباء`, text: "اربط فروع كل عميل (مثل HOSN yarmouk و HOSN Dahran) ليظهر حسابه لدى أطباء الفروع", href: "/sales?tab=settings", names: noBranch[0].names?.slice(0, 4) });
+  if (docs[0]?.nocls) out.push({ key: "class", tone: "blue", title: `${docs[0].nocls} طبيب دون فئة`, text: "تحدد الفئة معدل تكرار زيارة الطبيب", href: "/doctors" });
+  if (docs[0]?.noclinic) out.push({ key: "clinic", tone: "blue", title: `${docs[0].noclinic} طبيب غير مربوط بعيادة`, text: "ربطه بالعيادة يُظهر حسابها من دفترة في صفحته", href: "/doctors" });
   const idleReps = idle.filter(u => u.role === "sales_rep"), idleAdmins = idle.filter(u => u.role === "admin");
-  if (idleReps.length) out.push({ key: "idle-reps", tone: "red", title: `${idleReps.length} مندوب عمره ما دخل البرنامج`, text: "ابعتله الإيميل وكلمة المرور من «المناديب» ← تعديل الحساب", href: "/admin/reps", names: idleReps.map(u => u.name) });
-  if (!opts.manager && idleAdmins.length) out.push({ key: "idle-admins", tone: "blue", title: `${idleAdmins.length} حساب أدمن مش مستخدم`, text: "حسابات بصلاحيات كاملة ومحدش بيدخل بيها — الأمان إنك تقفلها", href: "/admin/reps", deactivate: idleAdmins.map(u => ({ id: u.id, name: u.name, email: u.email })) });
+  if (idleReps.length) out.push({ key: "idle-reps", tone: "red", title: `${idleReps.length} مندوب لم يسجّل الدخول إلى البرنامج مطلقًا`, text: "أرسل له البريد الإلكتروني وكلمة المرور من ملفه في «المناديب»، قسم الحساب", href: "/admin/reps", names: idleReps.map(u => u.name) });
+  if (!opts.manager && idleAdmins.length) out.push({ key: "idle-admins", tone: "blue", title: `${idleAdmins.length} حساب مدير غير مستخدم`, text: "حسابات بصلاحيات كاملة لا يستخدمها أحد — الأفضل أمنيًا إغلاقها", href: "/admin/reps", deactivate: idleAdmins.map(u => ({ id: u.id, name: u.name, email: u.email })) });
   return out;
 }

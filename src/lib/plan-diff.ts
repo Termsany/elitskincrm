@@ -3,7 +3,7 @@ export type PlanItemLike = {
   id?: string; item_id?: string; doctor_id: string; planned_date: string; product_id?: string | null; priority?: string | null; note?: string | null;
   doctor_name?: string; clinic_name?: string | null; city?: string | null; product_name?: string | null;
 };
-export type PlanPair<T> = { from: T; to: T; fields: Array<"date" | "product" | "priority" | "note"> };
+type PlanPair<T> = { from: T; to: T; fields: Array<"date" | "product" | "priority" | "note"> };
 export type PlanDiff<T> = { added: T[]; removed: T[]; moved: PlanPair<T>[]; changed: PlanPair<T>[]; unchanged: PlanPair<T>[] };
 
 const d10 = (v: unknown) => String(v ?? "").slice(0, 10);
@@ -67,9 +67,4 @@ export function applyRequestOps<T extends PlanItemLike>(current: T[], ops: Op[])
     if (o.op === "add") out.push({ doctor_id: String(o.doctor_id), doctor_name: String(o.doctor_name || ""), planned_date: String(o.to), product_id: (o.product_id as string) || null, note: String(o.note || ""), priority: "medium" });
   }
   return out;
-}
-
-/** Multiset key used to lock days that already passed. */
-export function dayKeys(items: PlanItemLike[], before: string) {
-  return items.filter(x => d10(x.planned_date) < before).map(x => `${x.doctor_id}@${d10(x.planned_date)}`).sort().join("|");
 }

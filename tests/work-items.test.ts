@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  requestToWorkItem, riyadhDay, sortWorkItems, summarizeWorkItems, taskToWorkItem,
+  requestToWorkItem, sortWorkItems, summarizeWorkItems, taskToWorkItem,
   type RequestRow, type TaskRow,
 } from '../src/lib/work-items';
+import { riyadhDay } from '../src/lib/riyadh-day';
 
 const now = new Date('2026-10-26T09:00:00.000Z');
 const req = (over: Partial<RequestRow> = {}): RequestRow => ({
-  id: 'r1', title: 'طلب', status: 'pending', priority: 'normal', due_at: '2026-10-28T09:00:00.000Z',
+  id: 'r1', kind: 'manual_request', title: 'طلب', status: 'pending', priority: 'normal', due_at: '2026-10-28T09:00:00.000Z',
   requester_id: 'rep-1', assigned_to: null, assigned_name: null, requester_name: 'مندوب', updated_at: '2026-10-26T08:00:00.000Z', ...over,
 });
 const task = (over: Partial<TaskRow> = {}): TaskRow => ({
@@ -23,7 +24,7 @@ describe('work items', () => {
   });
 
   it('builds role-specific deep links', () => {
-    expect(taskToWorkItem(task(), 'sales_rep', 0, now).href).toBe('/tasks?view=full');
+    expect(taskToWorkItem(task(), 'sales_rep', 0, now).href).toBe('/tasks?view=full&task=t1');
     expect(requestToWorkItem(req(), 'admin', 'a1', 0, now).href).toBe('/admin/requests?request=r1');
     expect(requestToWorkItem(req(), 'sales_rep', 'rep-1', 0, now).href).toBe('/requests?request=r1');
   });

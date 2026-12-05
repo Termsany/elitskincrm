@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { query } from "@/lib/db";
+import { decryptSecret, encryptSecret } from "@/lib/secret-box";
 
 /**
  * The AI behind the financial advisor, chosen from the app: Claude through the Anthropic SDK,
@@ -13,24 +13,16 @@ export const PROVIDERS = [
   { id: "deepseek", name: "DeepSeek", base_url: "https://api.deepseek.com", keys: "platform.deepseek.com" },
   { id: "openrouter", name: "OpenRouter", base_url: "https://openrouter.ai/api/v1", keys: "openrouter.ai" },
   { id: "groq", name: "Groq", base_url: "https://api.groq.com/openai/v1", keys: "console.groq.com" },
-  { id: "custom", name: "مزوّد تاني (متوافق مع OpenAI)", base_url: "", keys: "" },
+  { id: "custom", name: "مزوّد آخر (متوافق مع OpenAI)", base_url: "", keys: "" },
 ] as const;
 export type ProviderId = typeof PROVIDERS[number]["id"];
-export type AiConfig = { provider: ProviderId; base_url: string; model: string; api_key: string };
+type AiConfig = { provider: ProviderId; base_url: string; model: string; api_key: string };
 export type ChatMsg = { role: "user" | "assistant"; content: string };
 export class AiError extends Error {}
 
-const secret = () => createHash("sha256").update(process.env.AI_SETTINGS_SECRET || process.env.CRON_SECRET || process.env.DATABASE_URL || "elite-crm").digest();
-export function encryptKey(plain: string) {
-  const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", secret(), iv);
-  const enc = Buffer.concat([c.update(plain, "utf8"), c.final()]);
-  return [iv, c.getAuthTag(), enc].map(b => b.toString("base64")).join(".");
-}
-export function decryptKey(stored: string) {
-  const [iv, tag, enc] = stored.split(".").map(x => Buffer.from(x, "base64"));
-  const d = createDecipheriv("aes-256-gcm", secret(), iv); d.setAuthTag(tag);
-  return Buffer.concat([d.update(enc), d.final()]).toString("utf8");
-}
+/** The AI key is stored encrypted (shared helper, same format as before). */
+export const encryptKey = encryptSecret;
+export const decryptKey = decryptSecret;
 
 /** https only, and never a local or private address (the server would be calling into its own network). */
 export function safeBaseUrl(raw: string): string | null {
@@ -61,8 +53,8 @@ export async function aiStatus() {
 }
 
 const say = async (r: Response) => { const t = await r.text().catch(() => ""); try { const j = JSON.parse(t); return String(j?.error?.message || j?.message || t).slice(0, 200); } catch { return t.slice(0, 200); } };
-const httpError = async (r: Response) => new AiError(r.status === 401 || r.status === 403 ? "المفتاح مش صحيح أو مالوش صلاحية" : r.status === 429 ? "المزوّد بيقول إن الحد أو الرصيد خلص — جرّب بعد شوية أو راجع حسابك عنده"
-  : r.status === 404 ? "الموديل أو العنوان مش موجود عند المزوّد" : `المزوّد رجّع خطأ (${r.status}): ${await say(r)}`);
+const httpError = async (r: Response) => new AiError(r.status === 401 || r.status === 403 ? "المفتاح غير صحيح أو لا يملك صلاحية" : r.status === 429 ? "أفاد المزوّد بنفاد الحد أو الرصيد — حاول لاحقًا أو راجع حسابك لديه"
+  : r.status === 404 ? "النموذج أو العنوان غير موجود لدى المزوّد" : `أعاد المزوّد خطأ (${r.status}): ${await say(r)}`);
 
 /** Model ids the key can use (also proves the key works). */
 export async function listModels(cfg: Omit<AiConfig, "model">): Promise<string[]> {
@@ -74,18 +66,18 @@ export async function listModels(cfg: Omit<AiConfig, "model">): Promise<string[]
     return out;
   }
   const r = await fetch(`${cfg.base_url}/models`, { headers: { authorization: `Bearer ${cfg.api_key}` }, signal: AbortSignal.timeout(15000) }).catch(() => null);
-  if (!r) throw new AiError("السيرفر مش قادر يوصل للمزوّد");
+  if (!r) throw new AiError("تعذر على الخادم الوصول إلى المزوّد");
   if (!r.ok) throw await httpError(r);
   const j = await r.json().catch(() => null) as { data?: Array<{ id?: string }> } | null;
   return (j?.data || []).map(m => String(m.id || "").replace(/^models\//, "")).filter(Boolean).sort().slice(0, 400);
 }
 
 function anthropicError(e: unknown) {
-  return new AiError(e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError ? "المفتاح مش صحيح أو مالوش صلاحية"
-    : e instanceof Anthropic.RateLimitError ? "خدمة Claude مشغولة أو الحد خلص — جرّب بعد دقيقة"
-    : e instanceof Anthropic.NotFoundError ? "الموديل مش موجود في حسابك"
-    : e instanceof Anthropic.APIConnectionError ? "السيرفر مش قادر يوصل لخدمة Claude"
-    : e instanceof Anthropic.APIError ? `خدمة Claude رجّعت خطأ (${e.status ?? "?"})` : "حصل خطأ في المستشار الذكي");
+  return new AiError(e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError ? "المفتاح غير صحيح أو لا يملك صلاحية"
+    : e instanceof Anthropic.RateLimitError ? "خدمة Claude مشغولة أو نفد الحد — حاول بعد دقيقة"
+    : e instanceof Anthropic.NotFoundError ? "النموذج غير متاح في حسابك"
+    : e instanceof Anthropic.APIConnectionError ? "تعذر على الخادم الوصول إلى خدمة Claude"
+    : e instanceof Anthropic.APIError ? `أعادت خدمة Claude خطأ (${e.status ?? "?"})` : "حدث خطأ في المستشار الذكي");
 }
 
 /** Streams the answer as text chunks. `system` is the stable instructions, `data` the numbers (cached on Claude). */
@@ -103,15 +95,15 @@ export async function streamAnswer(cfg: AiConfig, system: string, data: string, 
       }, { signal });
       stream.on("text", onText);
       const final = await stream.finalMessage();
-      if (final.stop_reason === "refusal") onText("\nمش قادر أجاوب على السؤال ده. جرّب تصيغه بشكل تاني.");
-      else if (final.stop_reason === "max_tokens") onText("\n(الرد اتقطع عشان طويل — اطلب مني أكمّل)");
+      if (final.stop_reason === "refusal") onText("\nلا يمكنني الإجابة عن هذا السؤال. جرّب صياغته بطريقة أخرى.");
+      else if (final.stop_reason === "max_tokens") onText("\n(انقطع الرد لطوله — اطلب مني المتابعة)");
     } catch (e) { if (e instanceof Anthropic.APIUserAbortError) return; throw anthropicError(e); }
     return;
   }
   const r = await fetch(`${cfg.base_url}/chat/completions`, {
     method: "POST", signal, headers: { authorization: `Bearer ${cfg.api_key}`, "content-type": "application/json" },
     body: JSON.stringify({ model: cfg.model, stream: true, messages: [{ role: "system", content: `${system}\n\n${data}` }, ...messages] }),
-  }).catch(e => { if ((e as Error).name === "AbortError") return null; throw new AiError("السيرفر مش قادر يوصل للمزوّد"); });
+  }).catch(e => { if ((e as Error).name === "AbortError") return null; throw new AiError("تعذر على الخادم الوصول إلى المزوّد"); });
   if (!r) return;
   if (!r.ok || !r.body) throw await httpError(r);
   const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";

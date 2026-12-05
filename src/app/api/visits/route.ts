@@ -1,15 +1,17 @@
 import { NextResponse } from "next/server";
 import { analyzeVisit } from "@/lib/visit-insights";
 import { query } from "@/lib/db";
-import { getCurrentUser } from "@/lib/session";
-import { visitSchema } from "@/lib/validation";
-import { notifyAdminNewVisit } from "@/lib/notify";
+import { requireUser } from "@/lib/guard";
+import { visitSchema, visitedAtError } from "@/lib/validation";
 import { canCreateVisit } from "@/lib/permissions";
 import { validateVisitProducts } from "@/lib/visit-entry";
+import { isDone } from "@/lib/rep-metrics";
+import { followupClosedSql } from "@/lib/followups-sql";
+import { notify } from "@/lib/notifications/notify";
 
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const { searchParams } = new URL(req.url);
   const limit = Math.min(parseInt(searchParams.get("limit") || "30", 10) || 30, 100);
   const offset = Math.max(parseInt(searchParams.get("offset") || "0", 10) || 0, 0);
@@ -33,15 +35,15 @@ export async function GET(req: Request) {
   if (q) { conds.push(`(d.name ILIKE $${idx} OR d.clinic_name ILIKE $${idx} OR v.notes ILIKE $${idx})`); vals.push(`%${q}%`); idx++; }
   // quick flags for the rep's list
   const flag = searchParams.get("flag");
-  if (flag === "followup") conds.push(`v.follow_up_at IS NOT NULL AND v.follow_up_done_at IS NULL AND NOT EXISTS (SELECT 1 FROM visits v2 WHERE v2.doctor_id=v.doctor_id AND v2.sales_rep_id=v.sales_rep_id AND v2.visited_at>v.visited_at AND v2.status::text IN ('completed','follow_up'))`);
+  if (flag === "followup") conds.push(`v.follow_up_at IS NOT NULL AND v.status::text<>'cancelled' AND NOT ${followupClosedSql()}`);
   if (flag === "order") conds.push(`EXISTS (SELECT 1 FROM visit_items x WHERE x.visit_id=v.id AND x.kind='order')`);
   if (flag === "sample") conds.push(`EXISTS (SELECT 1 FROM visit_items x WHERE x.visit_id=v.id AND x.kind='sample')`);
-  if (flag === "noresult") conds.push(`v.status::text IN ('completed','follow_up') AND v.follow_up_at IS NULL AND length(btrim(COALESCE(v.notes,''))) < 20 AND NOT EXISTS (SELECT 1 FROM visit_items x WHERE x.visit_id=v.id) AND NOT EXISTS (SELECT 1 FROM visit_presented_products x WHERE x.visit_id=v.id)`);
+  if (flag === "noresult") conds.push(`${isDone()} AND v.follow_up_at IS NULL AND length(btrim(COALESCE(v.notes,''))) < 20 AND NOT EXISTS (SELECT 1 FROM visit_items x WHERE x.visit_id=v.id) AND NOT EXISTS (SELECT 1 FROM visit_presented_products x WHERE x.visit_id=v.id)`);
   const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
   const rows = await query(
-    `SELECT v.id, v.visited_at, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, v.notes, v.status, v.sales_rep_id, u.name rep_name, v.doctor_id, d.name doctor_name, d.clinic_name, d.city, NULLIF(upper(d.classification),'') cls,
+    `SELECT v.id, v.visited_at, v.created_at, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, v.notes, v.status, v.sales_rep_id, u.name rep_name, v.doctor_id, d.name doctor_name, d.clinic_name, d.city, NULLIF(upper(d.classification),'') cls,
             v.follow_up_at::text follow_up_at, COALESCE(v.follow_up_note,'') follow_up_note,
-            (v.follow_up_at IS NOT NULL AND v.follow_up_done_at IS NULL AND NOT EXISTS (SELECT 1 FROM visits v2 WHERE v2.doctor_id=v.doctor_id AND v2.sales_rep_id=v.sales_rep_id AND v2.visited_at>v.visited_at AND v2.status::text IN ('completed','follow_up'))) follow_up_open,
+            (v.follow_up_at IS NOT NULL AND v.status::text<>'cancelled' AND NOT ${followupClosedSql()}) follow_up_open,
             COALESCE(json_agg(json_build_object('id', vi.id, 'product_id', vi.product_id, 'product_name', p.name, 'kind', vi.kind, 'quantity', vi.quantity, 'approval_status', vi.approval_status, 'approval_note', vi.approval_note, 'sample_purpose', vi.sample_purpose) ORDER BY vi.kind) FILTER (WHERE vi.id IS NOT NULL), '[]'::json) items,
             COALESCE((SELECT json_agg(json_build_object('product_id',pp.product_id,'product_name',pr.name,'reaction',pp.reaction) ORDER BY pr.name) FROM visit_presented_products pp JOIN products pr ON pr.id=pp.product_id WHERE pp.visit_id=v.id),'[]'::json) presented,
             COALESCE((SELECT json_agg(json_build_object('id',va.id,'file_name',va.file_name,'mime_type',va.mime_type,'size_bytes',va.size_bytes) ORDER BY va.created_at DESC) FROM visit_attachments va WHERE va.visit_id=v.id),'[]'::json) attachments
@@ -60,13 +62,14 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!canCreateVisit(user.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
+  if (!canCreateVisit(user.role)) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const body = await req.json().catch(()=>null);
   const parsed = visitSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   const { doctorId, notes, status, sampleItems, orderItems, visitedAt, presentedProducts, idempotencyKey } = parsed.data;
+  if (visitedAt) { const err = visitedAtError(visitedAt); if (err) return NextResponse.json({ error: err }, { status: 400 }); }
 
   if (presentedProducts !== undefined) {
     const rule = validateVisitProducts(presentedProducts.map((x) => x.productId), sampleItems.map((x) => x.productId));
@@ -99,12 +102,9 @@ export async function POST(req: Request) {
     for (const it of filteredSamples) await client.query("INSERT INTO visit_items(visit_id, product_id, kind, quantity, sample_purpose) VALUES($1,$2,'sample',$3,$4)", [visitId, it.productId, it.quantity, it.purpose]);
     for (const it of filteredOrders) {
       const order = await client.query("INSERT INTO visit_items(visit_id, product_id, kind, quantity, approval_status) VALUES($1,$2,'order',$3,'pending') RETURNING id", [visitId, it.productId, it.quantity]);
-      const admins = await client.query("SELECT id FROM users WHERE role IN ('admin','sales_manager') AND active=true");
-      for (const admin of admins.rows) await client.query("INSERT INTO task_notifications(user_id, task_id, order_item_id, kind, message) VALUES($1,NULL,$2,'order_pending',$3)", [admin.id, order.rows[0].id, `${user.name} أرسل طلب أوردر جديد يحتاج موافقة`]);
+      await notify({ kind: "order_pending", to: { group: "staff" }, orderItemId: order.rows[0].id, message: `${user.name} أرسل طلبية جديدة تحتاج إلى اعتماد` }, client);
     }
     await client.query("COMMIT");
-        // fire-and-forget notify (outside tx)
-        notifyAdminNewVisit(visitId).catch(()=>{});
         analyzeVisit(visitId).catch(e => console.error("visit insights", e));
     return NextResponse.json({ id: visitId }, { status: 201 });
   } catch (e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }

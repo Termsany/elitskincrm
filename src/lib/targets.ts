@@ -1,0 +1,535 @@
+import type { PoolClient } from "pg";
+import { query, transaction } from "@/lib/db";
+import { riyadhToday } from "@/lib/riyadh-day";
+import { paceStatus } from "@/lib/pace-rules";
+import {
+  EPS, convert, gap, inBasis, isBasis, monthEnd, monthLockedFor, monthsOf, planYear, prevMonth, sumIn, workDays,
+  type Basis, type Both, type Typed, type YearPlan,
+} from "@/lib/targets-core";
+
+/**
+ * THE sales target model of «الميدان» (rules in lib/targets-core). Everything that shows a target, a sale against it, a
+ * shortfall or a pace reads it here: the sales page, the home cards, the pace nudge (lib/sales-pace), rep-board,
+ * system-pulse/report-hub, the monthly report, the annual report sheet and the shared field API.
+ *
+ * - price      : products.daftra_product_id → daftra_products.list_price (Daftra selling price, net of VAT)
+ * - owner      : products.rep_id, one rep per product; daftra_sales_v credits him every sale of the product
+ * - annual     : sales_targets (year, product) — typed by the owner in money or units
+ * - months     : sales_target_months (month, product) — the rep's split; empty months share the remainder
+ * - clinics    : sales_target_clinics (month, product, clinic) — the rep's split of a month
+ * - sales      : daftra_sales_v (Daftra invoices, net of refunds, excl. VAT)
+ */
+
+export * from "@/lib/targets-core";
+
+export type ProductInfo = {
+  id: string; name: string; color: string; rep_id: string | null; rep_name: string | null; rep_active: boolean;
+  price: number | null; daftra_product_id: number | null; daftra_name: string | null;
+};
+export type Actor = { id: string; role: string; manager?: boolean };
+export const isOwner = (a: Actor) => a.role === "admin" && !a.manager;
+
+export class TargetError extends Error { constructor(message: string, public status = 400) { super(message); } }
+
+const n = (v: unknown) => Number(v) || 0;
+const r2 = (x: number) => Math.round(x * 100) / 100;
+const add = (a: Both, b: Both): Both => ({ amount: r2((a.amount ?? 0) + (b.amount ?? 0)), units: r2((a.units ?? 0) + (b.units ?? 0)) });
+const ZERO: Both = { amount: 0, units: 0 };
+
+/* ───────────────────────── products: owner and Daftra price ───────────────────────── */
+
+/** Active products with their owner rep and Daftra price (null = «بلا سعر في دفترة»). With repId: that rep's products. */
+export async function productList(repId: string | null = null): Promise<ProductInfo[]> {
+  const r = await query<{ id: string; name: string; color: string; rep_id: string | null; rep_name: string | null; rep_active: boolean; price: number | null; daftra_product_id: string | null; daftra_name: string | null }>(`
+    SELECT p.id::text id, p.name, p.color, p.rep_id::text rep_id, u.name rep_name, COALESCE(u.active AND u.role='sales_rep', false) rep_active,
+      NULLIF(dp.list_price, 0)::float8 price, p.daftra_product_id::text daftra_product_id, dp.name daftra_name
+    FROM products p LEFT JOIN users u ON u.id = p.rep_id LEFT JOIN daftra_products dp ON dp.id = p.daftra_product_id
+    WHERE p.active ${repId ? "AND p.rep_id = $1" : ""} ORDER BY p.sort_order, p.name`, repId ? [repId] : []);
+  return r.rows.map(x => ({ ...x, price: x.price === null ? null : Number(x.price), daftra_product_id: x.daftra_product_id ? Number(x.daftra_product_id) : null }));
+}
+
+/** Names of a rep's products, for labels («المنتج» under his name). */
+export async function repProductNames(ids: string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const r = await query<{ rep_id: string; names: string }>(`SELECT rep_id::text rep_id, string_agg(name, ' · ' ORDER BY sort_order, name) names
+    FROM products WHERE active AND rep_id = ANY($1::uuid[]) GROUP BY rep_id`, [ids]);
+  return new Map(r.rows.map(x => [x.rep_id, x.names]));
+}
+
+/** «الربط»: the owner puts one rep on a product (null = nobody). Owner only. */
+export async function setProductOwner(actor: Actor, productId: string, repId: string | null) {
+  if (!isOwner(actor)) throw new TargetError("غير مسموح", 403);
+  if (repId && !(await query("SELECT 1 FROM users WHERE id=$1 AND role='sales_rep' AND active", [repId])).rowCount) throw new TargetError("المندوب غير موجود", 404);
+  const r = await query("UPDATE products SET rep_id=$2 WHERE id=$1", [productId, repId]);
+  if (!r.rowCount) throw new TargetError("المنتج غير موجود", 404);
+  await query("INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'owner','product',$2,$3)", [actor.id, productId, JSON.stringify({ rep_id: repId })]).catch(() => undefined);
+}
+/** «الربط»: which Daftra product gives this product its price (null = none). Owner only. */
+export async function setDaftraLink(actor: Actor, productId: string, daftraId: number | null) {
+  if (!isOwner(actor)) throw new TargetError("غير مسموح", 403);
+  if (daftraId !== null && !(await query("SELECT 1 FROM daftra_products WHERE id=$1", [daftraId])).rowCount) throw new TargetError("الصنف غير موجود في دفترة", 404);
+  const r = await query("UPDATE products SET daftra_product_id=$2 WHERE id=$1", [productId, daftraId]);
+  if (!r.rowCount) throw new TargetError("المنتج غير موجود", 404);
+  await query("INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'price_link','product',$2,$3)", [actor.id, productId, JSON.stringify({ daftra_product_id: daftraId })]).catch(() => undefined);
+}
+
+/* ───────────────────────── targets ───────────────────────── */
+
+type TypedRow = { product_id: string; key: string; basis: Basis; value: string | number };
+const typed = (x: { basis: Basis; value: string | number }): Typed => ({ basis: x.basis, value: n(x.value) });
+
+/** Each product's year plan (annual target split over the months) for the given products. */
+export async function yearPlans(year: number, products: ProductInfo[]): Promise<Map<string, YearPlan>> {
+  const ids = products.map(p => p.id);
+  const out = new Map<string, YearPlan>();
+  if (!ids.length) return out;
+  const [a, m] = await Promise.all([
+    query<TypedRow>("SELECT product_id::text product_id, year::text key, basis, value FROM sales_targets WHERE year=$1 AND product_id = ANY($2::uuid[])", [year, ids]),
+    query<TypedRow>("SELECT product_id::text product_id, to_char(month,'YYYY-MM') key, basis, value FROM sales_target_months WHERE month >= $1::date AND month < $2::date AND product_id = ANY($3::uuid[])", [`${year}-01-01`, `${year + 1}-01-01`, ids]),
+  ]);
+  const annual = new Map(a.rows.map(x => [x.product_id, typed(x)]));
+  const months = new Map<string, Map<string, Typed>>();
+  for (const x of m.rows) { const mm = months.get(x.product_id) || new Map(); mm.set(x.key, typed(x)); months.set(x.product_id, mm); }
+  for (const p of products) out.set(p.id, planYear(year, annual.get(p.id) ?? null, months.get(p.id) ?? new Map(), p.price));
+  return out;
+}
+
+/** Month targets per rep (money and units): month (YYYY-MM) → rep → target. Every rep and month present. */
+export async function repTargets(ids: string[], months: string[]): Promise<Map<string, Map<string, Both>>> {
+  const out = new Map(months.map(m => [m, new Map(ids.map(id => [id, { ...ZERO }]))]));
+  if (!ids.length || !months.length) return out;
+  const products = (await productList()).filter(p => p.rep_id && ids.includes(p.rep_id));
+  for (const y of [...new Set(months.map(m => Number(m.slice(0, 4))))]) {
+    const plans = await yearPlans(y, products);
+    for (const p of products) for (const c of plans.get(p.id)!.months) {
+      const row = out.get(c.month); if (!row) continue;
+      row.set(p.rep_id!, add(row.get(p.rep_id!)!, c));
+    }
+  }
+  return out;
+}
+/** Money only: month → rep → amount (the shape system-pulse and the monthly report use). */
+export async function targetsByMonth(ids: string[], months: string[]): Promise<Map<string, Map<string, number>>> {
+  const t = await repTargets(ids, months);
+  return new Map([...t].map(([m, byRep]) => [m, new Map([...byRep].map(([id, b]) => [id, b.amount ?? 0]))]));
+}
+/** One month: rep → amount. */
+export async function monthTargets(ids: string[], month: string): Promise<Map<string, number>> {
+  return (await targetsByMonth(ids, [month])).get(month)!;
+}
+/** Annual targets per rep (money and units) for a year: the sum of his products' annual targets. */
+export async function annualByRep(year: number, ids: string[] | null = null): Promise<Map<string, Both>> {
+  const products = (await productList()).filter(p => p.rep_id && (!ids || ids.includes(p.rep_id)));
+  const plans = await yearPlans(year, products);
+  const out = new Map<string, Both>();
+  for (const p of products) { const a = plans.get(p.id)!.annual; if (a) out.set(p.rep_id!, add(out.get(p.rep_id!) ?? ZERO, a)); }
+  return out;
+}
+
+/** The team's month target in money (admin home tile): the sum of the active reps' month targets, as on /sales. */
+export async function companyMonthTarget(month: string): Promise<number> {
+  const products = (await productList()).filter(p => p.rep_id && p.rep_active);
+  const plans = await yearPlans(Number(month.slice(0, 4)), products);
+  let t = 0;
+  for (const p of products) t += plans.get(p.id)!.months.find(c => c.month === month)?.amount ?? 0;
+  return Math.round(t);
+}
+/** The rep home card: his month target, what Daftra shows sold so far, and the units each product asks for (null without a target). */
+export async function repMonthShare(repId: string, month: string, today = riyadhToday()) {
+  const products = await productList(repId);
+  if (!products.length) return null;
+  const plans = await yearPlans(Number(month.slice(0, 4)), products);
+  const items: Array<{ item: string; qty: number; revenue: number }> = [];
+  let target = 0;
+  for (const p of products) {
+    const c = plans.get(p.id)!.months.find(x => x.month === month);
+    if (!c || !(c.amount ?? 0)) continue;
+    target += c.amount ?? 0;
+    items.push({ item: p.name, qty: Math.round(c.units ?? 0), revenue: Math.round(c.amount ?? 0) });
+  }
+  if (target <= 0) return null;
+  const to = monthEnd(month) < today ? monthEnd(month) : today;
+  const actual = (await salesRows(`${month}-01`, to, [repId])).reduce((s, r) => s + r.amount, 0);
+  return { target: Math.round(target), actual: Math.round(actual), items: items.sort((a, b) => b.revenue - a.revenue).slice(0, 6) };
+}
+
+/* ───────────────────────── sales ───────────────────────── */
+
+export type SaleRow = { rep_id: string | null; product_id: string | null; clinic_id: string | null; clinic: string; city: string; month: string; amount: number; units: number };
+/** Daftra sales (net, excl. VAT) between two days, by rep, product, clinic (or Daftra customer) and month. */
+export async function salesRows(from: string, to: string, repIds: string[] | null = null): Promise<SaleRow[]> {
+  const r = await query<SaleRow & { client_id: string | null }>(`
+    SELECT s.rep_id::text rep_id, s.product_id::text product_id, s.clinic_id::text clinic_id, s.client_id::text client_id,
+      COALESCE(max(c.name), max(s.client_name), '—') clinic, COALESCE(max(c.city), '') city, to_char(s.month,'YYYY-MM') AS month,
+      sum(s.value)::float8 amount, sum(s.quantity)::float8 units
+    FROM daftra_sales_v s LEFT JOIN clinics c ON c.id = s.clinic_id
+    WHERE s.invoice_date BETWEEN $1::date AND $2::date ${repIds ? "AND s.rep_id = ANY($3::uuid[])" : ""}
+    GROUP BY s.rep_id, s.product_id, s.clinic_id, s.client_id, s.month`, repIds ? [from, to, repIds] : [from, to]);
+  // a Daftra customer not linked to a clinic is keyed by its customer id
+  return r.rows.map(x => ({ ...x, clinic_id: x.clinic_id ?? (x.client_id ? `k${x.client_id}` : null), amount: n(x.amount), units: n(x.units) }));
+}
+
+/* ───────────────────────── working days and pace ───────────────────────── */
+
+/** Approved leave days (Sun–Thu) of each rep between two days. */
+export async function leaveDays(ids: string[], from: string, to: string): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>();
+  if (!ids.length) return out;
+  const r = (await query<{ requester_id: string; s: string; e: string }>(
+    `SELECT requester_id::text requester_id, start_date::text s, end_date::text e FROM service_requests
+      WHERE kind='leave' AND status IN ('approved','completed','closed') AND requester_id = ANY($1::uuid[]) AND start_date <= $3::date AND end_date >= $2::date`,
+    [ids, from, to]).catch(() => ({ rows: [] }))).rows;
+  for (const x of r) {
+    const set = out.get(x.requester_id) || new Set<string>();
+    for (const d of workDays(x.s > from ? x.s : from, x.e < to ? x.e : to)) set.add(d);
+    out.set(x.requester_id, set);
+  }
+  return out;
+}
+
+export type Period = { kind: "month"; month: string } | { kind: "year"; year: number };
+export const periodMonths = (p: Period) => p.kind === "month" ? [p.month] : monthsOf(p.year);
+export const periodRange = (p: Period) => p.kind === "month" ? [`${p.month}-01`, monthEnd(p.month)] as const : [`${p.year}-01-01`, `${p.year}-12-31`] as const;
+export function parsePeriod(sp: URLSearchParams, today = riyadhToday()): Period {
+  const m = sp.get("month"), y = Number(sp.get("year"));
+  if (m && /^20\d\d-(0[1-9]|1[0-2])$/.test(m)) return { kind: "month", month: m };
+  if (y >= 2020 && y <= 2099) return { kind: "year", year: y };
+  return { kind: "month", month: today.slice(0, 7) };
+}
+
+export type Summary = {
+  target: Both; sales: Both; pct: number | null; remaining: Both; per_day: Both;
+  days_left: number; days_passed: number; work_days: number;
+  /** month-to-date pace projected to month end (current month only) */
+  projected: Both | null; projected_pct: number | null;
+  /** the share of the target due by today (by working days) */
+  target_to_date: Both;
+};
+/**
+ * Target, sales, achievement, what is left and the daily need for a period (money and units). Sales count up to today.
+ * Same working-day formula as lib/sales-pace (Sun–Thu, minus approved leave for one rep), so the numbers agree.
+ */
+export function summarize(target: Both, sales: Both, from: string, to: string, today: string, off: Set<string> = new Set()): Summary {
+  const all = workDays(from, to, off), passed = all.filter(d => d <= today), left = all.filter(d => d > today);
+  const remaining = { amount: r2((target.amount ?? 0) - (sales.amount ?? 0)), units: r2((target.units ?? 0) - (sales.units ?? 0)) };
+  const perDay = (v: number) => left.length ? r2(Math.max(0, v) / left.length) : 0;
+  const frac = all.length ? passed.length / all.length : 1;
+  const current = today >= from && today <= to;
+  const projected = current && passed.length ? { amount: r2((sales.amount ?? 0) / passed.length * all.length), units: r2((sales.units ?? 0) / passed.length * all.length) } : null;
+  return {
+    target, sales, pct: gap(target.amount, sales.amount ?? 0).pct, remaining, per_day: { amount: perDay(remaining.amount ?? 0), units: perDay(remaining.units ?? 0) },
+    days_left: left.length, days_passed: passed.length, work_days: all.length,
+    projected, projected_pct: projected && target.amount ? Math.round((projected.amount ?? 0) / target.amount * 100) : null,
+    target_to_date: { amount: r2((target.amount ?? 0) * frac), units: r2((target.units ?? 0) * frac) },
+  };
+}
+
+/* ───────────────────────── views for the sales page ───────────────────────── */
+
+const sumRows = (rows: Array<{ amount: number; units: number }>): Both => ({ amount: r2(rows.reduce((s, x) => s + x.amount, 0)), units: r2(rows.reduce((s, x) => s + x.units, 0)) });
+const cap = (to: string, today: string) => to < today ? to : today;
+
+/** The rep's (or with null every product's) year: annual targets, the month split and the month's sales per product. */
+export async function yearView(year: number, repId: string | null, today = riyadhToday()) {
+  const products = await productList(repId);
+  const [plans, sales] = await Promise.all([yearPlans(year, products), salesRows(`${year}-01-01`, cap(`${year}-12-31`, today), repId ? [repId] : null)]);
+  return {
+    year, today, current: today.slice(0, 7),
+    products: products.map(p => {
+      const plan = plans.get(p.id)!;
+      const mine = sales.filter(s => s.product_id === p.id && (!repId || s.rep_id === repId));
+      return { ...p, ...plan, months: plan.months.map(c => ({ ...c, sales: sumRows(mine.filter(s => s.month === c.month)) })), sales: sumRows(mine) };
+    }),
+  };
+}
+
+type ClinicTarget = { month: string; product_id: string; clinic_id: string; clinic: string; city: string; typed: Typed };
+async function clinicTargets(months: string[], productIds: string[]): Promise<ClinicTarget[]> {
+  if (!months.length || !productIds.length) return [];
+  const r = await query<{ month: string; product_id: string; clinic_id: string; clinic: string; city: string; basis: Basis; value: string }>(`
+    SELECT to_char(t.month,'YYYY-MM') AS month, t.product_id::text product_id, t.clinic_id::text clinic_id, c.name clinic, c.city, t.basis, t.value
+    FROM sales_target_clinics t JOIN clinics c ON c.id = t.clinic_id
+    WHERE to_char(t.month,'YYYY-MM') = ANY($1::text[]) AND t.product_id = ANY($2::uuid[]) ORDER BY c.name`, [months, productIds]);
+  return r.rows.map(x => ({ ...x, typed: typed(x) }));
+}
+
+/** The clinics × products editor of one month: each product's month target, its clinic split, last month's split and sales. */
+export async function monthView(repId: string, month: string, owner: boolean, today = riyadhToday()) {
+  const year = Number(month.slice(0, 4)), prev = prevMonth(month);
+  const products = await productList(repId);
+  const ids = products.map(p => p.id);
+  const [plans, rows, sales, clinics] = await Promise.all([
+    yearPlans(year, products), clinicTargets([month, prev], ids),
+    salesRows(`${month}-01`, cap(monthEnd(month), today), [repId]),
+    // clinics he works with first: in his split, bought his products in the last year, or routed to him in Daftra
+    query<{ id: string; name: string; city: string; mine: boolean }>(`
+      SELECT c.id::text id, c.name, c.city,
+        (EXISTS (SELECT 1 FROM sales_target_clinics t WHERE t.clinic_id = c.id AND t.product_id = ANY($2::uuid[]))
+         OR EXISTS (SELECT 1 FROM daftra_client_links l WHERE l.clinic_id = c.id AND l.rep_id = $1)
+         OR EXISTS (SELECT 1 FROM daftra_sales_v s WHERE s.clinic_id = c.id AND s.rep_id = $1 AND s.invoice_date > $3::date - 365)) mine
+      FROM clinics c WHERE c.active AND c.merged_into IS NULL ORDER BY 4 DESC, c.name`, [repId, ids, `${month}-01`]),
+  ]);
+  return {
+    month, prev, today, locked: monthLockedFor(owner, month, today),
+    products: products.map(p => {
+      const plan = plans.get(p.id)!, cell = plan.months.find(c => c.month === month)!;
+      const basis: Basis = plan.annual?.basis ?? "amount";
+      const target = basis === "amount" ? cell.amount : cell.units;
+      const mine = rows.filter(r => r.product_id === p.id && r.month === month);
+      const distributed = sumIn(mine.map(r => r.typed), basis, p.price) ?? 0;
+      return {
+        id: p.id, name: p.name, color: p.color, price: p.price, basis, has_annual: !!plan.annual,
+        target: { amount: cell.amount, units: cell.units }, auto: cell.auto,
+        clinics: mine.map(r => ({ clinic_id: r.clinic_id, typed: r.typed, ...convert(r.typed, p.price) })),
+        prev: rows.filter(r => r.product_id === p.id && r.month === prev).map(r => ({ clinic_id: r.clinic_id, typed: r.typed })),
+        distributed, remainder: r2((target ?? 0) - distributed),
+      };
+    }),
+    clinics: clinics.rows,
+    sales: sales.filter(s => s.product_id && ids.includes(s.product_id)).map(s => ({ clinic_id: s.clinic_id, product_id: s.product_id, amount: s.amount, units: s.units })),
+  };
+}
+
+/** «المتابعة»: the summary bar, clinics (target, sales, gap — biggest shortfall first) with «خارج التوزيع», and products. */
+export async function followView(repId: string, period: Period, today = riyadhToday()) {
+  const months = periodMonths(period), [from, to] = periodRange(period);
+  const products = await productList(repId);
+  const ids = products.map(p => p.id);
+  const years = [...new Set(months.map(m => Number(m.slice(0, 4))))];
+  const [plansByYear, ctargets, sales, off] = await Promise.all([
+    Promise.all(years.map(y => yearPlans(y, products))), clinicTargets(months, ids),
+    salesRows(from, cap(to, today), [repId]), leaveDays([repId], from, to),
+  ]);
+  const price = new Map(products.map(p => [p.id, p.price]));
+  const name = new Map(products.map(p => [p.id, p.name]));
+  // product targets for the period
+  const prodTarget = new Map<string, Both>();
+  for (const plans of plansByYear) for (const p of products) for (const c of plans.get(p.id)!.months) if (months.includes(c.month)) prodTarget.set(p.id, add(prodTarget.get(p.id) ?? ZERO, c));
+  const target = [...prodTarget.values()].reduce(add, ZERO);
+  const total = sumRows(sales);
+  // clinics: distributed targets vs sales of the same product in the same month; the rest of his sales is «خارج التوزيع»
+  const planned = new Set(ctargets.map(t => `${t.month}|${t.product_id}|${t.clinic_id}`));
+  type Row = { clinic_id: string; clinic: string; city: string; target: Both; sales: Both; products: Map<string, { target: Both; sales: Both }> };
+  const byClinic = new Map<string, Row>();
+  const row = (id: string, clinic: string, city: string) => { let r = byClinic.get(id); if (!r) { r = { clinic_id: id, clinic, city, target: { ...ZERO }, sales: { ...ZERO }, products: new Map() }; byClinic.set(id, r); } return r; };
+  const prod = (r: Row, pid: string) => { let x = r.products.get(pid); if (!x) { x = { target: { ...ZERO }, sales: { ...ZERO } }; r.products.set(pid, x); } return x; };
+  for (const t of ctargets) { const b = convert(t.typed, price.get(t.product_id) ?? null), r = row(t.clinic_id, t.clinic, t.city); r.target = add(r.target, b); const x = prod(r, t.product_id); x.target = add(x.target, b); }
+  const outRows: SaleRow[] = [];
+  for (const s of sales) {
+    if (s.clinic_id && s.product_id && planned.has(`${s.month}|${s.product_id}|${s.clinic_id}`)) {
+      const r = byClinic.get(s.clinic_id)!, b = { amount: s.amount, units: s.units }; r.sales = add(r.sales, b); const x = prod(r, s.product_id); x.sales = add(x.sales, b);
+    } else outRows.push(s);
+  }
+  const outClinics = new Map<string, { clinic_id: string | null; clinic: string; city: string; sales: Both }>();
+  for (const s of outRows) { const k = s.clinic_id || "—"; const o = outClinics.get(k) || { clinic_id: s.clinic_id, clinic: s.clinic, city: s.city, sales: { ...ZERO } }; o.sales = add(o.sales, { amount: s.amount, units: s.units }); outClinics.set(k, o); }
+  const clinics = [...byClinic.values()].map(r => ({
+    clinic_id: r.clinic_id, clinic: r.clinic, city: r.city, target: r.target, sales: r.sales, ...gap(r.target.amount, r.sales.amount ?? 0),
+    products: [...r.products].map(([pid, x]) => ({ product_id: pid, name: name.get(pid) || "—", target: x.target, sales: x.sales, ...gap(x.target.amount, x.sales.amount ?? 0) })),
+  })).sort((a, b) => b.gap - a.gap);
+  return {
+    period, today, from, to,
+    summary: summarize(target, total, from, to, today, off.get(repId)),
+    clinics,
+    out: { ...sumRows(outRows), clinics: [...outClinics.values()].sort((a, b) => (b.sales.amount ?? 0) - (a.sales.amount ?? 0)) },
+    products: products.map(p => {
+      const t = prodTarget.get(p.id) ?? { ...ZERO }, s = sumRows(sales.filter(x => x.product_id === p.id));
+      return { id: p.id, name: p.name, color: p.color, price: p.price, target: t, sales: s, ...gap(t.amount, s.amount ?? 0) };
+    }).concat((() => {
+      // sales credited to him for a product he no longer carries (frozen months) stay visible
+      const other = sales.filter(x => !x.product_id || !ids.includes(x.product_id));
+      return other.length ? [{ id: "other", name: "منتجات أخرى", color: "#888888", price: null, target: { ...ZERO }, sales: sumRows(other), ...gap(0, sumRows(other).amount ?? 0) }] : [];
+    })()),
+  };
+}
+
+/** A rep's invoices with one clinic in a period (only his own product lines). */
+export async function clinicInvoices(repId: string, clinicId: string, from: string, to: string) {
+  const byClient = clinicId.startsWith("k");
+  const r = await query<{ invoice_id: string; no: string; date: string; amount: number; units: number; items: string }>(`
+    SELECT s.invoice_id::text invoice_id, s.invoice_no no, s.invoice_date::text date, sum(s.value)::float8 amount, sum(s.quantity)::float8 units,
+      string_agg(DISTINCT s.item, '، ') items
+    FROM daftra_sales_v s WHERE s.rep_id = $1 AND ${byClient ? "s.client_id = $2::bigint" : "s.clinic_id = $2::uuid"} AND s.invoice_date BETWEEN $3::date AND $4::date
+    GROUP BY 1,2,3 ORDER BY 3 DESC`, [repId, byClient ? clinicId.slice(1) : clinicId, from, to]);
+  return r.rows.map(x => ({ ...x, amount: n(x.amount), units: n(x.units) }));
+}
+
+/** «الفريق»: one row per active rep — target to date, sales, shortfall, and whether his split is complete. */
+export async function teamView(period: Period, today = riyadhToday()) {
+  const months = periodMonths(period), [from, to] = periodRange(period);
+  const reps = (await query<{ id: string; name: string }>("SELECT id::text id, name FROM users WHERE role='sales_rep' AND active ORDER BY name")).rows;
+  const ids = reps.map(r => r.id);
+  const products = await productList();
+  const year = Number(months[0].slice(0, 4)), cur = today.slice(0, 7);
+  const [targets, sales, off, plans, ctg, unassigned] = await Promise.all([
+    repTargets(ids, months), salesRows(from, cap(to, today), null), leaveDays(ids, from, to), yearPlans(year, products),
+    clinicTargets([cur], products.map(p => p.id)),
+    query<{ v: number }>("SELECT COALESCE(sum(value),0)::float8 v FROM daftra_sales_v WHERE rep_id IS NULL AND invoice_date BETWEEN $1::date AND $2::date", [from, cap(to, today)]),
+  ]);
+  const rows = reps.map(r => {
+    const target = months.reduce((s, m) => add(s, targets.get(m)!.get(r.id)!), ZERO);
+    const sm = summarize(target, sumRows(sales.filter(s => s.rep_id === r.id)), from, to, today, off.get(r.id));
+    const mine = products.filter(p => p.rep_id === r.id);
+    // split status: months add up to each annual target, and this month's clinics add up to this month
+    const missing: string[] = [];
+    for (const p of mine) {
+      const plan = plans.get(p.id)!; if (!plan.annual) continue;
+      if (Math.abs(plan.remainder) > EPS) missing.push(`${p.name}: الشهور`);
+      if (cur.startsWith(String(year))) {
+        const b = plan.annual.basis, cell = plan.months.find(c => c.month === cur)!, monthT = b === "amount" ? cell.amount : cell.units;
+        const split = sumIn(ctg.filter(t => t.product_id === p.id).map(t => t.typed), b, p.price) ?? 0;
+        if ((monthT ?? 0) > EPS && Math.abs((monthT ?? 0) - split) > EPS) missing.push(`${p.name}: العيادات`);
+      }
+    }
+    const due = sm.target_to_date.amount ?? 0, got = sm.sales.amount ?? 0;
+    const pct = due > 0 ? Math.round(got / due * 100) : null;
+    return {
+      rep_id: r.id, name: r.name, products: mine.map(p => p.name), target: sm.target, target_to_date: sm.target_to_date, sales: sm.sales,
+      shortfall: r2(Math.max(0, due - got)), pct, status: due > 0 ? paceStatus(pct) : "none" as const,
+      projected: sm.projected, projected_pct: sm.projected_pct,
+      split: { complete: !missing.length && mine.some(p => plans.get(p.id)!.annual), missing, targeted: mine.some(p => plans.get(p.id)!.annual) },
+    };
+  }).sort((a, b) => b.shortfall - a.shortfall);
+  const total = rows.reduce((s, r) => ({ target: add(s.target, r.target), due: add(s.due, r.target_to_date), sales: add(s.sales, r.sales) }), { target: ZERO, due: ZERO, sales: ZERO });
+  const former = sales.filter(s => s.rep_id && !ids.includes(s.rep_id)).reduce((s, x) => s + x.amount, 0);
+  return { period, today, from, to, reps: rows, total, unassigned: r2(n(unassigned.rows[0]?.v)), former: r2(former) };
+}
+
+/** «الأصناف»: per product — owner, Daftra price, target and sales (money and units), shortfall to date, 6-month trend. */
+export async function productsView(period: Period, today = riyadhToday()) {
+  const months = periodMonths(period), [from, to] = periodRange(period);
+  const products = await productList();
+  const cur = today.slice(0, 7), trendMonths = Array.from({ length: 6 }, (_, i) => { const d = new Date(Date.UTC(Number(cur.slice(0, 4)), Number(cur.slice(5, 7)) - 6 + i, 1)); return d.toISOString().slice(0, 7); });
+  const years = [...new Set(months.map(m => Number(m.slice(0, 4))))];
+  const [plansByYear, sales, trend] = await Promise.all([
+    Promise.all(years.map(y => yearPlans(y, products))), salesRows(from, cap(to, today), null), salesRows(`${trendMonths[0]}-01`, today, null),
+  ]);
+  return {
+    period, today, months: trendMonths,
+    products: products.map(p => {
+      let target = { ...ZERO };
+      for (const plans of plansByYear) for (const c of plans.get(p.id)!.months) if (months.includes(c.month)) target = add(target, c);
+      const s = sumRows(sales.filter(x => x.product_id === p.id));
+      const sm = summarize(target, s, from, to, today);
+      return {
+        id: p.id, name: p.name, color: p.color, rep_id: p.rep_id, rep_name: p.rep_name, rep_active: p.rep_active, price: p.price, daftra_name: p.daftra_name,
+        target, sales: s, target_to_date: sm.target_to_date, shortfall: r2(Math.max(0, (sm.target_to_date.amount ?? 0) - (s.amount ?? 0))), pct: sm.pct,
+        trend: trendMonths.map(m => r2(trend.filter(x => x.product_id === p.id && x.month === m).reduce((a, x) => a + x.amount, 0))),
+      };
+    }),
+  };
+}
+
+/* ───────────────────────── writes ───────────────────────── */
+
+const num = (v: unknown, max = 1e10): number => { const x = Number(v); if (!Number.isFinite(x) || x < 0 || x > max) throw new TargetError("قيمة غير صحيحة"); return Math.round(x * 100) / 100; };
+const monthKey = (v: unknown) => { const s = String(v ?? ""); if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(s)) throw new TargetError("شهر غير صحيح"); return s; };
+const yearKey = (v: unknown) => { const y = Number(v); if (!Number.isInteger(y) || y < 2020 || y > 2099) throw new TargetError("سنة غير صحيحة"); return y; };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid = (v: unknown) => { const s = String(v ?? ""); if (!UUID.test(s)) throw new TargetError("معرّف غير صحيح"); return s; };
+const basisOf = (v: unknown): Basis => { if (!isBasis(v)) throw new TargetError("اختر المبلغ أو الوحدات"); return v; };
+
+type Locked = { id: string; rep_id: string | null; price: number | null };
+async function lockProduct(c: PoolClient, productId: string, year: number): Promise<Locked> {
+  await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`targets:${productId}:${year}`]);
+  const r = await c.query<{ id: string; rep_id: string | null; price: number | null }>(`SELECT p.id::text id, p.rep_id::text rep_id, NULLIF(dp.list_price,0)::float8 price
+    FROM products p LEFT JOIN daftra_products dp ON dp.id = p.daftra_product_id WHERE p.id=$1 AND p.active`, [productId]);
+  if (!r.rows[0]) throw new TargetError("المنتج غير موجود", 404);
+  return { ...r.rows[0], price: r.rows[0].price === null ? null : Number(r.rows[0].price) };
+}
+/** Owner: any product, any month. Rep: his own products, the current month and later. Sales manager: never. */
+function mayEdit(actor: Actor, p: Locked, months: string[], today: string) {
+  if (isOwner(actor)) return;
+  if (actor.role !== "sales_rep" || p.rep_id !== actor.id) throw new TargetError("غير مسموح", 403);
+  if (months.some(m => monthLockedFor(false, m, today))) throw new TargetError("الأشهر الماضية مقفلة — يعدّلها المالك فقط", 403);
+}
+async function annualOf(c: PoolClient, year: number, productId: string): Promise<Typed | null> {
+  const r = await c.query<{ basis: Basis; value: string }>("SELECT basis, value FROM sales_targets WHERE year=$1 AND product_id=$2", [year, productId]);
+  return r.rows[0] ? typed(r.rows[0]) : null;
+}
+/** Without a Daftra price nothing converts, so the split has to use the annual target's basis. */
+function needSameBasis(t: Typed, annual: Typed, price: number | null) {
+  if (inBasis(t, annual.basis, price) === null) throw new TargetError("لا يوجد سعر لهذا المنتج في دفترة؛ وزّع بنفس وحدة الهدف السنوي");
+}
+
+/** The owner sets (or with value null / 0 clears) a product's annual target in money or units. */
+export async function setAnnual(actor: Actor, b: { year: unknown; product_id: unknown; basis: unknown; value: unknown }) {
+  if (!isOwner(actor)) throw new TargetError("الأهداف يحددها المالك فقط", 403);
+  const year = yearKey(b.year), pid = uuid(b.product_id);
+  const clear = b.value === null || b.value === "" || Number(b.value) === 0;
+  const basis = clear ? "amount" : basisOf(b.basis), value = clear ? 0 : num(b.value);
+  return transaction(async c => {
+    await lockProduct(c, pid, year);
+    if (clear) await c.query("DELETE FROM sales_targets WHERE year=$1 AND product_id=$2", [year, pid]);
+    else await c.query(`INSERT INTO sales_targets(year, product_id, basis, value, set_by) VALUES($1,$2,$3,$4,$5)
+      ON CONFLICT (year, product_id) DO UPDATE SET basis=EXCLUDED.basis, value=EXCLUDED.value, set_by=EXCLUDED.set_by, updated_at=now()`, [year, pid, basis, value, actor.id]);
+    await c.query("INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'set_target','product',$2,$3)", [actor.id, pid, JSON.stringify({ year, basis, value })]);
+    return { year, product_id: pid, basis, value };
+  });
+}
+
+/** The rep (or the owner) sets some months of a product's split; value null clears a month back to «تلقائي». */
+export async function setMonths(actor: Actor, b: { year: unknown; product_id: unknown; months: unknown }, today = riyadhToday()) {
+  const year = yearKey(b.year), pid = uuid(b.product_id);
+  if (!Array.isArray(b.months) || !b.months.length || b.months.length > 12) throw new TargetError("بيانات غير صحيحة");
+  const rows = b.months.map((x: { month?: unknown; basis?: unknown; value?: unknown }) => {
+    const month = monthKey(x?.month); if (!month.startsWith(String(year))) throw new TargetError("شهر خارج السنة");
+    return { month, t: x?.value === null || x?.value === undefined || x?.value === "" ? null : { basis: basisOf(x.basis), value: num(x.value) } };
+  });
+  if (new Set(rows.map(r => r.month)).size !== rows.length) throw new TargetError("شهر مكرر");
+  return transaction(async c => {
+    const p = await lockProduct(c, pid, year);
+    mayEdit(actor, p, rows.map(r => r.month), today);
+    const annual = await annualOf(c, year, pid);
+    if (!annual) throw new TargetError("لا يوجد هدف سنوي لهذا المنتج بعد", 409);
+    for (const r of rows) if (r.t) needSameBasis(r.t, annual, p.price);
+    const cur = await c.query<{ m: string; basis: Basis; value: string }>("SELECT to_char(month,'YYYY-MM') m, basis, value FROM sales_target_months WHERE product_id=$1 AND month >= $2::date AND month < $3::date", [pid, `${year}-01-01`, `${year + 1}-01-01`]);
+    const next = new Map(cur.rows.map(x => [x.m, typed(x)]));
+    // the rep's past months are history: an automatic past month keeps today's share, written down, so his split of
+    // the months ahead never moves it
+    const frozen: Array<{ month: string; t: Typed }> = [];
+    if (!isOwner(actor)) {
+      const before = planYear(year, annual, next, p.price);
+      for (const cell of before.months) if (cell.auto && monthLockedFor(false, cell.month, today)) {
+        const v = annual.basis === "amount" ? cell.amount : cell.units;
+        if (v !== null) { const t = { basis: annual.basis, value: r2(v) }; frozen.push({ month: cell.month, t }); next.set(cell.month, t); }
+      }
+    }
+    for (const r of rows) { if (r.t) next.set(r.month, r.t); else next.delete(r.month); }
+    const plan = planYear(year, annual, next, p.price);
+    if (plan.over) throw new TargetError(`مجموع الشهور يتجاوز الهدف السنوي بـ ${Math.round(-plan.remainder).toLocaleString("en-US")} ${annual.basis === "amount" ? "ر.س" : "وحدة"}`, 409);
+    for (const r of [...frozen, ...rows]) {
+      if (r.t) await c.query(`INSERT INTO sales_target_months(month, product_id, basis, value, set_by) VALUES($1,$2,$3,$4,$5)
+        ON CONFLICT (month, product_id) DO UPDATE SET basis=EXCLUDED.basis, value=EXCLUDED.value, set_by=EXCLUDED.set_by, updated_at=now()`, [`${r.month}-01`, pid, r.t.basis, r.t.value, actor.id]);
+      else await c.query("DELETE FROM sales_target_months WHERE month=$1 AND product_id=$2", [`${r.month}-01`, pid]);
+    }
+    return { remainder: plan.remainder, distributed: plan.distributed };
+  });
+}
+
+/** The rep (or the owner) replaces a product's clinic split for one month. Never more than the month's target. */
+export async function setClinics(actor: Actor, b: { month: unknown; product_id: unknown; rows: unknown }, today = riyadhToday()) {
+  const month = monthKey(b.month), year = Number(month.slice(0, 4)), pid = uuid(b.product_id);
+  if (!Array.isArray(b.rows) || b.rows.length > 500) throw new TargetError("بيانات غير صحيحة");
+  const rows = b.rows.map((x: { clinic_id?: unknown; basis?: unknown; value?: unknown }) => ({ clinic_id: uuid(x?.clinic_id), t: { basis: basisOf(x?.basis), value: num(x?.value) } })).filter(r => r.t.value > 0);
+  if (new Set(rows.map(r => r.clinic_id)).size !== rows.length) throw new TargetError("عيادة مكررة");
+  return transaction(async c => {
+    const p = await lockProduct(c, pid, year);
+    mayEdit(actor, p, [month], today);
+    const annual = await annualOf(c, year, pid);
+    if (!annual) throw new TargetError("لا يوجد هدف سنوي لهذا المنتج بعد", 409);
+    for (const r of rows) needSameBasis(r.t, annual, p.price);
+    if (rows.length) {
+      const ok = await c.query<{ id: string }>("SELECT id::text id FROM clinics WHERE id = ANY($1::uuid[]) AND active AND merged_into IS NULL", [rows.map(r => r.clinic_id)]);
+      if (ok.rows.length !== rows.length) throw new TargetError("عيادة غير موجودة أو متوقفة");
+    }
+    const mr = await c.query<{ m: string; basis: Basis; value: string }>("SELECT to_char(month,'YYYY-MM') m, basis, value FROM sales_target_months WHERE product_id=$1 AND month >= $2::date AND month < $3::date", [pid, `${year}-01-01`, `${year + 1}-01-01`]);
+    const plan = planYear(year, annual, new Map(mr.rows.map(x => [x.m, typed(x)])), p.price);
+    const cell = plan.months.find(x => x.month === month)!;
+    const limit = (annual.basis === "amount" ? cell.amount : cell.units) ?? 0;
+    const split = sumIn(rows.map(r => r.t), annual.basis, p.price) ?? 0;
+    if (split > limit + EPS) throw new TargetError(`مجموع العيادات يتجاوز هدف الشهر بـ ${Math.round(split - limit).toLocaleString("en-US")} ${annual.basis === "amount" ? "ر.س" : "وحدة"}`, 409);
+    await c.query("DELETE FROM sales_target_clinics WHERE month=$1 AND product_id=$2", [`${month}-01`, pid]);
+    for (const r of rows) await c.query("INSERT INTO sales_target_clinics(month, product_id, clinic_id, basis, value, set_by) VALUES($1,$2,$3,$4,$5,$6)", [`${month}-01`, pid, r.clinic_id, r.t.basis, r.t.value, actor.id]);
+    return { distributed: split, remainder: r2(limit - split) };
+  });
+}

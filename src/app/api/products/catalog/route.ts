@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { repCatalog } from "@/lib/product-studio";
 
 export async function GET() {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { denied } = await requireUser();
+  if (denied) return denied;
   return NextResponse.json({ products: await repCatalog() });
 }

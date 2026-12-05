@@ -3,8 +3,9 @@ import {
   allowedRequestTransitions,
   canTransitionRequest,
   defaultRequestDueAt,
-  requestNeedsAction,
   requestSlaState,
+  isOpenRequest,
+  openRequestSql,
   type WorkflowRequest,
 } from '@/lib/request-workflow';
 
@@ -30,13 +31,6 @@ describe('service request workflow', () => {
     expect(allowedRequestTransitions('sales_rep', 'completed')).toEqual(['reopened', 'closed']);
   });
 
-  it('identifies the next actor without exposing other reps requests', () => {
-    expect(requestNeedsAction({ ...base, status: 'needs_info' }, 'sales_rep', 'rep-1')).toBe(true);
-    expect(requestNeedsAction({ ...base, status: 'needs_info' }, 'sales_rep', 'rep-2')).toBe(false);
-    expect(requestNeedsAction(base, 'admin', 'admin-1')).toBe(true);
-    expect(requestNeedsAction({ ...base, status: 'completed' }, 'admin', 'admin-1')).toBe(false);
-  });
-
   it('sets a predictable response target from priority', () => {
     const now = new Date('2026-10-26T09:00:00.000Z');
     expect(defaultRequestDueAt('urgent', now).toISOString()).toBe('2026-10-27T09:00:00.000Z');
@@ -50,5 +44,16 @@ describe('service request workflow', () => {
     expect(requestSlaState({ ...base, due_at: '2026-10-27T07:00:00.000Z' }, now)).toBe('overdue');
     expect(requestSlaState({ ...base, status: 'completed' }, now)).toBe('closed');
     expect(requestSlaState({ ...base, due_at: null }, now)).toBe('none');
+  });
+
+  it('treats an approved leave or advance as settled, and an approved letter as still open', () => {
+    const now = new Date('2026-10-27T08:00:00.000Z');
+    const late = { ...base, status: 'approved', due_at: '2026-10-20T07:00:00.000Z' };
+    expect(requestSlaState({ ...late, kind: 'leave' }, now)).toBe('closed');
+    expect(requestSlaState({ ...late, kind: 'advance' }, now)).toBe('closed');
+    expect(requestSlaState({ ...late, kind: 'salary_letter' }, now)).toBe('overdue');
+    expect(isOpenRequest({ status: 'approved', kind: 'leave' })).toBe(false);
+    expect(isOpenRequest({ status: 'approved', kind: 'exit_reentry' })).toBe(true);
+    expect(openRequestSql('r')).toContain("NOT (r.status='approved' AND r.kind IN ('leave','advance'))");
   });
 });

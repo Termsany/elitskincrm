@@ -11,7 +11,7 @@ async function admin() { const u = await getCurrentUser(); return u && u.role ==
 
 /** Template to fill in (GET). */
 export async function GET(req: Request) {
-  if (!await admin()) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!await admin()) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   if (new URL(req.url).searchParams.get("history") === "1") {
     const h = await query(`SELECT i.id, i.file_name, i.summary, i.created_at, i.undone_at, u.name actor,
         i.undone_at IS NULL AND i.id = (SELECT id FROM doctor_imports ORDER BY created_at DESC LIMIT 1) can_undo
@@ -33,21 +33,21 @@ export async function GET(req: Request) {
 
 /** Upload: ?apply=1 writes the changes, otherwise only returns what would change. */
 export async function POST(req: Request) {
-  const u = await admin(); if (!u) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const u = await admin(); if (!u) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const sp = new URL(req.url).searchParams;
   const apply = sp.get("apply") === "1";
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
-  if (!(file instanceof File) || !file.size) return NextResponse.json({ error: "اختار ملف إكسيل" }, { status: 400 });
+  if (!(file instanceof File) || !file.size) return NextResponse.json({ error: "اختر ملف إكسل" }, { status: 400 });
   if (file.size > MAX) return NextResponse.json({ error: "الملف أكبر من 10MB" }, { status: 400 });
-  if (!/\.xlsx$/i.test(file.name)) return NextResponse.json({ error: "الملف لازم يكون .xlsx (احفظه من إكسيل كـ Excel Workbook)" }, { status: 400 });
+  if (!/\.xlsx$/i.test(file.name)) return NextResponse.json({ error: "يجب أن يكون الملف بصيغة .xlsx (احفظه من إكسل كـ Excel Workbook)" }, { status: 400 });
 
   const ExcelJS = await import("exceljs");
   const wb = new ExcelJS.Workbook();
   let sheet: ReturnType<typeof readDoctorSheet>;
   try { await wb.xlsx.load(await file.arrayBuffer()); sheet = readDoctorSheet(wb); }
-  catch (e) { return NextResponse.json({ error: e instanceof SheetError ? e.message : "مش قادر أقرا الملف — اتأكد إنه ملف إكسيل سليم" }, { status: 400 }); }
-  if (!sheet.rows.length) return NextResponse.json({ error: "الملف مفيهوش أطباء" }, { status: 400 });
+  catch (e) { return NextResponse.json({ error: e instanceof SheetError ? e.message : "تعذرت قراءة الملف — تأكد أنه ملف إكسل سليم" }, { status: 400 }); }
+  if (!sheet.rows.length) return NextResponse.json({ error: "الملف لا يحتوي على أطباء" }, { status: 400 });
 
   const client = await pool.connect();
   try {
@@ -73,7 +73,7 @@ export async function POST(req: Request) {
     if (!apply) { await client.query("ROLLBACK"); return NextResponse.json({ preview: true, ...summary }); }
     if (activeNow > 0 && plan.remove.length / activeNow > BIG && sp.get("confirmBig") !== "1") {
       await client.query("ROLLBACK");
-      return NextResponse.json({ error: `الملف هيشيل ${plan.remove.length} من ${activeNow} طبيب — لازم تأكيد صريح` }, { status: 409 });
+      return NextResponse.json({ error: `سيحذف الملف ${plan.remove.length} من ${activeNow} طبيب — يلزم تأكيد صريح` }, { status: 409 });
     }
 
     const done = await applyPlan(client, plan, keepHistory);
@@ -91,7 +91,7 @@ export async function POST(req: Request) {
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
     console.error("doctor import failed", e);
-    return NextResponse.json({ error: "حصل خطأ ومفيش أي تغيير اتعمل في قاعدة البيانات" }, { status: 500 });
+    return NextResponse.json({ error: "حدث خطأ ولم يُجرَ أي تغيير على قاعدة البيانات" }, { status: 500 });
   } finally { client.release(); }
 }
 

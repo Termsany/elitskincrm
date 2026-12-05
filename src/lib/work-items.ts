@@ -1,7 +1,8 @@
 import { requestSlaState, requestStatusLabel, type RequestStatus } from './request-workflow';
+import { riyadhDay } from './riyadh-day';
 
-export type WorkItemType = 'request' | 'task';
-export type WorkItemPriority = 'low' | 'normal' | 'high' | 'urgent';
+type WorkItemType = 'request' | 'task';
+type WorkItemPriority = 'low' | 'normal' | 'high' | 'urgent';
 export type WorkTab = 'mine' | 'following' | 'all';
 
 export type WorkItem = {
@@ -25,7 +26,7 @@ export type WorkItem = {
 export type WorkSummary = { overdue: number; needs_action: number; due_today: number; waiting: number; total: number };
 
 export type RequestRow = {
-  id: string; title: string; status: string; priority: string; due_at: string | Date | null;
+  id: string; kind: string; title: string; status: string; priority: string; due_at: string | Date | null;
   requester_id: string; assigned_to: string | null; assigned_name: string | null; requester_name: string | null;
   updated_at: string | Date;
 };
@@ -34,18 +35,14 @@ export type TaskRow = {
   assignee_names: string | null; creator_name: string | null; updated_at: string | Date;
 };
 
-const taskStatusLabel: Record<string, string> = {
-  pending: 'جديدة', in_progress: 'قيد التنفيذ', completed: 'مكتملة', failed: 'تعذر التنفيذ',
+/** Task states as the reps and the admin read them, in the work hub and the full task list. */
+export const TASK_STATUS_LABEL: Record<string, string> = {
+  pending: 'قيد الانتظار', in_progress: 'قيد التنفيذ', completed: 'مكتملة', failed: 'لم تكتمل', archived: 'مؤرشفة',
 };
 const priorityMap: Record<string, WorkItemPriority> = { low: 'low', medium: 'normal', normal: 'normal', high: 'high', urgent: 'urgent' };
 const priorityRank: Record<WorkItemPriority, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
 
-export const OPEN_REQUEST_STATUSES = ['pending', 'in_progress', 'needs_info', 'approved', 'deferred', 'reopened'];
-export const OPEN_TASK_STATUSES = ['pending', 'in_progress'];
-
-export function riyadhDay(value: string | Date): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
-}
+const OPEN_TASK_STATUSES = ['pending', 'in_progress'];
 
 function iso(value: string | Date | null): string | null {
   if (!value) return null;
@@ -55,7 +52,7 @@ function iso(value: string | Date | null): string | null {
 
 export function requestToWorkItem(row: RequestRow, role: string, userId: string, unread = 0, now = new Date()): WorkItem {
   const dueAt = iso(row.due_at);
-  const overdue = requestSlaState({ status: row.status, due_at: dueAt }, now) === 'overdue';
+  const overdue = requestSlaState({ status: row.status, kind: row.kind, due_at: dueAt }, now) === 'overdue';
   const adminActs = ['pending', 'reopened'].includes(row.status) || (row.status === 'in_progress' && row.assigned_to === userId);
   const needsAction = role === 'admin' ? adminActs : row.requester_id === userId && row.status === 'needs_info';
   return {
@@ -75,11 +72,11 @@ export function taskToWorkItem(row: TaskRow, role: string, unread = 0, now = new
   const overdue = open && !!dueAt && new Date(dueAt).getTime() < now.getTime();
   return {
     key: `task:${row.id}`, type: 'task', id: row.id, title: row.title, status: row.status,
-    status_label: taskStatusLabel[row.status] || row.status,
+    status_label: TASK_STATUS_LABEL[row.status] || row.status,
     priority: priorityMap[row.priority] || 'normal', due_at: dueAt, overdue,
     needs_action: role !== 'admin' && open,
     owner_name: row.assignee_names, requester_name: row.creator_name, unread,
-    href: '/tasks?view=full', updated_at: iso(row.updated_at) || new Date(0).toISOString(),
+    href: `/tasks?view=full&task=${row.id}`, updated_at: iso(row.updated_at) || new Date(0).toISOString(),
   };
 }
 

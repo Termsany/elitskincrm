@@ -12,20 +12,3 @@ export function plainCell(value: ExcelJS.CellValue): unknown {
   }
   return value;
 }
-
-/** Reads a worksheet into row objects keyed by its header row — exceljs has no built-in sheet-to-json. */
-export function sheetToObjects(sheet: ExcelJS.Worksheet): Record<string, unknown>[] {
-  const headers: string[] = [];
-  const rows: Record<string, unknown>[] = [];
-  sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
-    const values = row.values as ExcelJS.CellValue[]; // index 0 is always empty; columns start at 1
-    if (rowNumber === 1) {
-      values.forEach((v, i) => { headers[i] = String(plainCell(v) ?? "").trim(); });
-      return;
-    }
-    const obj: Record<string, unknown> = {};
-    values.forEach((v, i) => { if (headers[i]) obj[headers[i]] = plainCell(v); });
-    rows.push(obj);
-  });
-  return rows;
-}

@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
-import { query } from "@/lib/db";
+import { requireUser } from "@/lib/guard";
+import { query, transaction } from "@/lib/db";
+import { UUID_RE } from "@/lib/fmt";
+import { notify } from "@/lib/notifications/notify";
 
 export async function GET(req: Request){
-  const user = await getCurrentUser();
-  if(!user) return NextResponse.json({error:"Unauthorized"},{status:401});
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status");
   const showArchived = searchParams.get("archived")==="true";
   const isAdmin = user.role==="admin";
   const conds:string[]=[]; const vals:unknown[]=[]; let i=1;
   if(!isAdmin){ conds.push(`EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id=t.id AND ta.user_id=$${i++})`); vals.push(user.id); }
-  else if(searchParams.get("repId")){ conds.push(`EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id=t.id AND ta.user_id=$${i++})`); vals.push(searchParams.get("repId")); }
+  else if(UUID_RE.test(searchParams.get("repId")||"")){ conds.push(`EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id=t.id AND ta.user_id=$${i++})`); vals.push(searchParams.get("repId")); }
   if(!showArchived) conds.push(`t.archived=false`);
   if(status){
     if(isAdmin) conds.push(`t.status = $${i++}`); else conds.push(`EXISTS (SELECT 1 FROM task_assignees ta2 WHERE ta2.task_id=t.id AND ta2.user_id=$${i++} AND ta2.status=$${i++})`), vals.push(user.id, status);
@@ -34,38 +37,44 @@ export async function GET(req: Request){
   return NextResponse.json({ tasks: r.rows });
 }
 
+const PRIORITIES = new Set(["low", "medium", "high", "urgent"]);
+const REPEATS = new Set(["none", "weekly", "monthly"]);
+const DAY = /^20\d\d-\d\d-\d\d$/;
+
 export async function POST(req: Request){
   const user = await getCurrentUser();
-  if(!user || user.role!=="admin") return NextResponse.json({error:"Forbidden"},{status:403});
+  if(!user || user.role!=="admin") return NextResponse.json({error:"غير مسموح"},{status:403});
   const body = await req.json().catch(()=>null) as Record<string,unknown>|null;
-  if(!body) return NextResponse.json({error:"Invalid"},{status:400});
-  const title=String(body.title||"").trim();
-  if(title.length<3) return NextResponse.json({error:"العنوان 3+ أحرف"},{status:400});
-  const idsRaw = (body.assigned_ids as string[]) || (body.assigned_to ? (Array.isArray(body.assigned_to)? body.assigned_to: [body.assigned_to]) : []);
-  const assignedIds=[...new Set(idsRaw.filter(Boolean).map(String))];
-  if(!assignedIds.length) return NextResponse.json({error:"اختر مندوب واحد على الأقل"},{status:400});
-  const due = body.due_date && String(body.due_date).trim() ? String(body.due_date) : null;
-  const doctorId = body.doctor_id && String(body.doctor_id).trim() ? String(body.doctor_id) : null;
+  if(!body) return NextResponse.json({error:"بيانات غير صالحة"},{status:400});
+  const title=String(body.title||"").trim().slice(0,200);
+  if(title.length<3) return NextResponse.json({error:"يجب ألا يقل العنوان عن 3 أحرف"},{status:400});
+  const idsRaw = Array.isArray(body.assigned_ids) ? body.assigned_ids : [];
+  const assignedIds=[...new Set(idsRaw.map(String))];
+  if(!assignedIds.length) return NextResponse.json({error:"اختر مندوبًا واحدًا على الأقل"},{status:400});
+  if(assignedIds.some(x=>!UUID_RE.test(x))) return NextResponse.json({error:"المندوب المحدد غير صالح"},{status:400});
+  const due = String(body.due_date||"").trim() || null;
+  if(due && !DAY.test(due)) return NextResponse.json({error:"تاريخ الاستحقاق غير صالح"},{status:400});
+  const doctorId = String(body.doctor_id||"").trim() || null;
+  if(doctorId && !UUID_RE.test(doctorId)) return NextResponse.json({error:"الطبيب المحدد غير صالح"},{status:400});
   const priority=String(body.priority||"medium");
   const repeat=String(body.repeat_interval||"none");
-  // Keep assigned_to as first for backward compat
-  const r = await query(
-    `INSERT INTO tasks(title, description, assigned_to, created_by, priority, due_date, doctor_id, repeat_interval) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-    [title, String(body.description||""), assignedIds[0], user.id, priority, due, doctorId, repeat]
-  );
-  const taskId=r.rows[0].id as string;
-  for(const uid of assignedIds){
-    await query(`INSERT INTO task_assignees(task_id, user_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, [taskId, uid]);
-    await query(`INSERT INTO task_notifications(user_id, task_id, kind, message) VALUES($1,$2,'assigned',$3)`, [uid, taskId, `مهمة جديدة: ${title}`]);
-  }
-  // Handle checklist if provided
-  const checklist = body.checklist as string[]|undefined;
-  if(Array.isArray(checklist)){
-    for(const item of checklist.slice(0,20)){
-      if(String(item).trim()) await query(`INSERT INTO task_checklist(task_id, title) VALUES($1,$2)`, [taskId, String(item).trim()]);
-    }
-  }
-  await query(`INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'create','task',$2,$3)`, [user.id, taskId, title]);
-  // Schedule reminder: create notification for due-1 day (cron will send)
+  if(!PRIORITIES.has(priority) || !REPEATS.has(repeat)) return NextResponse.json({error:"بيانات غير صالحة"},{status:400});
+  const checklist = (Array.isArray(body.checklist) ? body.checklist : []).map(x=>String(x).trim().slice(0,200)).filter(Boolean).slice(0,20);
+  const known = await query(`SELECT count(*)::int n FROM users WHERE id = ANY($1::uuid[]) AND active`, [assignedIds]);
+  if(known.rows[0].n!==assignedIds.length) return NextResponse.json({error:"أحد المناديب المحددين غير موجود أو غير نشط"},{status:400});
+
+  // the task, its assignees, checklist, audit and notifications are written together or not at all
+  const taskId = await transaction(async c => {
+    // tasks.assigned_to still mirrors the first assignee: the library and the calendar read it
+    const r = await c.query(
+      `INSERT INTO tasks(title, description, assigned_to, created_by, priority, due_date, doctor_id, repeat_interval) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+      [title, String(body.description||"").slice(0,5000), assignedIds[0], user.id, priority, due, doctorId, repeat]);
+    const id = r.rows[0].id as string;
+    await c.query(`INSERT INTO task_assignees(task_id, user_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING`, [id, assignedIds]);
+    if(checklist.length) await c.query(`INSERT INTO task_checklist(task_id, title) SELECT $1, unnest($2::text[])`, [id, checklist]);
+    await c.query(`INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'create','task',$2,$3)`, [user.id, id, title]);
+    await notify({ kind: "assigned", to: assignedIds, except: user.id, taskId: id, message: `مهمة جديدة: ${title}` }, c);
+    return id;
+  });
   return NextResponse.json({id:taskId},{status:201});
 }

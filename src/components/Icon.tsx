@@ -32,6 +32,16 @@ import {
   AlertCircle,
   AlertTriangle,
   FolderOpen,
+  Maximize2,
+  Ellipsis,
+  ListFilter,
+  Settings,
+  Mic,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Moon,
+  Sun,
   type LucideIcon,
 } from "lucide-react";
 
@@ -54,6 +64,7 @@ const ICONS: Record<string, LucideIcon> = {
   plans: CalendarCheck,
   library: FolderOpen,
   account: UserCircle,
+  mic: Mic,
   more: Menu,
   check: Check,
   clock: Clock,
@@ -70,6 +81,16 @@ const ICONS: Record<string, LucideIcon> = {
   alert: AlertCircle,
   warn: AlertTriangle,
   circle: Circle,
+  expand: Maximize2,
+  chevron: ChevronDown,
+  /** RTL: "next / forward" points left, "previous / back" points right. */
+  "chevron-left": ChevronLeft,
+  "chevron-right": ChevronRight,
+  moon: Moon,
+  sun: Sun,
+  dots: Ellipsis,
+  filter: ListFilter,
+  settings: Settings,
 };
 
 /*
@@ -109,6 +130,7 @@ const DUO: Record<string, Duo> = {
   repeat: { duo: '<circle cx="12" cy="12" r="6"/>', line: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/>' },
   send: { duo: '<path d="M21 3L3 10.5l7 3.5z"/>', line: '<path d="M21 3L3 10.5l7 3.5 3.5 7z"/><path d="M10 14l11-11"/>' },
   upload: { duo: '<path d="M4 15h16v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>', line: '<path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/><path d="M12 15V4"/><path d="M7 9l5-5 5 5"/>' },
+  download: { duo: '<path d="M4 15h16v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>', line: '<path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/>' },
   time: { duo: '<circle cx="12" cy="13" r="8"/>', line: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M5 3L2 6"/><path d="M19 3l3 3"/>' },
   wallet: { duo: '<path d="M3 8h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', line: '<path d="M19 8V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2H5"/><path d="M16 14h2"/>' },
   fuel: { duo: '<rect x="4" y="9" width="10" height="12" rx="1"/>', line: '<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h12"/><path d="M4 9h10"/><path d="M14 12h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V8l-3-3"/>' },
@@ -145,7 +167,7 @@ export function Icon({
     </svg>;
   }
   const Cmp = ICONS[name] ?? Circle;
-  return <Cmp size={size} strokeWidth={strokeWidth} className={className} fill={fill} aria-hidden="true" />;
+  return <Cmp size={size} strokeWidth={strokeWidth} className={className} {...(fill ? { fill } : {})} aria-hidden="true" />;
 }
 
 /* Legacy emoji glyphs (still produced by some data sources) → duotone icon + brand tone. */
@@ -157,14 +179,14 @@ const GLYPH: Record<string, [string, string]> = {
   "🧭": ["calendar", "#3b90e8"], "📑": ["reports", "#e16201"], "👥": ["reps", "#33b3a6"], "🧪": ["samples", "#9676e3"],
   "⏰": ["time", "#ef4b4e"], "✎": ["pen", "#e99608"], "🔎": ["search", "#10484f"], "⚠": ["warn", "#e99608"], "💵": ["wallet", "#e16201"], "🌴": ["travel", "#33b3a6"],
 };
-export function glyphIcon(g: string): [string, string] | null {
+function glyphIcon(g: string): [string, string] | null {
   return GLYPH[g] ?? GLYPH[g.replace(/️/g, "")] ?? null;
 }
 
 /** Renders a legacy emoji glyph as a duotone icon. `chip` wraps it in a tinted rounded square. */
 export function GlyphIcon({ g, size = 18, chip = false, plain = false, box = 36, className = "" }: { g: string; size?: number; chip?: boolean; plain?: boolean; box?: number; className?: string }) {
   const m = glyphIcon(g);
-  if (!m) return chip ? <span className={`flex shrink-0 items-center justify-center rounded-xl bg-[var(--bg)] text-base ${className}`} style={{ width: box, height: box }}>{g}</span> : <span className={className}>{g}</span>;
+  if (!m) return chip ? <span className={`flex shrink-0 items-center justify-center rounded-xl bg-[var(--surface-2)] text-base ${className}`} style={{ width: box, height: box }}>{g}</span> : <span className={className}>{g}</span>;
   const [name, color] = m;
   if (!chip) return <Icon name={name} size={size} className={className} {...(plain ? {} : {})} />;
   return <span className={`es-chip flex shrink-0 items-center justify-center rounded-xl ${className}`} style={{ width: box, height: box, color, background: `${color}1f` }}>

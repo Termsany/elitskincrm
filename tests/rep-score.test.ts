@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ query: vi.fn(), pool: { connect: vi.fn() } }));
 import { DEFAULT_WEIGHTS, parts, score, type Raw } from "@/lib/rep-score-core";
-import { monthFrac, rollCities, type TDoctor } from "@/lib/territory";
+import { monthFrac } from "@/lib/rep-metrics";
 import { repWrapText } from "@/lib/plan-wrap";
 
 const raw = (o: Partial<Raw> = {}): Raw => ({ planned: 40, planDone: 40, required: 50, covered: 50, aRequired: 20, aCovered: 20, target: 30000, expected: 15000, mtd: 15000,
@@ -36,29 +36,16 @@ describe("rep score", () => {
   });
 });
 
-const doc = (o: Partial<TDoctor>): TDoctor => ({ id: "x", name: "x", clinic: "", clinic_id: null, city: "Dammam", cls: "B", phone: "", reason: "", icon: "", tone: "slate", score: 0, late: false,
-  month_visits: 0, required: 2, in_plan: null, sales: 0, ...o });
-
-describe("territory", () => {
+describe("month share", () => {
   it("prorates the month", () => {
     expect(monthFrac("2026-11-15")).toBeCloseTo(0.5);
     expect(monthFrac("2026-11-15", "2026-10")).toBe(1);
-  });
-  it("rolls doctors up per city, caps extra visits and counts clinic sales once", () => {
-    const c = rollCities([
-      doc({ id: "1", cls: "A", required: 4, month_visits: 6, clinic: "Hosn", clinic_id: "c1", sales: 1000, late: true }),
-      doc({ id: "2", required: 2, month_visits: 1, clinic: "Hosn", clinic_id: "c1", sales: 1000, in_plan: "2026-11-16" }),
-      doc({ id: "3", city: "Khobar", required: 1 }),
-    ], 0.5);
-    const d = c.find(x => x.city === "Dammam")!;
-    expect(d).toMatchObject({ doctors: 2, a: 1, required: 3, done: 5, late: 1, planned: 1, sales: 1000 });
-    expect(c.find(x => x.city === "Khobar")!.required).toBe(1);
   });
 });
 
 describe("week wrap", () => {
   it("tells the rep their week, missed visits carried over and the score", () => {
     expect(repWrapText({ done: 30, planned: 40, aDone: 8, aPlanned: 10, missed: 3 }, 72, "الالتزام بالخطة"))
-      .toBe("📊 أسبوعك: نفذت 30 من 40 زيارة في الخطة · A 8/10 · 3 فاتت واترحّلت للأسبوع ده · تقييمك الشهر ده 72/100 — ركّز على الالتزام بالخطة");
+      .toBe("📊 أسبوعك: نفّذت 30 من 40 زيارة في الخطة · A 8/10 · 3 فائتة رُحّلت إلى هذا الأسبوع · تقييمك هذا الشهر 72/100 — ركّز على الالتزام بالخطة");
   });
 });

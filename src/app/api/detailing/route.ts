@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { pool } from "@/lib/db";
 import { UUID_RE } from "@/lib/product-studio";
 
@@ -8,15 +8,15 @@ const REACTIONS = new Set(["interested", "neutral", "not_interested"]);
 
 // Store one presentation (which product/page was shown and for how long). Sent with sendBeacon on close.
 export async function POST(req: Request) {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user: u, denied } = await requireUser();
+  if (denied) return denied;
   const body = await req.json().catch(() => null) as { doctorId?: string; startedAt?: string; endedAt?: string; views?: View[]; reactions?: Record<string, string> } | null;
-  if (!body || !Array.isArray(body.views)) return NextResponse.json({ error: "Invalid" }, { status: 400 });
+  if (!body || !Array.isArray(body.views)) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
   const views = body.views.filter(v => UUID_RE.test(v.productId) && Number.isFinite(v.page) && Number.isFinite(v.seconds) && v.seconds >= 1)
     .slice(0, 500).map(v => ({ ...v, page: Math.max(1, Math.min(999, Math.round(v.page))), seconds: Math.min(3600, Math.round(v.seconds)) }));
   if (!views.length) return NextResponse.json({ ok: true, skipped: true });
   const started = new Date(body.startedAt || Date.now()), ended = new Date(body.endedAt || Date.now());
-  if (Number.isNaN(started.getTime()) || Number.isNaN(ended.getTime())) return NextResponse.json({ error: "Invalid" }, { status: 400 });
+  if (Number.isNaN(started.getTime()) || Number.isNaN(ended.getTime())) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
   const doctorId = body.doctorId && UUID_RE.test(body.doctorId) ? body.doctorId : null;
   const total = views.reduce((a, v) => a + v.seconds, 0);
   const client = await pool.connect();

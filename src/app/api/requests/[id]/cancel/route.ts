@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { pool } from "@/lib/db";
 import { canCancelServiceRequest } from "@/lib/request-cancellation";
+import { notify } from "@/lib/notifications/notify";
 
 type ExistingRequest = { requester_id: string; status: string; title: string };
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (user.role !== "sales_rep") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
+  if (user.role !== "sales_rep") return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const { id } = await params;
   const client = await pool.connect();
   try {
@@ -37,14 +38,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
        VALUES($1,$2,'cancelled','shared',$3,$4,'cancelled')`,
       [id, user.id, `ألغى ${user.name} الطلب`, request.status],
     );
-    const admins = await client.query<{ id: string }>("SELECT id FROM users WHERE role='admin' AND active=true");
-    for (const admin of admins.rows) {
-      await client.query(
-        `INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,entity_type,entity_id)
-         VALUES($1,NULL,'service_request_cancelled',$2,$3,'service_request',$4)`,
-        [admin.id, `${user.name} ألغى الطلب: ${request.title}`, `/admin/requests?request=${id}`, id],
-      );
-    }
+    await notify({ kind: "service_request_cancelled", to: { group: "admins" }, entity: { type: "service_request", id }, url: `/admin/requests?request=${id}`, message: `${user.name} ألغى الطلب: ${request.title}` }, client);
     await client.query("COMMIT");
     return NextResponse.json({ ok: true });
   } catch (error) {

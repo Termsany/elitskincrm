@@ -7,12 +7,12 @@ import { branchClients } from "@/lib/clinic-groups";
 /** Admin: which CRM clinics are branches of each Daftra customer. */
 async function admin() { const u = await getCurrentUser(); return u && u.role === "admin" ? u : null; }
 export async function GET() {
-  if (!await admin()) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!await admin()) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   return NextResponse.json(await branchClients());
 }
 /** PUT {client_id, clinic_id, on}: add / remove one branch. A clinic moves from its previous customer. */
 export async function PUT(req: Request) {
-  const u = await admin(); if (!u) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const u = await admin(); if (!u) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const b = await req.json().catch(() => null) as { client_id?: unknown; clinic_id?: unknown; on?: unknown } | null;
   const cid = Number(b?.client_id), clinic = String(b?.clinic_id || "");
   if (!Number.isSafeInteger(cid) || cid <= 0 || !UUID_RE.test(clinic)) return NextResponse.json({ error: "بيانات غير صحيحة" }, { status: 400 });
@@ -23,7 +23,7 @@ export async function PUT(req: Request) {
 }
 /** POST {action:"accept", client_id?}: accept the suggested branches (of one customer, or all). */
 export async function POST(req: Request) {
-  const u = await admin(); if (!u) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const u = await admin(); if (!u) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const b = await req.json().catch(() => null) as { action?: string; client_id?: number } | null;
   if (b?.action !== "accept") return NextResponse.json({ error: "إجراء غير معروف" }, { status: 400 });
   const { clients } = await branchClients(); let n = 0;

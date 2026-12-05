@@ -1,7 +1,17 @@
+# Project name is "elite-crm" (the /opt/elite-crm directory): containers elite-crm-db-1 / elite-crm-app-1,
+# volumes elite-crm_pgdata / elite-crm_uploads. scripts/auto-deploy.sh and the backup scripts rely on these names.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *default-logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-elite_crm}
       POSTGRES_USER: ${POSTGRES_USER:-elite_crm}
@@ -16,7 +26,12 @@ services:
 
   app:
     build: .
+    # the one image for app and reminders; auto-deploy.sh tags it elite-crm-app:good after a healthy deploy
+    image: elite-crm-app
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       db:
         condition: service_healthy
@@ -33,7 +48,13 @@ services:
       DAFTRA_API_KEY: ${DAFTRA_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_ADVISOR_MODEL: ${ANTHROPIC_ADVISOR_MODEL:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      # empty = keep the built-in fallback, so an AI key saved in the settings still decrypts
+      AI_SETTINGS_SECRET: ${AI_SETTINGS_SECRET:-}
       SHARED_API_KEY: ${SHARED_API_KEY:-}
+      FINANCE_APP_URL: ${FINANCE_APP_URL:-}
+      PUBLIC_HOST: ${PUBLIC_HOST:-}
+      ADMIN_NOTIFY_EMAIL: ${ADMIN_NOTIFY_EMAIL:-}
     volumes:
       - uploads:/tmp/elite-crm-uploads
     ports:
@@ -47,15 +68,20 @@ services:
       start_period: 60s
 
   reminders:
-    build: .
+    # same image as app (built by `docker compose build app`), so every deploy updates the worker too
+    image: elite-crm-app
+    pull_policy: never
     restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       db:
         condition: service_healthy
       app:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-elite_crm}
+      DATABASE_URL: postgres://${POSTGRES_USER:-elite_crm}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-elite_crm}
       NODE_ENV: production
       TZ: Asia/Riyadh
       APP_BASE_URL: http://app:3100

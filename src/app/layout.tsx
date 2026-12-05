@@ -4,6 +4,7 @@ import { ToastProvider } from "@/components/Toast";
 import "./globals.css";
 import { THEME_BOOT } from "@/lib/theme-boot";
 
+
 export const metadata: Metadata = {
   title: "eliteSkin — منصّة إدارة المبيعات والعلاقات الطبية",
   description: "eliteSkin CRM: إدارة الزيارات الميدانية والعلاقات مع الأطباء والعيادات والمبيعات",

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/session";
+import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { writeFile, mkdir, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -11,33 +11,21 @@ const UPLOAD_DIR = process.env.UPLOAD_DIR || "/tmp/elite-crm-uploads";
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_FILES_PER_VISIT = 20;
 
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }){
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const { id } = await params;
-  if (!UUID_RE.test(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const visit = await query("SELECT sales_rep_id FROM visits WHERE id=$1", [id]);
-  if (!visit.rows[0]) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (user.role !== "admin" && visit.rows[0].sales_rep_id !== user.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const r = await query("SELECT id, file_name, mime_type, size_bytes, created_at FROM visit_attachments WHERE visit_id=$1 ORDER BY created_at", [id]);
-  return NextResponse.json({ attachments: r.rows });
-}
-
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }){
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { user, denied } = await requireUser();
+  if (denied) return denied;
   const { id } = await params;
-  if (!UUID_RE.test(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!UUID_RE.test(id)) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
   const v = await query("SELECT sales_rep_id FROM visits WHERE id=$1", [id]);
-  if (!v.rows[0]) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (user.role !== "admin" && v.rows[0].sales_rep_id !== user.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!v.rows[0]) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
+  if (user.role !== "admin" && v.rows[0].sales_rep_id !== user.id) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
 
   const form = await req.formData().catch(()=>null);
-  if (!form) return NextResponse.json({ error: "Invalid form" }, { status: 400 });
+  if (!form) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
   const file = form.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "الملف مطلوب" }, { status: 400 });
   if (file.size <= 0) return NextResponse.json({ error: "الملف فارغ" }, { status: 400 });
-  if (file.size > MAX_BYTES) return NextResponse.json({ error: "الملف كبير (10MB max)" }, { status: 400 });
+  if (file.size > MAX_BYTES) return NextResponse.json({ error: "حجم الملف كبير (الحد الأقصى 10MB)" }, { status: 400 });
 
   const buf = Buffer.from(await file.arrayBuffer());
   const kind = sniffUpload(buf);
