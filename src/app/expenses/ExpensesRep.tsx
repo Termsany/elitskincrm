@@ -76,7 +76,7 @@ export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
 
     <button type="button" onClick={() => setForm(blank())} className="es-btn-accent w-full !min-h-14 text-base active:scale-[.98]"><Icon name="new-visit" size={22} />تسجيل مصروف جديد</button>
 
-    {items === null ? <Shimmer n={1} h="h-40" /> : !items.length ? <section className="es-card"><Empty icon="wallet" title="لم تسجّل أي مصروفات بعد. صوّر الإيصال وسجّله في أقل من دقيقة." /></section>
+    {items === null ? <Shimmer n={1} h="h-40" /> : !items.length ? <section className="es-card"><Empty icon="wallet" title="لا توجد مصروفات مسجلة" /></section>
       : groups.map(([k, list]) => <section key={k}>
         <div className="mb-2 flex items-baseline justify-between px-1"><h2 className="text-[14px] font-semibold text-[var(--ink)]">{monthLabel(k)}</h2><span className="text-xs text-[var(--muted)]">{sar(list.filter(e => e.status !== "rejected").reduce((a, e) => a + e.amount, 0))}</span></div>
         <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[24px] bg-[var(--surface)]">{list.map(e => <div key={e.id}>
