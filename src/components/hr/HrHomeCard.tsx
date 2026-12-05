@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import type { Balance, HrRow, PayLine } from "@/lib/hr";
-import { BalanceRing, KINDS, StatusPill, dshort, kindOf, mlabel, sar } from "./hr-ui";
+import { Pill } from "@/components/office/kit";
+import { BalanceRing, KINDS, StatusPill, dshort, kindOf, kindTint, mlabel, sar } from "./hr-ui";
 
 type Data = { today: string; month: string; requests: HrRow[]; balance: Balance | null; payroll: PayLine | null };
 
@@ -17,15 +18,15 @@ export default function HrHomeCard() {
   return <section className="es-card-in flex flex-wrap items-center gap-4 rounded-[24px] bg-[var(--surface)] p-4 sm:p-5" aria-label="طلباتي الإدارية">
     {b && <BalanceRing remaining={b.remaining} total={b.entitled + b.carryover} size={72} />}
     <div className="min-w-0 flex-1">
-      <b className="text-[var(--navy)]">رصيد إجازتك {b?.remaining ?? 0} يوم</b>
+      <b className="font-semibold text-[var(--ink)]">رصيد إجازتك {b?.remaining ?? 0} يوم</b>
       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--muted)]">
-        {up && <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700">🌴 {up.start_date! <= d.today ? `في إجازة حتى ${dshort(up.end_date)}` : `إجازتك تبدأ ${dshort(up.start_date)}`}</span>}
+        {up && <Pill tone="ok"><Icon name="calendar" size={12} />{up.start_date! <= d.today ? `في إجازة حتى ${dshort(up.end_date)}` : `إجازتك تبدأ ${dshort(up.start_date)}`}</Pill>}
         {last && <Link href={`/work?hr=${last.id}#hr`} className="inline-flex items-center gap-1.5 hover:underline">آخر طلب: {kindOf(last.kind).label} <StatusPill s={last.status} /></Link>}
-        {pay && (pay.unpaid > 0 || pay.advance > 0) && <span className="rounded-full bg-red-50 px-2 py-0.5 font-bold text-red-700">خصم {mlabel(d.month)} {sar(pay.unpaid + pay.advance, 2)}</span>}
+        {pay && (pay.unpaid > 0 || pay.advance > 0) && <Pill tone="bad">خصم {mlabel(d.month)} {sar(pay.unpaid + pay.advance, 2)}</Pill>}
       </div>
     </div>
     <div className="flex w-full gap-1.5">{KINDS.map(k => <Link key={k.id} href="/work#hr" title={k.label} className="group flex flex-1 flex-col items-center gap-1 rounded-2xl p-2 text-center transition hover:bg-[var(--surface-2)]">
-      <span className="flex h-10 w-10 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110" style={{ background: `${k.color}1f`, color: k.color }}><Icon name={k.icon} size={19} /></span>
-      <span className="text-[10.5px] font-bold text-[var(--ink)]">{k.label}</span></Link>)}</div>
+      <span className="flex h-10 w-10 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:scale-110" style={kindTint(k)}><Icon name={k.icon} size={19} /></span>
+      <span className="text-[11px] font-medium text-[var(--ink)]">{k.label}</span></Link>)}</div>
   </section>;
 }

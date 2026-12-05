@@ -1,31 +1,34 @@
 "use client";
 import type { HrRow } from "@/lib/hr";
+import { Pill, type Tone } from "@/components/office/kit";
 
 /** Shared bits for the employee-request screens (rep panel, admin board, home cards). */
 export const KINDS = [
-  { id: "leave", label: "إجازة", sub: "سنوية · مرضية · بدون راتب", icon: "calendar", color: "#33b3a6" },
-  { id: "exit_reentry", label: "خروج وعودة", sub: "تأشيرة مفردة أو متعددة", icon: "travel", color: "#3b90e8" },
-  { id: "advance", label: "سلفة", sub: "تُخصم من الراتب على أقساط", icon: "wallet", color: "#e16201" },
-  { id: "salary_letter", label: "تعريف بالراتب", sub: "خطاب للبنك أو السفارة", icon: "file", color: "#9676e3" },
+  { id: "leave", label: "إجازة", sub: "سنوية أو مرضية أو بدون راتب", icon: "calendar", color: "var(--accent-strong)" },
+  { id: "exit_reentry", label: "خروج وعودة", sub: "تأشيرة مفردة أو متعددة", icon: "travel", color: "var(--ink-soft)" },
+  { id: "advance", label: "سلفة", sub: "تُخصم من الراتب على أقساط", icon: "wallet", color: "var(--warn)" },
+  { id: "salary_letter", label: "تعريف بالراتب", sub: "خطاب للبنك أو السفارة", icon: "file", color: "var(--accent-text)" },
 ] as const;
+/** Icon tile colours for a request type (a soft tint of its colour on the card surface). */
+export const kindTint = (k: { color: string }) => ({ background: `color-mix(in oklab, ${k.color} 14%, var(--surface))`, color: k.color });
 export const kindOf = (k: string) => KINDS.find(x => x.id === k) || KINDS[0];
 const LEAVE: Record<string, string> = { annual: "سنوية", sick: "مرضية", unpaid: "بدون راتب" };
 
-const STATUS: Record<string, [string, string]> = {
-  pending: ["بانتظار الموافقة", "bg-amber-50 text-amber-800 ring-amber-200"],
-  reopened: ["بانتظار الموافقة", "bg-amber-50 text-amber-800 ring-amber-200"],
-  in_progress: ["قيد التنفيذ", "bg-sky-50 text-sky-800 ring-sky-200"],
-  deferred: ["مؤجل", "bg-slate-100 text-slate-700 ring-slate-200"],
-  needs_info: ["مطلوب توضيح منك", "bg-orange-50 text-orange-800 ring-orange-200"],
-  approved: ["معتمد ✓", "bg-emerald-50 text-emerald-700 ring-emerald-200"],
-  completed: ["جاهز ✓", "bg-emerald-50 text-emerald-700 ring-emerald-200"],
-  closed: ["مغلق", "bg-emerald-50 text-emerald-700 ring-emerald-200"],
-  rejected: ["مرفوض", "bg-red-50 text-red-700 ring-red-200"],
-  cancelled: ["ملغي", "bg-slate-100 text-slate-500 ring-slate-200"],
+const STATUS: Record<string, [string, Tone]> = {
+  pending: ["بانتظار الموافقة", "warn"],
+  reopened: ["بانتظار الموافقة", "warn"],
+  in_progress: ["قيد التنفيذ", "ok"],
+  deferred: ["مؤجل", "mute"],
+  needs_info: ["مطلوب توضيح منك", "warn"],
+  approved: ["معتمد", "ok"],
+  completed: ["جاهز", "ok"],
+  closed: ["مغلق", "ok"],
+  rejected: ["مرفوض", "bad"],
+  cancelled: ["ملغي", "mute"],
 };
 export function StatusPill({ s }: { s: string }) {
-  const [l, c] = STATUS[s] || [s, "bg-slate-100 text-slate-600 ring-slate-200"];
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ${c}`}>{l}</span>;
+  const [l, t] = STATUS[s] || [s, "mute" as Tone];
+  return <Pill tone={t}>{l}</Pill>;
 }
 import { sar } from "@/lib/fmt";
 export { sar };
@@ -47,10 +50,10 @@ export function facts(r: HrRow): string[] {
 export function BalanceRing({ remaining, total, size = 88 }: { remaining: number; total: number; size?: number }) {
   const r = 34, L = 2 * Math.PI * r, p = total > 0 ? Math.max(0, Math.min(1, remaining / total)) : 0;
   return <svg viewBox="0 0 84 84" width={size} height={size} className="shrink-0" aria-label={`${remaining} يوم متبقي من ${total}`}>
-    <circle cx="42" cy="42" r={r} fill="none" stroke="var(--bg)" strokeWidth="9" />
-    <circle cx="42" cy="42" r={r} fill="none" stroke={remaining <= 0 ? "#ef4b4e" : p < 0.25 ? "#e99608" : "#33b3a6"} strokeWidth="9" strokeLinecap="round" strokeDasharray={L}
+    <circle cx="42" cy="42" r={r} fill="none" stroke="var(--surface-2)" strokeWidth="9" />
+    <circle cx="42" cy="42" r={r} fill="none" stroke={remaining <= 0 ? "var(--danger)" : p < 0.25 ? "var(--warn)" : "var(--accent-strong)"} strokeWidth="9" strokeLinecap="round" strokeDasharray={L}
       transform="rotate(-90 42 42)" className="es-hr-ring" style={{ ["--hr-len" as string]: `${L}`, strokeDashoffset: L * (1 - p) }} />
-    <text x="42" y="40" textAnchor="middle" fontSize="20" fontWeight="800" fill="var(--navy)">{remaining}</text>
+    <text x="42" y="40" textAnchor="middle" fontSize="20" fontWeight="600" fill="var(--ink)">{remaining}</text>
     <text x="42" y="56" textAnchor="middle" fontSize="9.5" fill="var(--muted)">من {total} يوم</text>
   </svg>;
 }
