@@ -160,7 +160,7 @@ export type SaleRow = { rep_id: string | null; product_id: string | null; clinic
 export async function salesRows(from: string, to: string, repIds: string[] | null = null): Promise<SaleRow[]> {
   const r = await query<SaleRow & { client_id: string | null }>(`
     SELECT s.rep_id::text rep_id, s.product_id::text product_id, s.clinic_id::text clinic_id, s.client_id::text client_id,
-      COALESCE(max(c.name), max(s.client_name), '—') clinic, COALESCE(max(c.city), '') city, to_char(s.month,'YYYY-MM') month,
+      COALESCE(max(c.name), max(s.client_name), '—') clinic, COALESCE(max(c.city), '') city, to_char(s.month,'YYYY-MM') AS month,
       sum(s.value)::float8 amount, sum(s.quantity)::float8 units
     FROM daftra_sales_v s LEFT JOIN clinics c ON c.id = s.clinic_id
     WHERE s.invoice_date BETWEEN $1::date AND $2::date ${repIds ? "AND s.rep_id = ANY($3::uuid[])" : ""}
@@ -247,7 +247,7 @@ type ClinicTarget = { month: string; product_id: string; clinic_id: string; clin
 async function clinicTargets(months: string[], productIds: string[]): Promise<ClinicTarget[]> {
   if (!months.length || !productIds.length) return [];
   const r = await query<{ month: string; product_id: string; clinic_id: string; clinic: string; city: string; basis: Basis; value: string }>(`
-    SELECT to_char(t.month,'YYYY-MM') month, t.product_id::text product_id, t.clinic_id::text clinic_id, c.name clinic, c.city, t.basis, t.value
+    SELECT to_char(t.month,'YYYY-MM') AS month, t.product_id::text product_id, t.clinic_id::text clinic_id, c.name clinic, c.city, t.basis, t.value
     FROM sales_target_clinics t JOIN clinics c ON c.id = t.clinic_id
     WHERE to_char(t.month,'YYYY-MM') = ANY($1::text[]) AND t.product_id = ANY($2::uuid[]) ORDER BY c.name`, [months, productIds]);
   return r.rows.map(x => ({ ...x, typed: typed(x) }));

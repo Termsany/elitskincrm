@@ -18,7 +18,7 @@ const request = (body: object) => new Request('http://localhost/api/admin/users/
 const statements = () => db.client.query.mock.calls.map(call => String(call[0]));
 beforeEach(() => {
   db.client.query.mockReset(); db.client.release.mockReset(); db.connect.mockClear();
-  db.client.query.mockImplementation(async (sql: string) => sql.includes('SELECT role') ? { rows: [{ role: 'sales_manager', assigned_product_id: null, active: true }] } : { rows: [] });
+  db.client.query.mockImplementation(async (sql: string) => sql.includes('SELECT role') ? { rows: [{ role: 'sales_manager', active: true }] } : { rows: [] });
 });
 
 describe('user route lifecycle guards', () => {
@@ -67,7 +67,7 @@ describe('user route lifecycle guards', () => {
   });
   it('rolls back both account and session changes if revocation fails', async () => {
     db.client.query.mockImplementation(async (sql: string) => {
-      if (sql.includes('SELECT role')) return { rows: [{ role: 'sales_manager', assigned_product_id: null, active: true }] };
+      if (sql.includes('SELECT role')) return { rows: [{ role: 'sales_manager', active: true }] };
       if (sql.includes('DELETE FROM sessions')) throw new Error('session failure');
       return { rows: [] };
     });
@@ -100,7 +100,7 @@ describe('user route lifecycle guards', () => {
 
 describe('one way to change a rep', () => {
   it('refuses a sales rep here: reps are edited and stopped from their profile', async () => {
-    db.client.query.mockImplementation(async (sql: string) => sql.includes('SELECT role') ? { rows: [{ role: 'sales_rep', assigned_product_id: null, active: true }] } : { rows: [] });
+    db.client.query.mockImplementation(async (sql: string) => sql.includes('SELECT role') ? { rows: [{ role: 'sales_rep', active: true }] } : { rows: [] });
     expect((await PATCH(request({ active: false }), params)).status).toBe(400);
     expect(statements()).toContain('ROLLBACK');
     expect(statements().some(s => s.startsWith('UPDATE users'))).toBe(false);

@@ -11,9 +11,11 @@ describe('annual sales report contract',()=>{
  });
  it('gets approved signed detail for the full year only with a year-specific target',async()=>{
   await getDetailedReportData(new URLSearchParams('reportType=sales&year=2025&repId=r1&search=ALI'));
-  expect(query).toHaveBeenCalledTimes(1);
-  const [sql,values]=query.mock.calls[0];
-  expect(sql).toContain('rep_target_years');expect(sql).toContain("fs.status='approved'");expect(sql).toContain('SUM(fs.value)');expect(sql).not.toContain("kind='return'");expect(sql).not.toContain('rep_monthly_sales');expect(sql).not.toContain('u.active=true');
-  expect(values).toEqual([2025,'2025-01-01','2026-01-01','r1','%ali%']);
+  const [sql,values]=query.mock.calls.find(c=>String(c[0]).includes('daftra_sales_v'))!;
+  // the year's target comes from lib/targets (the products' annual targets), not a table of its own
+  expect(query.mock.calls.some(c=>String(c[0]).includes('FROM products p'))).toBe(true);
+  expect(query.mock.calls.some(c=>/rep_target|fin_plans/.test(String(c[0])))).toBe(false);
+  expect(sql).toContain("fs.status='approved'");expect(sql).toContain('SUM(fs.value)');expect(sql).not.toContain("kind='return'");expect(sql).not.toContain('rep_monthly_sales');expect(sql).not.toContain('u.active=true');
+  expect(values).toEqual(['2025-01-01','2026-01-01','r1','%ali%']);
  });
 });

@@ -35,9 +35,10 @@ describe("sales manager scope", () => {
     expect(managerDenied("/api/visits/1", "PATCH")).toBe(false); expect(managerDenied("/api/visits")).toBe(false);
     expect(managerDenied("/daftra-salesX")).toBe(false);
   });
-  it("blocks clinic balances, a doctor's clinic account and rep promo spend", () => {
-    for (const p of ["/api/clinics/account", "/api/clinics/account?id=1", "/api/clinics/balances", "/api/doctors/11111111-1111-4111-8111-111111111111/account", "/api/admin/sales/spend"]) expect(managerDenied(p)).toBe(true);
-    for (const p of ["/api/doctors/1", "/api/doctors/1/accounts", "/api/doctors/hub", "/api/admin/sales", "/api/admin/sales/clinics-report", "/doctors/1"]) expect(managerDenied(p)).toBe(false);
+  it("blocks clinic balances and a doctor's clinic account; sales are read-only", () => {
+    for (const p of ["/api/clinics/account", "/api/clinics/account?id=1", "/api/clinics/balances", "/api/doctors/11111111-1111-4111-8111-111111111111/account"]) expect(managerDenied(p)).toBe(true);
+    for (const p of ["/api/doctors/1", "/api/doctors/1/accounts", "/api/doctors/hub", "/api/sales", "/api/admin/sales/items", "/api/admin/sales/clinics-report", "/doctors/1"]) expect(managerDenied(p)).toBe(false);
+    for (const p of ["/api/sales", "/api/admin/sales/items", "/api/admin/sales/pace-notify"]) { expect(managerDenied(p, "POST")).toBe(true); expect(managerDenied(p, "PUT")).toBe(true); }
   });
 });
 

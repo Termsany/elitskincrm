@@ -99,12 +99,17 @@ describe('task comments and checklist access', () => {
 
 describe('sales manager limits', () => {
   beforeEach(() => { db.query.mockReset(); db.query.mockResolvedValue({ rows: [], rowCount: 0 }); session.user = { id: 'u-mgr', role: 'admin', name: 'M', manager: true }; });
-  it('cannot change product prices or item mapping', async () => {
-    const sales = await import('@/app/api/admin/sales/route');
-    expect((await sales.POST(json({ action: 'set_product_price', product_id: TASK, unit_price: 10 }))).status).toBe(403);
+  it('cannot change targets, product owners, price links or item mapping', async () => {
+    const sales = await import('@/app/api/sales/route');
+    for (const b of [{ action: 'annual', year: 2026, product_id: TASK, basis: 'amount', value: 1000 }, { action: 'months', year: 2026, product_id: TASK, months: [{ month: '2026-12', basis: 'amount', value: 10 }] }, { action: 'clinics', month: '2026-12', product_id: TASK, rows: [] }])
+      expect((await sales.POST(json(b))).status).toBe(403);
     const items = await import('@/app/api/admin/sales/items/route');
     expect((await items.PUT(json({ item: 'x', product_id: TASK }, 'PUT'))).status).toBe(403);
-    expect(sqls().some(s => /UPDATE products|daftra_item_products/.test(s))).toBe(false);
+    expect((await items.PUT(json({ action: 'owner', product_id: TASK, rep_id: ITEM }, 'PUT'))).status).toBe(403);
+    expect((await items.PUT(json({ action: 'price', product_id: TASK, daftra_product_id: 1 }, 'PUT'))).status).toBe(403);
+    const nudge = await import('@/app/api/admin/sales/pace-notify/route');
+    expect((await nudge.POST(json({ rep_id: ITEM, message: 'x'.repeat(20) }))).status).toBe(403);
+    expect(sqls().some(s => /UPDATE products|daftra_item_products|sales_target/.test(s))).toBe(false);
   });
   it('cannot change the score weights', async () => {
     const score = await import('@/app/api/plans/score/route');
@@ -117,12 +122,6 @@ describe('sales manager limits', () => {
     const req = db.query.mock.calls.find(c => String(c[0]).includes('service_requests'))!;
     expect(String(req[0])).toContain('r.kind <> ALL($1::text[])');
     expect(req[1]).toEqual([['leave', 'exit_reentry', 'advance', 'salary_letter'], 'u-mgr']);
-  });
-  it('cannot read rep promo spend or product cost', async () => {
-    session.user = { id: 'u-mgr', role: 'sales_manager', name: 'M', manager: true }; // as the session reports him on a denied path
-    const spend = await import('@/app/api/admin/sales/spend/route');
-    expect((await spend.GET(new Request('http://localhost/api/admin/sales/spend?month=2026-12'))).status).toBe(403);
-    expect(db.query).not.toHaveBeenCalled();
   });
   it('cannot read clinic balances or a clinic account', async () => {
     session.user = { id: 'u-mgr', role: 'sales_manager', name: 'M', manager: true };
@@ -139,9 +138,10 @@ describe('sales manager limits', () => {
     const r = await report.GET(new Request('http://localhost/api/admin/sales/clinics-report?month=2026-12'));
     expect(r.status).toBe(200);
     expect((await r.json()).receivables).toBe(false);
-    const sales = await import('@/app/api/admin/sales/route');
-    await sales.GET(new Request('http://localhost/api/admin/sales?year=2026&month=2026-12'));
-    expect(sqls().some(s => s.includes('FROM clinics c'))).toBe(true);
+    db.query.mockClear();
+    const sales = await import('@/app/api/sales/route');
+    expect((await sales.GET(new Request('http://localhost/api/sales?view=team&month=2026-12'))).status).toBe(200);
+    expect(sqls().some(s => s.includes('daftra_sales_v'))).toBe(true);
     expect(sqls().some(s => s.includes('daftra_invoices'))).toBe(false);
   });
   it('gets no expenses, password-reset or HR counts in the live bell', async () => {

@@ -43,7 +43,7 @@ describe.skipIf(!reachable)("custody balances against PostgreSQL (rolled back)",
       await c.query("BEGIN");
       const product = (await c.query("INSERT INTO products(name) VALUES('custody-test-product') RETURNING id")).rows[0].id as string;
       const product2 = (await c.query("INSERT INTO products(name) VALUES('custody-test-product-2') RETURNING id")).rows[0].id as string;
-      const rep = (await c.query("INSERT INTO users(name,email,password_hash,role,assigned_product_id) VALUES('Custody Test','custody-test@test.local','x','sales_rep',$1) RETURNING id", [product])).rows[0].id as string;
+      const rep = (await c.query("INSERT INTO users(name,email,password_hash,role) VALUES('Custody Test','custody-test@test.local','x','sales_rep') RETURNING id")).rows[0].id as string;
       const owner = (await c.query("SELECT id FROM users WHERE role='admin' LIMIT 1")).rows[0].id as string;
       const doctor = (await c.query("INSERT INTO doctors(name) VALUES('Custody Doctor') RETURNING id")).rows[0].id as string;
       const cat = (await c.query("SELECT id FROM expense_categories LIMIT 1")).rows[0].id as string;
