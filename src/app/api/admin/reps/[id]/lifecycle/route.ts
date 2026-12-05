@@ -90,7 +90,6 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
   await client.query("DELETE FROM rep_target_years WHERE rep_id=$1",[id]);
   await client.query("DELETE FROM rep_products WHERE rep_id=$1",[id]);
   await client.query("DELETE FROM sessions WHERE user_id=$1",[id]);
-  await client.query("UPDATE users SET assigned_product_id=NULL WHERE id=$1",[id]);
   await client.query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'reset_data','sales_rep',$2,$3)",[admin.id,id,JSON.stringify({rep_name:name,counts})]);
   await client.query("COMMIT");committed=true;
   const root=process.env.UPLOAD_DIR||"/tmp/elite-crm-uploads";let filesDeleted=0;
