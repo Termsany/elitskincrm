@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import type { salesHubView } from "@/lib/fin-link";
 import { ExcelBtn, sar, short } from "./kit";
+import { ACCENT_SM, FIELD_SM, INK, Note, Shimmer, Track } from "@/components/office/kit";
 import { Sales } from "./tabs";
 import { ClientLinks } from "./guard";
 import { BranchLinks } from "./branches";
@@ -57,53 +58,49 @@ export default function FinanceHub({ subdomain }: { subdomain: string }) {
 
   // ── the two parts, each a live button: number now and what it means
   const L = d?.link || null;
-  const tone = (ok: boolean | null) => ok === null ? "text-[var(--muted)]" : ok ? "text-emerald-700" : "text-red-700";
-  const cards: Array<{ id: Tab; label: string; icon: string; value: string; line: string; cls: string; bar: number | null }> = [
-    { id: "sales", label: "المبيعات", icon: "sales", value: L ? sar(L.sales.mtd) : "—", line: L ? `بهذا المعدل ستُغلق الشهر عند ${short(L.sales.projected)}` : "", cls: tone(null), bar: null },
+  const cards: Array<{ id: Tab; label: string; icon: string; value: string; line: string; tone: "ok" | "bad" | null; bar: number | null }> = [
+    { id: "sales", label: "المبيعات", icon: "sales", value: L ? sar(L.sales.mtd) : "—", line: L ? `بهذا المعدل ستُغلق الشهر عند ${short(L.sales.projected)}` : "", tone: null, bar: null },
     { id: "team", label: "الفريق", icon: "reps", value: L?.team?.total ? `${L.team.on_track} من ${L.team.total}` : "حدد الأهداف", line: L?.team?.total ? (L.team.behind.length ? `متأخر: ${L.team.behind.slice(0, 2).map(b => `${b.name.split(" ")[0]} ${b.pct}%`).join("، ")}` : "جميع المناديب يسيرون وفق أهدافهم") : "لا توجد أهداف شهرية للمناديب بعد",
-      cls: tone(L?.team?.total ? L.team.on_track === L.team.total : null), bar: L?.team?.total ? L.team.on_track / L.team.total * 100 : null },
+      tone: L?.team?.total ? (L.team.on_track === L.team.total ? "ok" : "bad") : null, bar: L?.team?.total ? L.team.on_track / L.team.total * 100 : null },
   ];
 
-  return <div className="mt-5 space-y-4 pb-20">
-    <div className="grid grid-cols-2 gap-3">{cards.map(c => { const on = tab === c.id; return <div key={c.id} className={`relative overflow-hidden rounded-[22px] border bg-white transition ${on ? "border-[var(--navy)] shadow-lg ring-2 ring-[var(--navy)]/10" : "border-[var(--border)] hover:border-[var(--sky-border)]"}`}>
-      <button type="button" onClick={() => go(c.id)} aria-pressed={on} className="block w-full p-4 pb-3 text-right">
-        <span className="flex items-center gap-2 text-[13px] font-extrabold text-[var(--navy)]"><span className={`flex h-8 w-8 items-center justify-center rounded-xl ${on ? "bg-[var(--navy)] text-white" : "bg-[var(--sky-light)] text-[var(--navy)]"}`}><Icon name={c.icon} size={16} /></span>{c.label}</span>
-        <span className={`mt-2 block text-2xl font-extrabold tabular-nums ${c.cls === "text-[var(--muted)]" ? "text-[var(--navy)]" : c.cls}`}>{c.value}</span>
-        <span className="mt-0.5 block min-h-[2.25rem] text-[11.5px] leading-[1.15rem] text-[var(--muted)]">{c.line}</span>
-        {c.bar !== null && <span className="relative mt-1 block h-1.5 overflow-hidden rounded-full bg-[var(--bg)]"><span className={`block h-full rounded-full ${c.cls.includes("red") ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${Math.min(100, Math.max(0, c.bar))}%` }} /></span>}
-      </button>
-    </div>; })}</div>
+  return <div className="mt-4 space-y-4">
+    <div className="grid grid-cols-2 gap-3">{cards.map(c => { const on = tab === c.id; return <button key={c.id} type="button" onClick={() => go(c.id)} aria-pressed={on} className={`es-card min-w-0 text-right transition ${on ? "es-hero" : "hover:bg-[var(--surface-2)]"}`}>
+      <span className="flex items-center gap-2 text-[13.5px] font-medium text-[var(--ink)]"><span className="es-iconbtn es-iconbtn-sm"><Icon name={c.icon} size={16} /></span>{c.label}</span>
+      <span className={`es-num es-num-fit mt-3 block truncate ${c.tone ? INK[c.tone] : ""}`}>{c.value}</span>
+      <span className="mt-1 block min-h-[2.25rem] text-[11.5px] leading-[1.15rem] text-[var(--muted)]">{c.line}</span>
+      {c.bar !== null && <span className="mt-1 block"><Track value={c.bar} tone={c.tone === "bad" ? "warn" : undefined} /></span>}
+    </button>; })}</div>
 
-    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-white p-2.5">
+    <div className="es-card flex flex-wrap items-center gap-2 !p-2.5">
       {!NO_RANGE[tab] && <>
-        <div className="flex flex-wrap gap-1 rounded-xl bg-[var(--bg)] p-1">{PRESETS.map(([l, f], i) => <button key={l} type="button" onClick={() => { setPreset(i); setRange(f()); }} className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${preset === i ? "bg-white text-[var(--navy)] shadow-sm" : "text-[var(--muted)] hover:text-[var(--navy)]"}`}>{l}</button>)}</div>
-        <div className="flex items-center gap-1 text-xs"><input type="date" value={range[0]} max={range[1]} onChange={e => { setPreset(-1); setRange([e.target.value, range[1]]); }} className="rounded-lg border border-[var(--border)] px-2 py-1.5" /><span className="text-[var(--muted)]">←</span><input type="date" value={range[1]} min={range[0]} onChange={e => { setPreset(-1); setRange([range[0], e.target.value]); }} className="rounded-lg border border-[var(--border)] px-2 py-1.5" /></div>
+        <div className="es-tabs max-w-full">{PRESETS.map(([l, f], i) => <button key={l} type="button" aria-pressed={preset === i} onClick={() => { setPreset(i); setRange(f()); }} className="es-tabpill !h-9">{l}</button>)}</div>
+        <div className="flex items-center gap-1.5 text-xs"><input type="date" aria-label="من" value={range[0]} max={range[1]} onChange={e => { setPreset(-1); setRange([e.target.value, range[1]]); }} className={FIELD_SM} /><span className="text-[var(--muted)]">←</span><input type="date" aria-label="إلى" value={range[1]} min={range[0]} onChange={e => { setPreset(-1); setRange([range[0], e.target.value]); }} className={FIELD_SM} /></div>
       </>}
-      <div className="mr-auto flex items-center gap-2">
-        <button type="button" onClick={() => go(tab === "settings" ? "sales" : "settings")} aria-pressed={tab === "settings"} className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${tab === "settings" ? "bg-[var(--navy)] text-white" : "bg-[var(--bg)] text-[var(--navy)] hover:bg-[var(--sky-light)]"}`}><Icon name="pen" size={14} />الموافقات والإعدادات</button>
-        <span className="hidden items-center gap-1.5 text-[11px] text-[var(--muted)] sm:flex"><span className={`h-2 w-2 rounded-full ${d?.sync?.running ? "animate-pulse bg-amber-500" : d?.sync?.ok === false ? "bg-red-500" : "bg-emerald-500"}`} />{d?.sync?.running ? "جارٍ التحديث من دفترة…" : `آخر تحديث ${lastSync}`}</span>
-        <button type="button" disabled={syncing} onClick={() => void sync()} className="flex items-center gap-1.5 rounded-xl bg-[var(--navy)] px-3 py-2 text-xs font-bold text-white disabled:opacity-60"><span className={syncing ? "animate-spin" : ""}><Icon name="repeat" size={14} /></span>{syncing ? "جارٍ التحديث…" : "تحديث من دفترة"}</button>
+      <div className="ms-auto flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => go(tab === "settings" ? "sales" : "settings")} aria-pressed={tab === "settings"} className="es-tabpill !h-9"><Icon name="settings" size={15} />الموافقات والإعدادات</button>
+        <span className="hidden items-center gap-1.5 text-[11.5px] text-[var(--muted)] sm:flex"><span className={`h-2 w-2 rounded-full ${d?.sync?.running ? "animate-pulse bg-[var(--warn)]" : d?.sync?.ok === false ? "bg-[var(--danger)]" : "bg-[var(--accent-strong)]"}`} />{d?.sync?.running ? "جارٍ التحديث من دفترة…" : `آخر تحديث ${lastSync}`}</span>
+        <button type="button" disabled={syncing} onClick={() => void sync()} className={ACCENT_SM}><span className={syncing ? "animate-spin" : ""}><Icon name="repeat" size={15} /></span>{syncing ? "جارٍ التحديث…" : "تحديث من دفترة"}</button>
         {!NO_RANGE[tab] && <ExcelBtn href={x(tab)} />}
       </div>
     </div>
-    {d?.books_start && !NO_RANGE[tab] && d.period.from > range[0] && <div className="rounded-xl bg-sky-50 px-3 py-2 text-[12px] font-bold text-sky-900 ring-1 ring-sky-200">الأرقام من {d.books_start} (بداية الحسابات)</div>}
-    {d?.sync && !d.sync.running && !d.sync.finished_at && <div className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">لم تُسحب أي بيانات من دفترة بعد — اضغط «تحديث من دفترة» وانتظر دقيقة.</div>}
-    {d?.sync?.ok && d.sync.invoices === 0 && <div className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">نجحت المزامنة لكن دفترة أعادت 0 فاتورة بيع — تأكد أن مفتاح الـ API والـ subdomain يخصّان الحساب نفسه الذي يحتوي على الفواتير.</div>}
-    {d?.docs && d.docs.before_start > 0 && !NO_RANGE[tab] && <div className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">{d.docs.before_start} من {d.docs.total} فاتورة بيع تاريخها قبل بداية الحسابات ({d.books_start}) لذا فهي غير مشمولة في الأرقام{d.docs.in_period === 0 ? " — ولا توجد أي فاتورة في الفترة المختارة" : ""}.</div>}
-    {d?.sync?.ok === false && <div className="rounded-xl bg-red-50 p-3 text-xs text-red-800 ring-1 ring-red-200">آخر تحديث من دفترة فشل: {d.sync.message}</div>}
-    {!d ? <div className="grid gap-3 sm:grid-cols-4">{[0, 1, 2, 3].map(i => <div key={i} className="h-28 animate-pulse rounded-2xl bg-white" />)}</div>
+    {d?.books_start && !NO_RANGE[tab] && d.period.from > range[0] && <Note>الأرقام من {d.books_start} (بداية الحسابات)</Note>}
+    {d?.sync && !d.sync.running && !d.sync.finished_at && <Note tone="warn">لم تُسحب أي بيانات من دفترة بعد. اضغط «تحديث من دفترة» وانتظر دقيقة.</Note>}
+    {d?.sync?.ok && d.sync.invoices === 0 && <Note tone="warn">نجحت المزامنة لكن دفترة أعادت 0 فاتورة بيع. تأكد أن مفتاح الـ API والـ subdomain يخصّان الحساب نفسه الذي يحتوي على الفواتير.</Note>}
+    {d?.docs && d.docs.before_start > 0 && !NO_RANGE[tab] && <Note tone="warn">{d.docs.before_start} من {d.docs.total} فاتورة بيع تاريخها قبل بداية الحسابات ({d.books_start}) لذا فهي غير مشمولة في الأرقام{d.docs.in_period === 0 ? "، ولا توجد أي فاتورة في الفترة المختارة" : ""}.</Note>}
+    {d?.sync?.ok === false && <Note tone="bad">آخر تحديث من دفترة فشل: {d.sync.message}</Note>}
+    {!d ? <Shimmer n={2} h="h-32" />
       : <div className={`transition-opacity ${loading ? "opacity-50" : ""}`}>
         {tab === "sales" && <Sales d={d} pickMonth={pickMonth} x={x} subdomain={subdomain} />}
         {tab === "team" && <>
           <PaceBoard />
-          <div className="my-4 flex gap-2">
-            <a href="/admin/reports?view=reps" className="flex items-center gap-1.5 rounded-xl bg-teal-50 px-4 py-2.5 text-sm font-bold text-teal-800 ring-1 ring-teal-200 transition hover:bg-teal-100">📊 تقارير المناديب</a>
-            <a href="/admin/reports?view=market" className="flex items-center gap-1.5 rounded-xl bg-teal-50 px-4 py-2.5 text-sm font-bold text-teal-800 ring-1 ring-teal-200 transition hover:bg-teal-100">🏥 العيادات والسوق</a>
+          <div className="my-4 flex flex-wrap gap-2">
+            <a href="/admin/reports?view=reps" className="es-btn-soft"><Icon name="reports" size={17} />تقارير المناديب</a>
+            <a href="/admin/reports?view=market" className="es-btn-soft"><Icon name="clinic" size={17} />العيادات والسوق</a>
           </div>
           <AdminSales only={["targets", "spend", "clinics-report"]} />
         </>}
         {tab === "settings" && <><AdminSales only={["approvals", "items", "catalog", "close"]} /><div className="mt-4 space-y-4"><ClientLinks /><BranchLinks /></div></>}
       </div>}
-
   </div>;
 }

@@ -3,17 +3,20 @@ import { sar, short } from "@/lib/fmt";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useToast } from "@/components/Toast";
+import { Icon } from "@/components/Icon";
 import type { PaceOut, PaceRep } from "@/lib/sales-pace";
 import { paceStatus } from "@/lib/pace-rules";
+import { ACCENT_SM, Head, INK, Note, Pill, SOFT_SM, Shimmer, Stat, type Tone } from "@/components/office/kit";
 
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 const mName = (m: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-15T12:00:00Z`));
-const TONE: Record<PaceRep["status"], { bg: string; txt: string; label: string; dot: string }> = {
-  good: { bg: "bg-emerald-50 ring-emerald-200", txt: "text-emerald-700", label: "🟢 سيحقق", dot: "bg-emerald-500" },
-  warn: { bg: "bg-amber-50 ring-amber-200", txt: "text-amber-700", label: "🟡 في خطر", dot: "bg-amber-500" },
-  bad: { bg: "bg-red-50 ring-red-200", txt: "text-red-700", label: "🔴 لن يحقق", dot: "bg-red-500" },
-  none: { bg: "bg-slate-50 ring-slate-200", txt: "text-slate-600", label: "لا يوجد هدف", dot: "bg-slate-300" },
+const STATE: Record<PaceRep["status"], { tone: Tone; label: string; dot: string }> = {
+  good: { tone: "ok", label: "سيحقق", dot: "bg-[var(--accent-strong)]" },
+  warn: { tone: "warn", label: "في خطر", dot: "bg-[var(--warn)]" },
+  bad: { tone: "bad", label: "لن يحقق", dot: "bg-[var(--danger)]" },
+  none: { tone: "mute", label: "لا يوجد هدف", dot: "bg-[var(--surface-3)]" },
 };
+const ink = (tone: Tone) => INK[tone];
 
 /** Sparkline: cumulative actual (solid) vs target line (dashed). */
 function Spark({ r }: { r: PaceRep }) {
@@ -23,16 +26,15 @@ function Spark({ r }: { r: PaceRep }) {
   const x = (i: number) => pad + (w - pad * 2) * (i / Math.max(1, r.daily.length - 1));
   const y = (v: number) => h - pad - (h - pad * 2) * (v / max);
   const line = cum.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
-  return <svg viewBox={`0 0 ${w} ${h}`} className="h-12 w-full"><line x1={pad} x2={w - pad} y1={y(r.target)} y2={y(r.target)} stroke="#cbd5e1" strokeWidth="1" strokeDasharray="3 3" />
-    <line x1={pad} x2={w - pad} y1={y(r.expected_today)} y2={y(r.expected_today)} stroke="#e99608" strokeWidth="1" strokeDasharray="2 2" opacity="0.5" />
-    <path d={line} stroke="#0d9488" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+  return <svg viewBox={`0 0 ${w} ${h}`} className="h-12 w-full" aria-hidden="true"><line x1={pad} x2={w - pad} y1={y(r.target)} y2={y(r.target)} stroke="var(--bar)" strokeWidth="1" strokeDasharray="3 3" />
+    <line x1={pad} x2={w - pad} y1={y(r.expected_today)} y2={y(r.expected_today)} stroke="var(--warn)" strokeWidth="1" strokeDasharray="2 2" opacity="0.5" />
+    <path d={line} stroke="var(--accent-strong)" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
 function Bar({ v, t, exp }: { v: number; t: number; exp?: number }) {
   const w = t ? Math.min(100, v / t * 100) : 0, mark = t && exp ? Math.min(100, exp / t * 100) : null;
-  return <div className="relative h-2 w-full overflow-hidden rounded-full bg-[var(--bg)]">
-    <div className={`h-full rounded-full transition-all duration-700 ${v >= (exp || 0) ? "bg-teal-500" : "bg-amber-500"}`} style={{ width: `${w}%` }} />
-    {mark !== null && <span className="absolute inset-y-0 w-0.5 bg-[var(--navy)]" style={{ right: `${100 - mark}%` }} />}
+  return <div className="relative"><div className="es-track"><i className="transition-all duration-700" style={{ width: `${w}%`, ...(v >= (exp || 0) ? {} : { background: "var(--warn)" }) }} /></div>
+    {mark !== null && <span className="absolute -inset-y-0.5 w-0.5 rounded-full bg-[var(--ink-soft)]" style={{ right: `${100 - mark}%` }} />}
   </div>;
 }
 
@@ -44,8 +46,8 @@ export default function PaceBoard() {
   const [busy, setBusy] = useState("");
   const load = useCallback(() => { fetch("/api/admin/sales/pace").then(r => r.ok ? r.json() : null).then(j => j && setP(j)).catch(() => toast("تعذر تحميل المتابعة", "error")); }, [toast]);
   useEffect(() => { load(); }, [load]);
-  if (!p) return <div className="es-shimmer h-40 rounded-[22px]" />;
-  const t = p.team, tt = t.target ? paceStatus(t.pct) : "none";
+  if (!p) return <Shimmer n={1} h="h-40" />;
+  const t = p.team, tt = STATE[t.target ? paceStatus(t.pct) : "none"];
 
   async function sendPlan(r: PaceRep) {
     setBusy(r.rep_id);
@@ -54,74 +56,70 @@ export default function PaceBoard() {
     const res = await fetch("/api/admin/sales/pace-notify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rep_id: r.rep_id, message: msg }) }).catch(() => null);
     setBusy("");
     if (!res?.ok) { toast("تعذر الإرسال", "error"); return; }
-    toast(`أُرسل إلى ${r.name} ✓`, "success");
+    toast(`أُرسلت الخطة إلى ${r.name}`, "success");
   }
 
   return <div className="space-y-4">
     {/* team strip */}
-    <section className={`rounded-[22px] border p-4 shadow-sm ring-1 ${TONE[tt].bg}`}>
-      <div className="flex flex-wrap items-baseline gap-3">
-        <h3 className="text-base font-extrabold text-[var(--navy)]">متابعة {mName(p.month)}</h3>
-        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${TONE[tt].txt}`}>{TONE[tt].label}</span>
-        <span className="mr-auto text-[11.5px] text-[var(--muted)]">{p.days_passed} يوم عمل مضى · {p.days_left} متبقٍ</span>
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
-        <div><div className="text-[11px] text-[var(--muted)]">الهدف</div><div className="text-xl font-extrabold text-[var(--navy)]">{sar(t.target)}</div></div>
-        <div><div className="text-[11px] text-[var(--muted)]">المبيع حتى اليوم</div><div className={`text-xl font-extrabold ${t.actual >= t.expected_today ? "text-emerald-700" : "text-amber-700"}`}>{sar(t.actual)}</div><div className="text-[10.5px] text-[var(--muted)]">المطلوب {sar(t.expected_today)}</div></div>
-        <div><div className="text-[11px] text-[var(--muted)]">متوقع آخر الشهر</div><div className={`text-xl font-extrabold ${t.projected >= t.target ? "text-emerald-700" : "text-red-700"}`}>{sar(t.projected)}</div><div className="text-[10.5px] text-[var(--muted)]">فرق {sar(t.gap)}</div></div>
-        <div><div className="text-[11px] text-[var(--muted)]">المطلوب يوميًا</div><div className="text-xl font-extrabold text-[var(--navy)]">{sar(t.required_per_day)}</div></div>
-        <div><div className="text-[11px] text-[var(--muted)]">النسبة</div><div className={`text-xl font-extrabold ${TONE[tt].txt}`}>{t.pct ?? "—"}%</div><div className="mt-1"><Bar v={t.actual} t={t.target} exp={t.expected_today} /></div></div>
+    <section className="es-card es-hero">
+      <Head title={`متابعة ${mName(p.month)}`} as="h3" sub={`${p.days_passed} يوم عمل مضى · ${p.days_left} متبقٍ`}><Pill tone={tt.tone}>{tt.label}</Pill></Head>
+      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 md:grid-cols-5">
+        <Stat size="fit" label="الهدف" value={sar(t.target)} />
+        <Stat size="fit" label="المبيع حتى اليوم" value={sar(t.actual)} tone={t.actual >= t.expected_today ? "ok" : "warn"} sub={`المطلوب ${sar(t.expected_today)}`} />
+        <Stat size="fit" label="متوقع آخر الشهر" value={sar(t.projected)} tone={t.projected >= t.target ? "ok" : "bad"} sub={`الفرق ${sar(t.gap)}`} />
+        <Stat size="fit" label="المطلوب يوميًا" value={sar(t.required_per_day)} />
+        <div className="col-span-2 md:col-span-1"><Stat size="fit" label="النسبة" value={t.pct ?? "—"} unit="%" tone={tt.tone} /><div className="mt-2"><Bar v={t.actual} t={t.target} exp={t.expected_today} /></div></div>
       </div>
     </section>
 
     {/* rep cards */}
-    <div className="grid gap-3 lg:grid-cols-2">{p.reps.map(r => { const T = TONE[r.status]; const isOpen = open === r.rep_id; return (
-      <section key={r.rep_id} className={`rounded-[22px] border bg-white p-4 shadow-sm ring-1 ${T.bg}`}>
-        <button type="button" onClick={() => setOpen(isOpen ? "" : r.rep_id)} className="flex w-full items-start justify-between gap-3 text-right">
-          <div className="min-w-0"><div className="flex items-center gap-2"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${T.dot}`} /><b className="truncate text-[15px] text-[var(--navy)]" dir="auto">{r.name}</b><span className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${T.txt}`}>{T.label}</span></div>
-            <div className="mt-1 text-[11.5px] text-[var(--muted)]">{sar(r.actual)} من {sar(r.target)} · {r.pct ?? "—"}% · متوقع {sar(r.projected)}</div>
-            <div className="mt-1.5"><Bar v={r.actual} t={r.target} exp={r.expected_today} /></div>
-            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[var(--muted)]">
-              <span>المطلوب <b className="text-[var(--navy)]">{sar(r.required_per_day)}</b> يوميًا × {r.days_left} يوم</span>
-              <span>متوسطه <b className="text-[var(--navy)]">{sar(r.daily_avg)}</b></span>
-              {r.last_sale_day ? <span>آخر بيع {dm(r.last_sale_day)}{r.idle_days > 0 ? ` · ${r.idle_days} يوم بلا مبيعات` : ""}</span> : <span className="font-bold text-red-600">لم يبع هذا الشهر</span>}
+    <div className="grid gap-3 lg:grid-cols-2">{p.reps.map(r => { const T = STATE[r.status]; const isOpen = open === r.rep_id; return (
+      <section key={r.rep_id} className="es-card">
+        <button type="button" onClick={() => setOpen(isOpen ? "" : r.rep_id)} aria-expanded={isOpen} className="flex w-full items-start justify-between gap-3 text-right">
+          <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${T.dot}`} /><b className="truncate text-[15px] font-semibold text-[var(--ink)]" dir="auto">{r.name}</b><Pill tone={T.tone}>{T.label}</Pill></div>
+            <div className="mt-1 text-[12px] tabular-nums text-[var(--muted)]">{sar(r.actual)} من {sar(r.target)} · {r.pct ?? "—"}% · متوقع {sar(r.projected)}</div>
+            <div className="mt-2"><Bar v={r.actual} t={r.target} exp={r.expected_today} /></div>
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[11.5px] text-[var(--muted)]">
+              <span>المطلوب <b className="font-medium text-[var(--ink)]">{sar(r.required_per_day)}</b> يوميًا × {r.days_left} يوم</span>
+              <span>متوسطه <b className="font-medium text-[var(--ink)]">{sar(r.daily_avg)}</b></span>
+              {r.last_sale_day ? <span>آخر بيع {dm(r.last_sale_day)}{r.idle_days > 0 ? ` · ${r.idle_days} يوم بلا مبيعات` : ""}</span> : <span className="font-medium text-[var(--danger)]">لم يبع هذا الشهر</span>}
             </div>
           </div>
-          <div className="shrink-0 w-28"><Spark r={r} /></div>
+          <div className="w-24 shrink-0 sm:w-28"><Spark r={r} /></div>
         </button>
-        {isOpen && <div className="es-pop mt-3 space-y-3 border-t border-[var(--border)] pt-3">
-          {r.sources.length > 0 && <div><div className="mb-1.5 text-[11.5px] font-bold text-[var(--navy)]">📦 يمكن سد الفرق من ({sar(r.sources_total)}):</div>
-            <ul className="space-y-1.5">{r.sources.map(s => <li key={s.kind} className="flex items-baseline justify-between gap-2 rounded-xl bg-white px-3 py-2 text-[12.5px]"><span>{s.label}{s.n ? <span className="text-[var(--muted)]"> · {s.n}</span> : null}</span><b className="text-[var(--navy)]">{sar(s.value)}</b></li>)}</ul>
-            <div className={`mt-2 rounded-xl px-3 py-2 text-[12px] font-bold ${r.sources_total >= r.gap ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>{r.sources_total >= r.gap ? `✓ المتاح ${sar(r.sources_total)} يغطي فرق ${sar(r.gap)}` : `المتاح ${sar(r.sources_total)} لا يكفي لسد فرق ${sar(r.gap)} — يلزم عملاء جدد`}</div>
+        {isOpen && <div className="es-fade mt-4 space-y-3 border-t border-[var(--border)] pt-4">
+          {r.sources.length > 0 && <div><div className="mb-2 text-[12px] font-medium text-[var(--ink)]">يمكن سد الفرق من ({sar(r.sources_total)})</div>
+            <ul className="space-y-1.5">{r.sources.map(s => <li key={s.kind} className="flex items-baseline justify-between gap-2 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-[12.5px] text-[var(--ink)]"><span>{s.label}{s.n ? <span className="text-[var(--muted)]"> · {s.n}</span> : null}</span><b className="font-medium tabular-nums">{sar(s.value)}</b></li>)}</ul>
+            <Note tone={r.sources_total >= r.gap ? "ok" : "warn"} className="mt-2 !py-2 !text-[12px]">{r.sources_total >= r.gap ? `المتاح ${sar(r.sources_total)} يغطي فرق ${sar(r.gap)}` : `المتاح ${sar(r.sources_total)} لا يكفي لسد فرق ${sar(r.gap)}، ويلزم عملاء جدد`}</Note>
           </div>}
-          {r.byProduct.length > 0 && <div><div className="mb-1.5 text-[11.5px] font-bold text-[var(--navy)]">الأصناف</div>
-            <div className="grid gap-1.5">{r.byProduct.slice(0, 6).map(p => <div key={p.name} className="flex items-center gap-2 text-[12px]"><span className="min-w-0 flex-1 truncate" dir="auto">{p.name}</span><b className={p.target && p.actual >= p.target ? "text-emerald-700" : "text-[var(--navy)]"}>{short(p.actual)}{p.target ? ` / ${short(p.target)}` : ""}</b></div>)}</div>
+          {r.byProduct.length > 0 && <div><div className="mb-2 text-[12px] font-medium text-[var(--ink)]">الأصناف</div>
+            <div className="grid gap-1.5">{r.byProduct.slice(0, 6).map(p => <div key={p.name} className="flex items-center gap-2 text-[12.5px]"><span className="min-w-0 flex-1 truncate text-[var(--ink-soft)]" dir="auto">{p.name}</span><b className={`font-medium tabular-nums ${p.target && p.actual >= p.target ? ink("ok") : "text-[var(--ink)]"}`}>{short(p.actual)}{p.target ? ` / ${short(p.target)}` : ""}</b></div>)}</div>
           </div>}
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={!!busy} onClick={() => void sendPlan(r)} className="rounded-xl bg-[var(--navy)] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50">📨 أرسل له خطته</button>
-            <Link href={`/admin/reps/${r.rep_id}`} className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[var(--navy)] ring-1 ring-[var(--border)]">ملف المندوب</Link>
+            <button type="button" disabled={!!busy} onClick={() => void sendPlan(r)} className={ACCENT_SM}><Icon name="send" size={15} />أرسل له خطته</button>
+            <Link href={`/admin/reps/${r.rep_id}`} className={SOFT_SM}>ملف المندوب</Link>
           </div>
         </div>}
       </section>
     ); })}</div>
 
     {/* day-by-day grid */}
-    <section className="rounded-[22px] border border-[var(--border)] bg-white p-3 shadow-sm">
-      <h3 className="mb-2 px-1 text-base font-extrabold text-[var(--navy)]">يوم بيوم</h3>
-      <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-[11px]">
-        <thead><tr><th className="sticky right-0 bg-white p-1.5 text-right font-bold text-[var(--muted)]">المندوب</th>
-          {p.reps[0]?.daily.map(d => <th key={d.day} className={`p-1 font-bold ${d.day === p.today ? "bg-[var(--sky-light)] text-[var(--navy)]" : d.work ? "text-[var(--muted)]" : "text-slate-300"}`}>{Number(d.day.slice(8, 10))}</th>)}
-          <th className="sticky left-0 bg-white p-1.5 text-center font-bold text-[var(--navy)]">المجموع</th></tr></thead>
-        <tbody className="divide-y divide-[var(--border)]">{p.reps.map((r, i) => { const max = Math.max(...r.daily.map(d => d.v), 1); return <tr key={r.rep_id}>
-          <td className="sticky right-0 bg-white p-1.5 text-right font-bold" dir="auto">{r.name}</td>
-          {r.daily.map(d => <td key={d.day} title={`${dm(d.day)}: ${sar(d.v)}${d.leave ? " · إجازة" : ""}`} className={`p-0.5 text-center ${!d.work ? "bg-slate-50 text-slate-300" : d.leave ? "bg-amber-50" : ""}`}>
-            {d.v > 0 ? <span className="inline-block min-w-7 rounded px-1 py-0.5 font-bold text-white" style={{ background: `rgba(13,148,136,${0.35 + 0.6 * (d.v / max)})` }}>{short(d.v)}</span> : d.day <= p.today && d.work && !d.leave ? <span className="text-slate-400">—</span> : ""}
-          </td>)}
-          <td className="sticky left-0 bg-white p-1.5 text-center font-extrabold text-[var(--navy)]">{short(r.actual)}</td>
+    <section className="es-card">
+      <Head title="يوم بيوم" as="h3" className="mb-3" />
+      <div className="-mx-5 overflow-x-auto px-5 sm:-mx-6 sm:px-6"><table className="w-full min-w-[640px] text-[11px] text-[var(--ink)]">
+        <thead><tr><th className="sticky right-0 bg-[var(--surface)] p-1.5 text-right font-medium text-[var(--muted)]">المندوب</th>
+          {p.reps[0]?.daily.map(d => <th key={d.day} className={`rounded-lg p-1 font-medium tabular-nums ${d.day === p.today ? "bg-[var(--accent-soft)] text-[var(--accent-text)]" : d.work ? "text-[var(--muted)]" : "text-[var(--bar)]"}`}>{Number(d.day.slice(8, 10))}</th>)}
+          <th className="sticky left-0 bg-[var(--surface)] p-1.5 text-center font-medium text-[var(--muted)]">المجموع</th></tr></thead>
+        <tbody className="divide-y divide-[var(--border)]">{p.reps.map(r => { const max = Math.max(...r.daily.map(d => d.v), 1); return <tr key={r.rep_id}>
+          <td className="sticky right-0 bg-[var(--surface)] p-1.5 text-right font-medium" dir="auto">{r.name}</td>
+          {r.daily.map(d => { const k = Math.round(30 + 65 * (d.v / max)); return <td key={d.day} title={`${dm(d.day)}: ${sar(d.v)}${d.leave ? " · إجازة" : ""}`} className={`p-0.5 text-center ${!d.work ? "bg-[var(--surface-2)]" : d.leave ? "bg-[color-mix(in_oklab,var(--warn)_12%,var(--surface))]" : ""}`}>
+            {d.v > 0 ? <span className={`inline-block min-w-7 rounded-md px-1 py-0.5 font-medium tabular-nums ${k > 60 ? "text-[var(--accent-ink)]" : "text-[var(--ink)]"}`} style={{ background: `color-mix(in oklab, var(--accent) ${k}%, var(--surface))` }}>{short(d.v)}</span> : d.day <= p.today && d.work && !d.leave ? <span className="text-[var(--muted)]">—</span> : ""}
+          </td>; })}
+          <td className="sticky left-0 bg-[var(--surface)] p-1.5 text-center font-semibold tabular-nums">{short(r.actual)}</td>
         </tr>; })}
-        <tr className="border-t-2 border-[var(--border)] bg-[var(--bg)]/40"><td className="sticky right-0 bg-[var(--bg)]/40 p-1.5 text-right font-bold">الفريق</td>
-          {t.daily.map((v, i) => <td key={i} className="p-1 text-center text-[var(--navy)]">{v > 0 ? short(v) : ""}</td>)}
-          <td className="sticky left-0 bg-[var(--bg)]/40 p-1.5 text-center font-black text-[var(--navy)]">{short(t.actual)}</td>
+        <tr className="bg-[var(--surface-2)]"><td className="sticky right-0 bg-[var(--surface-2)] p-1.5 text-right font-medium">الفريق</td>
+          {t.daily.map((v, i) => <td key={i} className="p-1 text-center tabular-nums">{v > 0 ? short(v) : ""}</td>)}
+          <td className="sticky left-0 bg-[var(--surface-2)] p-1.5 text-center font-semibold tabular-nums">{short(t.actual)}</td>
         </tr></tbody>
       </table></div>
     </section>

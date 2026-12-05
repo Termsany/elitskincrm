@@ -2,6 +2,7 @@
 import { L } from "@/lib/fmt";
 import { useEffect, useRef, useState } from "react";
 import { pdfjs } from "@/components/detailing/pdf";
+import { FIELD, SOFT_SM, TONE } from "@/components/office/kit";
 
 export type LFile = { src: string; id: string; name: string; mime: string; size: number | string | null; created_at: string; owner_id: string | null; owner_name: string | null; folder: string; description: string; visibility: string; signed: boolean; source_kind: string | null; source_id: string | null; ctx: string; ctx_url: string | null };
 export type Asset = { id: string; kind: "signature" | "stamp"; name: string; mime_type: string; is_default: boolean };
@@ -15,17 +16,18 @@ export const fmtDate = (d: string, withTime = false) => new Date(d).toLocaleStri
 
 export function typeMeta(mime: string, name = "") {
   const ext = (name.split(".").pop() || "").toUpperCase();
-  if (mime === "application/pdf") return { label: "PDF", tone: "bg-red-50 text-red-600 border-red-100", bar: "bg-red-500" };
-  if (mime.startsWith("image/")) return { label: ext && ext.length <= 4 ? ext : "IMG", tone: "bg-violet-50 text-violet-600 border-violet-100", bar: "bg-violet-500" };
-  if (mime.includes("word")) return { label: "DOC", tone: "bg-blue-50 text-blue-600 border-blue-100", bar: "bg-blue-500" };
-  if (mime.includes("sheet") || mime.includes("excel") || mime === "text/csv") return { label: mime === "text/csv" ? "CSV" : "XLS", tone: "bg-emerald-50 text-emerald-700 border-emerald-100", bar: "bg-emerald-500" };
-  if (mime.includes("presentation") || mime.includes("powerpoint")) return { label: "PPT", tone: "bg-orange-50 text-orange-600 border-orange-100", bar: "bg-orange-500" };
-  return { label: ext.slice(0, 4) || "FILE", tone: "bg-slate-50 text-slate-600 border-slate-200", bar: "bg-slate-400" };
+  if (mime === "application/pdf") return { label: "PDF", tone: TONE.bad };
+  if (mime.startsWith("image/")) return { label: ext && ext.length <= 4 ? ext : "IMG", tone: TONE.ok };
+  if (mime.includes("word")) return { label: "DOC", tone: TONE.mute };
+  if (mime.includes("sheet") || mime.includes("excel") || mime === "text/csv") return { label: mime === "text/csv" ? "CSV" : "XLS", tone: TONE.ok };
+  if (mime.includes("presentation") || mime.includes("powerpoint")) return { label: "PPT", tone: TONE.warn };
+  return { label: ext.slice(0, 4) || "FILE", tone: TONE.mute };
 }
 
+/** Where a file comes from; `icon` is an Icon name. */
 export const SRC_META: Record<string, { label: string; icon: string }> = {
-  lib: { label: "المكتبة", icon: "📁" }, brochure: { label: "بروشورات المنتجات", icon: "📘" }, visit: { label: "مرفقات الزيارات", icon: "🩺" },
-  task: { label: "مرفقات المهام", icon: "✅" }, request: { label: "مرفقات الطلبات", icon: "📨" }, request_signed: { label: "طلبات موقعة", icon: "🖋️" },
+  lib: { label: "المكتبة", icon: "library" }, brochure: { label: "بروشورات المنتجات", icon: "products" }, visit: { label: "مرفقات الزيارات", icon: "visits" },
+  task: { label: "مرفقات المهام", icon: "tasks" }, request: { label: "مرفقات الطلبات", icon: "requests" }, request_signed: { label: "طلبات موقعة", icon: "signature" },
 };
 
 /** First-page preview, rendered only when the card scrolls into view (pdf.js doc is destroyed right after). */
@@ -55,10 +57,10 @@ export function Thumb({ f, className = "" }: { f: LFile; className?: string }) {
     io.observe(ref.current);
     return () => { dead = true; io.disconnect(); };
   }, [f.src, f.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div ref={ref} className={`relative overflow-hidden bg-[var(--bg)] ${className}`}>
+  return <div ref={ref} className={`relative overflow-hidden bg-[var(--surface-2)] ${className}`}>
     {isImg ? <img src={fileUrl(f)} alt="" loading="lazy" className="h-full w-full object-cover" />
       : isPdf ? <canvas ref={canvas} className={`h-full w-full object-cover object-top transition-opacity ${state === "ok" ? "opacity-100" : "opacity-0"}`} /> : null}
-    {(!isImg && (!isPdf || state !== "ok")) && <div className="absolute inset-0 flex items-center justify-center"><span className={`rounded-xl border px-3 py-2 text-sm font-extrabold ${meta.tone} ${isPdf && state === "idle" ? "animate-pulse" : ""}`}>{meta.label}</span></div>}
+    {(!isImg && (!isPdf || state !== "ok")) && <div className="absolute inset-0 flex items-center justify-center"><span className={`rounded-xl px-3 py-2 text-sm font-semibold ${meta.tone} ${isPdf && state === "idle" ? "animate-pulse" : ""}`}>{meta.label}</span></div>}
   </div>;
 }
 
@@ -90,18 +92,18 @@ export function SignaturePad({ onSave, onCancel }: { onSave: (dataUrl: string, n
     return out.toDataURL("image/png");
   };
   return <div className="space-y-3">
-    <div className="relative overflow-hidden rounded-2xl border-2 border-dashed border-[var(--sky-border)] bg-white">
+    <div className="relative overflow-hidden rounded-2xl bg-[white] ring-1 ring-[var(--border)]">
       <canvas ref={c} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up} className="block h-[220px] w-full touch-none cursor-crosshair" />
-      <div className="pointer-events-none absolute inset-x-6 bottom-12 border-b border-slate-300" />
-      {empty && <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-[var(--muted)]">ارسم توقيعك هنا بالماوس أو بإصبعك ✍️</div>}
+      <div className="pointer-events-none absolute inset-x-6 bottom-12 border-b border-black/15" />
+      {empty && <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-black/45">ارسم توقيعك هنا بالماوس أو بإصبعك</div>}
     </div>
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-xs font-bold text-[var(--muted)]">لون الحبر</span>
-      {["#0b2545", "#111827", "#1d4ed8"].map(x => <button key={x} type="button" onClick={() => setInk(x)} className={`h-7 w-7 rounded-full border-2 ${ink === x ? "border-[var(--sky)] ring-2 ring-[var(--sky)]/30" : "border-white"}`} style={{ background: x }} aria-label="ink" />)}
-      <button type="button" onClick={clear} className="mr-auto rounded-xl border border-[var(--border)] px-3 py-1.5 text-xs font-bold">مسح</button>
+      <span className="text-[12px] text-[var(--muted)]">لون الحبر</span>
+      {["#0b2545", "#111827", "#1d4ed8"].map(x => <button key={x} type="button" onClick={() => setInk(x)} aria-pressed={ink === x} aria-label={`لون الحبر ${x === "#1d4ed8" ? "الأزرق" : x === "#111827" ? "الأسود" : "الكحلي"}`} className={`h-7 w-7 rounded-full ${ink === x ? "ring-2 ring-[var(--accent-strong)] ring-offset-2 ring-offset-[var(--page)]" : ""}`} style={{ background: x }} />)}
+      <button type="button" onClick={clear} className={`${SOFT_SM} ms-auto`}>مسح</button>
     </div>
-    <input value={name} onChange={e => setName(e.target.value)} placeholder="اسم التوقيع" className="h-11 w-full rounded-xl border border-[var(--border)] px-3 text-sm" />
-    <div className="flex gap-2"><button type="button" onClick={onCancel} className="flex-1 rounded-xl border border-[var(--border)] py-2.5 text-sm font-bold">إلغاء</button>
-      <button type="button" disabled={empty || busy} onClick={async () => { setBusy(true); try { await onSave(trimmed(), name); } finally { setBusy(false); } }} className="flex-1 rounded-xl bg-[var(--navy)] py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy ? "جاري الحفظ…" : "حفظ التوقيع"}</button></div>
+    <input value={name} onChange={e => setName(e.target.value)} placeholder="اسم التوقيع" aria-label="اسم التوقيع" className={FIELD} />
+    <div className="flex gap-2"><button type="button" onClick={onCancel} className="es-btn-soft flex-1">إلغاء</button>
+      <button type="button" disabled={empty || busy} onClick={async () => { setBusy(true); try { await onSave(trimmed(), name); } finally { setBusy(false); } }} className="es-btn-accent flex-1 disabled:opacity-50">{busy ? "جارٍ الحفظ…" : "حفظ التوقيع"}</button></div>
   </div>;
 }

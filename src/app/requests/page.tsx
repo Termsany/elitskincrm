@@ -2,6 +2,7 @@ import { getCurrentUser } from "@/lib/session";
 import { AppShell } from "@/components/AppShell";
 import { redirect } from "next/navigation";
 import RequestsClient from "./RequestsClient";
+import { PageTitle } from "@/components/office/kit";
 
 export default async function RequestsPage({ searchParams }: { searchParams: Promise<{ request?: string; view?: string }> }) {
   const user = await getCurrentUser();
@@ -10,12 +11,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   const params = await searchParams;
   if (!params.request && params.view !== "full") redirect("/work");
   return <AppShell role={user.role} email={user.email} name={user.name} jobTitle={user.job_title} productName={user.product_name} active="/work">
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <div className="text-xs font-extrabold text-[var(--sky-deep)]">مساحة عمل المندوب</div>
-        <h1 className="mt-1 text-2xl font-extrabold text-[var(--navy)] sm:text-3xl">طلباتي</h1>
-      </div>
-    </div>
+    <PageTitle>طلباتي</PageTitle>
     <RequestsClient isAdmin={false} />
   </AppShell>;
 }

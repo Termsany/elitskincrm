@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Icon } from "@/components/Icon";
 
 /** «ملخص ذكي»: asks the configured AI for a short summary of this report, only when pressed. The text prints with the report. */
 export default function AiSummary({ repId, month }: { repId: string; month: string }) {
@@ -12,12 +13,12 @@ export default function AiSummary({ repId, month }: { repId: string; month: stri
     setBusy(false);
   }
   if (!text) return <div className="no-print mr-ai-cta">
-    <button type="button" onClick={() => void run()} disabled={busy} className="mr-btn mr-primary">{busy ? "جارٍ إعداد الملخص…" : "ملخص ذكي"}</button>
+    <button type="button" onClick={() => void run()} disabled={busy} className="es-btn-accent !min-h-9 !px-4 text-[13px]"><Icon name="sparkle" size={16} />{busy ? "جارٍ إعداد الملخص…" : "ملخص ذكي"}</button>
     {err && <span className="mr-err">{err}</span>}
   </div>;
   return <section className="mr-sec mr-keep">
     <h2>الملخص التنفيذي</h2>
     <div className="mr-ai">{text.split("\n").map(l => l.trim()).filter(Boolean).map((l, i) => <p key={i}>{l}</p>)}</div>
-    <button type="button" onClick={() => void run()} disabled={busy} className="no-print mr-btn mr-ghost" style={{ marginTop: 8 }}>{busy ? "جارٍ التحديث…" : "إعادة الإعداد"}</button>
+    <button type="button" onClick={() => void run()} disabled={busy} className="es-btn-soft no-print mt-2 !min-h-9 !px-4 text-[13px]">{busy ? "جارٍ التحديث…" : "إعادة الإعداد"}</button>
   </section>;
 }

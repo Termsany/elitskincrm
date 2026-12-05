@@ -3,6 +3,7 @@ import { sar } from "@/lib/fmt";
 import { useCallback, useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
+import { FIELD_SM, Pill, TD, TH } from "@/components/office/kit";
 
 type Item = { item: string; value: number; lines: number; product_id: string | null; mapped: boolean; reps: string | null };
 type P = { id: string; name: string; reps: string | null };
@@ -33,34 +34,34 @@ export default function ItemProductMap({ year, onChange }: { year: number; onCha
   if (!d) return null;
   const has = (r: R, p: P) => r.assigned_product_id === p.id || r.products.includes(p.id);
   const none = d.items.filter(i => !i.reps);
-  return <section id="item-map" className="rounded-[24px] border border-[var(--border)] bg-white p-4">
+  return <section id="item-map" className="es-card">
     <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full flex-wrap items-center gap-2 text-right">
-      <Icon name="products" size={18} /><b className="text-[var(--navy)]">المنتجات والمندوبون وأصناف دفترة</b>
-      {none.length > 0 ? <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200">{none.length} صنف بـ {sar(d.unassigned)} غير محتسب لأحد</span> : <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">كل المبيعات محسوبة ✓</span>}
-      <span className={`mr-auto text-[var(--muted)] transition ${open ? "rotate-180" : ""}`}>▾</span>
+      <span className="es-iconbtn es-iconbtn-sm"><Icon name="products" size={17} /></span><h3 className="es-card-title">المنتجات والمندوبون وأصناف دفترة</h3>
+      {none.length > 0 ? <Pill tone="warn">{none.length} صنف بـ {sar(d.unassigned)} غير محتسب لأحد</Pill> : <Pill tone="ok">كل المبيعات محسوبة</Pill>}
+      <span className={`ms-auto text-[var(--muted)] transition ${open ? "rotate-180" : ""}`} aria-hidden>▾</span>
     </button>
     {open && <>
-      <div className="mt-3 rounded-2xl bg-[var(--bg)] p-3">
-        <b className="text-sm text-[var(--navy)]">١ · من المسؤول عن كل منتج؟</b>
-        <p className="mb-2 text-[11.5px] text-[var(--muted)]">اضغط على اسم المندوب لإضافته إلى المنتج أو إزالته. أكثر من مندوب على المنتج نفسه = تُقسم المبيعات بينهم بالتساوي.</p>
-        <div className="space-y-2">{d.products.map(p => <div key={p.id} className="flex flex-wrap items-center gap-1.5 rounded-xl bg-white p-2 ring-1 ring-[var(--border)]">
-          <b className="w-28 shrink-0 text-xs text-[var(--navy)]">{p.name}</b>
+      <div className="mt-4 rounded-2xl bg-[var(--surface-2)] p-3">
+        <b className="text-[13.5px] font-semibold text-[var(--ink)]">١ · من المسؤول عن كل منتج؟</b>
+        <p className="mb-3 mt-0.5 text-[12px] text-[var(--muted)]">اضغط على اسم المندوب لإضافته إلى المنتج أو إزالته. إذا تولّى المنتجَ أكثرُ من مندوب تُقسم مبيعاته بينهم بالتساوي.</p>
+        <div className="space-y-2">{d.products.map(p => <div key={p.id} className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[var(--surface)] p-2">
+          <b className="w-28 shrink-0 text-[12.5px] font-medium text-[var(--ink)]">{p.name}</b>
           {d.reps.map(r => { const on = has(r, p); return <button key={r.id} type="button" disabled={busy === `${r.id}:${p.id}`} aria-pressed={on} onClick={() => void toggle(r, p, !on)}
-            className={`rounded-full px-3 py-1.5 text-[11.5px] font-bold ring-1 transition disabled:opacity-50 ${on ? "bg-[var(--navy)] text-white ring-[var(--navy)]" : "bg-white text-[var(--muted)] ring-[var(--border)] hover:text-[var(--navy)]"}`}>{on ? "✓ " : "+ "}{r.name}</button>; })}
-          {!d.reps.some(r => has(r, p)) && <span className="text-[11px] font-bold text-amber-800">لا يوجد مندوب — مبيعاته غير محتسبة لأحد</span>}
+            className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[12px] font-medium transition disabled:opacity-50 ${on ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--ink)]"}`}><Icon name={on ? "check" : "new-visit"} size={13} />{r.name}</button>; })}
+          {!d.reps.some(r => has(r, p)) && <span className="text-[11.5px] font-medium text-[var(--warn)]">لا يوجد مندوب، ومبيعاته غير محتسبة لأحد</span>}
         </div>)}</div>
       </div>
-      <b className="mt-4 block text-sm text-[var(--navy)]">٢ · على أي منتج يُحتسب كل صنف في دفترة؟</b>
-      <p className="mt-1 text-xs leading-5 text-[var(--muted)]">الأصناف التي يتضمن اسمها اسم منتج تُربط به تلقائيًا، وأي صنف آخر يُحتسب تحت <b>PETITRA</b>. يمكنك تغيير أي صنف من القائمة.</p>
-      <div className="-mx-4 mt-3 overflow-x-auto px-4"><table className="w-full min-w-[620px] text-sm">
-        <thead className="bg-[var(--bg)] text-xs text-[var(--muted)]"><tr><th className="p-2 text-right">الصنف في دفترة</th><th className="p-2">مبيعات {year}</th><th className="p-2">المنتج</th><th className="p-2 text-right">يُحتسب لـ</th></tr></thead>
-        <tbody className="divide-y divide-[var(--border)]">{d.items.map(it => <tr key={it.item} className={!it.reps ? "bg-amber-50/40" : ""}>
-          <td className="max-w-72 truncate p-2 font-bold" dir="auto" title={it.item}>{it.item}</td>
-          <td className="p-2 text-center">{sar(it.value)}</td>
-          <td className="p-2 text-center"><select value={it.mapped ? it.product_id || "" : ""} onChange={e => void set(it, e.target.value)} className={`h-9 max-w-48 rounded-lg border px-2 text-xs font-bold ${it.product_id ? "border-[var(--sky-border)] bg-[var(--sky-light)]" : "border-amber-300 bg-white text-amber-800"}`}>
-            <option value="">{it.product_id && !it.mapped ? `تلقائي (${d.products.find(p => p.id === it.product_id)?.name || "—"})` : "— اختر المنتج —"}</option>{d.products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <b className="mt-5 block text-[13.5px] font-semibold text-[var(--ink)]">٢ · على أي منتج يُحتسب كل صنف في دفترة؟</b>
+      <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">الأصناف التي يتضمن اسمها اسم منتج تُربط به تلقائيًا، وأي صنف آخر يُحتسب تحت <b className="font-medium">PETITRA</b>. يمكنك تغيير أي صنف من القائمة.</p>
+      <div className="-mx-5 mt-3 overflow-x-auto px-5 sm:-mx-6 sm:px-6"><table className="w-full min-w-[620px] text-[13px] text-[var(--ink)]">
+        <thead><tr className="border-b border-[var(--border)]"><th className={`${TH} text-right`}>الصنف في دفترة</th><th className={TH}>مبيعات {year}</th><th className={TH}>المنتج</th><th className={`${TH} text-right`}>يُحتسب لـ</th></tr></thead>
+        <tbody className="divide-y divide-[var(--border)]">{d.items.map(it => <tr key={it.item}>
+          <td className={`${TD} max-w-72 truncate font-medium`} dir="auto" title={it.item}>{it.item}</td>
+          <td className={`${TD} text-center tabular-nums`}>{sar(it.value)}</td>
+          <td className={`${TD} text-center`}><select value={it.mapped ? it.product_id || "" : ""} onChange={e => void set(it, e.target.value)} aria-label={`منتج ${it.item}`} className={`${FIELD_SM} max-w-48 ${it.product_id ? "" : "!text-[var(--warn)]"}`}>
+            <option value="">{it.product_id && !it.mapped ? `تلقائي (${d.products.find(p => p.id === it.product_id)?.name || "—"})` : "اختر المنتج"}</option>{d.products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
             </td>
-          <td className="p-2 text-xs">{it.reps || <span className="font-bold text-amber-800">{it.product_id ? "لا يوجد مندوب على هذا المنتج" : "غير محتسب لأحد"}</span>}</td>
+          <td className={`${TD} text-[12px]`}>{it.reps || <span className="font-medium text-[var(--warn)]">{it.product_id ? "لا يوجد مندوب على هذا المنتج" : "غير محتسب لأحد"}</span>}</td>
         </tr>)}</tbody></table></div>
     </>}
   </section>;
