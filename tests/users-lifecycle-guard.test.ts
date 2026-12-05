@@ -33,7 +33,7 @@ describe('user route lifecycle guards', () => {
     target({ visits: 12, expenses: 2 });
     const response = await del();
     expect(response.status).toBe(409);
-    expect((await response.json()).blockers).toEqual([{ label: 'زيارة', count: 12 }, { label: 'مصروف أو عهدة', count: 2 }]);
+    expect((await response.json()).blockers).toEqual([{ label: 'زيارة', count: 12 }, { label: 'مصروف', count: 2 }]);
     expect(statements().join('\n')).not.toMatch(/DELETE FROM users/i);
     expect(statements()).toContain('ROLLBACK');
   });

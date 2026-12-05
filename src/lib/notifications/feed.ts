@@ -60,6 +60,8 @@ WHERE n.user_id=$1 AND n.is_read=false AND (
   OR (n.kind='plan_change_request' AND n.plan_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM plan_edit_requests r WHERE r.plan_id=n.plan_id AND r.status='pending'))
   OR (n.kind='expense_pending' AND EXISTS (SELECT 1 FROM expenses e WHERE e.id::text=n.entity_id AND e.status<>'pending'))
   OR (n.kind IN ('service_request_created','service_request_comment') AND n.entity_type='service_request' AND EXISTS (SELECT 1 FROM service_requests r WHERE r.id::text=n.entity_id AND r.status NOT IN ('pending','reopened','in_progress','needs_info','deferred')))
+  OR (n.kind='custody_issued' AND (EXISTS (SELECT 1 FROM custody_moves m WHERE m.id::text=n.entity_id AND m.acknowledged_at IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM custody_assets a WHERE a.id::text=n.entity_id AND a.acknowledged_at IS NOT NULL)))
   OR (n.kind='sign_request' AND EXISTS (SELECT 1 FROM sign_requests s WHERE s.id::text=n.entity_id AND s.status<>'pending'))
   OR (n.kind='order_pending' AND EXISTS (SELECT 1 FROM visit_items vi WHERE vi.id=n.order_item_id AND vi.approval_status::text<>'pending'))
   OR (n.kind='collaboration_request' AND EXISTS (SELECT 1 FROM collaboration_requests c WHERE c.id::text=n.entity_id AND c.status<>'pending'))

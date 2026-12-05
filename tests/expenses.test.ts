@@ -37,6 +37,11 @@ describe("expense review", () => {
   });
   it("refuses to re-decide an already reviewed expense", async () => { db("approved"); await expect(review("admin", [id], "reject", "سبب واضح", "")).rejects.toThrow("تمت مراجعتها"); expect(sql.at(-1)).toBe("ROLLBACK"); });
   it("only reimburses approved expenses", async () => { db("pending"); await expect(review("admin", [id], "reimburse", "", "TRX-1")).rejects.toThrow("المعتمدة فقط"); });
+  it("never reimburses an expense paid from the rep's custody (it is already covered)", async () => {
+    sql = []; mock.connect.mockResolvedValue({ query: vi.fn(async (s: string) => { sql.push(s); return s.startsWith("SELECT id, rep_id, status") ? { rowCount: 1, rows: [{ id, rep_id: rep, status: "approved", amount: 100, paid_from_custody: true }] } : { rows: [], rowCount: 1 }; }), release: vi.fn() });
+    await expect(review("admin", [id], "reimburse", "", "TRX-1")).rejects.toThrow("من العهدة");
+    expect(sql.some(s => s.startsWith("UPDATE expenses"))).toBe(false); expect(sql.at(-1)).toBe("ROLLBACK");
+  });
   it("requires a rejection reason and valid ids before touching the database", async () => {
     await expect(review("admin", [id], "reject", "", "")).rejects.toThrow("سبب الرفض");
     await expect(review("admin", ["bad"], "approve", "", "")).rejects.toThrow("غير صحيح");

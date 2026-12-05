@@ -1,13 +1,14 @@
 /**
  * Sales manager scope. A sales manager acts as an admin across sales work, except on these paths,
  * where the session reports the real role ("sales_manager") so every admin check there fails closed.
- * He never sees salary, HR, rep expenses, password resets, company finance, clinic balances, promo spend or product cost.
+ * He never sees salary, HR, rep expenses, rep custody, password resets, company finance, clinic balances, promo spend or product cost.
  */
 const DENY_ALL = [
   "/accounts", "/daftra-sales", "/api/admin/finance", "/api/admin/daftra", "/api/admin/dashboard/daftra", // company accounts
   "/api/clinics/account", "/api/clinics/balances",                                          // clinic balances and receivables
   "/api/admin/sales/spend",                                                                  // rep promo spend and product cost
   "/expenses", "/api/expenses", "/api/admin/expenses",                                       // company spending
+  "/custody", "/api/custody", "/admin/custody", "/api/admin/custody",                        // rep custody (cash, samples, assets): owner and rep only
   "/library", "/api/library", "/requests", "/api/requests", // company documents & signatures
   "/admin/products", "/api/admin/products",                                                  // products & prices master data
   "/api/admin/reps", "/api/hr-requests", "/api/admin/merge", "/api/admin/password-resets", // rep accounts, pay and lifecycle; leave and salary deductions

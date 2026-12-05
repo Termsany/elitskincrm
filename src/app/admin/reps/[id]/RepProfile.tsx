@@ -13,6 +13,8 @@ import { getVisitStatusMeta, visitStatusLabel } from "@/lib/visit-workflow";
 import { DayStrip, VisitRow } from "@/app/plans/WeekBoard";
 import { ScoreRing, scoreTone, StatusDot, Trend } from "../RepParts";
 import RepAccount, { type Account } from "./RepAccount";
+import RepCustody from "./RepCustody";
+import type { CustodyView } from "@/lib/custody";
 import { TABS } from "./tabs";
 
 
@@ -23,6 +25,7 @@ type Data =
   | { tab: "visits"; page: number; pages: number; total: number; visits: Visit[] }
   | { tab: "plans"; plans: Plan[] }
   | { tab: "report"; month: string }
+  | { tab: "custody"; custody: CustodyView; products: Array<{ id: string; name: string }> }
   | { tab: "account"; account: Account; products: Array<{ id: string; name: string }>; leave: Balance | null; pay: PayLine | null; month: string };
 
 const VISIT_TONE: Record<string, string> = { success: TONE.ok, warn: TONE.warn, danger: TONE.bad };
@@ -66,6 +69,7 @@ export default function RepProfile({ row, owner, data }: { row: RepRow; owner: b
     {data.tab === "visits" && <Visits row={row} {...data} />}
     {data.tab === "plans" && <Plans row={row} plans={data.plans} />}
     {data.tab === "report" && <Report row={row} month={data.month} />}
+    {data.tab === "custody" && <RepCustody repId={row.id} active={row.active} data={data.custody} products={data.products} />}
     {data.tab === "account" && <RepAccount id={row.id} name={row.name} active={row.active} account={data.account} products={data.products} leave={data.leave} pay={data.pay} month={data.month} />}
   </div>;
 }

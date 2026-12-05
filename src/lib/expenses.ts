@@ -3,10 +3,17 @@ import { query, pool } from "@/lib/db";
 import { UUID_RE } from "@/lib/ids";
 import { capExpenseSql } from "@/lib/expense-rules";
 import { notify } from "@/lib/notifications/notify";
+import { custodyAvailable, lockRep } from "@/lib/custody";
 
 const VAT_RATE = 0.15;
 const MAX_AGE_DAYS = 60;
 type ExpenseStatus = "pending" | "approved" | "rejected" | "reimbursed";
+/** The rep pays an expense out of his cash custody only up to what is still free there (checked under the custody lock). */
+export async function checkCustodyFunds(db: Parameters<typeof custodyAvailable>[0], repId: string, amount: number, release = 0) {
+  await lockRep(db, repId);
+  const free = await custodyAvailable(db, repId, release);
+  if (amount > free) throw new ExpenseError(free > 0 ? `المبلغ أكبر من رصيد العهدة المتاح (${free.toLocaleString("en-US")} ر.س). سجّله دون العهدة أو قسّمه.` : "لا يوجد رصيد متاح في عهدتك؛ سجّل المصروف دون العهدة", 409);
+}
 export const STATUS_LABEL: Record<ExpenseStatus, string> = { pending: "بانتظار الاعتماد", approved: "معتمد", rejected: "مرفوض", reimbursed: "تم الصرف" };
 
 export type Category = { id: string; code: string; name: string; icon: string; monthly_cap: number | null; receipt_required_above: number; allows_doctor: boolean; active: boolean; sort: number };
@@ -14,7 +21,7 @@ type ExpenseRow = {
   id: string; rep_id: string; rep_name: string; category_id: string; category_code: string; category_name: string; category_icon: string;
   expense_date: string; amount: number; vat_amount: number; merchant: string; description: string; doctor_id: string | null; doctor_name: string | null;
   status: ExpenseStatus; review_note: string; reviewer_name: string | null; reviewed_at: string | null; reimbursed_at: string | null; payment_ref: string;
-  created_at: string; receipts: Array<{ id: string; file_name: string; mime_type: string }>;
+  created_at: string; receipts: Array<{ id: string; file_name: string; mime_type: string }>; paid_from_custody: boolean;
   flags: string[];
 };
 
@@ -25,7 +32,7 @@ const DAY = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const validDay = (s: string) => DAY.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 const money = (v: unknown) => { const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, "")); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
 
-type ExpenseInput = { category_id: string; expense_date: string; amount: number; vat_amount: number; merchant: string; description: string; doctor_id: string | null };
+type ExpenseInput = { category_id: string; expense_date: string; amount: number; vat_amount: number; merchant: string; description: string; doctor_id: string | null; paid_from_custody: boolean };
 
 /** Validates a rep's expense payload against policy. `today` is injectable for tests. */
 export function parseExpense(body: unknown, cats: Category[], today = riyadhToday()): ExpenseInput {
@@ -51,7 +58,8 @@ export function parseExpense(body: unknown, cats: Category[], today = riyadhToda
     if (typeof b.doctor_id !== "string" || !UUID_RE.test(b.doctor_id)) throw new ExpenseError("طبيب غير صحيح");
     doctor = b.doctor_id;
   }
-  return { category_id: cat.id, expense_date: date, amount, vat_amount: vat, merchant, description, doctor_id: doctor };
+  const custody = b.paid_from_custody === true || b.paid_from_custody === "true";
+  return { category_id: cat.id, expense_date: date, amount, vat_amount: vat, merchant, description, doctor_id: doctor, paid_from_custody: custody };
 }
 
 export async function categories(all = false): Promise<Category[]> {
@@ -74,7 +82,7 @@ export async function listExpenses(f: ListFilter): Promise<ExpenseRow[]> {
   const r = await query(`
     SELECT e.id, e.rep_id, u.name rep_name, e.category_id, c.code category_code, c.name category_name, c.icon category_icon,
            e.expense_date::text expense_date, e.amount::float8 amount, e.vat_amount::float8 vat_amount, e.merchant, e.description,
-           e.doctor_id, d.name doctor_name, e.status, e.review_note, rv.name reviewer_name, e.reviewed_at, e.reimbursed_at, e.payment_ref, e.created_at,
+           e.doctor_id, d.name doctor_name, e.status, e.review_note, rv.name reviewer_name, e.reviewed_at, e.reimbursed_at, e.payment_ref, e.created_at, e.paid_from_custody,
            COALESCE((SELECT json_agg(json_build_object('id', r.id, 'file_name', r.file_name, 'mime_type', r.mime_type) ORDER BY r.created_at) FROM expense_receipts r WHERE r.expense_id=e.id), '[]') receipts,
            c.receipt_required_above::float8 receipt_required_above, c.monthly_cap::float8 monthly_cap,
            (SELECT COALESCE(sum(x.amount),0)::float8 FROM expenses x WHERE x.rep_id=e.rep_id AND x.category_id=e.category_id AND ${capExpenseSql("x")}
@@ -103,8 +111,10 @@ export async function review(actor: string, ids: string[], action: "approve" | "
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const rows = await client.query("SELECT id, rep_id, status, amount::float8 amount FROM expenses WHERE id = ANY($1::uuid[]) FOR UPDATE", [ids]);
+    const rows = await client.query("SELECT id, rep_id, status, amount::float8 amount, paid_from_custody FROM expenses WHERE id = ANY($1::uuid[]) FOR UPDATE", [ids]);
     if (rows.rowCount !== ids.length) throw new ExpenseError("بعض المصروفات غير موجودة", 404);
+    // paid out of the rep's custody: the company's cash already covered it, so it is never paid to him again
+    if (action === "reimburse" && rows.rows.some((r: { paid_from_custody?: boolean }) => r.paid_from_custody)) throw new ExpenseError("المصروفات المدفوعة من العهدة لا تُصرف للمندوب، فهي مخصومة من رصيد عهدته", 409);
     const wrong = rows.rows.filter((r: { status: string }) => r.status !== from);
     if (wrong.length) throw new ExpenseError(action === "reimburse" ? "الصرف للمصروفات المعتمدة فقط" : "بعض المصروفات تمت مراجعتها بالفعل", 409);
     if (action === "reimburse") await client.query("UPDATE expenses SET status='reimbursed', reimbursed_by=$2, reimbursed_at=now(), payment_ref=$3, updated_at=now() WHERE id = ANY($1::uuid[])", [ids, actor, paymentRef.slice(0, 120)]);

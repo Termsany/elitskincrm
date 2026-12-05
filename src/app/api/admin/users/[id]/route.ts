@@ -78,7 +78,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 const RECORDS: Array<[label: string, sql: string]> = [
   ["زيارة", "SELECT count(*) FROM visits WHERE sales_rep_id=$1"],
   ["خطة", "SELECT count(*) FROM plans WHERE user_id=$1"],
-  ["مصروف أو عهدة", "SELECT count(*) FROM expenses WHERE rep_id=$1"],
+  ["مصروف", "SELECT count(*) FROM expenses WHERE rep_id=$1"],
+  ["سجل عهدة", "SELECT (SELECT count(*) FROM custody_moves WHERE rep_id=$1) + (SELECT count(*) FROM custody_assets WHERE rep_id=$1)"],
   ["متابعة تحصيل", "SELECT count(*) FROM collection_followups WHERE rep_id=$1"],
   ["متابعة طبيب", "SELECT count(*) FROM doctor_followups WHERE sales_rep_id=$1"],
   ["جلسة تعريف بمنتج", "SELECT count(*) FROM detailing_sessions WHERE rep_id=$1"],

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
-import { type Cat, type Exp, sar, StatusPill, CatIcon, Receipts, Flags } from "./shared";
+import { type Cat, type Exp, sar, StatusPill, CatIcon, CustodyMark, Receipts, Flags } from "./shared";
 import { riyadhToday } from "@/lib/fmt";
 import { isCountedExpense } from "@/lib/expense-rules";
 import { ACCENT_SM, BTN_SM, DANGER_SM, Empty, FIELD_SM, INK, Shimmer, SOFT_SM, TH, TONE } from "@/components/ui";
@@ -52,7 +52,7 @@ function ExpenseList({ mode, reps, onCount }: { mode: "review" | "all"; reps: Re
   const selSum = selRows.reduce((a, r) => a + r.amount, 0);
   const total = (rows || []).filter(r => isCountedExpense(r.status)).reduce((a, r) => a + r.amount, 0);
   const pendingSum = (rows || []).filter(r => r.status === "pending").reduce((a, r) => a + r.amount, 0);
-  const canReimburse = selRows.length > 0 && selRows.every(r => r.status === "approved");
+  const canReimburse = selRows.length > 0 && selRows.every(r => r.status === "approved" && !r.paid_from_custody);
   const canDecide = selRows.length > 0 && selRows.every(r => r.status === "pending");
   const exportHref = f.from && f.to ? `/api/admin/expenses/export?${new URLSearchParams({ from: f.from, to: f.to, status: f.status, ...(f.repId ? { repId: f.repId } : {}) })}` : "";
 
@@ -75,7 +75,7 @@ function ExpenseList({ mode, reps, onCount }: { mode: "review" | "all"; reps: Re
         <button type="button" disabled={busy} onClick={() => void act("reject")} className={DANGER_SM}>رفض</button></>}
       {canReimburse && <><input value={ref} onChange={e => setRef(e.target.value)} placeholder="مرجع التحويل أو سند الصرف" aria-label="مرجع الصرف" className={`${FIELD_SM} min-w-40 flex-1 !bg-[var(--surface)]`} />
         <button type="button" disabled={busy} onClick={() => void act("reimburse")} className={ACCENT_SM}><Icon name="wallet" size={15} />تسجيل الصرف</button></>}
-      {!canDecide && !canReimburse && <span className="text-xs text-[var(--ink-soft)]">اختر مصروفات بالحالة نفسها: معلّقة للاعتماد، أو معتمدة للصرف</span>}
+      {!canDecide && !canReimburse && <span className="text-xs text-[var(--ink-soft)]">اختر مصروفات بالحالة نفسها: معلّقة للاعتماد، أو معتمدة للصرف وغير مدفوعة من العهدة</span>}
       <button type="button" onClick={() => setSel([])} className={`${BTN_SM} ms-auto text-[var(--ink-soft)] hover:bg-[var(--surface)]`}>إلغاء</button>
     </div>}
 
@@ -87,7 +87,7 @@ function ExpenseList({ mode, reps, onCount }: { mode: "review" | "all"; reps: Re
           <input type="checkbox" className="mt-3 h-4 w-4 shrink-0 accent-[var(--accent-strong)]" checked={sel.includes(e.id)} onChange={x => setSel(x.target.checked ? [...sel, e.id] : sel.filter(i => i !== e.id))} aria-label="تحديد" />
           <CatIcon code={e.category_code} icon={e.category_icon} />
           <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2"><b className="text-sm font-semibold text-[var(--ink)]">{e.rep_name}</b><span className="text-xs text-[var(--muted)]">{e.category_name} · {e.expense_date}{e.merchant ? ` · ${e.merchant}` : ""}</span><StatusPill s={e.status} /></div>
+            <div className="flex flex-wrap items-center gap-2"><b className="text-sm font-semibold text-[var(--ink)]">{e.rep_name}</b><span className="text-xs text-[var(--muted)]">{e.category_name} · {e.expense_date}{e.merchant ? ` · ${e.merchant}` : ""}</span><StatusPill s={e.status} /><CustodyMark e={e} /></div>
             <div className="text-sm text-[var(--ink)]">{e.description}{e.doctor_name && <span className="text-[var(--muted)]"> · د. {e.doctor_name}</span>}</div>
             <Flags flags={e.flags} /><Receipts e={e} />
             {e.review_note && <div className="text-[11px] text-[var(--muted)]">ملاحظة: {e.review_note}{e.reviewer_name ? ` (${e.reviewer_name})` : ""}</div>}

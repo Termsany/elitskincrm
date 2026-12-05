@@ -5,6 +5,7 @@ import path from "node:path";
 import { pool, query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { canConfirmRepReset } from "@/lib/rep-lifecycle";
+import { custodyBlocker, custodyState, lockRep } from "@/lib/custody";
 
 type Counts={visits:number;visitItems:number;visitAttachments:number;plans:number;planItems:number;serviceRequests:number;doctorRequests:number;targetYears:number;targetVersions:number;targetMonths:number;targetLines:number;targetOverrides:number;forecastLateExceptions:number;productAssignments:number;taskAssignments:number;tasks:number;taskComments:number;taskAttachments:number;notifications:number;sessions:number;annualSalesTarget:number};
 const countsSql=`
@@ -56,7 +57,8 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
   const rep=await query("SELECT name FROM users WHERE id=$1 AND role='sales_rep'",[id]);if(!rep.rows[0])return NextResponse.json({error:"المندوب غير موجود"},{status:404});
   const counts=await getCounts(pool,id);
   const immutable=await pool.query("SELECT count(*)::int AS count FROM rep_target_versions WHERE rep_id=$1",[id]);
-  return NextResponse.json({name:rep.rows[0].name,counts,blocker:Number(immutable.rows[0]?.count||0)>0?"لا يمكن حذف إصدارات الأهداف المعتمدة أو المؤرشفة":null});
+  const custody=custodyBlocker(await custodyState(pool,id));
+  return NextResponse.json({name:rep.rows[0].name,counts,blocker:custody||(Number(immutable.rows[0]?.count||0)>0?"لا يمكن حذف إصدارات الأهداف المعتمدة أو المؤرشفة":null)});
  }
  const client=await pool.connect();let files:string[]=[];let committed=false;
  try{
@@ -71,6 +73,10 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
   // Any version can contain an approved immutable snapshot; the schema forbids deleting versions.
   const immutable=await client.query("SELECT count(*)::int AS count FROM rep_target_versions WHERE rep_id=$1",[id]);
   if(Number(immutable.rows[0]?.count||0)>0){await client.query("ROLLBACK");return NextResponse.json({error:"توجد إصدارات أهداف غير قابلة للحذف"},{status:409});}
+  // custody stays with the company's records; an open one (cash, samples whose visit usage would vanish, assets) must be settled first
+  await lockRep(client,id);
+  const custody=custodyBlocker(await custodyState(client,id));
+  if(custody){await client.query("ROLLBACK");return NextResponse.json({error:custody},{status:409});}
   await client.query("UPDATE users SET active=false WHERE id=$1",[id]);
   const doomedTasks=await client.query(`SELECT t.id FROM tasks t WHERE t.created_by=$1 AND (t.assigned_to IS NULL OR t.assigned_to=$1) AND NOT EXISTS(SELECT 1 FROM task_assignees ta WHERE ta.task_id=t.id AND ta.user_id<>$1)`,[id]);
   const taskIds=doomedTasks.rows.map((r:Record<string,string>)=>r.id);

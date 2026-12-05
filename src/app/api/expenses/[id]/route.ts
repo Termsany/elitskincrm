@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { unlink } from "node:fs/promises";
 import { requireUser } from "@/lib/guard";
-import { query, pool } from "@/lib/db";
+import { pool, transaction } from "@/lib/db";
 import { badId, validIds } from "@/lib/ids";
-import { categories, parseExpense, ExpenseError } from "@/lib/expenses";
+import { categories, checkCustodyFunds, parseExpense, ExpenseError } from "@/lib/expenses";
 
 const err = (e: unknown) => e instanceof ExpenseError ? NextResponse.json({ error: e.message }, { status: e.status }) : (console.error("expense", e), NextResponse.json({ error: "حدث خطأ، حاول مرة ثانية" }, { status: 500 }));
 
@@ -15,9 +15,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const { id } = await params;
   try {
     const x = parseExpense(await req.json().catch(() => null), await categories());
-    const r = await query(`UPDATE expenses SET category_id=$3, expense_date=$4, amount=$5, vat_amount=$6, merchant=$7, description=$8, doctor_id=$9, updated_at=now()
-      WHERE id=$1 AND rep_id=$2 AND status='pending' RETURNING id`, [id, user.id, x.category_id, x.expense_date, x.amount, x.vat_amount, x.merchant, x.description, x.doctor_id]);
-    if (!r.rowCount) throw new ExpenseError("لا يمكنك تعديل هذا المصروف (تمت مراجعته أو لا يخصك)", 409);
+    await transaction(async c => {
+      const cur = (await c.query("SELECT amount::float8 amount, paid_from_custody FROM expenses WHERE id=$1 AND rep_id=$2 AND status='pending' FOR UPDATE", [id, user.id])).rows[0] as { amount: number; paid_from_custody: boolean } | undefined;
+      if (!cur) throw new ExpenseError("لا يمكنك تعديل هذا المصروف (تمت مراجعته أو لا يخصك)", 409);
+      // its own pending amount is already held in the custody; only the difference has to be free
+      if (x.paid_from_custody) await checkCustodyFunds(c, user.id, x.amount, cur.paid_from_custody ? cur.amount : 0);
+      await c.query(`UPDATE expenses SET category_id=$3, expense_date=$4, amount=$5, vat_amount=$6, merchant=$7, description=$8, doctor_id=$9, paid_from_custody=$10, updated_at=now()
+        WHERE id=$1 AND rep_id=$2`, [id, user.id, x.category_id, x.expense_date, x.amount, x.vat_amount, x.merchant, x.description, x.doctor_id, x.paid_from_custody]);
+    });
     return NextResponse.json({ ok: true });
   } catch (e) { return err(e); }
 }

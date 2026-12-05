@@ -18,11 +18,11 @@ export async function GET(req: Request) {
     { header: "التاريخ", key: "d", width: 12 }, { header: "المندوب", key: "rep", width: 20 }, { header: "البند", key: "cat", width: 22 },
     { header: "الجهة", key: "m", width: 20 }, { header: "الوصف", key: "desc", width: 36 }, { header: "الطبيب", key: "doc", width: 20 },
     { header: "الإجمالي", key: "amt", width: 12 }, { header: "الضريبة 15%", key: "vat", width: 12 }, { header: "قبل الضريبة", key: "net", width: 12 },
-    { header: "الحالة", key: "st", width: 14 }, { header: "ملاحظة المراجعة", key: "note", width: 24 }, { header: "مرجع الصرف", key: "ref", width: 16 },
+    { header: "الحالة", key: "st", width: 14 }, { header: "الدفع", key: "pay", width: 14 }, { header: "ملاحظة المراجعة", key: "note", width: 24 }, { header: "مرجع الصرف", key: "ref", width: 16 },
     { header: "إيصالات", key: "rc", width: 9 }, { header: "تنبيهات", key: "fl", width: 28 },
   ];
   for (const r of rows) ws.addRow({ d: r.expense_date, rep: r.rep_name, cat: r.category_name, m: r.merchant, desc: r.description, doc: r.doctor_name || "",
-    amt: r.amount, vat: r.vat_amount, net: Math.round((r.amount - r.vat_amount) * 100) / 100, st: STATUS_LABEL[r.status], note: r.review_note, ref: r.payment_ref,
+    amt: r.amount, vat: r.vat_amount, net: Math.round((r.amount - r.vat_amount) * 100) / 100, st: STATUS_LABEL[r.status], pay: r.paid_from_custody ? "من العهدة" : "من المندوب", note: r.review_note, ref: r.payment_ref,
     rc: r.receipts.length, fl: r.flags.join(" · ") });
   ws.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } }; ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF10484F" } };
   for (const k of ["amt", "vat", "net"]) ws.getColumn(k).numFmt = "#,##0.00";

@@ -15,6 +15,8 @@ export const num = (n: number | string | null | undefined, d = 0) => { const v =
 /** Riyals: 12,400 ر.س, or with d decimals 12,400.50 ر.س (— when empty). */
 export const sar = (n: number | null | undefined, d = 0) => n === null || n === undefined || !Number.isFinite(n) ? "—"
   : `${d ? n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : Math.round(n).toLocaleString("en-US")} ر.س`;
+/** Riyals keeping halalas only when there are any (expenses, custody). */
+export const sarExact = (n: number) => sar(n, n % 1 ? 2 : 0);
 /** Compact amount for tiles and charts: 1.2M, 350K, 900. */
 export const short = (n: number) => { const a = Math.abs(n || 0); return a >= 1e6 ? `${(n / 1e6).toFixed(a >= 1e7 ? 0 : 1)}M` : a >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n || 0)); };
 /**

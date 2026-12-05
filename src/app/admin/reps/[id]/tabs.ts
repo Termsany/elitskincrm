@@ -1,6 +1,6 @@
-/** The rep profile's tabs; the last one is the owner's only. */
+/** The rep profile's tabs; those marked owner are the owner's only. */
 export const TABS = [
   { key: "overview", label: "نظرة" }, { key: "visits", label: "الزيارات" }, { key: "plans", label: "الخطط" },
-  { key: "report", label: "التقرير الشهري" }, { key: "account", label: "الحساب والموارد البشرية", owner: true },
+  { key: "report", label: "التقرير الشهري" }, { key: "custody", label: "العهدة", owner: true }, { key: "account", label: "الحساب والموارد البشرية", owner: true },
 ] as const;
 export type Tab = typeof TABS[number]["key"];

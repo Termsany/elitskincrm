@@ -43,6 +43,8 @@ const KINDS = {
   expense_approved: { title: "اعتُمد مصروف", icon: "wallet", group: "update", push: "title", priority: "normal", link: to("/expenses") },
   expense_rejected: { title: "رُفض مصروف", icon: "wallet", group: "update", push: "title", priority: "high", link: to("/expenses") },
   expense_reimbursed: { title: "صُرف مستحق", icon: "wallet", group: "update", push: "title", priority: "normal", link: to("/expenses") },
+  // custody (the owner hands it, the rep confirms receipt)
+  custody_issued: { title: "عهدة جديدة باسمك", icon: "receipt", group: "action", push: "title", priority: "normal", link: to("/custody") },
   // orders from visits (reviewed in the admin inbox)
   order_pending: { title: "طلبية بانتظار الاعتماد", icon: "samples", group: "action", push: "full", priority: "high", link: to("/admin") },
   order_approved: { title: "اعتُمدت الطلبية", icon: "samples", group: "update", push: "full", priority: "normal", link: to("/visits") },
@@ -114,7 +116,7 @@ export const PUSH_WINDOW_MIN = 12 * 60;
 /** Pages removed from the app: old stored links to them fall back to the kind's own destination. */
 const RETIRED = /^\/(?:visits\/log|admin\/(?:rep|doctor-stats|document-signing))(?:\/|$)/;
 /** Top-level sections of the app a stored link may point to ('' is the home page). */
-const APP_SECTIONS = new Set(["", "admin", "requests", "plans", "tasks", "calendar", "library", "visits", "expenses", "doctors", "daftra-sales", "work", "sales", "products", "account", "my", "reports"]);
+const APP_SECTIONS = new Set(["", "admin", "requests", "plans", "tasks", "calendar", "library", "visits", "expenses", "doctors", "daftra-sales", "work", "sales", "products", "account", "my", "reports", "custody"]);
 
 /** Where a notification opens: its stored in-app link when safe and current, otherwise the kind's own destination. */
 export function notificationHref(n: LinkRow, role: string): string {

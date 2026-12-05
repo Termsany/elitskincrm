@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/guard";
-import { query } from "@/lib/db";
+import { pool, query, transaction } from "@/lib/db";
 import { UUID_RE } from "@/lib/ids";
-import { categories, EXPENSE_LIST_CAP, listExpenses, parseExpense, ExpenseError } from "@/lib/expenses";
+import { categories, checkCustodyFunds, EXPENSE_LIST_CAP, listExpenses, parseExpense, ExpenseError } from "@/lib/expenses";
+import { custodyAvailable } from "@/lib/custody";
 import { notify } from "@/lib/notifications/notify";
 
 const DAY = /^20\d\d-\d\d-\d\d$/;
@@ -20,8 +21,9 @@ export async function GET(req: Request) {
   const categoryId = sp.get("categoryId") || undefined;
   if (categoryId && !UUID_RE.test(categoryId)) return NextResponse.json({ error: "بند غير صحيح" }, { status: 400 });
   try {
-    const [items, cats] = await Promise.all([listExpenses({ repId, status: sp.get("status") || undefined, from, to, categoryId }), categories()]);
-    return NextResponse.json({ expenses: items, categories: cats, capped: items.length >= EXPENSE_LIST_CAP ? EXPENSE_LIST_CAP : null });
+    const [items, cats, custody] = await Promise.all([listExpenses({ repId, status: sp.get("status") || undefined, from, to, categoryId }), categories(),
+      user.role === "sales_rep" ? custodyAvailable(pool, user.id) : null]);
+    return NextResponse.json({ expenses: items, categories: cats, capped: items.length >= EXPENSE_LIST_CAP ? EXPENSE_LIST_CAP : null, custody });
   } catch (e) { return err(e); }
 }
 
@@ -34,9 +36,12 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => null);
     const x = parseExpense(body, await categories());
     if (x.doctor_id && !(await query("SELECT 1 FROM doctors WHERE id=$1", [x.doctor_id])).rowCount) throw new ExpenseError("الطبيب غير موجود");
-    const r = await query(`INSERT INTO expenses(rep_id, category_id, expense_date, amount, vat_amount, merchant, description, doctor_id)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, [user.id, x.category_id, x.expense_date, x.amount, x.vat_amount, x.merchant, x.description, x.doctor_id]);
-    const id = r.rows[0].id as string;
+    const id = await transaction(async c => {
+      if (x.paid_from_custody) await checkCustodyFunds(c, user.id, x.amount);
+      const r = await c.query(`INSERT INTO expenses(rep_id, category_id, expense_date, amount, vat_amount, merchant, description, doctor_id, paid_from_custody)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [user.id, x.category_id, x.expense_date, x.amount, x.vat_amount, x.merchant, x.description, x.doctor_id, x.paid_from_custody]);
+      return r.rows[0].id as string;
+    });
     await notify({ kind: "expense_pending", to: { group: "admins" }, entity: { type: "expense", id }, message: `${user.name} سجّل مصروفًا بقيمة ${x.amount.toLocaleString("en-US")} ريال ويحتاج إلى اعتماد` });
     return NextResponse.json({ id }, { status: 201 });
   } catch (e) { return err(e); }
