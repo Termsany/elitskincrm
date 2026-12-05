@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/Toast";
 import type { RepWeek, TeamWeek } from "@/lib/plan-week";
@@ -44,9 +45,8 @@ function RepDetail({ rep, start, team, back, reload, goWeek }: { rep: Row; start
 
   async function call(url: string, body: unknown, ok: string, key: string) {
     setBusy(key);
-    const r = await fetch(url, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-    const j = r ? await r.json().catch(() => null) : null; setBusy("");
-    if (!r?.ok) { toast(j?.error || "تعذر الحفظ", "error"); return; }
+    const r = await api(url, { method: "PATCH", body }); setBusy("");
+    if (!r.ok) { toast(r.error, "error"); return; }
     toast(ok, "success"); setNote(""); reload(); load();
   }
   const decide = (status: "approved" | "needs_revision" | "rejected") => {

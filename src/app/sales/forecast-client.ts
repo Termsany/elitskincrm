@@ -1,4 +1,5 @@
 "use client";
+import { api } from "@/lib/api";
 /** Client helpers for the sales hub's forecast and target endpoints (the rep month view, approvals and month close). */
 
 type Clinic = { id: string; name: string; city?: string; doctor_count?: number };
@@ -14,19 +15,18 @@ export type ForecastData = {
   prior_month_lines?: Line[]; deadline?: string; is_late?: boolean; is_closed?: boolean;
 };
 
-async function jsonRequest(url:string, init?:RequestInit) {
-  const res = await fetch(url, {cache:"no-store",...init});
-  let body: unknown;
-  try { body = await res.json(); } catch { throw new Error("تعذر قراءة استجابة الخادم"); }
-  if (!res.ok) throw new Error(typeof body === "object" && body !== null && "error" in body ? String(body.error) : `فشل الطلب (${res.status})`);
-  return body;
+/** api() for callers that want a thrown Error carrying the Arabic message. */
+async function jsonRequest(url:string, body?:Record<string,unknown>) {
+  const r = await api(url, body ? { method: "POST", body } : {});
+  if (!r.ok) throw new Error(r.error);
+  return r.data;
 }
 /** The rep's own month: forecast, targets, Daftra sales and the pace summary. */
 export async function fetchForecast(month:string):Promise<ForecastData> {
  return normalizeRepForecast(await jsonRequest(`/api/forecast?month=${encodeURIComponent(month)}`));
 }
 export async function postForecastAction(url:string, body:Record<string,unknown>) {
-  return jsonRequest(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  return jsonRequest(url, body);
 }
 export function normalizeRepForecast(raw: any):ForecastData {
  if (!Array.isArray(raw.clinics)||!Array.isArray(raw.products)||!Array.isArray(raw.targets)||!Array.isArray(raw.sales)) throw new Error("استجابة التوقعات غير مكتملة");

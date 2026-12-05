@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
+import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { FIELD } from "../RepParts";
 
 type Counts = { visits: number; visitItems: number; visitAttachments: number; plans: number; planItems: number; serviceRequests: number; doctorRequests: number; sales: number; targets: number; productAssignments: number; taskAssignments: number; tasks: number; taskComments: number; taskAttachments: number; notifications: number; sessions: number; annualSalesTarget: number; forecastSales: number; targetYears: number; targetVersions: number; targetMonths: number; targetLines: number; targetOverrides: number; forecastLateExceptions: number };
 const labels: Record<keyof Counts, string> = { visits: "الزيارات", visitItems: "تفاصيل العينات/المنتجات", visitAttachments: "مرفقات الزيارات", plans: "الخطط", planItems: "عناصر الخطط", serviceRequests: "طلبات الخدمات", doctorRequests: "طلبات الأطباء", sales: "سجلات المبيعات الشهرية", targets: "الأهداف", productAssignments: "تخصيصات المنتجات", taskAssignments: "إسنادات المهام", tasks: "المهام الخاصة غير المشتركة", taskComments: "تعليقات المندوب", taskAttachments: "مرفقات المهام الخاصة", notifications: "إشعاراته", sessions: "جلسات الدخول", annualSalesTarget: "الهدف السنوي (ريال)", forecastSales: "المبيعات المعتمدة", targetYears: "الأهداف السنوية", targetVersions: "نسخ توزيع الأهداف", targetMonths: "التوزيع الشهري", targetLines: "تفاصيل الأهداف", targetOverrides: "تعديلات الأهداف الشهرية", forecastLateExceptions: "استثناءات التوقعات المتأخرة" };
-const NEW_KEYS = ["forecastSales", "targetYears", "targetVersions", "targetMonths", "targetLines", "targetOverrides", "forecastLateExceptions"];
+const NEW_KEYS: Array<keyof Counts> = ["forecastSales", "targetYears", "targetVersions", "targetMonths", "targetLines", "targetOverrides", "forecastLateExceptions"];
 const DANGER = "inline-flex min-h-11 items-center justify-center rounded-[14px] bg-[var(--danger)] px-4 text-sm font-semibold text-white disabled:opacity-40";
 
 /** The owner stops or restores a rep's account (the one way to do it), wipes his operational records, or deletes an account left without records, each after confirming. */
@@ -16,8 +17,8 @@ export default function RepLifecycle({ repId, name, active }: { repId: string; n
   const [delOpen, setDelOpen] = useState(false), [delName, setDelName] = useState(""), [delError, setDelError] = useState(""), [delBlockers, setDelBlockers] = useState<Array<{ label: string; count: number }>>([]);
   const endpoint = `/api/admin/reps/${repId}/lifecycle`;
   async function call(method: "PATCH" | "POST", body: object, fallback: string) {
-    const r = await fetch(endpoint, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    const j = await r.json().catch(() => null); if (!r.ok) throw new Error(j?.error || fallback); return j;
+    const r = await api<{ counts?: Counts; blocker?: string | null }>(endpoint, { method, body });
+    if (!r.ok) throw new Error(r.status ? r.error : fallback); return r.data;
   }
   async function changeStatus(action: "deactivate" | "reactivate") {
     setBusy(true); setMessage("");
@@ -27,9 +28,9 @@ export default function RepLifecycle({ repId, name, active }: { repId: string; n
   async function preview() {
     setBusy(true); setMessage("");
     try {
-      const j = await call("POST", { action: "preview" }, "تعذر تحميل معاينة البيانات");
-      setCounts(j.counts); setBlocker(j.blocker || null);
-      if (!j.blocker && (!j.counts || NEW_KEYS.some(k => !Number.isFinite(Number(j.counts[k]))))) setBlocker("معاينة التصفير لا تشمل سجلات الأهداف والمبيعات الجديدة؛ التصفير معطل حتى تحديث خدمة الحساب.");
+      const j = await call("POST", { action: "preview" }, "تعذر تحميل معاينة البيانات") || {};
+      setCounts(j.counts || null); setBlocker(j.blocker || null);
+      if (!j.blocker && (!j.counts || NEW_KEYS.some(k => !Number.isFinite(Number(j.counts?.[k]))))) setBlocker("معاينة التصفير لا تشمل سجلات الأهداف والمبيعات الجديدة؛ التصفير معطل حتى تحديث خدمة الحساب.");
       setEnteredName(""); setPhrase(""); setResetOpen(true);
     } catch (e) { setMessage(e instanceof Error ? e.message : "تعذر تحميل المعاينة"); } finally { setBusy(false); }
   }

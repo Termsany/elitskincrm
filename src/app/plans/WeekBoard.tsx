@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, type ApiResult } from "@/lib/api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/Toast";
@@ -72,17 +73,15 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
   useEffect(() => { load(); }, [load]);
   const go = (s: string) => { setStart(s); setDay(""); setOpen(null); router.replace(`/plans?start=${s}`, { scroll: false }); };
 
-  const after = (r: Response, j: { error?: string; requested?: boolean } | null, ok: string) => {
-    if (r.status === 202 || j?.requested) toast("الخطة معتمدة — أُرسل التعديل إلى المدير للموافقة", "info");
-    else if (r.ok) toast(ok, "success"); else { toast(j?.error || "تعذر الحفظ", "error"); return; }
+  const after = (r: ApiResult<{ requested?: boolean }>, ok: string) => {
+    if (r.status === 202 || r.data?.requested) toast("الخطة معتمدة — أُرسل التعديل إلى المدير للموافقة", "info");
+    else if (r.ok) toast(ok, "success"); else { toast(r.error, "error"); return; }
     setOpen(null); load();
   };
   const send = async (url: string, method: string, body: unknown, ok: string, key: string) => {
     setBusy(key);
-    const r = await fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-    const j = r ? await r.json().catch(() => null) : null; setBusy("");
-    if (!r) { toast("تعذر الاتصال", "error"); return; }
-    after(r, j, ok);
+    const r = await api<{ requested?: boolean }>(url, { method, body }); setBusy("");
+    after(r, ok);
   };
   const add = (doctorId: string, date: string) => send("/api/agenda/plan-items", "POST", { date, doctorId }, `أُضيف إلى ${dayName(date)}`, doctorId);
   const move = (it: WeekItem, date: string) => send(`/api/agenda/plan-items/${it.id}`, "PATCH", { date }, `نُقلت إلى ${dayName(date)}`, it.id);
