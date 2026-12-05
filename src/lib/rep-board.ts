@@ -1,11 +1,10 @@
+import { pct } from "@/lib/fmt";
 import { query } from "@/lib/db";
 import { repScores } from "@/lib/rep-score";
 import { PART_AR } from "@/lib/rep-score-core";
 import { addDays, weekStartOf } from "@/lib/plan-week-core";
 import { monthDays, planAdherence, visitCounts, workDays } from "@/lib/rep-metrics";
 import { countedExpenseSql } from "@/lib/expense-rules";
-
-const pct = (a: number, b: number) => b > 0 ? Math.round(a / b * 100) : null;
 
 /**
  * One row per rep for «المناديب», the rep profile and the ranking report: today, this week, the month's score and sales,

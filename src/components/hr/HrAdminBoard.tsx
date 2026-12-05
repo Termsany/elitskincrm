@@ -1,4 +1,5 @@
 "use client";
+import { addDays } from "@/lib/fmt";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
@@ -46,7 +47,7 @@ export default function HrAdminBoard({ focus }: { focus?: string }) {
   const salaryOf = useMemo(() => Object.fromEntries((d?.reps || []).map(r => [r.id, r.salary])), [d]);
   if (denied) return null;
   if (!d) return <div className="es-shimmer h-56 rounded-3xl" />;
-  const today = d.today, in14 = new Date(Date.parse(`${today}T00:00:00Z`) + 14 * 864e5).toISOString().slice(0, 10);
+  const today = d.today, in14 = addDays(today, 14);
   const open = d.requests.filter(r => OPEN.includes(r.status) && !gone.includes(r.id));
   const toIssue = d.requests.filter(r => r.status === "approved" && ["exit_reentry", "salary_letter"].includes(r.kind) && !gone.includes(r.id));
   const leaves = d.requests.filter(r => r.kind === "leave" && DONE.includes(r.status) && r.end_date && r.end_date >= today);

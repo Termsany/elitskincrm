@@ -1,5 +1,6 @@
+import { riyadhMonth } from "@/lib/fmt";
 /** "Inactive this month": a rep excludes a doctor from their coverage for one calendar month (Riyadh). */
-export const riyadhMonthStart = (d = new Date()) => `${new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(d).slice(0, 7)}-01`;
+export const riyadhMonthStart = (d = new Date()) => `${riyadhMonth(d)}-01`;
 export const nextMonthStart = (m: string) => { const [y, mo] = m.split("-").map(Number); return new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 10); };
 
 /** SQL predicate: doctor `doc` is paused by rep `rep` for the month containing `month` (all SQL expressions). */

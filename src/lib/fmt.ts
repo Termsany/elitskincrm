@@ -10,10 +10,11 @@ export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 /** YYYY-MM-DD plus n days (calendar days, no time-zone drift). */
 export const addDays = (d: string, n: number) => { const t = new Date(`${d.slice(0, 10)}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 
-/** Whole number with thousands separators: 12,400 (0 when empty). */
-export const num = (n: number | string | null | undefined) => Math.round(Number(n) || 0).toLocaleString("en-US");
-/** Whole riyals: 12,400 ر.س (— when empty). */
-export const sar = (n: number | null | undefined) => n === null || n === undefined || !Number.isFinite(n) ? "—" : `${Math.round(n).toLocaleString("en-US")} ر.س`;
+/** Number with thousands separators: 12,400 (whole unless d decimals are asked for; 0 when empty). */
+export const num = (n: number | string | null | undefined, d = 0) => { const v = Number(n) || 0; return d ? v.toLocaleString("en-US", { maximumFractionDigits: d }) : Math.round(v).toLocaleString("en-US"); };
+/** Riyals: 12,400 ر.س, or with d decimals 12,400.50 ر.س (— when empty). */
+export const sar = (n: number | null | undefined, d = 0) => n === null || n === undefined || !Number.isFinite(n) ? "—"
+  : `${d ? n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : Math.round(n).toLocaleString("en-US")} ر.س`;
 /** Compact amount for tiles and charts: 1.2M, 350K, 900. */
 export const short = (n: number) => { const a = Math.abs(n || 0); return a >= 1e6 ? `${(n / 1e6).toFixed(a >= 1e7 ? 0 : 1)}M` : a >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n || 0)); };
 /**

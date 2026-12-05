@@ -1,11 +1,11 @@
 "use client";
+import { L } from "@/lib/fmt";
 import { useEffect, useRef, useState } from "react";
 import { pdfjs } from "@/components/detailing/pdf";
 
 export type LFile = { src: string; id: string; name: string; mime: string; size: number | string | null; created_at: string; owner_id: string | null; owner_name: string | null; folder: string; description: string; visibility: string; signed: boolean; source_kind: string | null; source_id: string | null; ctx: string; ctx_url: string | null };
 export type Asset = { id: string; kind: "signature" | "stamp"; name: string; mime_type: string; is_default: boolean };
 
-const L = "ar-EG-u-nu-latn";
 export const shortName = (n: string) => n.replace(/\.[a-z0-9]{2,5}$/i, "");
 export const fileUrl = (f: { src: string; id: string }, dl = false) => `/api/library/file/${f.src}/${f.id}${dl ? "?dl=1" : ""}`;
 export const assetUrl = (id: string) => `/api/library/assets/${id}`;

@@ -1,12 +1,11 @@
 "use client";
+import { sar, short } from "@/lib/fmt";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useToast } from "@/components/Toast";
 import type { PaceOut, PaceRep } from "@/lib/sales-pace";
 import { paceStatus } from "@/lib/pace-rules";
 
-const money = (n: number) => `${Math.round(n || 0).toLocaleString("en-US")} ر.س`;
-const short = (n: number) => Math.abs(n) >= 1e6 ? `${(n / 1e6).toFixed(2)}م` : Math.abs(n) >= 1e3 ? `${Math.round(n / 1e3)}ك` : String(Math.round(n || 0));
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 const mName = (m: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-15T12:00:00Z`));
 const TONE: Record<PaceRep["status"], { bg: string; txt: string; label: string; dot: string }> = {
@@ -50,8 +49,8 @@ export default function PaceBoard() {
 
   async function sendPlan(r: PaceRep) {
     setBusy(r.rep_id);
-    const srcs = r.sources.map(s => `${s.label}: ${money(s.value)}${s.n ? ` (${s.n})` : ""}`).join(" · ");
-    const msg = `📊 متابعة ${mName(p!.month)}: مبيعاتك ${money(r.actual)} من ${money(r.target)} (${r.pct}%). المطلوب ${money(r.required_per_day)} يوميًا × ${r.days_left} يوم متبقٍ${srcs ? " · " + srcs : ""}`;
+    const srcs = r.sources.map(s => `${s.label}: ${sar(s.value)}${s.n ? ` (${s.n})` : ""}`).join(" · ");
+    const msg = `📊 متابعة ${mName(p!.month)}: مبيعاتك ${sar(r.actual)} من ${sar(r.target)} (${r.pct}%). المطلوب ${sar(r.required_per_day)} يوميًا × ${r.days_left} يوم متبقٍ${srcs ? " · " + srcs : ""}`;
     const res = await fetch("/api/admin/sales/pace-notify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rep_id: r.rep_id, message: msg }) }).catch(() => null);
     setBusy("");
     if (!res?.ok) { toast("تعذر الإرسال", "error"); return; }
@@ -67,10 +66,10 @@ export default function PaceBoard() {
         <span className="mr-auto text-[11.5px] text-[var(--muted)]">{p.days_passed} يوم عمل مضى · {p.days_left} متبقٍ</span>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
-        <div><div className="text-[11px] text-[var(--muted)]">الهدف</div><div className="text-xl font-extrabold text-[var(--navy)]">{money(t.target)}</div></div>
-        <div><div className="text-[11px] text-[var(--muted)]">المبيع حتى اليوم</div><div className={`text-xl font-extrabold ${t.actual >= t.expected_today ? "text-emerald-700" : "text-amber-700"}`}>{money(t.actual)}</div><div className="text-[10.5px] text-[var(--muted)]">المطلوب {money(t.expected_today)}</div></div>
-        <div><div className="text-[11px] text-[var(--muted)]">متوقع آخر الشهر</div><div className={`text-xl font-extrabold ${t.projected >= t.target ? "text-emerald-700" : "text-red-700"}`}>{money(t.projected)}</div><div className="text-[10.5px] text-[var(--muted)]">فرق {money(t.gap)}</div></div>
-        <div><div className="text-[11px] text-[var(--muted)]">المطلوب يوميًا</div><div className="text-xl font-extrabold text-[var(--navy)]">{money(t.required_per_day)}</div></div>
+        <div><div className="text-[11px] text-[var(--muted)]">الهدف</div><div className="text-xl font-extrabold text-[var(--navy)]">{sar(t.target)}</div></div>
+        <div><div className="text-[11px] text-[var(--muted)]">المبيع حتى اليوم</div><div className={`text-xl font-extrabold ${t.actual >= t.expected_today ? "text-emerald-700" : "text-amber-700"}`}>{sar(t.actual)}</div><div className="text-[10.5px] text-[var(--muted)]">المطلوب {sar(t.expected_today)}</div></div>
+        <div><div className="text-[11px] text-[var(--muted)]">متوقع آخر الشهر</div><div className={`text-xl font-extrabold ${t.projected >= t.target ? "text-emerald-700" : "text-red-700"}`}>{sar(t.projected)}</div><div className="text-[10.5px] text-[var(--muted)]">فرق {sar(t.gap)}</div></div>
+        <div><div className="text-[11px] text-[var(--muted)]">المطلوب يوميًا</div><div className="text-xl font-extrabold text-[var(--navy)]">{sar(t.required_per_day)}</div></div>
         <div><div className="text-[11px] text-[var(--muted)]">النسبة</div><div className={`text-xl font-extrabold ${TONE[tt].txt}`}>{t.pct ?? "—"}%</div><div className="mt-1"><Bar v={t.actual} t={t.target} exp={t.expected_today} /></div></div>
       </div>
     </section>
@@ -80,20 +79,20 @@ export default function PaceBoard() {
       <section key={r.rep_id} className={`rounded-[22px] border bg-white p-4 shadow-sm ring-1 ${T.bg}`}>
         <button type="button" onClick={() => setOpen(isOpen ? "" : r.rep_id)} className="flex w-full items-start justify-between gap-3 text-right">
           <div className="min-w-0"><div className="flex items-center gap-2"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${T.dot}`} /><b className="truncate text-[15px] text-[var(--navy)]" dir="auto">{r.name}</b><span className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${T.txt}`}>{T.label}</span></div>
-            <div className="mt-1 text-[11.5px] text-[var(--muted)]">{money(r.actual)} من {money(r.target)} · {r.pct ?? "—"}% · متوقع {money(r.projected)}</div>
+            <div className="mt-1 text-[11.5px] text-[var(--muted)]">{sar(r.actual)} من {sar(r.target)} · {r.pct ?? "—"}% · متوقع {sar(r.projected)}</div>
             <div className="mt-1.5"><Bar v={r.actual} t={r.target} exp={r.expected_today} /></div>
             <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[var(--muted)]">
-              <span>المطلوب <b className="text-[var(--navy)]">{money(r.required_per_day)}</b> يوميًا × {r.days_left} يوم</span>
-              <span>متوسطه <b className="text-[var(--navy)]">{money(r.daily_avg)}</b></span>
+              <span>المطلوب <b className="text-[var(--navy)]">{sar(r.required_per_day)}</b> يوميًا × {r.days_left} يوم</span>
+              <span>متوسطه <b className="text-[var(--navy)]">{sar(r.daily_avg)}</b></span>
               {r.last_sale_day ? <span>آخر بيع {dm(r.last_sale_day)}{r.idle_days > 0 ? ` · ${r.idle_days} يوم بلا مبيعات` : ""}</span> : <span className="font-bold text-red-600">لم يبع هذا الشهر</span>}
             </div>
           </div>
           <div className="shrink-0 w-28"><Spark r={r} /></div>
         </button>
         {isOpen && <div className="es-pop mt-3 space-y-3 border-t border-[var(--border)] pt-3">
-          {r.sources.length > 0 && <div><div className="mb-1.5 text-[11.5px] font-bold text-[var(--navy)]">📦 يمكن سد الفرق من ({money(r.sources_total)}):</div>
-            <ul className="space-y-1.5">{r.sources.map(s => <li key={s.kind} className="flex items-baseline justify-between gap-2 rounded-xl bg-white px-3 py-2 text-[12.5px]"><span>{s.label}{s.n ? <span className="text-[var(--muted)]"> · {s.n}</span> : null}</span><b className="text-[var(--navy)]">{money(s.value)}</b></li>)}</ul>
-            <div className={`mt-2 rounded-xl px-3 py-2 text-[12px] font-bold ${r.sources_total >= r.gap ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>{r.sources_total >= r.gap ? `✓ المتاح ${money(r.sources_total)} يغطي فرق ${money(r.gap)}` : `المتاح ${money(r.sources_total)} لا يكفي لسد فرق ${money(r.gap)} — يلزم عملاء جدد`}</div>
+          {r.sources.length > 0 && <div><div className="mb-1.5 text-[11.5px] font-bold text-[var(--navy)]">📦 يمكن سد الفرق من ({sar(r.sources_total)}):</div>
+            <ul className="space-y-1.5">{r.sources.map(s => <li key={s.kind} className="flex items-baseline justify-between gap-2 rounded-xl bg-white px-3 py-2 text-[12.5px]"><span>{s.label}{s.n ? <span className="text-[var(--muted)]"> · {s.n}</span> : null}</span><b className="text-[var(--navy)]">{sar(s.value)}</b></li>)}</ul>
+            <div className={`mt-2 rounded-xl px-3 py-2 text-[12px] font-bold ${r.sources_total >= r.gap ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>{r.sources_total >= r.gap ? `✓ المتاح ${sar(r.sources_total)} يغطي فرق ${sar(r.gap)}` : `المتاح ${sar(r.sources_total)} لا يكفي لسد فرق ${sar(r.gap)} — يلزم عملاء جدد`}</div>
           </div>}
           {r.byProduct.length > 0 && <div><div className="mb-1.5 text-[11.5px] font-bold text-[var(--navy)]">الأصناف</div>
             <div className="grid gap-1.5">{r.byProduct.slice(0, 6).map(p => <div key={p.name} className="flex items-center gap-2 text-[12px]"><span className="min-w-0 flex-1 truncate" dir="auto">{p.name}</span><b className={p.target && p.actual >= p.target ? "text-emerald-700" : "text-[var(--navy)]"}>{short(p.actual)}{p.target ? ` / ${short(p.target)}` : ""}</b></div>)}</div>
@@ -115,7 +114,7 @@ export default function PaceBoard() {
           <th className="sticky left-0 bg-white p-1.5 text-center font-bold text-[var(--navy)]">المجموع</th></tr></thead>
         <tbody className="divide-y divide-[var(--border)]">{p.reps.map((r, i) => { const max = Math.max(...r.daily.map(d => d.v), 1); return <tr key={r.rep_id}>
           <td className="sticky right-0 bg-white p-1.5 text-right font-bold" dir="auto">{r.name}</td>
-          {r.daily.map(d => <td key={d.day} title={`${dm(d.day)}: ${money(d.v)}${d.leave ? " · إجازة" : ""}`} className={`p-0.5 text-center ${!d.work ? "bg-slate-50 text-slate-300" : d.leave ? "bg-amber-50" : ""}`}>
+          {r.daily.map(d => <td key={d.day} title={`${dm(d.day)}: ${sar(d.v)}${d.leave ? " · إجازة" : ""}`} className={`p-0.5 text-center ${!d.work ? "bg-slate-50 text-slate-300" : d.leave ? "bg-amber-50" : ""}`}>
             {d.v > 0 ? <span className="inline-block min-w-7 rounded px-1 py-0.5 font-bold text-white" style={{ background: `rgba(13,148,136,${0.35 + 0.6 * (d.v / max)})` }}>{short(d.v)}</span> : d.day <= p.today && d.work && !d.leave ? <span className="text-slate-400">—</span> : ""}
           </td>)}
           <td className="sticky left-0 bg-white p-1.5 text-center font-extrabold text-[var(--navy)]">{short(r.actual)}</td>

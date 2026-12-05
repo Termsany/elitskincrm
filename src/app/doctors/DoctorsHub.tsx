@@ -11,7 +11,7 @@ import { nextWorkDay, parseSmart, priority, type Prio, type Tag } from "@/lib/do
 import type { HubDoctor } from "@/lib/doctors-hub";
 import type { ClinicBalance } from "@/lib/clinic-balances";
 import type { Account } from "@/lib/clinic-account";
-import { addDays, sar, riyadhToday } from "@/lib/fmt";
+import { addDays, sar, riyadhToday, L, riyadhNow } from "@/lib/fmt";
 import { visitStatusLabel } from "@/lib/visit-workflow";
 
 type Opt = { id: string; name: string };
@@ -26,7 +26,6 @@ const VIEWS = "elite_doctor_views";
 // Views saved before the single filter carry `tag`/`seg`; they still open with their tag or list.
 type SavedView = { name: string; q: string; city: string; cls: string; pick?: Pick; tag?: Tag | ""; seg?: string };
 const viewPick = (v: SavedView): Pick => v.pick ?? (v.tag || (v.seg === "favorites" || v.seg === "paused" || v.seg === "planned" ? v.seg : ""));
-const L = "ar-EG-u-nu-latn";
 const today = () => riyadhToday();
 const fmtD = (s: string | null) => s ? new Intl.DateTimeFormat(L, { day: "numeric", month: "short", timeZone: "Asia/Riyadh" }).format(new Date(s.length === 10 ? `${s}T12:00:00Z` : s)) : "—";
 
@@ -216,7 +215,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
       {!rows && tab !== "requests" && tab !== "merge" && tab !== "import" && <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">{[0, 1, 2, 3, 4, 5].map(i => <div key={i} className="h-32 rounded-3xl bg-white animate-pulse" />)}</div>}
 
       {rows && tab === "doctors" && <>
-        {canPause && mode !== "phone" && Number(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", day: "numeric" }).format(new Date())) <= 7 && !counts.paused && <div className="dz-in flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--sky-border)] bg-[var(--sky-light)] px-4 py-3 text-sm"><span className="text-lg">🗓️</span><span className="flex-1"><b className="text-[var(--navy)]">بداية شهر {monthName}:</b> حدد الأطباء الذين لن تزورهم هذا الشهر وأوقفهم.</span></div>}
+        {canPause && mode !== "phone" && riyadhNow().day <= 7 && !counts.paused && <div className="dz-in flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--sky-border)] bg-[var(--sky-light)] px-4 py-3 text-sm"><span className="text-lg">🗓️</span><span className="flex-1"><b className="text-[var(--navy)]">بداية شهر {monthName}:</b> حدد الأطباء الذين لن تزورهم هذا الشهر وأوقفهم.</span></div>}
         {checked.length > 0 && <BulkBar n={checked.length} onPlan={isAdmin ? undefined : d => void addToPlan(checked, d)} exportHref={isAdmin ? exportUrl(checked) : undefined} onClear={() => setChecked([])} onPause={canPause ? (p => void setPaused(checked, p)) : undefined} />}
         <SmartTiles counts={tileCounts} active={pick} onPick={setPick} loading={!bal} />
         {effView === "table" ? <Table list={list} checked={checked} setChecked={setChecked} fav={fav} toggleFav={toggleFav} onOpen={setSel} sort={sort} setSort={setSort} />

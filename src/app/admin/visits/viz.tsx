@@ -1,6 +1,7 @@
 "use client";
 /* Small shared visual pieces for the visits hub. */
-export const L = "ar-EG-u-nu-latn";
+import { L } from "@/lib/fmt";
+export { L };
 export const BAND: Record<string, { label: string; ring: string; chip: string; bar: string; text: string }> = {
   excellent: { label: "ممتازة", ring: "#02884e", chip: "bg-emerald-100 text-emerald-800", bar: "bg-emerald-500", text: "text-emerald-700" },
   good: { label: "جيدة", ring: "#e99608", chip: "bg-amber-100 text-amber-800", bar: "bg-amber-400", text: "text-amber-700" },

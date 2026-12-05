@@ -2,7 +2,7 @@ import { query } from "@/lib/db";
 import { hubSummary, type HubFilters } from "@/lib/report-hub";
 import { decliningClients } from "@/lib/clinic-account";
 import { sendWeekWrap } from "@/lib/plan-wrap";
-import { addDays } from "@/lib/fmt";
+import { addDays, sar } from "@/lib/fmt";
 import { weekday } from "@/lib/plan-week-core";
 import { notify } from "@/lib/notifications/notify";
 
@@ -13,7 +13,6 @@ import { notify } from "@/lib/notifications/notify";
  * - any day: an instant alert when sales of the last 7 days fall 30% under the usual week, or a big customer stops ordering
  */
 type Summary = Awaited<ReturnType<typeof hubSummary>>;
-const sar = (n: number) => `${Math.round(n).toLocaleString("en-US")} ر.س`;
 const ch = (a: number, b: number | null) => b ? ` (${a >= b ? "▲" : "▼"} ${Math.abs(Math.round((a - b) / Math.abs(b) * 100))}%)` : "";
 const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;

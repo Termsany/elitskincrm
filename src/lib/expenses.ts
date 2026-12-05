@@ -1,3 +1,4 @@
+import { riyadhToday } from "@/lib/fmt";
 import { query, pool } from "@/lib/db";
 import { UUID_RE } from "@/lib/ids";
 import { capExpenseSql } from "@/lib/expense-rules";
@@ -20,7 +21,6 @@ type ExpenseRow = {
 export class ExpenseError extends Error { constructor(message: string, public status = 400) { super(message); } }
 
 /** Riyadh calendar date (YYYY-MM-DD). */
-function riyadhDate(d = new Date()) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(d); }
 const DAY = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const validDay = (s: string) => DAY.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 const money = (v: unknown) => { const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, "")); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
@@ -28,7 +28,7 @@ const money = (v: unknown) => { const n = typeof v === "number" ? v : Number(Str
 type ExpenseInput = { category_id: string; expense_date: string; amount: number; vat_amount: number; merchant: string; description: string; doctor_id: string | null };
 
 /** Validates a rep's expense payload against policy. `today` is injectable for tests. */
-export function parseExpense(body: unknown, cats: Category[], today = riyadhDate()): ExpenseInput {
+export function parseExpense(body: unknown, cats: Category[], today = riyadhToday()): ExpenseInput {
   if (!body || typeof body !== "object") throw new ExpenseError("بيانات غير صحيحة");
   const b = body as Record<string, unknown>;
   const cat = cats.find(c => c.id === b.category_id && c.active);

@@ -1,4 +1,6 @@
 "use client";
+import { num, L } from "@/lib/fmt";
+import { greeting } from "@/lib/riyadh-day";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
@@ -20,8 +22,6 @@ type Home = {
   tasks: { open: number; late: number };
   nextBrief: { doctor_id: string; days: number | null; note: string | null; why: string | null } | null; taskList: TaskRow[]; recent: RecentRow[]; office: number; nextWeek: { start: string; plan: { id: string; status: string; visits: number } | null };
 };
-const k = (n: number) => Math.round(n).toLocaleString("en-US");
-const L = "ar-EG-u-nu-latn";
 const PRI: Record<string, { box: string; btn: string; bar: string }> = {
   A: { box: "bg-[var(--surface-2)]", btn: "bg-[var(--navy)]", bar: "#d64545" },
   B: { box: "bg-[var(--surface-2)]", btn: "bg-[var(--navy)]", bar: "#d39a3c" },
@@ -61,8 +61,7 @@ export default function RepHome() {
   if (!d) return <div className="space-y-4"><div className="es-shimmer h-56 rounded-[28px]" /><div className="es-shimmer h-72 rounded-[28px]" /></div>;
 
   const total = d.plan.length, done = d.plan.filter(p => p.done).length, next = d.plan.find(p => !p.done);
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Riyadh", hour: "2-digit", hour12: false }).format(new Date()));
-  const hello = hour < 12 ? "صباح الخير" : hour < 17 ? "مساء النور" : "مساء الخير";
+  const hello = greeting();
   const dateLabel = new Intl.DateTimeFormat(L, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d.today}T12:00:00Z`));
   const p = d.pace, pct = p?.pct ?? null, tone = PACE_COLOR[paceStatus(pct)];
   const maxT = Math.max(1, ...d.trend.map(t => t.value));
@@ -136,9 +135,9 @@ export default function RepHome() {
     <KpiTile href={week ? `/plans?start=${week.start}` : "/plans"} label="الالتزام بالخطة" delay={140} value={wk ? wk.rate : "—"} unit="%"
       delta={wk ? (wk.missed ? { label: "زيارات فائتة", value: String(wk.missed), tone: "down" } : { label: "لا توجد زيارات فائتة", tone: "up" }) : undefined}
       foot={wk && wk.aPlanned ? `أطباء فئة A: ${wk.aDone}/${wk.aPlanned}` : undefined} />
-    <KpiTile href="/sales" label="مبيعات الشهر" delay={190} value={k(mtd)} unit="ر.س" fit spark={d.trend.length > 1 ? d.trend.map(t => t.value) : undefined}
+    <KpiTile href="/sales" label="مبيعات الشهر" delay={190} value={num(mtd)} unit="ر.س" fit spark={d.trend.length > 1 ? d.trend.map(t => t.value) : undefined}
       delta={salesPct !== null ? { label: "من الهدف", value: `${salesPct}%`, tone: salesPct >= Math.round(p!.day / p!.days * 100) ? "up" : "down" } : { label: "لم يُحدَّد هدف بعد", tone: "flat" }}
-      foot={p && p.target > 0 ? `الهدف ${k(p.target)} ر.س` : undefined} />
+      foot={p && p.target > 0 ? `الهدف ${num(p.target)} ر.س` : undefined} />
   </>;
 
   /* ───── today's plan ───── */
@@ -163,24 +162,24 @@ export default function RepHome() {
   /* ───── month target ───── */
   const target = <section className={`${card} p-4 sm:p-5`} style={{ animationDelay: "120ms" }}>
     <Title icon="trophy" t="هدفي هذا الشهر" right={<Link href="/sales" className="text-[11.5px] font-bold text-[var(--sky-deep)]">التفاصيل ‹</Link>} />
-    <div className="flex flex-wrap items-baseline"><span className="es-num es-num-md">{k(mtd)}</span><span className="es-unit">ر.س{p?.target ? ` من ${k(p.target)}` : ""}</span></div>
+    <div className="flex flex-wrap items-baseline"><span className="es-num es-num-md">{num(mtd)}</span><span className="es-unit">ر.س{p?.target ? ` من ${num(p.target)}` : ""}</span></div>
     {p && p.target > 0 ? <>
       <div className="relative mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--surface-3)]">
         <div className="absolute inset-y-0 right-0 rounded-full opacity-25 transition-all duration-1000" style={{ width: `${Math.min(100, p.projected / p.target * 100)}%`, background: tone }} />
         <div className="absolute inset-y-0 right-0 rounded-full transition-all duration-1000" style={{ width: `${Math.min(100, p.mtd / p.target * 100)}%`, background: tone }} />
         <div className="absolute inset-y-0 w-0.5 bg-[var(--navy)]" style={{ right: `${Math.round(p.day / p.days * 100)}%` }} title="موقعك المطلوب اليوم" />
       </div>
-      <div className="mt-2 text-[12.5px] font-bold" style={{ color: tone }}>{pct !== null && pct >= 100 ? `بهذا المعدل ستُغلق الشهر على ${k(p.projected)} ر.س (${pct}%) 🎉` : `بهذا المعدل ستُغلق الشهر على ${k(p.projected)} ر.س (${pct}%) — يلزم ${k(Math.max(0, p.target - p.mtd))} إضافية`}</div>
+      <div className="mt-2 text-[12.5px] font-bold" style={{ color: tone }}>{pct !== null && pct >= 100 ? `بهذا المعدل ستُغلق الشهر على ${num(p.projected)} ر.س (${pct}%) 🎉` : `بهذا المعدل ستُغلق الشهر على ${num(p.projected)} ر.س (${pct}%) — يلزم ${num(Math.max(0, p.target - p.mtd))} إضافية`}</div>
     </> : <div className="mt-2 text-[12px] text-[var(--muted)]">لم يُحدَّد لك هدف هذا الشهر بعد</div>}
-    <div className="mt-4 flex h-16 items-end gap-1.5" aria-label="مبيعات آخر 6 شهور">{d.trend.map((t, i) => <div key={t.month} className="group flex flex-1 flex-col items-center gap-1" title={`${k(t.value)} ر.س`}>
+    <div className="mt-4 flex h-16 items-end gap-1.5" aria-label="مبيعات آخر 6 شهور">{d.trend.map((t, i) => <div key={t.month} className="group flex flex-1 flex-col items-center gap-1" title={`${num(t.value)} ر.س`}>
       <div className={`w-full max-w-9 transition-all duration-700 ${i === d.trend.length - 1 ? "es-bar es-bar-on" : "es-bar"}`} style={{ height: `${Math.max(4, t.value / maxT * 52)}px` }} />
       <span className="text-[9.5px] text-[var(--muted)]">{new Intl.DateTimeFormat(L, { month: "short", timeZone: "UTC" }).format(new Date(`${t.month}-15T12:00:00Z`))}</span></div>)}</div>
     {d.planShare && <div className="mt-4 rounded-2xl bg-[var(--surface-2)] p-3">
-      <div className="flex items-baseline justify-between gap-2 text-[12.5px] font-bold"><span className="text-[var(--navy)]">هدفك هذا الشهر</span><span><b className="text-[var(--navy)]">{k(d.planShare.actual)}</b> <span className="font-normal text-[var(--muted)]">من {k(d.planShare.target)} ر.س</span></span></div>
+      <div className="flex items-baseline justify-between gap-2 text-[12.5px] font-bold"><span className="text-[var(--navy)]">هدفك هذا الشهر</span><span><b className="text-[var(--navy)]">{num(d.planShare.actual)}</b> <span className="font-normal text-[var(--muted)]">من {num(d.planShare.target)} ر.س</span></span></div>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface)]"><div className="h-full rounded-full bg-[var(--accent-strong)]" style={{ width: `${Math.min(100, d.planShare.actual / d.planShare.target * 100)}%` }} /></div>
       <div className="mt-2 flex flex-wrap gap-1.5">{d.planShare.items.map(x => <span key={x.item} className="rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px]" dir="auto">{x.item} <b className="text-[var(--navy)]">{Math.round(x.qty)} قطعة</b></span>)}</div>
     </div>}
-    {d.byProduct.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{d.byProduct.map(b => <span key={b.name} className="rounded-full bg-[var(--surface-2)] px-2.5 py-1 text-[11px]">{b.name} <b className="text-[var(--navy)]">{k(b.value)}</b></span>)}</div>}
+    {d.byProduct.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{d.byProduct.map(b => <span key={b.name} className="rounded-full bg-[var(--surface-2)] px-2.5 py-1 text-[11px]">{b.name} <b className="text-[var(--navy)]">{num(b.value)}</b></span>)}</div>}
   </section>;
 
   /* ───── late doctors ───── */

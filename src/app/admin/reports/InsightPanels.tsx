@@ -1,4 +1,5 @@
 "use client";
+import { num } from "@/lib/fmt";
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
 
@@ -9,7 +10,6 @@ type VS = {
   samples: Array<{ product_id: string; product: string; given: number; units: number; clinics: number; bought: number; rate: number | null }>;
 };
 type PV = { products: Array<{ product_id: string; product: string; n: number; summary: string; reactions: Record<string, number>; objections: Array<{ key: string; label: string; n: number }>; positives: Array<{ key: string; label: string; n: number }>; quotes: string[] }>; ai: boolean };
-const k = (n: number) => Math.round(n).toLocaleString("en-US");
 const dm = (d: string | null) => d ? `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}` : "—";
 const FLAG: Record<string, [string, string]> = { effort: ["تُزار ولا تشتري", "bg-amber-50 text-amber-800"], neglected: ["تشتري ولم يزرها أحد", "bg-red-50 text-red-700"], ok: ["زيارات وبيع", "bg-emerald-50 text-emerald-700"], unlinked: ["غير مربوطة بدفترة", "bg-slate-100 text-slate-600"], none: ["—", "bg-slate-50 text-slate-500"] };
 const Bar = ({ v, c }: { v: number | null; c: string }) => <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg)]"><div className="h-full rounded-full transition-all duration-1000" style={{ width: `${Math.min(100, v ?? 0)}%`, background: c }} /></div>;
@@ -31,18 +31,18 @@ export default function InsightPanels({ from, to, repId }: { from: string; to: s
       <button key={t} type="button" onClick={() => setTab(t)} className={`rounded-xl px-4 py-2 text-sm font-bold transition ${tab === t ? "bg-[var(--navy)] text-white shadow" : "bg-[var(--bg)] text-[var(--muted)]"}`}>{l}</button>)}</div>
 
     {tab === "vs" && (!vs ? <div className="es-shimmer m-4 h-40 rounded-xl" /> : <div className="space-y-4 p-4">
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{([["effort", "تُزار ولا تشتري", vs.summary.effort, "3 زيارات أو أكثر دون أي فاتورة"], ["neglected", "تشتري ولم يزرها أحد", vs.summary.neglected, `${k(vs.summary.neglectedSales)} ر.س مبيعات دون زيارات`], ["ok", "زيارات وبيع", vs.clinics.filter(c => c.flag === "ok").length, "الجهد يحقق نتيجة"], ["unlinked", "غير مربوطة بدفترة", vs.summary.unlinked, "تمت زيارتها ومشترياتها غير معروفة"]] as const).map(([f, l, n, sub]) =>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{([["effort", "تُزار ولا تشتري", vs.summary.effort, "3 زيارات أو أكثر دون أي فاتورة"], ["neglected", "تشتري ولم يزرها أحد", vs.summary.neglected, `${num(vs.summary.neglectedSales)} ر.س مبيعات دون زيارات`], ["ok", "زيارات وبيع", vs.clinics.filter(c => c.flag === "ok").length, "الجهد يحقق نتيجة"], ["unlinked", "غير مربوطة بدفترة", vs.summary.unlinked, "تمت زيارتها ومشترياتها غير معروفة"]] as const).map(([f, l, n, sub]) =>
         <button key={f} type="button" onClick={() => setFilter(filter === f ? "" : f)} className={`rounded-xl border p-3 text-right transition hover:-translate-y-0.5 ${filter === f ? "border-[var(--navy)] ring-2 ring-[var(--navy)]/15" : "border-[var(--border)]"}`}>
           <div className={`inline-block rounded-md px-1.5 py-0.5 text-[10.5px] font-bold ${FLAG[f][1]}`}>{l}</div><div className="mt-1 text-2xl font-extrabold text-[var(--navy)]">{n}</div><div className="text-[10.5px] text-[var(--muted)]">{sub}</div></button>)}</div>
       <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead className="bg-[var(--bg)] text-xs text-[var(--muted)]"><tr><th className="p-2 text-right">العيادة</th><th className="p-2">زيارات</th><th className="p-2">أطباء</th><th className="p-2">آخر زيارة</th><th className="p-2">مبيعات الفترة</th><th className="p-2">آخر فاتورة</th><th className="p-2">الحكم</th></tr></thead>
         <tbody className="divide-y divide-[var(--border)]">{rows.slice(0, 40).map(c => <tr key={c.clinic_id}><td className="max-w-[280px] p-2 font-bold"><span className="block truncate" dir="auto">{c.clinic}</span><span className="block truncate text-[10.5px] font-normal text-[var(--muted)]" title={c.branches || ""}>{c.branches ? `🏢 ${c.branches}` : c.city || ""}</span></td>
           <td className="p-2 text-center">{c.visits || "—"}</td><td className="p-2 text-center">{c.doctors || "—"}</td><td className="p-2 text-center text-xs">{dm(c.last_visit)}</td>
-          <td className="p-2 text-center font-bold">{c.sales ? k(c.sales) : "—"}</td><td className="p-2 text-center text-xs">{dm(c.last_invoice)}</td>
+          <td className="p-2 text-center font-bold">{c.sales ? num(c.sales) : "—"}</td><td className="p-2 text-center text-xs">{dm(c.last_invoice)}</td>
           <td className="p-2 text-center"><span className={`rounded-md px-1.5 py-0.5 text-[10.5px] font-bold ${FLAG[c.flag][1]}`}>{FLAG[c.flag][0]}</span></td></tr>)}
           {!rows.length && <tr><td colSpan={7} className="p-6 text-center text-[var(--muted)]">لا توجد عيادات في هذه الفترة</td></tr>}</tbody></table></div>
       <div className="grid gap-4 lg:grid-cols-2">
         <div><h3 className="mb-2 text-sm font-extrabold text-[var(--navy)]">هل تحوّل العرض إلى طلب؟ <span className="text-[11px] font-normal text-[var(--muted)]">(اشترت العيادة نفسها المنتج خلال 30 يومًا من شرحه)</span></h3>
-          <ul className="space-y-2">{vs.products.map(p => <li key={p.product_id} className="rounded-xl bg-[var(--bg)] p-2.5"><div className="flex justify-between text-xs"><b>{p.product}</b><span>{p.converted} من {p.presented} شرح · <b className="text-emerald-700">{p.rate ?? 0}%</b>{p.sales_after ? ` · ${k(p.sales_after)} ر.س` : ""}</span></div><Bar v={p.rate} c="#1aa865" /></li>)}
+          <ul className="space-y-2">{vs.products.map(p => <li key={p.product_id} className="rounded-xl bg-[var(--bg)] p-2.5"><div className="flex justify-between text-xs"><b>{p.product}</b><span>{p.converted} من {p.presented} شرح · <b className="text-emerald-700">{p.rate ?? 0}%</b>{p.sales_after ? ` · ${num(p.sales_after)} ر.س` : ""}</span></div><Bar v={p.rate} c="#1aa865" /></li>)}
             {!vs.products.length && <li className="text-center text-xs text-[var(--muted)]">لا يوجد شرح منتجات في الفترة</li>}</ul></div>
         <div><h3 className="mb-2 text-sm font-extrabold text-[var(--navy)]">هل حققت العينات طلبات؟ <span className="text-[11px] font-normal text-[var(--muted)]">(اشترت المنتج خلال 60 يومًا)</span></h3>
           <ul className="space-y-2">{vs.samples.map(s => <li key={s.product_id} className="rounded-xl bg-[var(--bg)] p-2.5"><div className="flex justify-between text-xs"><b>{s.product}</b><span>{s.bought} من {s.given} مرة ({s.units} عينة) · <b className={(s.rate ?? 0) < 20 ? "text-red-700" : "text-emerald-700"}>{s.rate ?? 0}%</b></span></div><Bar v={s.rate} c={(s.rate ?? 0) < 20 ? "#ef4b4e" : "#1aa865"} /></li>)}

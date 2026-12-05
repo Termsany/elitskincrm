@@ -5,7 +5,7 @@ import { repScores } from "@/lib/rep-score";
 import { PART_AR } from "@/lib/rep-score-core";
 import { decliningClients } from "@/lib/clinic-account";
 import { reorderDue } from "@/lib/smart";
-import { addDays } from "@/lib/fmt";
+import { addDays, pct, sar } from "@/lib/fmt";
 import { isDone, visitDay } from "@/lib/rep-metrics";
 import { pendingPlanSql } from "@/lib/admin-pending";
 
@@ -22,11 +22,9 @@ export type Kpi = { id: string; label: string; value: number; unit: "sar" | "n" 
 export type Decision = { level: "danger" | "warn"; text: string; detail: string; href: string; weight: number; assignee?: string; action?: string };
 
 const r0 = (n: number) => Math.round(n || 0);
-const pct = (a: number, b: number) => b ? Math.round(a / b * 100) : null;
 const delta = (a: number, b: number | null) => b ? Math.round((a - b) / Math.abs(b) * 100) : null;
 const span = (f: HubFilters) => Math.round((Date.parse(`${f.to}T00:00:00Z`) - Date.parse(`${f.from}T00:00:00Z`)) / 864e5) + 1;
 export const prevOf = (f: HubFilters): HubFilters => ({ ...f, from: addDays(f.from, -span(f)), to: addDays(f.from, -1) });
-const money = (n: number) => `${r0(n).toLocaleString("en-US")} ر.س`;
 
 /** Sales from daftra_sales_v grouped by one dimension, for the period and the one before it, with the filters applied. */
 async function salesBy(dim: "rep" | "city" | "client" | "item" | "month", f: HubFilters) {
@@ -83,13 +81,13 @@ export async function hubSummary(f: HubFilters, today: string, manager: boolean)
   ];
   const d: Decision[] = [];
   for (const t of pulse.team) if (t.target > 0 && t.sales_pct !== null && t.sales_pct < 75)
-    d.push({ level: t.sales_pct < 50 ? "danger" : "warn", text: `${t.name} حقق ${t.sales_pct}% فقط من هدفه`, detail: `${money(t.sales)} من ${money(t.target)}`, href: `/admin/reps/${t.id}`, weight: t.target - t.sales, assignee: t.name, action: "التركيز على أهم العملاء الذين لم يشتروا" });
+    d.push({ level: t.sales_pct < 50 ? "danger" : "warn", text: `${t.name} حقق ${t.sales_pct}% فقط من هدفه`, detail: `${sar(t.sales)} من ${sar(t.target)}`, href: `/admin/reps/${t.id}`, weight: t.target - t.sales, assignee: t.name, action: "التركيز على أهم العملاء الذين لم يشتروا" });
   for (const x of decl.slice(0, 6)) d.push({ level: x.status === "stopped" ? "danger" : "warn", text: x.status === "stopped" ? `${x.name} توقف عن الطلب منذ ${x.days_since} يوم` : `${x.name} يطلب أقل بـ ${Math.abs(Math.round(x.change ?? 0))}%`,
-    detail: `متوسطه ${money(x.monthly_avg)} شهريًا${x.rep_name ? ` · ${x.rep_name}` : ""}`, href: x.doctor_id ? `/doctors/${x.doctor_id}` : "/admin/reports?view=market", weight: x.monthly_avg * (x.status === "stopped" ? 3 : 2), assignee: x.rep_name || undefined, action: x.status === "stopped" ? "زيارة عاجلة واستعادة العميل" : "متابعة وعرض بديل" });
+    detail: `متوسطه ${sar(x.monthly_avg)} شهريًا${x.rep_name ? ` · ${x.rep_name}` : ""}`, href: x.doctor_id ? `/doctors/${x.doctor_id}` : "/admin/reports?view=market", weight: x.monthly_avg * (x.status === "stopped" ? 3 : 2), assignee: x.rep_name || undefined, action: x.status === "stopped" ? "زيارة عاجلة واستعادة العميل" : "متابعة وعرض بديل" });
   if (aTot && aTot - aSeen > 0) d.push({ level: aSeen / aTot < 0.6 ? "danger" : "warn", text: `${aTot - aSeen} طبيب A لم يزرهم أحد في الفترة`, detail: unseen.filter(x => x.a > x.seen).slice(0, 3).map(x => `${x.city} ${x.a - x.seen}`).join(" · "), href: "/plans?tab=coverage", weight: (aTot - aSeen) * 500 });
   for (const r of sc.filter(r => r.score! < 50)) d.push({ level: "warn", text: `تقييم ${r.name} ${r.score}/100`, detail: r.lift ? `أضعف بند: ${PART_AR[r.lift]}` : "", href: `/admin/reps/${r.rep_id}`, weight: (50 - r.score!) * 300 });
   if (pend) d.push({ level: "warn", text: `${pend} خطة بانتظار اعتمادك`, detail: "", href: "/plans", weight: pend * 1000 });
-  if (c.expenses.pending_n && !manager) d.push({ level: "warn", text: `${c.expenses.pending_n} مصروف بانتظار موافقتك`, detail: money(c.expenses.pending), href: "/expenses", weight: c.expenses.pending });
+  if (c.expenses.pending_n && !manager) d.push({ level: "warn", text: `${c.expenses.pending_n} مصروف بانتظار موافقتك`, detail: sar(c.expenses.pending), href: "/expenses", weight: c.expenses.pending });
   return { kpis, decisions: d.sort((a, b) => (a.level === b.level ? 0 : a.level === "danger" ? -1 : 1) || b.weight - a.weight).slice(0, 5), more: Math.max(0, d.length - 5) };
 }
 

@@ -1,4 +1,5 @@
 "use client";
+import { sar } from "@/lib/fmt";
 import { useCallback, useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
@@ -6,7 +7,6 @@ import { Icon } from "@/components/Icon";
 type Item = { item: string; value: number; lines: number; product_id: string | null; mapped: boolean; reps: string | null };
 type P = { id: string; name: string; reps: string | null };
 type R = { id: string; name: string; assigned_product_id: string | null; products: string[] };
-const money = (n: number) => `${Math.round(n).toLocaleString("en-US")} ر.س`;
 
 /** Which CRM product (and so which reps) each Daftra item counts for. */
 export default function ItemProductMap({ year, onChange }: { year: number; onChange?: () => void }) {
@@ -36,7 +36,7 @@ export default function ItemProductMap({ year, onChange }: { year: number; onCha
   return <section id="item-map" className="rounded-[24px] border border-[var(--border)] bg-white p-4">
     <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full flex-wrap items-center gap-2 text-right">
       <Icon name="products" size={18} /><b className="text-[var(--navy)]">المنتجات والمندوبون وأصناف دفترة</b>
-      {none.length > 0 ? <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200">{none.length} صنف بـ {money(d.unassigned)} غير محتسب لأحد</span> : <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">كل المبيعات محسوبة ✓</span>}
+      {none.length > 0 ? <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200">{none.length} صنف بـ {sar(d.unassigned)} غير محتسب لأحد</span> : <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">كل المبيعات محسوبة ✓</span>}
       <span className={`mr-auto text-[var(--muted)] transition ${open ? "rotate-180" : ""}`}>▾</span>
     </button>
     {open && <>
@@ -56,7 +56,7 @@ export default function ItemProductMap({ year, onChange }: { year: number; onCha
         <thead className="bg-[var(--bg)] text-xs text-[var(--muted)]"><tr><th className="p-2 text-right">الصنف في دفترة</th><th className="p-2">مبيعات {year}</th><th className="p-2">المنتج</th><th className="p-2 text-right">يُحتسب لـ</th></tr></thead>
         <tbody className="divide-y divide-[var(--border)]">{d.items.map(it => <tr key={it.item} className={!it.reps ? "bg-amber-50/40" : ""}>
           <td className="max-w-72 truncate p-2 font-bold" dir="auto" title={it.item}>{it.item}</td>
-          <td className="p-2 text-center">{money(it.value)}</td>
+          <td className="p-2 text-center">{sar(it.value)}</td>
           <td className="p-2 text-center"><select value={it.mapped ? it.product_id || "" : ""} onChange={e => void set(it, e.target.value)} className={`h-9 max-w-48 rounded-lg border px-2 text-xs font-bold ${it.product_id ? "border-[var(--sky-border)] bg-[var(--sky-light)]" : "border-amber-300 bg-white text-amber-800"}`}>
             <option value="">{it.product_id && !it.mapped ? `تلقائي (${d.products.find(p => p.id === it.product_id)?.name || "—"})` : "— اختر المنتج —"}</option>{d.products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
             </td>

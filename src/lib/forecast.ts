@@ -4,7 +4,8 @@ import { NextResponse } from 'next/server';
 import { monthKey, riyadhNow, canSubmit, validateLines, paceWarning, deadlineReminder } from './forecast-contract';
 import type { PoolClient } from 'pg';
 import { forecastErrorText } from './forecast-errors';
-export const uuid = (x: unknown): x is string => typeof x === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+import { UUID_RE } from './fmt';
+export const uuid = (x: unknown): x is string => typeof x === 'string' && UUID_RE.test(x);
 export class ForecastError extends Error { constructor(message:string, public status=400){super(message)} }
 export const forecastHttpError = (e:unknown) => {const known=e instanceof Error && ['Invalid month','Invalid line','Duplicate line','Lines required'].includes(e.message);return NextResponse.json({error:e instanceof ForecastError||known?forecastErrorText(e):'تعذر حفظ الهدف، حاول مرة أخرى'},{status:e instanceof ForecastError?e.status:known?400:500});};
 export const fail = (message:string,status=400):never => {throw new ForecastError(message,status)};

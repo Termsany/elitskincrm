@@ -1,3 +1,4 @@
+import { sar } from "@/lib/fmt";
 import { salesPace } from "@/lib/sales-pace";
 import { PACE_BEHIND_PCT } from "@/lib/pace-rules";
 import { notify } from "@/lib/notifications/notify";
@@ -8,7 +9,6 @@ import { notify } from "@/lib/notifications/notify";
  * - Admins on day 10/20/25 and in the last 5 days: a summary of the reps behind pace (status "bad": under PACE_BEHIND_PCT).
  * One row per person per day (unique index on kind + notification_date, migration 077). This is the only pace message a rep gets.
  */
-const sar = (n: number) => `${Math.round(n || 0).toLocaleString("en-US")} ر.س`;
 
 export async function sendPaceNudge(today: string, force = false) {
   try {

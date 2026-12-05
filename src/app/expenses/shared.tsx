@@ -1,5 +1,6 @@
 "use client";
 import { Icon } from "@/components/Icon";
+import { sar as fmtSar } from "@/lib/fmt";
 
 export type Cat = { id: string; code: string; name: string; icon: string; monthly_cap: number | null; receipt_required_above: number; allows_doctor: boolean; active: boolean };
 export type Exp = {
@@ -8,7 +9,8 @@ export type Exp = {
   status: "pending" | "approved" | "rejected" | "reimbursed"; review_note: string; reviewer_name: string | null; reimbursed_at: string | null; payment_ref: string;
   receipts: Array<{ id: string; file_name: string; mime_type: string }>; flags: string[];
 };
-export const sar = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: n % 1 ? 2 : 0 })} ر.س`;
+/** Expense amounts keep their halalas when they have any. */
+export const sar = (n: number) => fmtSar(n, n % 1 ? 2 : 0);
 const STATUS: Record<Exp["status"], [string, string]> = {
   pending: ["بانتظار الاعتماد", "bg-amber-50 text-amber-700 ring-amber-200"],
   approved: ["معتمد", "bg-sky-50 text-sky-700 ring-sky-200"],

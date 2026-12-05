@@ -1,3 +1,4 @@
+import { UUID_RE } from "@/lib/fmt";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query, pool } from "@/lib/db";
@@ -5,7 +6,6 @@ import { isIsoDate } from "@/lib/validation";
 import { ENTRY_STATUSES, entryStatus } from "@/lib/visit-workflow";
 import { notify } from "@/lib/notifications/notify";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type Item = { productId: string; quantity: number; purpose?: string };
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status });
 
@@ -17,7 +17,7 @@ function items(value: unknown): Item[] | null | undefined {
   for (const it of value) {
     if (!it || typeof it !== "object") return null;
     const { productId, quantity, purpose } = it as Record<string, unknown>;
-    if (typeof productId !== "string" || !UUID.test(productId)) return null;
+    if (typeof productId !== "string" || !UUID_RE.test(productId)) return null;
     if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1 || quantity > 100000) return null;
     if (purpose !== undefined && purpose !== null && typeof purpose !== "string") return null;
     out.push({ productId, quantity, purpose: typeof purpose === "string" ? purpose.slice(0, 200) : undefined });
@@ -29,7 +29,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const user = await getCurrentUser();
   if (!user) return json({ error: "غير مسجل الدخول" }, 401);
   const { id } = await params;
-  if (!UUID.test(id)) return json({ error: "معرّف غير صحيح" }, 400);
+  if (!UUID_RE.test(id)) return json({ error: "معرّف غير صحيح" }, 400);
   // Only admin can edit, or owner can edit own visit within 24h of recording it (visited_at can be back-dated)
   const existing = await query("SELECT sales_rep_id, created_at FROM visits WHERE id=$1", [id]);
   if (!existing.rows[0]) return json({ error: "غير موجود" }, 404);
@@ -70,7 +70,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   // Doctor and GPS location are part of the visit's evidence: only an admin may correct them.
   if (body.doctorId !== undefined || body.lat !== undefined || body.lng !== undefined) {
     if (!isAdmin) return json({ error: "تعديل الطبيب أو الموقع للمدير فقط" }, 403);
-    if (body.doctorId !== undefined) { if (typeof body.doctorId !== "string" || !UUID.test(body.doctorId)) return json({ error: "طبيب غير صحيح" }, 400); sets.push(`doctor_id=$${idx++}`); vals.push(body.doctorId); }
+    if (body.doctorId !== undefined) { if (typeof body.doctorId !== "string" || !UUID_RE.test(body.doctorId)) return json({ error: "طبيب غير صحيح" }, 400); sets.push(`doctor_id=$${idx++}`); vals.push(body.doctorId); }
     for (const k of ["lat", "lng"] as const) if (body[k] !== undefined) {
       const v = body[k] === null ? null : Number(body[k]);
       if (v !== null && (!Number.isFinite(v) || Math.abs(v) > (k === "lat" ? 90 : 180))) return json({ error: "موقع غير صحيح" }, 400);
@@ -124,7 +124,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const user = await getCurrentUser();
   if (!user || user.role !== "admin" || user.manager) return json({ error: "غير مسموح" }, 403);
   const { id } = await params;
-  if (!UUID.test(id)) return json({ error: "معرّف غير صحيح" }, 400);
+  if (!UUID_RE.test(id)) return json({ error: "معرّف غير صحيح" }, 400);
   const client = await pool.connect();
   try {
     await client.query("BEGIN");

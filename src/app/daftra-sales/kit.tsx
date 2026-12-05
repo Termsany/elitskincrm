@@ -2,9 +2,8 @@
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
 
-export const sar = (n: number | null | undefined, d = 0) => n === null || n === undefined ? "—" : `${n.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d })}\u00a0ر.س`;
-export const num = (n: number | null | undefined, d = 0) => n === null || n === undefined ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d });
-export const short = (n: number) => Math.abs(n) >= 1e6 ? `${(n / 1e6).toFixed(Math.abs(n) >= 1e7 ? 0 : 2)}M` : Math.abs(n) >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n));
+import { sar, num, short } from "@/lib/fmt";
+export { sar, num, short };
 const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 const mLabel = (m: string, full = false) => { const t = MONTHS[Number(m.slice(5, 7)) - 1] || m; return full ? `${t} ${m.slice(0, 4)}` : t.slice(0, 3); };
 export const C = { green: "#1aa865", teal: "#15646a", mint: "#33b3a6", orange: "#e16201", red: "#c92f36", blue: "#3b90e8", amber: "#e99608", violet: "#9676e3", slate: "#637274" };

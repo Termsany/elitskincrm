@@ -1,3 +1,4 @@
+import { UUID_RE } from "@/lib/fmt";
 import { NextResponse } from "next/server";
 import { pool, query } from "@/lib/db";
 import { requireUser } from "@/lib/guard";
@@ -8,7 +9,6 @@ import { notify } from "@/lib/notifications/notify";
 const priorities = new Set(Object.keys(REQUEST_PRIORITY_LABEL));
 const categories = new Set(Object.keys(REQUEST_CATEGORIES));
 const references = new Set(["doctor", "visit", "plan", "product", "task"]);
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 async function referenceIsAccessible(type: string, id: string, userId: string) {
   const sql: Record<string, string> = {
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
   if (referenceTypeValue && !referenceType) {
     return NextResponse.json({ error: "نوع السجل المرتبط غير صالح" }, { status: 400 });
   }
-  if (referenceType && (!referenceId || !uuidPattern.test(referenceId) || !await referenceIsAccessible(referenceType, referenceId, user.id))) {
+  if (referenceType && (!referenceId || !UUID_RE.test(referenceId) || !await referenceIsAccessible(referenceType, referenceId, user.id))) {
     return NextResponse.json({ error: "السجل المرتبط غير موجود أو غير متاح لك" }, { status: 400 });
   }
 

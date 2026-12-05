@@ -1,4 +1,5 @@
 "use client";
+import { addDays, riyadhToday } from "@/lib/fmt";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import DetailingPresenter from "@/components/detailing/DetailingPresenter";
@@ -6,7 +7,7 @@ import { BrochureCover, PageThumb } from "@/components/detailing/BrochureViewer"
 import { brochureUrl, loadPdf } from "@/components/detailing/pdf";
 import { lines, type Brochure, type DetailProduct } from "@/components/detailing/types";
 import { useToast } from "@/components/Toast";
-const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+const daysAgo = (n: number) => addDays(riyadhToday(), -n);
 
 type Stats = { presented: number; interested: number; neutral: number; not_interested: number; doctors: number; reps: number; last: string | null };
 type SP = DetailProduct & {

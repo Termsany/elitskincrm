@@ -1,8 +1,8 @@
 "use client";
+import { L } from "@/lib/fmt";
 import Link from "next/link";
 import type { RepWeek } from "@/lib/plan-week";
 
-const L = "ar-EG-u-nu-latn";
 const card = "es-card-in rounded-[24px] bg-[var(--surface)]";
 export type TaskRow = { id: string; title: string; due: string | null; late: boolean };
 export type RecentRow = { id: string; doctor_id: string; doctor: string; clinic: string; at: string; status: string };

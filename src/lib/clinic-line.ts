@@ -1,10 +1,10 @@
+import { sar } from "@/lib/fmt";
 /**
  * One short wording for a clinic's Daftra account wherever it appears in a list or while starting a visit
  * (the purchases card lives on the doctor page).
  */
 type ClinicFacts = { overdue?: number; unpaid?: number; oldest?: number | null; status?: string | null; days_since?: number | null; change?: number | null; due?: boolean; top?: string[] };
 type ClinicLine = { tone: "bad" | "warn" | "info" | "ok"; text: string };
-const sar = (n: number) => `${Math.round(n).toLocaleString("en-US")} ر.س`;
 
 /** Ordering rhythm only. Money is not shown in lists; see overdueLine for the one place it appears (recording an order). */
 export function clinicLines(f: ClinicFacts): ClinicLine[] {

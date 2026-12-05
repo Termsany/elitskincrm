@@ -3,11 +3,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { PART_AR, PARTS, type Part } from "@/lib/rep-score-core";
 import type { RepScores } from "@/lib/rep-score";
-import { riyadhToday } from "@/lib/fmt";
+import { riyadhToday, sar } from "@/lib/fmt";
 import { Shimmer, TONE } from "./PlanParts";
 
 type Row = RepScores["rows"][number];
-const money = (n: number) => `${Math.round(n).toLocaleString("en-US")} ر.س`;
 const shiftM = (m: string, n: number) => { const [y, mo] = m.split("-").map(Number); const d = new Date(Date.UTC(y, mo - 1 + n, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
 const mName = (m: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-15T12:00:00Z`));
 const tone = (s: number | null) => s === null ? "!text-[var(--muted)]" : s >= 80 ? "!text-[var(--accent-text)]" : s >= 60 ? "!text-[var(--warn)]" : "!text-[var(--danger)]";
@@ -18,7 +17,7 @@ function detail(k: Part, r: Row["raw"]) {
   switch (k) {
     case "plan": return r.planned ? `${r.planDone} من ${r.planned} زيارة منفذة من الخطة` : "لا توجد خطة لهذا الشهر";
     case "coverage": return r.required ? `${r.covered} من ${Math.round(r.required)} زيارة مطلوبة${r.aRequired ? ` · A ${r.aCovered}/${Math.round(r.aRequired)}` : ""}` : "لا يوجد أطباء في المنطقة";
-    case "sales": return r.expected ? `${money(r.mtd)} من ${money(r.expected)} المتوقع حتى اليوم` : "لا يوجد هدف لهذا الشهر";
+    case "sales": return r.expected ? `${sar(r.mtd)} من ${sar(r.expected)} المتوقع حتى اليوم` : "لا يوجد هدف لهذا الشهر";
     case "quality": return r.completed ? `${r.productive} من ${r.completed} زيارة لها نتيجة` : "لا توجد زيارات";
     case "discipline": return `${r.cancelled} إلغاء من ${r.total} · ${r.idleDays} يوم دون عمل من ${r.workDays}`;
   }

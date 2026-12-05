@@ -1,4 +1,5 @@
 "use client";
+import { short, L } from "@/lib/fmt";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { GlyphIcon, Icon } from "@/components/Icon";
@@ -23,11 +24,9 @@ type D = {
   insights: Array<{ tone: string; icon: string; title: string; text: string; href: string }>;
   activity: Array<{ kind: string; at: string; who: string; what: string; href: string }>;
 };
-const L = "ar-EG-u-nu-latn";
 const card = "rounded-[24px] bg-[var(--surface)]";
 const initialsOf = (n: string) => n.split(/\s+/).map(x => x[0]).slice(0, 2).join("").toUpperCase();
 const mins = (m: number) => m < 1 ? "الآن" : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.floor(m / 60)} س` : `منذ ${Math.floor(m / 1440)} يوم`;
-const short = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n));
 const rel = (d: string) => { const m = Math.round((Date.now() - new Date(d).getTime()) / 60000); return m < 1 ? "الآن" : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.floor(m / 60)} س` : m < 2880 ? "أمس" : `منذ ${Math.floor(m / 1440)} يوم`; };
 const qColor = (q: number | null) => q === null ? "#dce5e6" : q >= 75 ? "#6cc0a8" : q >= 50 ? "#e6c27a" : "#e8b49c";
 const STATE: Record<string, [string, string]> = { active: ["نشط", "bg-emerald-500"], paused: ["متوقف", "bg-amber-500"], done: ["أنهى ✓", "bg-sky-500"], idle: ["لم يسجّل", "bg-slate-300"], off: ["إجازة أو مكتب", "bg-slate-200"] };

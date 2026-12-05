@@ -1,7 +1,7 @@
+import { sar } from "@/lib/fmt";
 import Link from "next/link";
 import type { Account } from "@/lib/clinic-account";
 
-const sar = (n: number | null | undefined) => n === null || n === undefined ? "—" : `${Math.round(n).toLocaleString("en-US")} ر.س`;
 const day = (d: string | null) => d ? new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`)) : "—";
 const STATUS: Record<string, [string, string]> = {
   stopped: ["توقفت عن الطلب", "bg-red-50 text-red-700 ring-red-200"], declining: ["مشترياتها تتراجع", "bg-amber-50 text-amber-800 ring-amber-200"],

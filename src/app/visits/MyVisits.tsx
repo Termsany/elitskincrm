@@ -1,4 +1,5 @@
 "use client";
+import { addDays, riyadhToday } from "@/lib/fmt";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useToast } from "@/components/Toast";
@@ -15,8 +16,7 @@ type Flag = "" | "followup" | "order" | "sample" | "noresult" | "cancelled";
 const FLAGS: Array<[Flag, string]> = [["", "الكل"], ["followup", "تحتاج متابعة"], ["order", "بها طلب"], ["sample", "بها عينات"], ["noresult", "بلا نتيجة"], ["cancelled", "ملغاة"]];
 const PERIODS: Array<[string, string]> = [["week", "هذا الأسبوع"], ["month", "هذا الشهر"], ["all", "الكل"]];
 const PAGE = 40;
-const add = (d: string, n: number) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-const dayTitle = (d: string, today: string) => d === today ? "اليوم" : d === add(today, -1) ? "أمس" : new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+const dayTitle = (d: string, today: string) => d === today ? "اليوم" : d === addDays(today, -1) ? "أمس" : new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
 const time = (s: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" }).format(new Date(s));
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 const RX: Record<string, string> = { interested: "bg-emerald-50 text-emerald-700", neutral: "bg-slate-100 text-slate-600", not_interested: "bg-red-50 text-red-700" };
@@ -29,14 +29,14 @@ export default function MyVisits() {
   const [q, setQ] = useState(""); const [flag, setFlag] = useState<Flag>(""); const [period, setPeriod] = useState("month");
   const [stats, setStats] = useState<Stats | null>(null); const [fu, setFu] = useState<OpenFollowup[]>([]); const [showFu, setShowFu] = useState(false);
   const [open, setOpen] = useState(""); const [edit, setEdit] = useState<{ v: V; notes: string; status: string; follow: string } | null>(null);
-  const today = stats?.today || new Date().toISOString().slice(0, 10);
+  const today = stats?.today || riyadhToday();
   const seq = useRef(0);
 
   const params = useCallback((offset: number) => {
     const p = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
     if (q.trim()) p.set("q", q.trim());
     if (flag === "cancelled") p.set("status", "cancelled"); else if (flag) p.set("flag", flag);
-    if (period !== "all") p.set("from", `${period === "week" ? add(today, -new Date(`${today}T12:00:00Z`).getUTCDay()) : `${today.slice(0, 7)}-01`}T00:00:00+03:00`);
+    if (period !== "all") p.set("from", `${period === "week" ? addDays(today, -new Date(`${today}T12:00:00Z`).getUTCDay()) : `${today.slice(0, 7)}-01`}T00:00:00+03:00`);
     return p;
   }, [q, flag, period, today]);
   const load = useCallback(async (append = false) => {

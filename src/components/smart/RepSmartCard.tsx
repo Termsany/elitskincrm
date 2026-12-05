@@ -1,4 +1,5 @@
 "use client";
+import { num } from "@/lib/fmt";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
@@ -8,7 +9,6 @@ import { PACE_COLOR, paceStatus } from "@/lib/pace-rules";
 
 type R = ReorderDue & { my_last_visit: string | null; visited_since_order: boolean };
 type D = { today: string; reorder: R[]; hiddenCount: number; pace: Pace | null; nextWeek: { start: string; plan: { id: string; status: string } | null } };
-const k = (n: number) => Math.round(n).toLocaleString("en-US");
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 const ago = (today: string, d: string) => { const n = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${d}T00:00:00Z`)) / 864e5); return n <= 0 ? "اليوم" : n === 1 ? "أمس" : `من ${n} يوم`; };
 const when = (n: number) => n < 0 ? `متأخر ${-n} يوم` : n === 0 ? "اليوم" : n === 1 ? "غدًا" : `بعد ${n} يوم`;
@@ -69,9 +69,9 @@ export default function RepSmartCard({ hidePace = false, hidePlan = false }: { h
       {undo && <div className="es-pop flex items-center justify-between gap-2 rounded-xl bg-[var(--navy)] px-3 py-2 text-[12px] text-white"><span>تم إخفاء «{undo.label}»</span><button type="button" onClick={() => void restore()} className="rounded-lg bg-white/15 px-2.5 py-1 font-bold">تراجع</button></div>}
 
       {p && p.target > 0 && <div className="rounded-2xl bg-[var(--bg)] p-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm"><b className="text-[var(--navy)]">هدفك هذا الشهر</b><span className="text-[12px] text-[var(--muted)]">حقّقت {k(p.mtd)} من {k(p.target)} ر.س</span></div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm"><b className="text-[var(--navy)]">هدفك هذا الشهر</b><span className="text-[12px] text-[var(--muted)]">حقّقت {num(p.mtd)} من {num(p.target)} ر.س</span></div>
         <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white"><div className="h-full rounded-full transition-all duration-1000" style={{ width: `${Math.min(100, p.mtd / p.target * 100)}%`, background: tone }} /></div>
-        <div className="mt-1.5 text-[12px] font-bold" style={{ color: tone }}>{pct === null ? "" : pct >= 100 ? `بهذه الوتيرة ستتجاوز الهدف — المتوقع ${k(p.projected)} ر.س (${pct}%) 🎉` : `بهذه الوتيرة ستُنهي الشهر عند ${k(p.projected)} ر.س (${pct}%)${reorder.length ? " — العيادات أدناه هي أسرع طريق" : ""}`}</div>
+        <div className="mt-1.5 text-[12px] font-bold" style={{ color: tone }}>{pct === null ? "" : pct >= 100 ? `بهذه الوتيرة ستتجاوز الهدف — المتوقع ${num(p.projected)} ر.س (${pct}%) 🎉` : `بهذه الوتيرة ستُنهي الشهر عند ${num(p.projected)} ر.س (${pct}%)${reorder.length ? " — العيادات أدناه هي أسرع طريق" : ""}`}</div>
       </div>}
 
       {reorder.length > 0 && <div>

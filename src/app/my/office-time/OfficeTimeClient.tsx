@@ -3,12 +3,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { OFFICE_KINDS } from "@/lib/office-kinds";
-import { riyadhToday, addDays } from "@/lib/fmt";
+import { riyadhToday, addDays, L } from "@/lib/fmt";
 
 type Entry = { id: string; kind: string; minutes: number; from_time: string | null; to_time: string | null; note: string | null };
 type Sum = { day: string; entries: Entry[]; minutes: number; planned: number; base: number; fieldMin: number; expected: number };
 const DUR: Array<[string, number]> = [["نصف ساعة", 30], ["ساعة", 60], ["ساعتين", 120], ["3 ساعات", 180], ["نصف يوم", 240], ["يوم كامل", 480]];
-const L = "ar-EG-u-nu-latn";
 const hrs = (m: number) => m % 60 === 0 ? `${m / 60} ساعة` : m < 60 ? `${m} دقيقة` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} ساعة`;
 
 /** Log time that wasn't field work (office, meeting, training…) in three taps, so the day's expected visits shrink with it. */

@@ -1,3 +1,4 @@
+import { addDays } from "@/lib/fmt";
 import { query } from "@/lib/db";
 import { activeReps } from "@/lib/reps";
 import { PACE_BEHIND_PCT, paceStatus } from "@/lib/pace-rules";
@@ -15,8 +16,7 @@ const daysInMonth = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Numb
 export const isWork = (d: string) => { const w = new Date(`${d}T12:00:00Z`).getUTCDay(); return w !== 5 && w !== 6; };
 const monthDays = (m: string) => Array.from({ length: daysInMonth(m) }, (_, i) => `${m}-${String(i + 1).padStart(2, "0")}`);
 /** The last working day (Sun–Thu) before `d`: Sunday → Thursday. */
-export const lastWorkDay = (d: string) => { let x = addD(d, -1); while (!isWork(x)) x = addD(x, -1); return x; };
-const addD = (d: string, n: number) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+export const lastWorkDay = (d: string) => { let x = addDays(d, -1); while (!isWork(x)) x = addDays(x, -1); return x; };
 
 type GapSource = { kind: "reorder" | "forecast" | "order" | "declining"; label: string; value: number; n: number };
 export type PaceRep = {
@@ -47,7 +47,7 @@ async function leaveDays(ids: string[], m1: string, mEnd: string): Promise<Map<s
   const out = new Map<string, Set<string>>();
   for (const x of r) {
     const set = out.get(x.requester_id) || new Set<string>();
-    for (let d = x.s > m1 ? x.s : m1; d <= (x.e < mEnd ? x.e : mEnd); d = addD(d, 1)) if (isWork(d)) set.add(d);
+    for (let d = x.s > m1 ? x.s : m1; d <= (x.e < mEnd ? x.e : mEnd); d = addDays(d, 1)) if (isWork(d)) set.add(d);
     out.set(x.requester_id, set);
   }
   return out;

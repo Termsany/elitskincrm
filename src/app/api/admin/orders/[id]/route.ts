@@ -4,6 +4,7 @@ import { pool } from "@/lib/db";
 import { canTransitionOrder, type OrderApprovalStatus } from "@/lib/order-approval";
 import { notify } from "@/lib/notifications/notify";
 
+/** Strict v1-v8 UUID: a nil or malformed id never reaches the order transaction. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {

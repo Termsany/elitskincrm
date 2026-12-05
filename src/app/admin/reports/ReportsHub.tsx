@@ -5,22 +5,21 @@ import { useToast } from "@/components/Toast";
 import type { HubData, View } from "@/lib/report-hub";
 import { MarketView, ProductsView, RepsView, SummaryView, type Pick } from "./HubViews";
 import { AiAdvisor } from "../../daftra-sales/ai";
-import { riyadhToday } from "@/lib/fmt";
+import { riyadhToday, addDays } from "@/lib/fmt";
 
 type Opt = { id: string; name: string };
 type Tab = View;
 type F = { from: string; to: string; repId: string; city: string };
 const TABS: Array<[Tab, string]> = [["summary", "الملخص"], ["reps", "المناديب"], ["market", "السوق والعملاء"], ["products", "المنتجات"]];
 const FINANCE_URL = "https://finance.eliteskinsa.com";
-const add = (d: string, n: number) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const mEnd = (d: string) => { const [y, m] = d.split("-").map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
 function preset(id: string): [string, string] {
   const t = riyadhToday(), m1 = `${t.slice(0, 7)}-01`, dow = new Date(`${t}T12:00:00Z`).getUTCDay();
   switch (id) {
-    case "week": return [add(t, -dow), t];
-    case "lastWeek": { const s = add(t, -dow - 7); return [s, add(s, 6)]; }
-    case "lastMonth": { const s = `${add(m1, -1).slice(0, 7)}-01`; return [s, mEnd(s)]; }
-    case "q": return [add(t, -89), t];
+    case "week": return [addDays(t, -dow), t];
+    case "lastWeek": { const s = addDays(t, -dow - 7); return [s, addDays(s, 6)]; }
+    case "lastMonth": { const s = `${addDays(m1, -1).slice(0, 7)}-01`; return [s, mEnd(s)]; }
+    case "q": return [addDays(t, -89), t];
     case "year": return [`${t.slice(0, 4)}-01-01`, t];
     default: return [m1, t];
   }

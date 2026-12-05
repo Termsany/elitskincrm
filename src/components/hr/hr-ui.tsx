@@ -27,7 +27,8 @@ export function StatusPill({ s }: { s: string }) {
   const [l, c] = STATUS[s] || [s, "bg-slate-100 text-slate-600 ring-slate-200"];
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ${c}`}>{l}</span>;
 }
-export const sar = (n: number | null | undefined, d = 0) => n === null || n === undefined || !Number.isFinite(n) ? "—" : `${n.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d })} ر.س`;
+import { sar } from "@/lib/fmt";
+export { sar };
 export const dshort = (d: string | null) => d ? new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`)) : "—";
 export const mlabel = (m: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
 export const daysBetween = (a: string, b: string) => Math.max(0, Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5) + 1);

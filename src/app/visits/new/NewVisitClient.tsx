@@ -15,7 +15,7 @@ import { OBJECTIONS, POSITIVES, ruleInsights } from "@/lib/visit-insights-rules"
 
 import { PURPOSE_LABELS, REACTION_LABELS, collectSampleItems, type Reaction, type SamplePurpose, type SampleRow } from "@/lib/visit-entry";
 import { ensureIdempotencyKey, flushVisits, queuedVisit, readList, QUEUE_KEY, FAILED_KEY, SESSION_EXPIRED, type QueuedVisit, type FailedVisit } from "@/lib/idempotency-queue";
-import { riyadhToday } from "@/lib/fmt";
+import { riyadhToday, addDays } from "@/lib/fmt";
 
 type Doctor = { id:string; name:string; clinic_name:string; city:string; classification?: string|null };
 type Product = { id:string; name:string };
@@ -32,7 +32,7 @@ const REACTION_ICONS: Record<Reaction, string> = { interested: "👍", neutral: 
 const MAX_FILES = 10;
 const MAX_BYTES = 10 * 1024 * 1024;
 
-const fuDate = (days: number) => { const d = new Date(Date.now() + days * 864e5); return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(d); };
+const fuDate = (days: number) => addDays(riyadhToday(), days);
 
 function ProductThumb({ id, name }: { id: string; name: string }) {
   const [failed, setFailed] = useState(false);

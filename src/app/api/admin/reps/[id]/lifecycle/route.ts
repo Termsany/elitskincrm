@@ -1,3 +1,4 @@
+import { UUID_RE } from "@/lib/fmt";
 import { NextResponse } from "next/server";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -5,7 +6,6 @@ import { pool, query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { canConfirmRepReset } from "@/lib/rep-lifecycle";
 
-const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type Counts={visits:number;visitItems:number;visitAttachments:number;plans:number;planItems:number;serviceRequests:number;doctorRequests:number;sales:number;targets:number;targetYears:number;targetVersions:number;targetMonths:number;targetLines:number;targetOverrides:number;forecastSales:number;forecastLateExceptions:number;productAssignments:number;taskAssignments:number;tasks:number;taskComments:number;taskAttachments:number;notifications:number;sessions:number;annualSalesTarget:number};
 const countsSql=`
 SELECT
@@ -38,7 +38,7 @@ function isSafeUpload(filePath:string,root:string){const base=path.resolve(root)
 
 export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){
  const admin=await getCurrentUser();if(!admin||admin.role!=="admin"||admin.manager)return NextResponse.json({error:"غير مسموح"},{status:403});
- const {id}=await params;if(!idPattern.test(id))return NextResponse.json({error:"المعرف غير صالح"},{status:400});
+ const {id}=await params;if(!UUID_RE.test(id))return NextResponse.json({error:"المعرف غير صالح"},{status:400});
  const body=await req.json().catch(()=>null) as {action?:string}|null;
  if(!body||!['deactivate','reactivate'].includes(body.action||''))return NextResponse.json({error:"الإجراء غير صالح"},{status:400});
  const client=await pool.connect();
@@ -52,7 +52,7 @@ export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){
 
 export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
  const admin=await getCurrentUser();if(!admin||admin.role!=="admin"||admin.manager)return NextResponse.json({error:"غير مسموح"},{status:403});
- const {id}=await params;if(!idPattern.test(id))return NextResponse.json({error:"المعرف غير صالح"},{status:400});
+ const {id}=await params;if(!UUID_RE.test(id))return NextResponse.json({error:"المعرف غير صالح"},{status:400});
  const body=await req.json().catch(()=>null) as {action?:string;enteredName?:string;phrase?:string;expectedCounts?:Record<string,unknown>}|null;
  if(!body||!['preview','reset'].includes(body.action||''))return NextResponse.json({error:"الإجراء غير صالح"},{status:400});
  if(body.action==='preview'){

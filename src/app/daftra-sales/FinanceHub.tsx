@@ -1,4 +1,5 @@
 "use client";
+import { riyadhToday } from "@/lib/fmt";
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
@@ -16,7 +17,7 @@ const TAB_IDS: Tab[] = ["sales", "team", "settings"];
 const OLD_TAB: Record<string, Tab> = { workspace: "team", targets: "team", items: "settings", catalog: "settings", approvals: "settings", close: "settings", overview: "sales", goals: "sales", plan: "sales" };
 const NO_RANGE: Partial<Record<Tab, boolean>> = { team: true, settings: true };
 const tz = "Asia/Riyadh";
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+const today = () => riyadhToday();
 const back = (months: number) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - months); return `${new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(d).slice(0, 7)}-01`; };
 const lastDay = (m: string) => { const [y, mo] = m.split("-").map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
 const PRESETS: Array<[string, () => [string, string]]> = [["هذا الشهر", () => [`${today().slice(0, 7)}-01`, today()]], ["الشهر الماضي", () => [back(1), lastDay(back(1).slice(0, 7))]], ["آخر 3 أشهر", () => [back(2), today()]], ["آخر 6 أشهر", () => [back(5), today()]], ["هذه السنة", () => [`${today().slice(0, 4)}-01-01`, today()]], ["آخر 12 شهرًا", () => [back(11), today()]]];

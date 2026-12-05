@@ -1,16 +1,16 @@
 "use client";
+import { L } from "@/lib/fmt";
 import type { PlanDiff as Diff, PlanItemLike } from "@/lib/plan-diff";
 import { DAY_AR, PLAN_STATUS, weekday } from "@/lib/plan-week-core";
 
 /** Small pieces shared by the rep's plan, the team board, the coverage tab and the plan history. */
-const L = "ar-EG-u-nu-latn";
 export const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 export const dayName = (d: string) => DAY_AR[weekday(d)];
 /** "أحد", "اثنين"… for tight day chips. */
 export const dayShort = (d: string) => dayName(d).replace(/^ال/, "");
 export const fdate = (d: string, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "long" }) => new Intl.DateTimeFormat(L, { ...o, timeZone: "UTC" }).format(new Date(`${d.slice(0, 10)}T12:00:00Z`));
 export const weekRange = (a: string, b: string) => a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8, 10))}–${fdate(b)}` : `${fdate(a)} – ${fdate(b)}`;
-export const pct = (done: number, all: number) => all ? Math.round(done / all * 100) : null;
+export { pct } from "@/lib/fmt";
 
 /** Soft tone backgrounds built from the theme tokens, so they follow every accent and dark mode. */
 export const TONE = {

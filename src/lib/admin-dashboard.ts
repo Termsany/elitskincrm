@@ -1,3 +1,4 @@
+import { greeting as greetingFor } from "@/lib/riyadh-day";
 import { query } from "@/lib/db";
 import { pausedByTeamSql } from "@/lib/doctor-pauses";
 import { overdueFollowupsSql } from "@/lib/followups";
@@ -96,8 +97,7 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
   const best = liveReps.find(r => r.visits >= 3 && r.redFlags === 0);
   if (best) insights.push({ tone: "green", icon: "🏆", title: `${best.rep_name} الأعلى جودة هذا الأسبوع`, text: `${best.visits} زيارة بمتوسط جودة ${best.avgQuality}/100 — يمكنك إرسال كلمة تشجيع له`, href: `/visits?tab=visits&repId=${best.rep_id}` });
 
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Riyadh", hour: "2-digit", hour12: false }).format(new Date()));
-  const greeting = hour < 12 ? "صباح الخير" : hour < 17 ? "مساء النور" : "مساء الخير";
+  const greeting = greetingFor();
   const pendingTotal = box.reduce((a, g) => a + g.count, 0);
   const [gaps, morning] = await Promise.all([
     dataGaps(opts.userId || "00000000-0000-0000-0000-000000000000", year, opts).catch(e => { console.error("data gaps", e); return []; }),
