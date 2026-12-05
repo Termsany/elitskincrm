@@ -1,4 +1,5 @@
 import { query } from "@/lib/db";
+import { activeReps } from "@/lib/reps";
 import { targetsByMonth } from "@/lib/sales-pace";
 import { riyadhToday } from "@/lib/fmt";
 
@@ -8,7 +9,7 @@ type RepRow = { rep_id: string; rep_name: string; annual: number; ytd: number; m
 /** Read-only sales picture for one year: targets (sales-pace.targetsByMonth), actual sales from Daftra invoices (daftra_sales_v), approved forecasts. */
 export async function salesHub(u: { id: string; role: string }, year: number, repId: string | null) {
   const scope = u.role === "admin" ? repId : u.id;
-  const reps = (await query<{ id: string; name: string }>(`SELECT id, name FROM users WHERE role='sales_rep' AND active ${scope ? "AND id=$1" : ""} ORDER BY name`, scope ? [scope] : [])).rows;
+  const reps = await activeReps(scope || undefined);
   const ids = reps.map(r => r.id);
   const y0 = `${year}-01-01`, y1 = `${year + 1}-01-01`;
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);

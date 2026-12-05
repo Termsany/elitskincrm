@@ -1,4 +1,5 @@
-import { pool, query } from "@/lib/db";
+import { pool } from "@/lib/db";
+import { activeReps } from "@/lib/reps";
 import { rankedDoctors } from "@/lib/doctor-suggest";
 import { dueDoctors, fullWeek, isClosedDay, nextWeekStart } from "@/lib/plan-week-core";
 import { monthDone } from "@/lib/plan-week";
@@ -39,7 +40,7 @@ export function distribute<T extends Cand>(c: T[], days: string[], room: number[
  */
 export async function buildAutoPlans(today: string, opts: { repId?: string; weekStart?: string; notify?: boolean } = {}) {
   const weekStart = opts.weekStart || nextWeekStart(today), week = fullWeek(weekStart), weekEnd = week[6];
-  const reps = (await query<{ id: string; name: string }>(`SELECT id, name FROM users WHERE role='sales_rep' AND active ${opts.repId ? "AND id=$1" : ""} ORDER BY name`, opts.repId ? [opts.repId] : [])).rows;
+  const reps = await activeReps(opts.repId);
   const freq = await frequencies();
   const month = (weekStart > today ? weekStart : today).slice(0, 7);
   const created: Array<{ rep: string; plan_id: string; visits: number }> = [], skipped: Array<{ rep: string; why: string }> = [];

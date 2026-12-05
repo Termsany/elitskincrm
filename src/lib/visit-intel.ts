@@ -1,4 +1,5 @@
 import { query } from "@/lib/db";
+import { activeReps } from "@/lib/reps";
 import { UUID_RE, addDays } from "@/lib/fmt";
 import { countedPlan, isDone, itemDone, planAdherence, workDays } from "@/lib/rep-metrics";
 import { followupClosedSql } from "@/lib/followups-sql";
@@ -200,7 +201,7 @@ export function summarize(vs: EVisit[]) {
 /** Live view: every active rep's day so far (done visits and today's plan, by the definitions in rep-metrics). */
 export async function todayBoard() {
   const t = riyadhToday();
-  const reps = (await query<{ id: string; name: string }>(`SELECT id::text id, name FROM users WHERE role='sales_rep' AND active ORDER BY name`)).rows;
+  const reps = await activeReps();
   const [vs, adh, todo, work] = await Promise.all([
     enrichedVisits({ from: t, to: t }),
     planAdherence(t, t),

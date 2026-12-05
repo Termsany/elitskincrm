@@ -1,4 +1,5 @@
 import { query } from "@/lib/db";
+import { activeReps } from "@/lib/reps";
 import { salesPace } from "@/lib/smart";
 import { addDays } from "@/lib/fmt";
 import { coverageRows, frequencies, monthDays, monthFrac, planAdherence, visitCounts, workDays } from "@/lib/rep-metrics";
@@ -23,7 +24,7 @@ export async function rawScores(month: string, today: string, repId?: string): P
   const m1 = `${month}-01`, end = month === today.slice(0, 7) ? today : lastDay(month);
   // a planned visit only counts once its day has passed (or it was already done)
   const cut = month === today.slice(0, 7) ? addDays(today, -1) : end;
-  const reps = (await query<{ id: string; name: string }>(`SELECT id, name FROM users WHERE role='sales_rep' AND active ${repId ? "AND id=$1" : ""} ORDER BY name`, repId ? [repId] : [])).rows;
+  const reps = await activeReps(repId);
   if (!reps.length) return [];
   const ids = reps.map(r => r.id);
   const [plan, vis, days, pace, cov, freq] = await Promise.all([

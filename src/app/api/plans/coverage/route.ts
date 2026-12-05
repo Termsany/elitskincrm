@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { activeReps } from "@/lib/reps";
 import { requireAdmin } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { riyadhToday } from "@/lib/riyadh-day";
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
   const today = riyadhToday(), m = new URL(req.url).searchParams.get("month") || "";
   const month = /^20\d\d-(0[1-9]|1[0-2])$/.test(m) && m <= today.slice(0, 7) ? m : today.slice(0, 7);
   const end = month === today.slice(0, 7) ? today : `${month}-${String(monthDays(month)).padStart(2, "0")}`;
-  const reps = (await query<{ id: string; name: string }>(`SELECT id, name FROM users WHERE role='sales_rep' AND active ORDER BY name`)).rows;
+  const reps = await activeReps();
   const [rows, freq, docs] = await Promise.all([
     coverageRows(reps.map(r => r.id), month, end),
     frequencies(),

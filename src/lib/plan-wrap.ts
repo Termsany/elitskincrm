@@ -1,4 +1,4 @@
-import { query } from "@/lib/db";
+import { activeReps } from "@/lib/reps";
 import { repWeek } from "@/lib/plan-week";
 import { repScores } from "@/lib/rep-score";
 import { addDays } from "@/lib/fmt";
@@ -22,7 +22,7 @@ export async function sendWeekWrap(today: string, force = false) {
   try {
     if (weekday(today) !== 0 && !force) return { sent: 0, team: null };
     const start = addDays(today, -7), month = today.slice(0, 7);
-    const reps = (await query<{ id: string; name: string }>("SELECT id, name FROM users WHERE role='sales_rep' AND active ORDER BY name")).rows;
+    const reps = await activeReps();
     if (!reps.length) return { sent: 0, team: null };
     const scores = await repScores(month, today).catch(() => null);
     const { PART_AR } = await import("@/lib/rep-score-core");

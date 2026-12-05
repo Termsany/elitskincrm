@@ -1,4 +1,5 @@
 import { query } from "@/lib/db";
+import { activeReps } from "@/lib/reps";
 import { salesPace } from "@/lib/smart";
 import { lastWorkDay } from "@/lib/sales-pace";
 import { addDays } from "@/lib/fmt";
@@ -22,7 +23,7 @@ export async function morningSummary(today: string, pending: number, opts: { man
   const prev = addDays(today, -1);
   const q = async <T extends Record<string, unknown>>(sql: string, v: unknown[] = []) => (await query<T>(sql, v)).rows;
   const [reps, leave, fu, sales] = await Promise.all([
-    q<{ id: string; name: string }>(`SELECT id::text id, name FROM users WHERE role='sales_rep' AND active ORDER BY name`),
+    activeReps(),
     q<{ requester_id: string; name: string; s: string; e: string }>(`SELECT r.requester_id, u.name, r.start_date::text s, r.end_date::text e FROM service_requests r JOIN users u ON u.id=r.requester_id
       WHERE r.kind='leave' AND r.status IN ('approved','completed','closed') AND r.start_date <= $1::date AND r.end_date >= $2::date`, [today, y]).catch(() => []),
     q<{ n: number }>(`SELECT count(*)::int n FROM (${openFollowupsSql()}) o WHERE o.due = $1::date`, [today]).catch(() => [{ n: 0 }]),

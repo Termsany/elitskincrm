@@ -1,4 +1,5 @@
 import { query } from "@/lib/db";
+import { activeReps } from "@/lib/reps";
 import { PACE_BEHIND_PCT, paceStatus } from "@/lib/pace-rules";
 
 /**
@@ -34,7 +35,7 @@ export type PaceOut = {
 };
 
 async function listReps(repId: string | null): Promise<Array<{ id: string; name: string }>> {
-  return (await query<{ id: string; name: string }>(`SELECT id, name FROM users WHERE role='sales_rep' AND active ${repId ? "AND id=$1" : ""} ORDER BY name`, repId ? [repId] : [])).rows;
+  return activeReps(repId);
 }
 
 async function leaveDays(ids: string[], m1: string, mEnd: string): Promise<Map<string, Set<string>>> {

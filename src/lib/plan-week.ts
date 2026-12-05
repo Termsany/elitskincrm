@@ -1,4 +1,5 @@
 import { officeByDay } from "@/lib/office-time";
+import { activeReps } from "@/lib/reps";
 import { query } from "@/lib/db";
 import { rankedDoctors } from "@/lib/doctor-suggest";
 import type { ClinicBalance } from "@/lib/clinic-balances";
@@ -80,7 +81,7 @@ export type RepWeek = Awaited<ReturnType<typeof repWeek>>;
 /** Admin board: every active rep's week (today and each day's achievement), plans waiting for a decision with review checks, and change requests. */
 export async function teamWeek(start: string, today: string) {
   const end = fullWeek(start)[6];
-  const reps = (await query<{ id: string; name: string }>(`SELECT id, name FROM users WHERE role='sales_rep' AND active ORDER BY name`)).rows;
+  const reps = await activeReps();
   const [weeks, freq, cov] = await Promise.all([
     Promise.all(reps.map(r => repWeek(r.id, start, today, { light: true }).then(w => ({ rep: r, w })))),
     frequencies(),

@@ -10,10 +10,7 @@ export * from "@/lib/monthly-report-core";
 
 const R = (x: number) => Math.round(x);
 
-/** Active reps for the admin's picker. */
-export async function activeReps() {
-  return (await query<{ id: string; name: string }>("SELECT id, name FROM users WHERE role='sales_rep' AND active ORDER BY name")).rows;
-}
+export { activeReps } from "@/lib/reps";
 
 /**
  * Everything the monthly rep report prints, for one rep and one month (up to today while the month runs).
