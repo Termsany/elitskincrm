@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   if (!rl.allowed) return NextResponse.json({ error: "تجاوزت عدد الطلبات المسموح به خلال ساعة — حاول لاحقًا" }, { status: 429 });
 
   const today = riyadhToday();
-  const d = await monthlyReport(access.repId, parseReportMonth(typeof b?.month === "string" ? b.month : "", today), today);
+  const d = await monthlyReport(access.repId, parseReportMonth(typeof b?.month === "string" ? b.month : "", today), today, { expenses: !user.manager });
   if (!d) return NextResponse.json({ error: "المندوب غير موجود أو غير نشط" }, { status: 404 });
   let text = "";
   try {

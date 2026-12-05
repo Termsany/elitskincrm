@@ -3,16 +3,16 @@ import { normalizeReportType, reportDefinition, reportTitle } from "@/lib/report
 
 describe("reporting", () => {
   it("accepts every supported detailed report type", () => {
-    expect(normalizeReportType("reps")).toBe("reps");
+    expect(normalizeReportType("reps")).toBe("visits");
     expect(normalizeReportType("visits")).toBe("visits");
     expect(normalizeReportType("products")).toBe("products");
     expect(normalizeReportType("samples")).toBe("samples");
     expect(normalizeReportType("sampleDoctors")).toBe("sampleDoctors");
   });
 
-  it("falls back to rep performance for unknown values", () => {
-    expect(normalizeReportType("anything")).toBe("reps");
-    expect(normalizeReportType(null)).toBe("reps");
+  it("falls back to visits for unknown or removed values", () => {
+    expect(normalizeReportType("anything")).toBe("visits");
+    expect(normalizeReportType(null)).toBe("visits");
   });
 
   it("provides Arabic titles for exports", () => {

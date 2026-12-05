@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const sp = new URL(req.url).searchParams;
-  const report = findReport(sp.get("type") || "reps");
+  const report = findReport(sp.get("type") || "daily");
   if (!report) return NextResponse.json({ error: "Unknown report" }, { status: 400 });
   const f = parseReportFilters(sp);
   const rows = await getReportRows(report.id, f);

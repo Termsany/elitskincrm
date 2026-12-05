@@ -28,7 +28,7 @@ describe("clinic account", () => {
 
 describe("sales manager scope", () => {
   it("blocks company accounts but allows sales work", () => {
-    for (const p of ["/daftra-sales", "/api/admin/finance/goals", "/api/admin/daftra/sync", "/expenses", "/api/admin/products/1", "/admin/audit", "/api/admin/dashboard/daftra"]) expect(managerDenied(p)).toBe(true);
+    for (const p of ["/daftra-sales", "/api/admin/finance/goals", "/api/admin/daftra/sync", "/expenses", "/api/admin/products/1", "/api/admin/dashboard/daftra"]) expect(managerDenied(p)).toBe(true);
     for (const p of ["/", "/admin", "/admin/reps", "/visits", "/plans", "/forecast", "/api/admin/reports/table", "/api/admin/dashboard", "/sales", "/doctors/x", "/api/admin/rep/1"]) expect(managerDenied(p)).toBe(false);
     expect(managerDenied("/api/admin/users")).toBe(false); expect(managerDenied("/api/admin/users", "POST")).toBe(true); expect(managerDenied("/api/admin/users/1", "PATCH")).toBe(true);
     expect(managerDenied("/daftra-salesX")).toBe(false);

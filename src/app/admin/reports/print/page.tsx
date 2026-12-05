@@ -31,7 +31,7 @@ export default async function ReportPrintPage({ searchParams }: { searchParams: 
   if (user.role !== "admin") redirect("/");
   const sp = new URLSearchParams(await searchParams);
   if (sp.get("view")) return <HubPrint sp={sp} manager={!!user.manager} />;
-  const def = findReport(sp.get("type") || "reps");
+  const def = findReport(sp.get("type") || "daily");
   if (!def) redirect("/admin/reports");
   const f = parseReportFilters(sp);
   const rows = await getReportRows(def.id, f, { unlimited: true });

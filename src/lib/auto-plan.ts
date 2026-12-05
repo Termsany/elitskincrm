@@ -2,7 +2,7 @@ import { pool, query } from "@/lib/db";
 import { rankedDoctors } from "@/lib/doctor-suggest";
 import { dueDoctors, fullWeek, isClosedDay, nextWeekStart } from "@/lib/plan-week-core";
 import { monthDone } from "@/lib/plan-week";
-import { frequencies } from "@/lib/territory";
+import { frequencies } from "@/lib/rep-metrics";
 
 const PER_DAY = 8;
 

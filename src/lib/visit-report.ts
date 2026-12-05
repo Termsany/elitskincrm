@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { query } from "@/lib/db";
-import { enrichedVisits, summarize, planAdherence, type EVisit } from "@/lib/visit-intel";
+import { enrichedVisits, summarize, UUID_RE, type EVisit } from "@/lib/visit-intel";
+import { planAdherence } from "@/lib/rep-metrics";
 
 const BAND: Record<string, string> = { excellent: "ممتازة", good: "جيدة", weak: "ضعيفة" };
 const REACT: Record<string, string> = { interested: "مهتم", neutral: "محايد", not_interested: "غير مهتم" };
@@ -8,7 +9,7 @@ const REACT: Record<string, string> = { interested: "مهتم", neutral: "محا
 export async function reportData(from: string, to: string, repId?: string) {
   const visits = await enrichedVisits({ from, to, repId });
   const s = summarize(visits);
-  const adh = await planAdherence(from, to, repId);
+  const adh = await planAdherence(from, to, repId && UUID_RE.test(repId) ? [repId] : undefined);
   const repName = repId ? (await query(`SELECT name FROM users WHERE id=$1`, [repId])).rows[0]?.name || "" : "";
   return { from, to, repId: repId || "", repName, visits, ...s, adherence: adh };
 }

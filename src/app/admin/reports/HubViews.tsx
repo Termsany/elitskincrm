@@ -80,63 +80,60 @@ export function SummaryView({ d, pick, print }: P<"summary">) {
   </div>;
 }
 
-function RepCard({ r, month }: { month: string; r: { id: string; name: string; product: string | null; score: number | null; prev_score: number | null; sales: number; target: number; sales_pct: number | null; visits: number; planned: number; plan_done: number; plan_pct: number | null; a: string; quality: number | null; cancelled: number; idle: number; expenses: number; samples: number; rep_expenses: number; roi: number | null; weakest: string | null } }) {
-  const tone = (s: number | null) => s === null ? "" : s >= 80 ? "text-emerald-700" : s >= 60 ? "text-amber-700" : "text-red-600";
-  const pc = (v: number | null) => v === null ? "—" : <span className={tone(v)}>{v}%</span>;
-  const effortCost = r.rep_expenses + r.expenses;
-  const stat = (label: string, val: React.ReactNode, sub?: string) => <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-3"><div className="text-[11px] text-[var(--muted)]">{label}</div><div className="mt-0.5 text-lg font-black text-[var(--navy)]">{val}</div>{sub && <div className="text-[10.5px] text-[var(--muted)]">{sub}</div>}</div>;
-  return <div className="space-y-3 rounded-[22px] border border-[var(--border)] bg-white p-4 shadow-sm">
-    <div className="flex items-center gap-3">
-      <div className={`grid h-12 w-12 place-items-center rounded-2xl text-xl font-black text-white ${(r.score ?? 0) >= 80 ? "bg-emerald-600" : (r.score ?? 0) >= 60 ? "bg-amber-500" : "bg-red-500"}`}>{r.score ?? "—"}</div>
-      <div><b className="text-[var(--navy)]" dir="auto">{r.name}</b>{r.product && <div className="text-[11px] text-[var(--muted)]">{r.product}</div>}</div>
-      <div className="ml-10 mr-auto flex items-center gap-2">{r.prev_score !== null && r.score !== null && <Delta v={r.score - r.prev_score} />}
-        <Link href={`/reports/monthly?rep=${r.id}&month=${month}`} className="rounded-xl border border-[var(--border)] bg-white px-3 py-1.5 text-[11.5px] font-bold text-[var(--navy)] hover:bg-[var(--sky-light)]">📄 التقرير الشهري</Link></div>
-    </div>
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {stat("المبيعات", sar(r.sales), r.target ? `${r.sales_pct ?? 0}% من ${sar(r.target)}` : undefined)}
-      {stat("الزيارات", n0(r.visits), `${r.plan_done}/${r.planned} خطة ${pc(r.plan_pct)}`)}
-      {stat("تغطية A", r.a)}
-      {stat("الجودة", pc(r.quality), r.weakest ? `أضعف: ${r.weakest}` : undefined)}
-    </div>
-    <div className="grid grid-cols-3 gap-2">
-      {stat("العينات", `${n0(r.samples)} وحدة`)}
-      {stat("المصاريف", sar(effortCost), `${sar(r.rep_expenses)} مصاريف + ${sar(r.expenses)} عهد`)}
-      {stat("العائد ROI", r.roi !== null ? `${r.roi}x` : "—", r.roi !== null ? `كل ريال تكلفة = ${r.roi} ريال مبيعات` : "لا توجد تكلفة")}
-    </div>
-    <div className="grid grid-cols-2 gap-2 text-center text-[12px]">
-      <div className="rounded-xl bg-red-50 p-2"><b className="text-red-600">{r.cancelled}</b><div className="text-[var(--muted)]">إلغاء</div></div>
-      <div className="rounded-xl bg-amber-50 p-2"><b className="text-amber-700">{r.idle}</b><div className="text-[var(--muted)]">أيام بلا زيارات</div></div>
-    </div>
-  </div>;
-}
+type RepRow = HubData["reps"]["rows"][number];
+const pctTone = (v: number | null) => v === null ? "text-[var(--muted)]" : v >= 80 ? "text-[var(--accent-text)]" : v >= 60 ? "text-[var(--warn)]" : "text-[var(--danger)]";
+const Pct = ({ v }: { v: number | null }) => <span className={pctTone(v)}>{v === null ? "—" : `${v}%`}</span>;
+/** The ranking's columns: one definition for the table, the phone rows and the comparison. Expenses and returns only reach the owner. */
+const REP_COLS: Array<{ label: string; get: (r: RepRow) => number | null; show: (r: RepRow) => React.ReactNode; owner?: boolean }> = [
+  { label: "التقييم", get: r => r.score, show: r => <span className="inline-flex items-center gap-1.5"><b className={`text-[15px] ${pctTone(r.score)}`}>{r.score ?? "—"}</b>{r.score !== null && r.prev !== null && <span className="es-delta" data-tone={r.score > r.prev ? "up" : r.score < r.prev ? "down" : "flat"}><b>{r.score > r.prev ? `+${r.score - r.prev}` : r.score - r.prev}</b></span>}</span> },
+  { label: "الخطة", get: r => r.plan, show: r => <Pct v={r.plan} /> },
+  { label: "الهدف", get: r => r.salesPct, show: r => <Pct v={r.salesPct} /> },
+  { label: "المبيعات", get: r => r.sales, show: r => n0(r.sales) },
+  { label: "الزيارات", get: r => r.visits, show: r => n0(r.visits) },
+  { label: "فئة A", get: r => r.a ? r.a.done : null, show: r => r.a ? `${r.a.done}/${r.a.need}` : "—" },
+  { label: "الجودة", get: r => r.quality, show: r => <Pct v={r.quality} /> },
+  { label: "المصروفات", get: r => r.expenses ?? null, show: r => n0(r.expenses), owner: true },
+  { label: "العائد", get: r => r.returns ?? null, show: r => r.returns === null || r.returns === undefined ? "—" : `${r.returns} ضعف`, owner: true },
+];
 
-export function RepsView({ d, pick, print }: P<"reps">) {
+/** «المناديب» in Reports: the month's ranking and a side-by-side comparison of two reps. Each row opens the rep's profile. */
+export function RepsView({ d, print }: P<"reps">) {
   const [cmp, setCmp] = useState<string[]>([]);
-  const [card, setCard] = useState<string | null>(null);
+  const [sort, setSort] = useState(0);
+  const owner = d.rows.some(r => "expenses" in r);
+  const cols = REP_COLS.filter(c => !c.owner || owner);
+  const rows = useMemo(() => [...d.rows].sort((a, b) => (cols[sort].get(b) ?? -1e9) - (cols[sort].get(a) ?? -1e9)), [d.rows, cols, sort]);
   const pair = d.rows.filter(r => cmp.includes(r.id));
-  const cardRow = d.rows.find(r => r.id === card);
-  const tone = (s: number | null) => s === null ? "" : s >= 80 ? "text-emerald-700" : s >= 60 ? "text-amber-700" : "text-red-600";
-  const pc = (v: number | null) => v === null ? "—" : <span className={tone(v)}>{v}%</span>;
+  const pickRep = (id: string) => setCmp(c => c.includes(id) ? c.filter(x => x !== id) : [...c.slice(-1), id]);
+  if (!rows.length) return <section className="es-card p-6 text-center text-sm text-[var(--muted)]">لا مناديب نشطون</section>;
   return <div className="space-y-4">
-    {cardRow && !print && <div className="relative"><button type="button" onClick={() => setCard(null)} className="absolute left-2 top-2 z-10 grid h-8 w-8 place-items-center rounded-full bg-[var(--bg)] text-sm font-bold">✕</button><RepCard r={cardRow} month={d.month} /></div>}
-    {pair.length === 2 && !print && <Section title="مقارنة" right={<button type="button" onClick={() => setCmp([])} className="text-xs font-bold text-[var(--muted)]">✕</button>}>
-      <table className="w-full text-[13px]"><thead><tr className="text-[11px] text-[var(--muted)]"><th className="p-2 text-right" />{pair.map(r => <th key={r.id} className="p-2 text-center text-[var(--navy)]" dir="auto">{r.name}</th>)}</tr></thead>
-        <tbody className="divide-y divide-[var(--border)]">{([["التقييم", (r: typeof pair[0]) => r.score ?? "—"], ["المبيعات", r => sar(r.sales)], ["من الهدف", r => pc(r.sales_pct)], ["الزيارات", r => n0(r.visits)], ["الالتزام بالخطة", r => pc(r.plan_pct)],
-          ["تغطية A", r => r.a], ["جودة الزيارات", r => pc(r.quality)], ["العينات", r => n0(r.samples)], ["المصاريف", r => sar(r.rep_expenses)],
-          ["العائد ROI", r => r.roi !== null ? `${r.roi}x` : "—"], ["إلغاءات", r => r.cancelled], ["أيام بلا زيارات", r => r.idle]] as Array<[string, (r: typeof pair[0]) => React.ReactNode]>).map(([l, f]) =>
-          <tr key={l}><td className="p-2 text-[12px] text-[var(--muted)]">{l}</td>{pair.map(r => <td key={r.id} className="p-2 text-center font-bold">{f(r)}</td>)}</tr>)}</tbody></table>
-    </Section>}
-    <Section print={print} title={`المناديب · تقييم ${d.month}`} right={!print ? <span className="text-[11px] text-[var(--muted)]">{cmp.length === 1 ? "اختر مندوبًا آخر للمقارنة" : "حدّد اثنين للمقارنة · اضغط على المندوب لعرض بطاقته"}</span> : null}>
-      <RankTable print={print} rows={d.rows.map(r => ({ ...r, pick: r.id }))} onRow={!print ? r => setCard(c => c === r.id ? null : r.id) : undefined} first={50} cols={[
-        ...(!print ? [{ key: "pick" as const, label: "", fmt: (v: unknown) => <input type="checkbox" aria-label="قارن" checked={cmp.includes(String(v))} onClick={e => e.stopPropagation()} onChange={() => setCmp(c => c.includes(String(v)) ? c.filter(x => x !== v) : [...c.slice(-1), String(v)])} /> }] : []),
-        { key: "name", label: "المندوب" }, { key: "score", label: "التقييم", num: true, fmt: (v, r) => <span><b className={`text-[15px] ${tone(v as number | null)}`}>{(v as number | null) ?? "—"}</b>{r.prev_score !== null && v !== null ? <span className="mr-1"><Delta v={(v as number) - (r.prev_score as number)} /></span> : null}</span> },
-        { key: "sales", label: "المبيعات", num: true, fmt: v => sar(v as number) }, { key: "sales_pct", label: "الهدف", num: true, fmt: v => pc(v as number | null) },
-        { key: "visits", label: "الزيارات", num: true, fmt: (v, r) => <span>{n0(v as number)} <Delta v={r.visits_prev ? Math.round(((v as number) - (r.visits_prev as number)) / (r.visits_prev as number) * 100) : null} /></span> },
-        { key: "plan_pct", label: "الخطة", num: true, fmt: v => pc(v as number | null) }, { key: "a", label: "A", num: true },
-        { key: "roi", label: "ROI", num: true, fmt: v => (v as number | null) !== null ? <b className={(v as number) < 3 ? "text-red-600" : (v as number) < 6 ? "text-amber-700" : "text-emerald-700"}>{v as number}x</b> : "—" },
-        { key: "quality", label: "الجودة", num: true, fmt: v => pc(v as number | null) },
-        { key: "weakest", label: "أضعف بند", fmt: v => (v as string) || "—" }]} />
-    </Section>
+    {pair.length === 2 && !print && <section className="es-card es-card-in">
+      <div className="flex items-center gap-2"><h3 className="es-card-title flex-1">مقارنة</h3><button type="button" onClick={() => setCmp([])} className="text-[12.5px] text-[var(--muted)] hover:text-[var(--ink)]">إغلاق</button></div>
+      <table className="mt-3 w-full table-fixed text-[13px]"><thead><tr className="text-[12px] text-[var(--muted)]"><th className="w-[34%] p-2 text-right font-normal" />{pair.map(r => <th key={r.id} className="truncate p-2 text-center font-medium text-[var(--ink)]" dir="auto">{r.name}</th>)}</tr></thead>
+        <tbody className="divide-y divide-[var(--border)]">{cols.map(c => { const [a, b] = pair.map(c.get); return <tr key={c.label}><td className="p-2 text-[12px] text-[var(--muted)]">{c.label}</td>
+          {pair.map((r, i) => { const v = i ? b : a, o = i ? a : b; return <td key={r.id} className={`p-2 text-center tabular-nums ${v !== null && o !== null && v > o ? "font-semibold" : ""}`}>{c.show(r)}</td>; })}</tr>; })}
+          <tr><td className="p-2 text-[12px] text-[var(--muted)]">الأولى بالتحسين</td>{pair.map(r => <td key={r.id} className="p-2 text-center text-[12px]">{r.weakest || "—"}</td>)}</tr></tbody></table>
+    </section>}
+    <section className="es-card es-card-in !px-2 sm:!px-4">
+      <div className="flex flex-wrap items-center gap-2 px-2"><h3 className="es-card-title flex-1">ترتيب المناديب · {MONTHS[Number(d.month.slice(5, 7)) - 1]}</h3>
+        {!print && <span className="text-[12px] text-[var(--muted)]">{cmp.length === 1 ? "اختر مندوبًا آخر للمقارنة" : "حدّد اثنين للمقارنة"}</span>}</div>
+      <div className="mt-3 hidden md:block"><table className="w-full text-[13px]">
+        <thead><tr className="border-b border-[var(--border)] text-[12px] text-[var(--muted)]">{!print && <th className="w-8" />}<th className="p-2 text-right font-normal">المندوب</th>
+          {cols.map((c, i) => <th key={c.label} className="whitespace-nowrap p-2 text-center font-normal">{print ? c.label : <button type="button" onClick={() => setSort(i)} aria-pressed={sort === i} className={sort === i ? "font-semibold text-[var(--ink)]" : "hover:text-[var(--ink)]"}>{c.label}</button>}</th>)}
+          <th className="p-2 text-right font-normal">الأولى بالتحسين</th></tr></thead>
+        <tbody className="divide-y divide-[var(--border)]">{rows.map((r, i) => <tr key={r.id} className="hover:bg-[var(--surface-2)]">
+          {!print && <td className="p-2"><input type="checkbox" aria-label={`قارن ${r.name}`} checked={cmp.includes(r.id)} onChange={() => pickRep(r.id)} className="h-4 w-4 accent-[var(--accent-strong)]" /></td>}
+          <td className="p-2"><Link href={`/admin/reps/${r.id}`} className="flex items-center gap-2 hover:underline"><span className="w-5 text-[11.5px] tabular-nums text-[var(--muted)]">{i + 1}</span><span className="truncate font-medium text-[var(--ink)]" dir="auto">{r.name}</span></Link></td>
+          {cols.map(c => <td key={c.label} className="whitespace-nowrap p-2 text-center tabular-nums">{c.show(r)}</td>)}
+          <td className="p-2 text-[12px] text-[var(--ink-soft)]">{r.weakest || "—"}</td></tr>)}</tbody>
+      </table></div>
+      <ul className="mt-2 divide-y divide-[var(--border)] md:hidden">{rows.map((r, i) => <li key={r.id} className="flex items-center gap-2.5 px-2 py-3">
+        {!print && <input type="checkbox" aria-label={`قارن ${r.name}`} checked={cmp.includes(r.id)} onChange={() => pickRep(r.id)} className="h-4 w-4 shrink-0 accent-[var(--accent-strong)]" />}
+        <Link href={`/admin/reps/${r.id}`} className="min-w-0 flex-1"><div className="flex items-center gap-2"><span className="text-[11.5px] tabular-nums text-[var(--muted)]">{i + 1}</span><b className="truncate text-sm font-medium text-[var(--ink)]" dir="auto">{r.name}</b></div>
+          <div className="mt-1 flex flex-wrap gap-x-3 text-[11.5px] tabular-nums text-[var(--muted)]"><span>الخطة <Pct v={r.plan} /></span><span>الهدف <Pct v={r.salesPct} /></span><span>{r.visits} زيارة</span></div></Link>
+        {cols[0].show(r)}
+      </li>)}</ul>
+    </section>
   </div>;
 }
 

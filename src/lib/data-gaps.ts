@@ -28,16 +28,16 @@ export async function dataGaps(meId: string, year: number, opts: { manager?: boo
   if (reps.some(noProduct)) out.push({ key: "product", tone: "red", title: `${names(noProduct).length} مندوب غير مربوط بمنتج`, text: "تُحتسب مبيعات دفترة للمندوب عن طريق المنتج", href: "/sales?tab=items", names: names(noProduct) });
   if (!opts.manager) {
     const noSalary = (r: (typeof reps)[number]) => !(r.salary > 0);
-    if (reps.some(noSalary)) out.push({ key: "salary", tone: "amber", title: `${names(noSalary).length} مندوب دون راتب`, text: "يظهر خصم الإجازة بدون راتب والسلف صفرًا", href: `/admin/rep/${firstId(noSalary)}`, names: names(noSalary) });
+    if (reps.some(noSalary)) out.push({ key: "salary", tone: "amber", title: `${names(noSalary).length} مندوب دون راتب`, text: "يظهر خصم الإجازة بدون راتب والسلف صفرًا", href: `/admin/reps/${firstId(noSalary)}?tab=account`, names: names(noSalary) });
   }
   const noHire = (r: (typeof reps)[number]) => !r.hire_date;
-  if (reps.some(noHire)) out.push({ key: "hire", tone: "amber", title: `${names(noHire).length} مندوب دون تاريخ تعيين`, text: "يُحتسب رصيد الإجازة 21 يومًا افتراضيًا حتى يُسجَّل تاريخ التعيين", href: `/admin/rep/${firstId(noHire)}`, names: names(noHire) });
+  if (reps.some(noHire)) out.push({ key: "hire", tone: "amber", title: `${names(noHire).length} مندوب دون تاريخ تعيين`, text: "يُحتسب رصيد الإجازة 21 يومًا افتراضيًا حتى يُسجَّل تاريخ التعيين", href: `/admin/reps/${firstId(noHire)}?tab=account`, names: names(noHire) });
   if (!opts.manager && unlinked[0]?.n) out.push({ key: "daftra", tone: "amber", title: `${unlinked[0].n} عميل في دفترة غير مربوط بعيادة`, text: "لن تعمل عليه مشتريات العيادة وتنبيه «تتراجع»", href: "/sales?tab=settings" });
   if (!opts.manager && noBranch[0]?.n) out.push({ key: "branches", tone: "amber", title: `${noBranch[0].n} عميل في دفترة دون فروع تضم أطباء`, text: "اربط فروع كل عميل (مثل HOSN yarmouk و HOSN Dahran) ليظهر حسابه لدى أطباء الفروع", href: "/sales?tab=settings", names: noBranch[0].names?.slice(0, 4) });
   if (docs[0]?.nocls) out.push({ key: "class", tone: "blue", title: `${docs[0].nocls} طبيب دون فئة`, text: "تحدد الفئة معدل تكرار زيارة الطبيب", href: "/doctors" });
   if (docs[0]?.noclinic) out.push({ key: "clinic", tone: "blue", title: `${docs[0].noclinic} طبيب غير مربوط بعيادة`, text: "ربطه بالعيادة يُظهر حسابها من دفترة في صفحته", href: "/doctors" });
   const idleReps = idle.filter(u => u.role === "sales_rep"), idleAdmins = idle.filter(u => u.role === "admin");
-  if (idleReps.length) out.push({ key: "idle-reps", tone: "red", title: `${idleReps.length} مندوب لم يسجّل الدخول إلى البرنامج مطلقًا`, text: "أرسل له البريد الإلكتروني وكلمة المرور من «المناديب» ← تعديل الحساب", href: "/admin/reps", names: idleReps.map(u => u.name) });
+  if (idleReps.length) out.push({ key: "idle-reps", tone: "red", title: `${idleReps.length} مندوب لم يسجّل الدخول إلى البرنامج مطلقًا`, text: "أرسل له البريد الإلكتروني وكلمة المرور من ملفه في «المناديب»، قسم الحساب", href: "/admin/reps", names: idleReps.map(u => u.name) });
   if (!opts.manager && idleAdmins.length) out.push({ key: "idle-admins", tone: "blue", title: `${idleAdmins.length} حساب مدير غير مستخدم`, text: "حسابات بصلاحيات كاملة لا يستخدمها أحد — الأفضل أمنيًا إغلاقها", href: "/admin/reps", deactivate: idleAdmins.map(u => ({ id: u.id, name: u.name, email: u.email })) });
   return out;
 }

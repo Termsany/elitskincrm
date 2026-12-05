@@ -103,7 +103,7 @@ export default function PaceBoard({ ask }: Props) {
           </div>}
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={!!busy} onClick={() => void sendPlan(r)} className="rounded-xl bg-[var(--navy)] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50">📨 أرسل له خطته</button>
-            <Link href={`/admin/reports?view=reps&repId=${r.rep_id}`} className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[var(--navy)] ring-1 ring-[var(--border)]">📊 تقرير المندوب</Link>
+            <Link href={`/admin/reps/${r.rep_id}`} className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[var(--navy)] ring-1 ring-[var(--border)]">ملف المندوب</Link>
             <button type="button" onClick={() => ask(`لماذا ${r.name} متأخر عن هدفه (${r.pct}%)، وما أفضل خطة لليوم؟`)} className="rounded-xl bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-800">✨ اسأل عنه</button>
           </div>
         </div>}

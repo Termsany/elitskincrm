@@ -1,7 +1,8 @@
 import { query } from "@/lib/db";
 import { pausedByTeamSql } from "@/lib/doctor-pauses";
 import { overdueFollowupsSql } from "@/lib/followups";
-import { enrichedVisits, summarize, todayBoard, riyadhToday, planAdherence } from "@/lib/visit-intel";
+import { enrichedVisits, summarize, todayBoard, riyadhToday } from "@/lib/visit-intel";
+import { planAdherence } from "@/lib/rep-metrics";
 import { salesHub } from "@/lib/sales-hub";
 import { dataGaps } from "@/lib/data-gaps";
 import { morningSummary } from "@/lib/morning-summary";
@@ -129,7 +130,7 @@ export async function globalSearch(q: string) {
   ]);
   return [
     ...docs.rows.map(r => ({ kind: "doctor", icon: "🩺", title: r.name, sub: `${r.classification ? `${r.classification} · ` : ""}${r.sub}`, href: `/doctors?q=${encodeURIComponent(r.name)}` })),
-    ...reps.rows.map(r => ({ kind: "rep", icon: "👤", title: r.name, sub: "زياراته · خططه", href: `/visits?tab=visits&repId=${r.id}` })),
+    ...reps.rows.map(r => ({ kind: "rep", icon: "👤", title: r.name, sub: "ملفه وزياراته وخططه", href: `/admin/reps/${r.id}` })),
     ...prods.rows.map(r => ({ kind: "product", icon: "💊", title: r.name, sub: r.sub || "منتج", href: "/admin/products" })),
     ...files.rows.map(r => ({ kind: "file", icon: "📄", title: r.name, sub: `المكتبة · ${r.sub}`, href: `/library?file=${r.id}` })),
   ];

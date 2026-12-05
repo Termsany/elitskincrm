@@ -4,24 +4,9 @@ import { getCurrentUser } from "@/lib/session";
 import { hashPassword } from "@/lib/auth";
 import { userUpsertSchema } from "@/lib/validation";
 
-export async function GET() {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const r = await query(`
-    SELECT u.id, u.name, u.email, u.role, u.job_title, u.active, u.assigned_product_id, p.name product_name,
-      COALESCE(t.target_value,0) target_value,
-      (SELECT count(*)::int FROM visits v WHERE v.sales_rep_id=u.id) visits_count
-    FROM users u LEFT JOIN products p ON p.id=u.assigned_product_id
-    LEFT JOIN targets t ON t.user_id=u.id AND t.product_id=u.assigned_product_id
-    ${user.manager ? "WHERE u.role='sales_rep'" : ""}
-    ORDER BY u.role DESC, u.name ASC
-  `); // a sales manager sees the sales reps only, not admin/manager accounts
-  return NextResponse.json({ users: r.rows });
-}
-
 export async function POST(req: Request) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!user || user.role !== "admin" || user.manager) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const body = await req.json().catch(()=>null);
   const parsed = userUpsertSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });

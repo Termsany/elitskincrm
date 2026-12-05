@@ -4,19 +4,19 @@ import { rankedDoctors } from "@/lib/doctor-suggest";
 import type { ClinicBalance } from "@/lib/clinic-balances";
 import { classProgress, dueDoctors, excusedIds, fullWeek, isClosedDay, itemState, need, pace, planChecks, type ItemState } from "@/lib/plan-week-core";
 import { openedDays, requestWhat } from "@/lib/plan-changes";
-import { coverageRows, frequencies } from "@/lib/territory";
+import { countedPlan, coverageRows, frequencies, isDone, itemDone, visitDay } from "@/lib/rep-metrics";
 
 /**
  * Weekly plan data: one rep's week (visits with their state, opened Fri/Sat, pace, the doctors he still owes this month),
  * and the admin's team board built from the same numbers. "Done" everywhere = a completed or follow-up visit by that rep.
  */
 export type WeekItem = { id: string; date: string; plan_id: string; plan_status: string; doctor_id: string; doctor: string; clinic: string; city: string; cls: string | null; phone: string;
-  product: string | null; done_at: string | null; done_on: string | null; pending_change: boolean; state: ItemState; reason: string; tone: string; excused: boolean };
+  product: string | null; done_at: string | null; done: boolean; pending_change: boolean; state: ItemState; reason: string; tone: string; excused: boolean };
 
 /** Visits (completed / follow-up) the rep made to each doctor this month up to `today`. */
 export async function monthDone(repId: string, month: string, today: string): Promise<Map<string, number>> {
-  const r = await query<{ doctor_id: string; n: number }>(`SELECT doctor_id, count(*)::int n FROM visits WHERE sales_rep_id=$1 AND status::text IN ('completed','follow_up')
-    AND (visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND LEAST($3::date, ($2::date + interval '1 month' - interval '1 day')::date) GROUP BY 1`, [repId, `${month}-01`, today]);
+  const r = await query<{ doctor_id: string; n: number }>(`SELECT doctor_id, count(*)::int n FROM visits v WHERE sales_rep_id=$1 AND ${isDone()}
+    AND ${visitDay()} BETWEEN $2::date AND LEAST($3::date, ($2::date + interval '1 month' - interval '1 day')::date) GROUP BY 1`, [repId, `${month}-01`, today]);
   return new Map(r.rows.map(x => [x.doctor_id, x.n]));
 }
 /** The month a week's requirement is counted in: this month, or the week's own month when it starts later. */
@@ -24,13 +24,12 @@ const weekMonth = (start: string, today: string) => (start > today ? start : tod
 
 const ITEMS_SQL = `SELECT pi.id, pi.planned_date::text date, pi.plan_id, p.status::text plan_status, d.id doctor_id, d.name doctor, COALESCE(d.clinic_name,'') clinic, COALESCE(d.city,'') city,
     NULLIF(upper(d.classification),'') cls, COALESCE(d.phone,'') phone, pr.name product,
-    (SELECT to_char(min(v.visited_at) AT TIME ZONE 'Asia/Riyadh', 'HH24:MI') FROM visits v WHERE v.doctor_id=pi.doctor_id AND v.sales_rep_id=p.user_id AND v.status::text IN ('completed','follow_up')
-      AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date=pi.planned_date) done_at,
-    (SELECT max((v.visited_at AT TIME ZONE 'Asia/Riyadh')::date)::text FROM visits v WHERE v.doctor_id=pi.doctor_id AND v.sales_rep_id=p.user_id AND v.status::text IN ('completed','follow_up')
-      AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date) done_on,
+    (SELECT to_char(min(v.visited_at) AT TIME ZONE 'Asia/Riyadh', 'HH24:MI') FROM visits v WHERE v.doctor_id=pi.doctor_id AND v.sales_rep_id=p.user_id AND ${isDone()}
+      AND ${visitDay()}=pi.planned_date) done_at,
+    ${itemDone()} done,
     EXISTS (SELECT 1 FROM plan_edit_requests r WHERE r.plan_id=p.id AND r.status='pending' AND (r.proposed_items @> jsonb_build_array(jsonb_build_object('item_id', pi.id::text)) OR r.proposed_items @> '[{"op":"replace"}]'::jsonb)) pending_change
   FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id LEFT JOIN products pr ON pr.id=pi.product_id
-  WHERE p.user_id=$1 AND p.status::text<>'rejected' AND pi.planned_date BETWEEN $2::date AND $3::date
+  WHERE p.user_id=$1 AND ${countedPlan()} AND pi.planned_date BETWEEN $2::date AND $3::date
   ORDER BY pi.planned_date, COALESCE(d.city,''), COALESCE(d.clinic_name,''), pi.sort_order`;
 
 /**
@@ -40,10 +39,10 @@ export async function repWeek(repId: string, start: string, today: string, opts:
   const week = fullWeek(start), end = week[6];
   const [plans, items, visits, opened, office, requests] = await Promise.all([
     query<{ id: string; status: string; period: string; ps: string; pe: string; admin_note: string | null }>(`SELECT id, status::text status, period::text period, period_start::text ps, period_end::text pe, admin_note
-      FROM plans WHERE user_id=$1 AND status::text<>'rejected' AND period_start<=$3::date AND period_end>=$2::date ORDER BY period_start`, [repId, start, end]),
+      FROM plans p WHERE user_id=$1 AND ${countedPlan()} AND period_start<=$3::date AND period_end>=$2::date ORDER BY period_start`, [repId, start, end]),
     query<Omit<WeekItem, "state" | "reason" | "tone" | "excused">>(ITEMS_SQL, [repId, start, end]),
-    query<{ doctor_id: string; day: string; status: string }>(`SELECT v.doctor_id, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, v.status::text status FROM visits v
-      WHERE v.sales_rep_id=$1 AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date`, [repId, start, end]),
+    query<{ doctor_id: string; day: string; done: boolean }>(`SELECT v.doctor_id, ${visitDay()}::text AS day, ${isDone()} done FROM visits v
+      WHERE v.sales_rep_id=$1 AND ${visitDay()} BETWEEN $2::date AND $3::date`, [repId, start, end]),
     openedDays(repId, start, end),
     officeByDay(repId, start, end),
     query<{ id: string; plan_id: string; proposed_items: Array<Record<string, unknown>> }>(`SELECT r.id, r.plan_id, r.proposed_items FROM plan_edit_requests r JOIN plans p ON p.id=r.plan_id
@@ -53,12 +52,12 @@ export async function repWeek(repId: string, start: string, today: string, opts:
   const prio = new Map(ranked.map(d => [d.id, d.prio]));
   const list: WeekItem[] = items.rows.map(i => {
     const p = prio.get(i.doctor_id);
-    return { ...i, state: itemState(i.date, today, !!i.done_at || !!i.done_on), reason: p?.reason || "", tone: p?.tone || "slate", excused: false };
+    return { ...i, state: itemState(i.date, today, i.done), reason: p?.reason || "", tone: p?.tone || "slate", excused: false };
   });
   const exc = excusedIds(list.map(i => ({ id: i.id, date: i.date, done: i.state === "done" })), office, today);
   for (const i of list) i.excused = exc.has(i.id);
   const planned = new Set(list.map(i => `${i.doctor_id}:${i.date}`)), inWeek = new Set(list.map(i => i.doctor_id));
-  const completed = visits.rows.filter(v => v.status === "completed" || v.status === "follow_up");
+  const completed = visits.rows.filter(v => v.done);
   const unplanned = completed.filter(v => !planned.has(`${v.doctor_id}:${v.day}`) && !inWeek.has(v.doctor_id)).length;
   const sp = pace(list.map(i => ({ date: i.date, done: i.state === "done", excused: i.excused })), today);
   const aItems = list.filter(i => i.cls === "A");
@@ -90,7 +89,8 @@ export async function teamWeek(start: string, today: string) {
   const status = (ps: Array<{ status: string }>) => !ps.length ? "none" : ["pending", "needs_revision", "draft", "approved"].find(s => ps.some(p => p.status === s)) || "approved";
   const board = weeks.map(({ rep, w }) => {
     const td = w.days.find(d => d.date === today);
-    return { id: rep.id, name: rep.name, status: status(w.plans), planned: w.kpi.planned, done: w.kpi.done, rate: w.kpi.rate, label: w.kpi.label, missed: w.kpi.missed,
+    // week totals count every planned visit, as everywhere else (rep-metrics); office time only softens the pace label
+    return { id: rep.id, name: rep.name, status: status(w.plans), planned: w.items.length, done: w.items.filter(i => i.state === "done").length, rate: w.kpi.rate, label: w.kpi.label, missed: w.kpi.missed,
       today: td && !td.closed ? { planned: td.count, done: td.done } : null,
       days: w.days.filter(d => !d.closed || d.count > 0).map(d => ({ date: d.date, planned: d.count, done: d.done, opened: d.opened })),
       plan: w.plans.find(p => p.status === "pending") || w.plans.find(p => p.status === "needs_revision") || w.plans[0] || null, requests: w.requests.length };

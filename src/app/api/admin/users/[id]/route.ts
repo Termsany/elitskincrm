@@ -8,7 +8,7 @@ import { validateUserAdminEdit } from "@/lib/user-admin";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!user || user.role !== "admin" || user.manager) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!validIds(await params)) return badId();
   const { id } = await params;
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
@@ -40,6 +40,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ error: "المستخدم غير موجود" }, { status: 404 });
     }
     const prior = current.rows[0];
+    // reps are edited from their profile (/api/admin/reps/[id]) and stopped through its lifecycle route
+    if (prior.role === "sales_rep") {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "عدّل بيانات المندوب من صفحته في «المناديب»" }, { status: 400 });
+    }
     const nextRole = d.role ?? prior.role;
     const nextProduct = d.assigned_product_id !== undefined ? d.assigned_product_id : (nextRole === "admin" && d.role !== undefined ? null : prior.assigned_product_id);
     const nextActive = d.active !== undefined ? d.active : prior.active;

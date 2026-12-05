@@ -107,10 +107,10 @@ describe('sales manager limits', () => {
     expect((await items.PUT(json({ item: 'x', product_id: TASK }, 'PUT'))).status).toBe(403);
     expect(sqls().some(s => /UPDATE products|daftra_item_products/.test(s))).toBe(false);
   });
-  it('sees only sales reps in the users list', async () => {
-    const users = await import('@/app/api/admin/users/route');
-    await users.GET();
-    expect(sqls()[0]).toContain("WHERE u.role='sales_rep'");
+  it('cannot change the score weights', async () => {
+    const score = await import('@/app/api/plans/score/route');
+    expect((await score.PUT(json({ plan: 50, coverage: 50, sales: 0, quality: 0, discipline: 0 }, 'PUT'))).status).toBe(403);
+    expect(sqls().some(s => s.includes('rep_score_weights'))).toBe(false);
   });
   it('does not see HR requests in work items', async () => {
     const wi = await import('@/app/api/work-items/route');

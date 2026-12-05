@@ -17,7 +17,7 @@ const ACTIONS: R[] = [
   { kind: "action", icon: "🧭", title: "مخطط العمل", sub: "تقويم الفريق", href: "/calendar" },
   { kind: "action", icon: "📑", title: "التقارير", sub: "كل تقارير النظام", href: "/admin/reports" },
   { kind: "action", icon: "📄", title: "التقرير الشهري للمندوب", sub: "طباعة أو تحميل PDF", href: "/reports/monthly" },
-  { kind: "action", icon: "👥", title: "المناديب", sub: "الحسابات والأهداف", href: "/admin/reps" },
+  { kind: "action", icon: "👥", title: "المناديب", sub: "اليوم والأسبوع والتقييم", href: "/admin/reps" },
 ];
 const GROUP: Record<string, string> = { action: "اختصارات", doctor: "أطباء", rep: "مناديب", product: "منتجات", file: "ملفات" };
 

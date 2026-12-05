@@ -32,7 +32,7 @@ const mins = (m: number) => m < 1 ? "الآن" : m < 60 ? `منذ ${m} د` : m <
 const short = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n));
 const rel = (d: string) => { const m = Math.round((Date.now() - new Date(d).getTime()) / 60000); return m < 1 ? "الآن" : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.floor(m / 60)} س` : m < 2880 ? "أمس" : `منذ ${Math.floor(m / 1440)} يوم`; };
 const qColor = (q: number | null) => q === null ? "#dce5e6" : q >= 75 ? "#6cc0a8" : q >= 50 ? "#e6c27a" : "#e8b49c";
-const STATE: Record<string, [string, string]> = { active: ["نشط", "bg-emerald-500"], paused: ["متوقف", "bg-amber-500"], done: ["أنهى ✓", "bg-sky-500"], idle: ["لم يسجّل", "bg-slate-300"] };
+const STATE: Record<string, [string, string]> = { active: ["نشط", "bg-emerald-500"], paused: ["متوقف", "bg-amber-500"], done: ["أنهى ✓", "bg-sky-500"], idle: ["لم يسجّل", "bg-slate-300"], off: ["إجازة أو مكتب", "bg-slate-200"] };
 const TONE: Record<string, string> = { red: "border-r-[#c25550] bg-[var(--surface-2)]", amber: "border-r-[#d39a3c] bg-[var(--surface-2)]", green: "border-r-[#5cb89a] bg-[var(--surface-2)]", blue: "border-r-[#5b9bd5] bg-[var(--surface-2)]" };
 const ACT: Record<string, string> = { visit: "🩺", plan: "🗓️", file: "📄", sign: "🖋️", signreq: "📨" };
 const actIcon = (k: string) => ACT[k] ? <GlyphIcon g={ACT[k]} chip size={16} box={32} /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--bg)] text-sm">•</span>;
@@ -256,7 +256,7 @@ function Dash() {
         <div className={`grid gap-4 lg:gap-5 ${gapsCard ? "xl:grid-cols-2" : ""}`}>{gapsCard}{insights}</div>
       </div>;
 
-  const repCard = rep && <Sheet title={rep.rep_name} onClose={() => setRep(null)} footer={<><Link href={`/admin/rep/${rep.rep_id}`} className={`${btnPrimary} flex flex-1 items-center justify-center`}>صفحة المندوب</Link><button type="button" className={btnGhost} onClick={() => setRep(null)}>إغلاق</button></>}>
+  const repCard = rep && <Sheet title={rep.rep_name} onClose={() => setRep(null)} footer={<><Link href={`/admin/reps/${rep.rep_id}`} className={`${btnPrimary} flex flex-1 items-center justify-center`}>صفحة المندوب</Link><button type="button" className={btnGhost} onClick={() => setRep(null)}>إغلاق</button></>}>
     <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-[var(--sky-light)] p-4 text-[14px]">{([["الحالة", (STATE[rep.state] || STATE.idle)[0]], ["زيارات اليوم", String(rep.visits)], ["من خطة اليوم", rep.planned ? `${rep.done} من ${rep.planned}` : "لا توجد خطة"], ["جودة الزيارات", rep.avgQuality === null ? "—" : `${rep.avgQuality}/100`], ["آخر نشاط", rep.sinceMin === null ? "لا يوجد" : mins(rep.sinceMin)], ["تنبيهات", rep.redFlags ? `${rep.redFlags} زيارة عليها علامة` : "لا يوجد"]] as const).map(([a, b]) => <div key={a}><dt className="text-[12px] text-[var(--muted)]">{a}</dt><dd className="font-bold">{b}</dd></div>)}</dl>
     <div className="mt-4 grid grid-cols-2 gap-2"><Link href={`/visits?tab=visits&repId=${rep.rep_id}`} className="rounded-2xl border border-[var(--border)] px-3 py-3 text-center text-[13.5px] font-bold text-[var(--navy)] hover:bg-[var(--sky-light)]">زياراته</Link><Link href={`/plans?repId=${rep.rep_id}`} className="rounded-2xl border border-[var(--border)] px-3 py-3 text-center text-[13.5px] font-bold text-[var(--navy)] hover:bg-[var(--sky-light)]">خطته</Link></div>
   </Sheet>;

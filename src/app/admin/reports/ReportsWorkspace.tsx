@@ -15,7 +15,7 @@ type Totals = { visits: number; completed: number; doctors: number; reps: number
 type Summary = { current: Totals; previous: Totals; previousRange: { from: string; to: string }; daily: Array<{ day: string; visits: number; completed: number }>; reactions: Array<{ product_id: string; product_name: string; interested: number; neutral: number; not_interested: number }> };
 type Filters = { from: string; to: string; repId: string; productId: string; city: string; status: string };
 
-const GROUPS: Array<[string, string]> = [["sales", "💰 المبيعات"], ["visits", "📍 الزيارات"], ["doctors", "🩺 الأطباء"], ["products", "📦 المنتجات"], ["reps", "👥 المناديب"]];
+const GROUPS: Array<[string, string]> = [["sales", "💰 المبيعات"], ["visits", "📍 الزيارات"], ["doctors", "🩺 الأطباء"], ["products", "📦 المنتجات"]];
 const STATUS: Record<string, [string, string]> = { completed: ["مكتملة", "bg-emerald-50 text-emerald-800 border-emerald-200"], planned: ["مجدولة", "bg-amber-50 text-amber-800 border-amber-200"], cancelled: ["ملغاة", "bg-red-50 text-red-800 border-red-200"], follow_up: ["متابعة", "bg-sky-50 text-sky-800 border-sky-200"] };
 const APPROVAL: Record<string, [string, string]> = { pending: ["بانتظار الموافقة", "bg-amber-50 text-amber-800 border-amber-200"], approved: ["معتمد", "bg-emerald-50 text-emerald-800 border-emerald-200"], rejected: ["مرفوض", "bg-red-50 text-red-800 border-red-200"] };
 const STATE: Record<string, string> = { "متأخرة": "bg-red-50 text-red-800 border-red-200", "اليوم": "bg-amber-50 text-amber-800 border-amber-200", "قادمة": "bg-sky-50 text-sky-800 border-sky-200", "تمت": "bg-emerald-50 text-emerald-800 border-emerald-200" };
@@ -49,7 +49,7 @@ function readUrl(): { f: Filters; type: string } {
   const sp = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
   const [a, b] = preset("month");
   const ok = (d: string | null) => !!d && /^\d{4}-\d\d-\d\d$/.test(d);
-  return { f: { from: ok(sp.get("from")) ? sp.get("from")! : a, to: ok(sp.get("to")) ? sp.get("to")! : b, repId: sp.get("repId") || "", productId: sp.get("productId") || "", city: sp.get("city") || "", status: sp.get("status") || "" }, type: sp.get("type") || "reps" };
+  return { f: { from: ok(sp.get("from")) ? sp.get("from")! : a, to: ok(sp.get("to")) ? sp.get("to")! : b, repId: sp.get("repId") || "", productId: sp.get("productId") || "", city: sp.get("city") || "", status: sp.get("status") || "" }, type: sp.get("type") || "daily" };
 }
 
 export default function ReportsWorkspace({ reps, products, cities }: { reps: Opt[]; products: Opt[]; cities: string[] }) {

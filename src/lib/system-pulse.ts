@@ -1,6 +1,7 @@
 import { query } from "@/lib/db";
 import { planTargets } from "@/lib/plan-link";
 import { overdueDoctorsAll, staleDoctors, alertCount } from "@/lib/my-alerts";
+import { planAdherence, visitCounts } from "@/lib/rep-metrics";
 
 /** One-screen health of the whole system for a period: sales (Daftra) vs target, visits, doctor coverage,
  *  plan compliance, collections and rep expenses — overall and per rep. Read-only. */
@@ -39,7 +40,7 @@ export async function systemPulse(from: string, to: string, repId: string | null
   const repsQ = await query<{ id: string; name: string; product: string | null }>(`SELECT u.id, u.name, p.name product FROM users u LEFT JOIN products p ON p.id=u.assigned_product_id
     WHERE u.role='sales_rep' AND u.active ${repId ? "AND u.id=$1" : ""} ORDER BY u.name`, repId ? [repId] : []);
   const reps = repsQ.rows, ids = reps.map(r => r.id);
-  const [sales, salesPrev, unassigned, targets, visits, plan, exp, coll, docs] = await Promise.all([
+  const [sales, salesPrev, unassigned, targets, visits, visitsPrev, plan, exp, coll, docs] = await Promise.all([
     query<{ rep_id: string; v: number }>("SELECT rep_id, sum(value)::float8 v FROM daftra_sales_v WHERE invoice_date BETWEEN $1 AND $2 AND rep_id = ANY($3::uuid[]) GROUP BY 1", [from, to, ids]),
     query<{ v: number }>("SELECT COALESCE(sum(value),0)::float8 v FROM daftra_sales_v WHERE invoice_date BETWEEN $1 AND $2 AND rep_id = ANY($3::uuid[])", [pFrom, pTo, ids]),
     repId ? Promise.resolve({ rows: [{ v: 0 }] }) : query<{ v: number }>("SELECT COALESCE(sum(value),0)::float8 v FROM daftra_sales_v WHERE invoice_date BETWEEN $1 AND $2 AND rep_id IS NULL", [from, to]),
@@ -51,13 +52,9 @@ export async function systemPulse(from: string, to: string, repId: string | null
       LEFT JOIN rep_target_overrides o ON o.rep_id=r.id AND o.month=m.d
       LEFT JOIN LATERAL (SELECT tm.amount FROM rep_target_versions v JOIN rep_target_months tm ON tm.version_id=v.id
         WHERE v.rep_id=r.id AND v.year=EXTRACT(year FROM m.d)::int AND v.level='annual' AND v.status='approved' AND tm.month=m.d ORDER BY v.version DESC LIMIT 1) dm ON true`, [from, to, ids]),
-    query<{ rep_id: string; done: number; prev: number }>(`SELECT sales_rep_id rep_id,
-        count(*) FILTER (WHERE status='completed' AND (visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $1 AND $2)::int done,
-        count(*) FILTER (WHERE status='completed' AND (visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $3 AND $4)::int prev
-      FROM visits WHERE sales_rep_id = ANY($5::uuid[]) GROUP BY 1`, [from, to, pFrom, pTo, ids]),
-    query<{ rep_id: string; planned: number; done: number }>(`SELECT pl.user_id rep_id, count(pi.id)::int planned,
-        count(pi.id) FILTER (WHERE EXISTS (SELECT 1 FROM visits v WHERE v.doctor_id=pi.doctor_id AND v.sales_rep_id=pl.user_id AND v.status='completed' AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date=pi.planned_date))::int done
-      FROM plans pl JOIN plan_items pi ON pi.plan_id=pl.id WHERE pl.status='approved' AND pi.planned_date BETWEEN $1 AND LEAST($2::date, $3::date) AND pl.user_id = ANY($4::uuid[]) GROUP BY 1`, [from, to, today, ids]),
+    visitCounts(ids, from, to),
+    visitCounts(ids, pFrom, pTo),
+    planAdherence(from, to < today ? to : today, ids),
     query<{ rep_id: string; ok: number; pending: number; pn: number }>(`SELECT rep_id, COALESCE(sum(amount) FILTER (WHERE status IN ('approved','reimbursed')),0)::float8 ok,
         COALESCE(sum(amount) FILTER (WHERE status='pending'),0)::float8 pending, count(*) FILTER (WHERE status='pending')::int pn
       FROM expenses WHERE expense_date BETWEEN $1 AND $2 AND rep_id = ANY($3::uuid[]) GROUP BY 1`, [from, to, ids]),
@@ -72,13 +69,13 @@ export async function systemPulse(from: string, to: string, repId: string | null
   const od = await overdueDoctorsAll(1000);
   const repOverdue = await Promise.all(reps.map(r => staleDoctors(r.id).then(alertCount).catch(() => 0)));
   const by = <T extends { rep_id: string }>(rows: T[]) => new Map(rows.map(x => [x.rep_id, x]));
-  const S = by(sales.rows), V = by(visits.rows), P = by(plan.rows), E = by(exp.rows);
+  const S = by(sales.rows), V = by(visits), VP = by(visitsPrev), P = by(plan), E = by(exp.rows);
   const team = reps.map((r, i) => {
     const tgt = proratedTarget(targets.rows.filter(x => x.rep_id === r.id).map(x => { const sh = pt.get(x.month)?.get(r.id); return sh !== undefined && !x.ovr ? { ...x, amount: sh } : x; }), from, to), act = S.get(r.id)?.v ?? 0;
-    const pl = P.get(r.id), v = V.get(r.id), e = E.get(r.id);
+    const pl = P.get(r.id), e = E.get(r.id);
     const sp = pctOf(act, tgt), cp = pl ? pctOf(pl.done, pl.planned) : null;
     return { id: r.id, name: r.name, product: r.product, sales: r0(act), target: r0(tgt), sales_pct: sp, sales_tone: toneOf(sp, 95, 75),
-      visits: v?.done ?? 0, visits_prev: v?.prev ?? 0, planned: pl?.planned ?? 0, plan_done: pl?.done ?? 0, plan_pct: cp, plan_tone: toneOf(cp, 85, 65),
+      visits: V.get(r.id)?.done ?? 0, visits_prev: VP.get(r.id)?.done ?? 0, planned: pl?.planned ?? 0, plan_done: pl?.done ?? 0, plan_pct: cp, plan_tone: toneOf(cp, 85, 65),
       overdue: repOverdue[i], expenses: r0(e?.ok ?? 0), expenses_pending: r0(e?.pending ?? 0) };
   });
   const sum = (k: "sales" | "target" | "visits" | "visits_prev" | "planned" | "plan_done" | "expenses" | "expenses_pending") => team.reduce((s, x) => s + x[k], 0);

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ query: vi.fn(), pool: { connect: vi.fn() } }));
 import { DEFAULT_WEIGHTS, parts, score, type Raw } from "@/lib/rep-score-core";
-import { monthFrac } from "@/lib/territory";
+import { monthFrac } from "@/lib/rep-metrics";
 import { repWrapText } from "@/lib/plan-wrap";
 
 const raw = (o: Partial<Raw> = {}): Raw => ({ planned: 40, planDone: 40, required: 50, covered: 50, aRequired: 20, aCovered: 20, target: 30000, expected: 15000, mtd: 15000,
@@ -36,7 +36,7 @@ describe("rep score", () => {
   });
 });
 
-describe("territory", () => {
+describe("month share", () => {
   it("prorates the month", () => {
     expect(monthFrac("2026-11-15")).toBeCloseTo(0.5);
     expect(monthFrac("2026-11-15", "2026-10")).toBe(1);

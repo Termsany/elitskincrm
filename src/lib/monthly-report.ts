@@ -1,14 +1,13 @@
 import { query } from "@/lib/db";
 import { addDays } from "@/lib/fmt";
 import { repScores, PART_AR, PARTS } from "@/lib/rep-score";
-import { cityKey, coverageRows, repCities } from "@/lib/territory";
+import { coverageRows, DONE, visitCounts } from "@/lib/rep-metrics";
 import { monthTargets } from "@/lib/sales-pace";
 import { reorderDue } from "@/lib/smart";
 import { classCoverage, expenseRollup, pctOf, changePct, reportEnd, salesSummary, shiftMonth, monthLabel } from "@/lib/monthly-report-core";
 
 export * from "@/lib/monthly-report-core";
 
-const DONE = "('completed','follow_up')";
 const R = (x: number) => Math.round(x);
 
 /** Active reps for the admin's picker. */
@@ -18,12 +17,12 @@ export async function activeReps() {
 
 /**
  * Everything the monthly rep report prints, for one rep and one month (up to today while the month runs).
- * It reuses the app's own definitions: the score (rep-score), the rep's area and doctor list (territory),
+ * It reuses the app's own definitions: the score (rep-score), visits and coverage of every doctor (rep-metrics),
  * month targets (sales-pace, same precedence as the sales hub), own-product sales (daftra_sales_v.rep_id),
  * the open follow-up rules (follow_up_done_at / later completed visit / doctor_followups) and reorder rhythm (smart).
- * Returns null when the id is not an active rep.
+ * Expenses are left out for the sales manager (`expenses: false`). Returns null when the id is not an active rep.
  */
-export async function monthlyReport(repId: string, month: string, today: string) {
+export async function monthlyReport(repId: string, month: string, today: string, opts: { expenses: boolean }) {
   const rep = (await query<{ id: string; name: string; product: string | null }>(`SELECT u.id, u.name, p.name product FROM users u LEFT JOIN products p ON p.id=u.assigned_product_id
     WHERE u.id=$1 AND u.role='sales_rep' AND u.active`, [repId])).rows[0];
   if (!rep) return null;
@@ -33,13 +32,9 @@ export async function monthlyReport(repId: string, month: string, today: string)
   const year = month.slice(0, 4), prev = shiftMonth(month, -1);
   const months = Array.from({ length: Number(month.slice(5, 7)) }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
 
-  const [cityMap, scores, visits, items, newDocs, cov, fu, salesByMonth, targets, clinics, products, expenses, reorder] = await Promise.all([
-    repCities([repId]),
+  const [scores, visits, items, newDocs, cov, fu, salesByMonth, targets, clinics, products, expenses, reorder] = await Promise.all([
     repScores(month, today, repId),
-    query<{ visits: number; days: number; cancelled: number }>(`SELECT count(*) FILTER (WHERE status::text IN ${DONE})::int visits,
-        count(DISTINCT (visited_at AT TIME ZONE 'Asia/Riyadh')::date) FILTER (WHERE status::text IN ${DONE})::int days,
-        count(*) FILTER (WHERE status::text='cancelled')::int cancelled
-      FROM visits WHERE sales_rep_id=$1 AND (visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $2::date AND $3::date`, [repId, m1, end]),
+    visitCounts([repId], m1, end),
     query<{ sample_units: number; sample_visits: number; order_lines: number; order_units: number; order_visits: number }>(`SELECT
         COALESCE(sum(vi.quantity) FILTER (WHERE vi.kind='sample'),0)::int sample_units,
         count(DISTINCT v.id) FILTER (WHERE vi.kind='sample')::int sample_visits,
@@ -63,35 +58,33 @@ export async function monthlyReport(repId: string, month: string, today: string)
         COALESCE(sum(s.value) FILTER (WHERE s.month=$3::date),0)::float8 prev
       FROM daftra_sales_v s LEFT JOIN products p ON p.id=s.product_id WHERE s.rep_id=$1 AND s.month IN ($2::date, $3::date) AND s.invoice_date <= $4::date
       GROUP BY 1 HAVING sum(s.value) FILTER (WHERE s.month=$2::date) > 0 ORDER BY 2 DESC LIMIT 8`, [repId, m1, `${prev}-01`, end]).catch(() => ({ rows: [] as Array<{ name: string; v: number; qty: number; prev: number }> })),
-    query<{ category: string; status: string; amount: number; n: number }>(`SELECT c.name category, e.status, sum(e.amount)::float8 amount, count(*)::int n
-      FROM expenses e JOIN expense_categories c ON c.id=e.category_id WHERE e.rep_id=$1 AND e.expense_date BETWEEN $2::date AND $3::date GROUP BY 1,2`, [repId, m1, end]),
+    opts.expenses ? query<{ category: string; status: string; amount: number; n: number }>(`SELECT c.name category, e.status, sum(e.amount)::float8 amount, count(*)::int n
+      FROM expenses e JOIN expense_categories c ON c.id=e.category_id WHERE e.rep_id=$1 AND e.expense_date BETWEEN $2::date AND $3::date GROUP BY 1,2`, [repId, m1, end]) : null,
     reorderDue(today, { repId, ahead: 30 }).catch(() => []),
   ]);
 
-  // the rep's list = active, not paused doctors in his cities (the same list the score's coverage uses)
-  const keys = new Set((cityMap.get(repId)?.cities || []).map(cityKey));
-  const mine = cov.filter(c => !keys.size || keys.has(cityKey(c.city)));
-  const aMissed = mine.filter(c => c.cls === "A" && c.n === 0).map(c => c.doctor_id);
+  // every active, not paused doctor (the same list the score's coverage uses)
+  const aMissed = cov.filter(c => c.cls === "A" && c.n === 0).map(c => c.doctor_id);
   const aList = aMissed.length ? (await query<{ id: string; name: string; clinic: string; city: string; last: string | null }>(`SELECT d.id, d.name, COALESCE(d.clinic_name,'') clinic, COALESCE(btrim(d.city),'') city,
       (SELECT max((v.visited_at AT TIME ZONE 'Asia/Riyadh')::date)::text FROM visits v WHERE v.doctor_id=d.id AND v.sales_rep_id=$2 AND v.status::text IN ${DONE}) last
     FROM doctors d WHERE d.id = ANY($1::uuid[]) ORDER BY last NULLS FIRST, d.name LIMIT 10`, [aMissed, repId])).rows : [];
 
-  const v = visits.rows[0] || { visits: 0, days: 0, cancelled: 0 }, it = items.rows[0];
+  const v = visits[0] || { done: 0, days: 0, cancelled: 0 }, it = items.rows[0];
   const s = scores.rows[0] || null;
   const actual: Record<string, number> = Object.fromEntries(salesByMonth.rows.map(r => [r.m, Number(r.v)]));
   const target: Record<string, number> = Object.fromEntries(targets);
-  const exp = expenseRollup(expenses.rows);
+  const exp = expenses ? expenseRollup(expenses.rows) : null;
 
   return {
-    rep: { id: rep.id, name: rep.name, product: rep.product, cities: cityMap.get(repId)?.cities || [], assigned: !!cityMap.get(repId)?.assigned },
+    rep: { id: rep.id, name: rep.name, product: rep.product },
     month, label: monthLabel(month), from: m1, to: end, running, today,
     activity: {
-      visits: v.visits, fieldDays: v.days, workDays: s?.raw.workDays ?? 0, perDay: v.days ? Math.round(v.visits / v.days * 10) / 10 : null, cancelled: v.cancelled,
+      visits: v.done, fieldDays: v.days, workDays: s?.raw.workDays ?? 0, perDay: v.days ? Math.round(v.done / v.days * 10) / 10 : null, cancelled: v.cancelled,
       planned: s?.raw.planned ?? 0, planDone: s?.raw.planDone ?? 0, planPct: s ? pctOf(s.raw.planDone, s.raw.planned) : null,
       newDoctors: newDocs.rows[0]?.n ?? 0,
       samples: { units: it?.sample_units ?? 0, visits: it?.sample_visits ?? 0 }, orders: { lines: it?.order_lines ?? 0, units: it?.order_units ?? 0, visits: it?.order_visits ?? 0 },
     },
-    coverage: classCoverage(mine),
+    coverage: classCoverage(cov),
     followups: fu.counts,
     sales: {
       ...salesSummary(month, actual, target),
@@ -145,11 +138,11 @@ export function followupCounts(rows: Array<{ doctor: string; clinic: string; due
 /** Compact numbers for the AI summary (no names of doctors or clinics beyond the top lists). */
 export function aiContext(d: MonthlyReport) {
   return {
-    rep: d.rep.name, month: d.label, month_running: d.running, cities: d.rep.cities,
+    rep: d.rep.name, month: d.label, month_running: d.running,
     activity: d.activity, coverage: d.coverage, followups: d.followups,
     sales: { ...d.sales, clinics: d.sales.clinics.slice(0, 5), products: d.sales.products.slice(0, 5) },
     score: d.score ? { score: d.score.score, prev: d.score.prev, parts: d.score.parts.map(p => ({ part: p.label, pct: p.value, weight: p.weight })) } : null,
-    expenses: d.expenses.total,
+    ...(d.expenses ? { expenses: d.expenses.total } : {}),
     next_month: { a_doctors_not_visited: d.next.aMissed.total, overdue_followups: d.next.overdue.total, reorders_due: d.next.reorder.total },
   };
 }

@@ -16,7 +16,7 @@ describe('annual sales report contract',()=>{
   await getDetailedReportData(new URLSearchParams('reportType=sales&year=2025&repId=r1&search=ALI'));
   expect(query).toHaveBeenCalledTimes(1);
   const [sql,values]=query.mock.calls[0];
-  expect(sql).toContain('rep_target_years');expect(sql).toContain("fs.status='approved'");expect(sql).toContain("fs.kind='return'");expect(sql).not.toContain('rep_monthly_sales');expect(sql).not.toContain('u.active=true');
+  expect(sql).toContain('rep_target_years');expect(sql).toContain("fs.status='approved'");expect(sql).toContain('SUM(fs.value)');expect(sql).not.toContain("kind='return'");expect(sql).not.toContain('rep_monthly_sales');expect(sql).not.toContain('u.active=true');
   expect(values).toEqual([2025,'2025-01-01','2026-01-01','r1','%ali%']);
  });
  it('rejects partial and unsupported filters before database access on API',async()=>{

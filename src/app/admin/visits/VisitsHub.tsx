@@ -21,6 +21,7 @@ const STATE: Record<string, { label: string; dot: string; chip: string }> = {
   paused: { label: "متوقف منذ فترة", dot: "bg-amber-500", chip: "bg-amber-50 text-amber-800" },
   done: { label: "أنهى خطته ✓", dot: "bg-sky-500", chip: "bg-sky-50 text-sky-800" },
   idle: { label: "لم يسجّل اليوم", dot: "bg-slate-300", chip: "bg-slate-100 text-slate-600" },
+  off: { label: "إجازة أو عمل مكتبي", dot: "bg-slate-200", chip: "bg-slate-100 text-slate-500" },
 };
 const FLAGS: Array<[string, string]> = [["review", "🚩 تحتاج إلى مراجعة"], ["any", "🚩 أي تنبيه مهم"], ["burst", "تسجيل جماعي"], ["rapid", "تسجيل متتابع سريع"], ["far", "بعيد عن العيادة"], ["no_gps", "بدون موقع"], ["no_notes", "بدون ملاحظات"], ["no_products", "بدون منتجات"]];
 
@@ -81,7 +82,7 @@ export default function VisitsHub({ reps, products, initialTab, initialVisit, in
           <div key={i} className={`${card} rounded-2xl p-3.5 ${i === 4 && Number(v) > 0 ? "border-red-200 bg-red-50/50" : ""} ${i === 0 ? "col-span-2 lg:col-span-1" : ""}`}><div className="text-xs text-[var(--muted)]">{l}</div><div className={`mt-1 text-2xl font-extrabold ${i === 4 && Number(v) > 0 ? "text-red-700" : "text-[var(--navy)]"}`}>{v}</div><div className="text-[11px] text-[var(--muted)]">{s}</div></div>)}
       </div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {board.board.filter(b => b.state !== "idle" || b.planned > 0).map(b => { const st = STATE[b.state]; const pct = b.planned ? Math.round(b.done / b.planned * 100) : null; return <div key={b.rep_id} className={`${card} group p-4 transition hover:shadow-lg`}>
+        {board.board.filter(b => (b.state !== "idle" && b.state !== "off") || b.planned > 0).map(b => { const st = STATE[b.state]; const pct = b.planned ? Math.round(b.done / b.planned * 100) : null; return <div key={b.rep_id} className={`${card} group p-4 transition hover:shadow-lg`}>
           <div className="flex items-start gap-3">
             <div className="relative"><div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--navy)] to-[#1f7a7f] text-sm font-extrabold text-white">{initials(b.rep_name)}</div><span className={`absolute -bottom-0.5 -left-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${st.dot}`} /></div>
             <div className="min-w-0 flex-1"><div className="truncate font-extrabold text-[var(--navy)]">{b.rep_name}</div><span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${st.chip}`}>{st.label}{b.state === "active" || b.state === "paused" ? ` · آخر زيارة ${ago(b.sinceMin)}` : ""}</span></div>

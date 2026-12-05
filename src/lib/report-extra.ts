@@ -81,7 +81,7 @@ export async function getReportSummary(f: ReportFilters) {
 // ───────────────────────── Report registry ─────────────────────────
 export type ColType = "text" | "int" | "money" | "pct" | "date" | "datetime" | "time" | "status" | "reaction" | "approval" | "purpose";
 export type Col = { key: string; label: string; type?: ColType };
-export type ReportDef = { id: string; label: string; group: "sales" | "visits" | "doctors" | "products" | "reps"; hint: string; columns: Col[] };
+export type ReportDef = { id: string; label: string; group: "sales" | "visits" | "doctors" | "products"; hint: string; columns: Col[] };
 
 const T: Record<string, ColType> = {
   visited_at: "datetime", last_visit: "datetime", last_activity: "datetime", last_sample: "datetime", created_at: "datetime", approved_at: "datetime",
@@ -92,10 +92,7 @@ const INT_KEYS = /^(visits|completed|completed_visits|unique_doctors|doctors|sam
 const typed = (cols: Array<{ key: string; label: string }>): Col[] => cols.map(c => ({ ...c, type: T[c.key] || (INT_KEYS.test(c.key) ? "int" : "text") }));
 
 const BASE: Array<{ id: ReportType; group: ReportDef["group"]; hint: string }> = [
-  { id: "reps", group: "reps", hint: "زيارات وأطباء وعينات وأوردرات كل مندوب في الفترة" },
   { id: "visits", group: "visits", hint: "كل زيارة بتفاصيلها" },
-  { id: "compliance", group: "reps", hint: "زيارات الخطة المعتمدة التي نُفّذت في موعدها" },
-  { id: "coverage", group: "doctors", hint: "المطلوب شهرياً حسب الفئة مقابل المنفذ" },
   { id: "products", group: "products", hint: "شرح المنتجات وردود الفعل والعينات" },
   { id: "samples", group: "products", hint: "كل عينة وُزّعت والجهة التي تسلّمتها" },
   { id: "sampleDoctors", group: "doctors", hint: "الأطباء الذين تسلّموا عينات" },
@@ -127,20 +124,18 @@ const EXTRA: ReportDef[] = [
     { key: "city", label: "المدينة" }, { key: "visits", label: "الزيارات" }, { key: "completed", label: "المكتملة" }, { key: "doctors", label: "الأطباء" },
     { key: "clinics", label: "العيادات" }, { key: "reps", label: "المناديب" }, { key: "samples", label: "العينات" }, { key: "orders", label: "الأوردر" }]) },
 ];
-const BASE_LABEL: Record<string, string> = { reps: "أداء المناديب", visits: "تفاصيل الزيارات", compliance: "الالتزام بالخطة", coverage: "Coverage الأطباء", products: "المنتجات", samples: "توزيع العينات", sampleDoctors: "أطباء العينات", sales: "الأهداف والمبيعات" };
+const BASE_LABEL: Record<string, string> = { visits: "تفاصيل الزيارات", products: "المنتجات", samples: "توزيع العينات", sampleDoctors: "أطباء العينات", sales: "الأهداف والمبيعات" };
 
 export const REPORTS: ReportDef[] = [
   ...BASE.map(b => {
     // sampleDoctors.reps holds rep NAMES (text), unlike the numeric "reps" count elsewhere.
     const cols = typed(reportDefinition(b.id).columns).map(c => b.id === "sampleDoctors" && c.key === "reps" ? { ...c, type: "text" as ColType } : c);
-    if (b.id === "compliance") cols.push({ key: "pct", label: "نسبة الالتزام", type: "pct" });
-    if (b.id === "coverage") cols.splice(7, 0, { key: "pct", label: "النسبة", type: "pct" });
     if (b.id === "sales") cols.push({ key: "pct", label: "نسبة التحقيق", type: "pct" });
     return { id: b.id, label: BASE_LABEL[b.id], group: b.group, hint: b.hint, columns: cols };
   }),
   ...EXTRA,
 ];
-export const REPORT_ORDER = ["reps", "daily", "visits", "quality", "compliance", "coverage", "overdue", "followups", "cities", "products", "repProduct", "samples", "sampleDoctors", "orders", "sales"];
+export const REPORT_ORDER = ["daily", "visits", "quality", "overdue", "followups", "cities", "products", "repProduct", "samples", "sampleDoctors", "orders", "sales"];
 export function findReport(id: string) { return REPORTS.find(r => r.id === id); }
 
 // ───────────────────────── Rows ─────────────────────────
@@ -153,8 +148,6 @@ async function baseRows(id: ReportType, f: ReportFilters, unlimited: boolean): P
   else for (const k of ["from", "to", "repId", "productId", "city", "status"] as const) if (f[k]) sp.set(k, f[k]);
   const data = await getDetailedReportData(sp, { unlimited });
   const rows = (data[reportDefinition(id).source] as Row[]) || [];
-  if (id === "compliance") return rows.map(r => ({ ...r, pct: pct(r.completed, r.planned) }));
-  if (id === "coverage") return rows.map(r => ({ ...r, pct: pct(r.actual_visits, r.monthly_target) }));
   if (id === "sales") return rows.map(r => ({ ...r, pct: pct(r.achieved, r.annual_sales_target) }));
   return rows;
 }

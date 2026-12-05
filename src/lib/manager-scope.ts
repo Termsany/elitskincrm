@@ -6,13 +6,13 @@
 const DENY_ALL = [
   "/accounts", "/daftra-sales", "/api/admin/finance", "/api/admin/daftra", "/api/admin/dashboard/daftra", // company accounts
   "/expenses", "/api/expenses", "/api/admin/expenses",                                       // company spending
-  "/admin/audit", "/api/admin/audit",                                                        // change log
+  "/api/admin/audit",                                                                        // change log
   "/admin/document-signing", "/api/admin/document-assets", "/library", "/api/library", "/requests", "/api/requests", // company documents & signatures
   "/admin/products", "/api/admin/products",                                                  // products & prices master data
-  "/api/admin/reps", "/api/hr-requests", "/api/admin/merge", "/api/admin/password-resets",                                                    // users lifecycle, leave & salary deductions                                                                         // deactivate / lifecycle of users
+  "/api/admin/reps", "/api/hr-requests", "/api/admin/merge", "/api/admin/password-resets", // rep accounts, pay and lifecycle; leave and salary deductions
 ];
-/** Read is fine (the reps list), changes are not (create users, roles, passwords). */
-const DENY_WRITE = ["/api/admin/users"];
+/** Reading is fine, changes are not: user accounts (create, roles, passwords) and the rep score weights. */
+const DENY_WRITE = ["/api/admin/users", "/api/plans/score"];
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`) || path.startsWith(`${base}?`);
 export function managerDenied(path: string, method = "GET") {
   const p = (path || "/").split("#")[0];

@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
 import { UUID_RE, addDays } from "@/lib/fmt";
+import { countedPlan, itemDone, planAdherence, workDays } from "@/lib/rep-metrics";
 
 /* ───────── Visit intelligence: quality score, location checks, bursts, summaries ───────── */
 export const DAY_RE = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -193,46 +194,38 @@ export function summarize(vs: EVisit[]) {
   return { kpi, bands, reps, products, days, classes: cls };
 }
 
-/** Plan adherence per rep for the window (planned items vs. those with a visit that day). */
-export async function planAdherence(from: string, to: string, repId?: string) {
-  const vals: unknown[] = [from, to]; let w = "";
-  if (repId && UUID_RE.test(repId)) { vals.push(repId); w = ` AND p.user_id=$3`; }
-  const r = await query(`SELECT p.user_id::text rep_id, count(*)::int planned,
-      count(*) FILTER (WHERE EXISTS(SELECT 1 FROM visits v WHERE v.sales_rep_id=p.user_id AND v.doctor_id=pi.doctor_id AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date=pi.planned_date AND v.status::text<>'cancelled'))::int done
-    FROM plan_items pi JOIN plans p ON p.id=pi.plan_id WHERE p.status::text='approved' AND pi.planned_date BETWEEN $1::date AND $2::date ${w} GROUP BY 1`, vals);
-  return r.rows as Array<{ rep_id: string; planned: number; done: number }>;
-}
-
-/** Live view: every active rep's day so far. */
+/** Live view: every active rep's day so far (done visits and today's plan, by the definitions in rep-metrics). */
 export async function todayBoard() {
   const t = riyadhToday();
-  const [vs, reps, adh, todo] = await Promise.all([
+  const reps = (await query<{ id: string; name: string }>(`SELECT id::text id, name FROM users WHERE role='sales_rep' AND active ORDER BY name`)).rows;
+  const [vs, adh, todo, work] = await Promise.all([
     enrichedVisits({ from: t, to: t }),
-    query(`SELECT id::text id, name FROM users WHERE role='sales_rep' AND active ORDER BY name`),
     planAdherence(t, t),
-    query(`SELECT p.user_id::text rep_id, json_agg(json_build_object('doctor_id',pi.doctor_id,'doctor_name',d.name,'clinic',d.clinic_name,'classification',d.classification) ORDER BY pi.sort_order) items
-      FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id WHERE p.status::text='approved' AND pi.planned_date=$1::date GROUP BY 1`, [t]),
+    query(`SELECT p.user_id::text rep_id, json_agg(json_build_object('doctor_id',pi.doctor_id,'doctor_name',d.name,'clinic',d.clinic_name,'classification',d.classification,'done',${itemDone()}) ORDER BY pi.sort_order) items
+      FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id WHERE ${countedPlan()} AND pi.planned_date=$1::date GROUP BY 1`, [t]),
+    workDays(reps.map(r => r.id), t, t),
   ]);
   const now = Date.now();
-  const board = (reps.rows as Array<{ id: string; name: string }>).map(r => {
-    const mine = vs.filter(v => v.rep_id === r.id && v.status !== "cancelled").sort((a, b) => a.hm.localeCompare(b.hm));
+  const board = reps.map(r => {
+    const mine = vs.filter(v => v.rep_id === r.id && (v.status === "completed" || v.status === "follow_up")).sort((a, b) => a.hm.localeCompare(b.hm));
     const a = adh.find(x => x.rep_id === r.id) || { planned: 0, done: 0 };
-    const planList = ((todo.rows as Array<{ rep_id: string; items: Array<Record<string, string>> }>).find(x => x.rep_id === r.id)?.items || []).map(i => ({ ...i, done: mine.some(v => v.doctor_id === i.doctor_id) }));
+    const planList = ((todo.rows as Array<{ rep_id: string; items: Array<Record<string, string> & { done: boolean }> }>).find(x => x.rep_id === r.id)?.items || []);
     const last = mine[mine.length - 1];
     const sinceMin = last ? Math.round((now - new Date(last.visited_at).getTime()) / 60000) : null;
     const scores = mine.filter(v => v.score !== null).map(v => v.score!);
     const red = mine.filter(v => v.flags.some(f => f.tone === "red")).length;
-    const state = !mine.length ? "idle" : a.planned > 0 && a.done >= a.planned ? "done" : sinceMin !== null && sinceMin > 180 ? "paused" : "active";
+    // no done visit today: idle on a work day, "off" when on leave, at the office or on a weekend
+    const state = !mine.length ? (work.find(w => w.rep_id === r.id)?.idle ? "idle" : "off") : a.planned > 0 && a.done >= a.planned ? "done" : sinceMin !== null && sinceMin > 180 ? "paused" : "active";
     return { rep_id: r.id, rep_name: r.name, state, planned: a.planned, done: a.done, visits: mine.length, sinceMin, first: mine[0]?.hm || null, last: last?.hm || null,
       avgQuality: scores.length ? Math.round(scores.reduce((x, y) => x + y, 0) / scores.length) : null, redFlags: red,
       timeline: mine.map(v => ({ id: v.id, hm: v.hm, doctor: v.doctor_name, score: v.score, band: v.band, red: v.flags.some(f => f.tone === "red"), planned: v.planned })), plan: planList };
   });
-  const order: Record<string, number> = { active: 0, paused: 1, done: 2, idle: 3 };
+  const order: Record<string, number> = { active: 0, paused: 1, done: 2, idle: 3, off: 4 };
   board.sort((a, b) => order[a.state] - order[b.state] || b.visits - a.visits);
   return { date: t, summary: summarize(vs).kpi, planned: adh.reduce((x, y) => x + y.planned, 0), done: adh.reduce((x, y) => x + y.done, 0), board };
 }
 
-/** Everything about one visit (the 360° panel). */
+/** Everything about one visit (the full visit panel). */
 export async function visitDetail(id: string) {
   if (!UUID_RE.test(id)) return null;
   const base = (await query(`SELECT sales_rep_id::text rep, (visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, doctor_id::text doctor_id, visited_at FROM visits WHERE id=$1`, [id])).rows[0];

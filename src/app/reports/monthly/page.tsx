@@ -25,8 +25,8 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
   const today = riyadhToday(), month = parseReportMonth(sp.month, today);
   const reps = access.self ? null : await activeReps();
   const repId = access.repId ?? reps?.[0]?.id ?? null;
-  const back = access.self ? "/plans?tab=score" : "/admin/reports?view=reps";
-  const [d, ai] = await Promise.all([repId ? monthlyReport(repId, month, today) : null, aiStatus().catch(() => ({ configured: false as const }))]);
+  const back = access.self ? "/plans?tab=score" : repId ? `/admin/reps/${repId}` : "/admin/reps";
+  const [d, ai] = await Promise.all([repId ? monthlyReport(repId, month, today, { expenses: !user.manager }) : null, aiStatus().catch(() => ({ configured: false as const }))]);
 
   return <div dir="rtl" className="mr-wrap">
     <style>{CSS}</style>
@@ -36,7 +36,7 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
 }
 
 function Report({ d, ai }: { d: MonthlyReport; ai: boolean }) {
-  const a = d.activity, s = d.sales, sc = d.score, cov = d.coverage, all = cov[cov.length - 1];
+  const a = d.activity, s = d.sales, sc = d.score, cov = d.coverage, all = cov[cov.length - 1], exp = d.expenses;
   const r = sc?.raw;
   const partDetail: Record<string, string> = r ? {
     plan: r.planned ? `${n0(r.planDone)} من ${n0(r.planned)} زيارة مخططة` : "لا توجد خطة في هذا الشهر",
@@ -53,7 +53,6 @@ function Report({ d, ai }: { d: MonthlyReport; ai: boolean }) {
         <div className="mr-meta">
           <span><b>الشهر:</b> {d.label}{d.running ? ` (حتى ${fmtDate(d.to)})` : ""}</span>
           {d.rep.product && <span><b>المنتج:</b> {d.rep.product}</span>}
-          <span><b>المنطقة:</b> {d.rep.cities.length ? d.rep.cities.join("، ") : "—"}</span>
         </div>
       </div>
       <div className="mr-brand">
@@ -127,15 +126,15 @@ function Report({ d, ai }: { d: MonthlyReport; ai: boolean }) {
       </div> : <p className="mr-none">لا يتوفر تقييم لهذا الشهر</p>}
     </section>
 
-    <section className="mr-sec mr-break">
+    {exp && <section className="mr-sec mr-break">
       <h2><i>4</i>المصروفات</h2>
-      {d.expenses.lines.length ? <table><thead><tr><th>البند</th><th className="num">العدد</th><th className="num">المقدَّم</th><th className="num">المعتمد</th><th className="num">المرفوض</th><th className="num">قيد المراجعة</th></tr></thead>
-        <tbody>{[...d.expenses.lines, d.expenses.total].map((l, i) => <tr key={i} className={i === d.expenses.lines.length ? "tot" : ""}><td>{l.category}</td><td className="num">{n0(l.count)}</td><td className="num">{sar(l.submitted)}</td><td className="num">{sar(l.approved)}</td><td className="num">{sar(l.rejected)}</td><td className="num">{sar(l.pending)}</td></tr>)}</tbody></table>
+      {exp.lines.length ? <table><thead><tr><th>البند</th><th className="num">العدد</th><th className="num">المقدَّم</th><th className="num">المعتمد</th><th className="num">المرفوض</th><th className="num">قيد المراجعة</th></tr></thead>
+        <tbody>{[...exp.lines, exp.total].map((l, i) => <tr key={i} className={i === exp.lines.length ? "tot" : ""}><td>{l.category}</td><td className="num">{n0(l.count)}</td><td className="num">{sar(l.submitted)}</td><td className="num">{sar(l.approved)}</td><td className="num">{sar(l.rejected)}</td><td className="num">{sar(l.pending)}</td></tr>)}</tbody></table>
         : <p className="mr-none">لم تُقدَّم مصروفات في هذا الشهر</p>}
-    </section>
+    </section>}
 
     <section className="mr-sec">
-      <h2><i>5</i>للمتابعة الشهر القادم</h2>
+      <h2><i>{exp ? 5 : 4}</i>للمتابعة الشهر القادم</h2>
       <h3>أطباء الفئة A دون زيارة خلال الشهر{d.next.aMissed.total > d.next.aMissed.rows.length ? ` (أول ${d.next.aMissed.rows.length} من ${d.next.aMissed.total})` : ""}</h3>
       {d.next.aMissed.rows.length ? <table><thead><tr><th>الطبيب</th><th>العيادة</th><th>المدينة</th><th className="num">آخر زيارة</th></tr></thead>
         <tbody>{d.next.aMissed.rows.map(x => <tr key={x.id}><td dir="auto">{x.name}</td><td dir="auto">{x.clinic || "—"}</td><td>{x.city || "—"}</td><td className="num">{x.last ? x.last : "لم يُزر"}</td></tr>)}</tbody></table>

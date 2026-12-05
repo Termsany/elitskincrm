@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { riyadhToday } from "@/lib/riyadh-day";
-import { coverageRows, frequencies, monthDays, monthFrac } from "@/lib/territory";
+import { coverageRows, frequencies, monthDays, monthFrac } from "@/lib/rep-metrics";
 import { coverageSummary } from "@/lib/plan-week-core";
 
 /**

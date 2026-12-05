@@ -16,9 +16,9 @@ export async function GET(req: Request) {
   return NextResponse.json(await repScores(month, today, u.id));
 }
 
-/** Admin: score weights (0–100 each, at least one above 0). */
+/** The owner sets the score weights (0–100 each, at least one above 0); the sales manager can't. */
 export async function PUT(req: Request) {
-  const u = await getCurrentUser(); if (!u || u.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const u = await getCurrentUser(); if (!u || u.role !== "admin" || u.manager) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const b = await req.json().catch(() => null) as Record<string, unknown> | null;
   const w = PARTS.map(k => Math.round(Number(b?.[k])));
   if (w.some(x => !Number.isFinite(x) || x < 0 || x > 100) || !w.some(x => x > 0)) return NextResponse.json({ error: "يجب أن تكون الأوزان بين 0 و100" }, { status: 400 });
