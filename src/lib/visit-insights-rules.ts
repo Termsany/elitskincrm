@@ -28,7 +28,7 @@ const RULES_POS: Array<[string, RegExp]> = [
 
 export { addDays };
 /** Relative timing words → a date counted from the visit day. */
-export function followUpFrom(text: string, day: string): { date: string; reason: string } | null {
+function followUpFrom(text: string, day: string): { date: string; reason: string } | null {
   const m: Array<[RegExp, number, string]> = [
     [R("بكره|بكرة|غدا|غداً|tomorrow"), 1, "غدًا"], [R("بعد يومين|in 2 days"), 2, "بعد يومين"],
     [R("الأسبوع الجاي|الاسبوع الجاي|الأسبوع القادم|الاسبوع القادم|next week"), 7, "الأسبوع القادم"], [R("بعد أسبوعين|بعد اسبوعين|in two weeks|2 weeks"), 14, "بعد أسبوعين"],

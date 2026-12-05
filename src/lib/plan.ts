@@ -31,16 +31,6 @@ export function cleanPlan(raw: unknown): PlanData {
   return { target_profit: r2(num(b.target_profit, -1e8, 1e8)), variable_pct: r2(num(b.variable_pct, 0, 60)), costs, items, notes: String(b.notes || "").slice(0, 2000) };
 }
 
-/** First draft of a month's plan from Daftra history. */
-export function draftPlan(cat: CatalogRow[], costs: PlanCost[], targetNetPct: number): PlanData {
-  const sold = cat.filter(c => c.hist_qty > 0);
-  const totQ = sold.reduce((s, c) => s + c.hist_qty, 0) || 1;
-  const items: PlanItem[] = sold.map(c => ({ key: c.key, name: c.name, include: true, cost: r2(c.avg_cost ?? c.last_cost ?? 0), price: r2(c.price ?? c.list_price ?? 0),
-    mix: r2(c.hist_qty / totQ * 100), qty: null, actual_qty: null, actual_price: null }));
-  const histRev = sold.reduce((s, c) => s + c.hist_qty * (c.price ?? c.list_price ?? 0), 0);
-  return { target_profit: Math.max(0, Math.round(histRev * targetNetPct / 100 / 1000) * 1000), variable_pct: 0, costs, items, notes: "" };
-}
-
 function core(p: PlanData, catalog: CatalogRow[]) {
   const cat = new Map(catalog.map(c => [c.key, c]));
   const v = p.variable_pct / 100;

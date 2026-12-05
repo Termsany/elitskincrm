@@ -164,7 +164,7 @@ export default function RepVisitsModal({ rep, onClose, initialDay = "" }: { rep:
             </div>
             {days && !days.length && <div className="text-sm text-[var(--muted)] mt-4 text-center">لا توجد زيارات في هذا الشهر</div>}
             {!days && <div className="text-sm text-[var(--muted)] mt-4 text-center">جاري التحميل…</div>}
-            <Link href={`/visits/log?repId=${rep.id}`} onClick={onClose} className="block mt-4 text-center text-xs font-bold text-[var(--navy)] hover:underline">عرض في سجل الزيارات الكامل</Link>
+            <Link href={`/visits?tab=visits&repId=${rep.id}`} onClick={onClose} className="block mt-4 text-center text-xs font-bold text-[var(--navy)] hover:underline">عرض في سجل الزيارات الكامل</Link>
           </aside>
 
           {/* Day visits / Visit details */}

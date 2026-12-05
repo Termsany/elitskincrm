@@ -9,11 +9,11 @@
  * - daily: at most one per person per day (the unique index of migration 077 lists exactly these kinds)
  * - pushWithinMin: a push older than this is no longer useful and is skipped (default PUSH_WINDOW_MIN)
  */
-export type NotificationGroup = "action" | "update";
-export type PushMode = "full" | "title" | "none";
+type NotificationGroup = "action" | "update";
+type PushMode = "full" | "title" | "none";
 export type LiveKey = "pendingPlans" | "pendingDoctorRequests" | "activeServiceRequests" | "overdueTasks" | "overdueFollowups"
   | "pendingExpenses" | "passwordResets" | "late" | "followups" | "todayPlan";
-export type LinkRow = { kind: string; action_url?: string | null; plan_id?: string | null; task_id?: string | null; entity_id?: string | null };
+type LinkRow = { kind: string; action_url?: string | null; plan_id?: string | null; task_id?: string | null; entity_id?: string | null };
 
 type Def = {
   title: string; icon: string; group: NotificationGroup; push: PushMode; priority: "high" | "normal";
@@ -96,7 +96,7 @@ const KINDS = {
 
 export type NotificationKind = keyof typeof KINDS;
 export const NOTIFICATION_KINDS = Object.keys(KINDS) as NotificationKind[];
-export const isNotificationKind = (k: string): k is NotificationKind => Object.hasOwn(KINDS, k);
+const isNotificationKind = (k: string): k is NotificationKind => Object.hasOwn(KINDS, k);
 
 const FALLBACK: Def = { title: "إشعار", icon: "bell", group: "update", push: "full", priority: "normal", link: to("/") };
 /** The definition of a kind; rows of an unknown (retired) kind read as a plain update. */
@@ -111,6 +111,8 @@ export const DAILY_KINDS = kindsWhere(d => "daily" in d);
 /** Pushes older than this (minutes since created, or since a snooze ended) are skipped: a long outage does not flood the phone. */
 export const PUSH_WINDOW_MIN = 12 * 60;
 
+/** Pages removed from the app: old stored links to them fall back to the kind's own destination. */
+const RETIRED = /^\/(?:visits\/log|admin\/(?:rep|doctor-stats|document-signing))(?:\/|$)/;
 /** Top-level sections of the app a stored link may point to ('' is the home page). */
 const APP_SECTIONS = new Set(["", "admin", "requests", "plans", "tasks", "calendar", "library", "visits", "expenses", "doctors", "daftra-sales", "work", "sales", "products", "account", "my", "reports"]);
 
@@ -119,8 +121,8 @@ export function notificationHref(n: LinkRow, role: string): string {
   const explicit = n.action_url;
   if (explicit && explicit.startsWith("/") && !explicit.startsWith("//") && !explicit.includes("\\")) {
     const path = explicit.split(/[?#]/)[0], first = path.split("/")[1] ?? "";
-    // a bare /tasks redirects to /work and would lose the task
-    if (APP_SECTIONS.has(first) && path !== "/tasks") return explicit;
+    // a bare /tasks redirects to /work and would lose the task; RETIRED pages no longer exist
+    if (APP_SECTIONS.has(first) && path !== "/tasks" && !RETIRED.test(path)) return explicit;
   }
   if (isNotificationKind(n.kind)) return KINDS[n.kind].link(n);
   return role === "sales_rep" ? "/" : "/admin";

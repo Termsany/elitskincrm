@@ -95,8 +95,8 @@ export function mergeClinics(keep: string, drop: string, by: string) {
   });
 }
 
-export type ClinicSide = MClinic & { linked: boolean };
-export type DoctorSide = MDoctor & { city: string; classification: string; last_visit: string | null };
+type ClinicSide = MClinic & { linked: boolean };
+type DoctorSide = MDoctor & { city: string; classification: string; last_visit: string | null };
 
 /** Suggestions screen: likely duplicates not dismissed, with what each side carries (so the admin keeps the richer one). */
 export async function mergeSuggestions() {

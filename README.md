@@ -9,8 +9,6 @@ Next.js 16 (App Router) + TypeScript + Tailwind CSS + PostgreSQL 16 + pg + bcryp
 ```bash
 cp .env.example .env   # then edit POSTGRES_PASSWORD / BOOTSTRAP_*
 npm install
-npm run import:workbook -- "C:/path/to/نظام_SARA_النهائي_مقفول (4).xlsx"  # regenerates data/*.json
-# or use committed seed data as-is
 docker compose up --build
 # app at http://localhost:3100
 ```
@@ -26,10 +24,9 @@ Required at first boot (docker):
 All optional variables (Daftra, shared key with «المالية», AI, SMTP/WhatsApp alerts, off-server backups) are listed
 with a comment in `.env.example`; docker compose forwards each one to the app, and an empty value keeps the default.
 
-Local dev without docker: set `DATABASE_URL` and `BOOTSTRAP_*` in `.env` then:
+Local dev without docker: set `DATABASE_URL` and `BOOTSTRAP_*` in `.env` (or export them) then:
 ```bash
-npm run db:migrate
-npm run db:seed
+npm run db:migrate   # node scripts/migrate.mjs, the same runner docker uses
 npm run dev
 ```
 

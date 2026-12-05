@@ -9,7 +9,6 @@
 :root {
   /* deep teal — dark surfaces (sidebar, headers) + primary text on light */
   --navy: #10484f;
-  --navy-2: #0c3b41;
   --navy-3: #17636c;
 
   /* bright mint — accents that sit on dark surfaces / highlights */
@@ -23,7 +22,6 @@
   --gold: #17757f;
   --gold-2: #0f5a63;
   --gold-soft: #e6f2f1;
-  --gold-border: #c7e4e2;
 
   --bg: #f5f8f8;      /* soft cool white page background */
   --card: #ffffff;
@@ -33,7 +31,6 @@
   --border: #e3ecec;
   --border-strong: #cddddd;
 
-  --success: #1e7a5a;
   --danger: #b42318;
   --warn: #b7791f;
 
@@ -68,7 +65,6 @@ body { background: var(--bg); color: var(--ink); }
 .es-rail-btn[data-on="1"] { background: var(--accent); color: var(--accent-ink); --ico-duo: .28; }
 .es-rail-btn[data-group-on="1"]:not([data-on="1"]) { box-shadow: inset 0 0 0 2px var(--accent); }
 .es-rail-btn:active { transform: scale(.94); }
-.es-rail-btn .es-rail-dot { position: absolute; top: 9px; left: 9px; width: 8px; height: 8px; border-radius: 9999px; background: var(--accent-strong); box-shadow: 0 0 0 2px var(--surface); }
 /* hover / focus label, opens toward the content (left in RTL) */
 .es-rail [data-tip]:hover::after, .es-rail [data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; right: calc(100% + 12px); top: 50%; transform: translateY(-50%);
   white-space: nowrap; padding: 7px 12px; border-radius: 10px; background: var(--ink); color: var(--page); font-size: 12px; font-weight: 600; line-height: 1.3;
@@ -147,7 +143,6 @@ html[data-theme="dark"] .es-tab-main { background: var(--ink); color: var(--page
 .es-fade { animation: es-fadein .25s ease; }
 .es-pop { animation: es-pop .5s var(--es-spring); }
 
-@keyframes es-ibox-on { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
 @keyframes es-wiggle { 0%,100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(11deg); } 60% { transform: rotate(-7deg); } 80% { transform: rotate(4deg); } }
 @keyframes es-rise { 0% { transform: translateY(3px); opacity: .4; } 100% { transform: none; opacity: 1; } }
 @keyframes es-flip { 0% { transform: perspective(60px) rotateX(0); } 50% { transform: perspective(60px) rotateX(-35deg); } 100% { transform: perspective(60px) rotateX(0); } }
@@ -157,7 +152,6 @@ html[data-theme="dark"] .es-tab-main { background: var(--ink); color: var(--page
 @keyframes es-spin { from { transform: rotate(0); } to { transform: rotate(90deg); } }
 @keyframes es-tip { from { opacity: 0; transform: translate(6px,-50%); } to { opacity: 1; transform: translate(0,-50%); } }
 @keyframes es-pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
-@keyframes es-bubble { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
 @keyframes es-up { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes es-drawer { from { transform: translateX(100%); } to { transform: none; } }
 @keyframes es-fadein { from { opacity: 0; } to { opacity: 1; } }
@@ -182,7 +176,7 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
   .es-page, .es-ripple { animation: none !important; }
 }
 
-/* ── dashboard v3: calm motion ── */
+/* ── dashboard: calm motion ── */
 .dz-in { animation: es-up .6s var(--es-ease) backwards; animation-delay: var(--d, 0ms); }
 .dz-card { transition: transform .35s var(--es-spring), box-shadow .35s var(--es-ease), border-color .2s; }
 @media (hover: hover) { .dz-card:hover { transform: translateY(-3px); box-shadow: 0 18px 40px -20px rgba(16,72,79,.32); border-color: var(--sky-border); } }
@@ -191,10 +185,7 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
 .dz-ico .es-ico-duo { animation: dz-duo .9s ease both; animation-delay: calc(var(--d, 0ms) + 650ms); }
 .group:hover .dz-ico { transform: scale(1.06); }
 .group:hover .dz-bob .es-ico { animation: es-bob .6s var(--es-spring); }
-.group:hover .dz-wiggle .es-ico { animation: es-wiggle .7s ease-in-out; transform-origin: 50% 30%; }
-.group:hover .dz-pulse .es-ico { animation: dz-beat .8s ease; }
 .group:hover .dz-rise .es-ico { animation: dz-rise .6s var(--es-spring); }
-.group:hover .dz-spin .es-ico { animation: dz-turn .7s var(--es-spring); }
 .dz-live { position: absolute; top: -3px; left: -3px; width: 11px; height: 11px; border-radius: 9999px; border: 2px solid #fff; }
 .dz-live::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; background: inherit; animation: dz-ping 2s cubic-bezier(0,0,.2,1) infinite; }
 .dz-bar { transform-origin: bottom; animation: dz-grow .8s var(--es-spring) both; animation-delay: var(--d, 0ms); }
@@ -204,13 +195,9 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
 .dz-tile:hover { background: var(--sky-light); transform: translateY(-2px); }
 .dz-tile:hover .dz-ico { transform: scale(1.08); }
 .dz-tile:hover .dz-bob .es-ico { animation: es-bob .6s var(--es-spring); }
-.dz-tile:hover .dz-wiggle .es-ico { animation: es-wiggle .7s ease-in-out; }
-.dz-tile:hover .dz-pulse .es-ico { animation: dz-beat .8s ease; }
 @keyframes dz-draw { to { stroke-dashoffset: 0; } }
 @keyframes dz-duo { from { opacity: 0; } to { opacity: var(--ico-duo, .38); } }
-@keyframes dz-beat { 0%,100% { transform: scale(1); } 30% { transform: scale(1.2); } 60% { transform: scale(.94); } }
 @keyframes dz-rise { 0% { transform: translateY(5px); opacity: .4; } 100% { transform: none; opacity: 1; } }
-@keyframes dz-turn { from { transform: rotate(-35deg) scale(.85); } to { transform: none; } }
 @keyframes dz-ping { 75%,100% { transform: scale(2.3); opacity: 0; } }
 @keyframes dz-grow { from { transform: scaleY(0); } }
 @keyframes dz-growx { from { transform: scaleX(0); } }
@@ -241,7 +228,6 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
   --color-success-50: #e8fdf0; --color-success-100: #d2f8e1; --color-success-200: #b0efc9; --color-success-300: #87dfac; --color-success-400: #58c98b; --color-success-500: #1aa865; --color-success-600: #02884e; --color-success-700: #036d3c; --color-success-800: #02532c; --color-success-900: #013e1e; --color-success-950: #002610;
   --color-emerald-50: #e8fdf0; --color-emerald-100: #d2f8e1; --color-emerald-200: #b0efc9; --color-emerald-300: #87dfac; --color-emerald-400: #58c98b; --color-emerald-500: #1aa865; --color-emerald-600: #02884e; --color-emerald-700: #036d3c; --color-emerald-800: #02532c; --color-emerald-900: #013e1e; --color-emerald-950: #002610;
   --color-green-50: #e8fdf0; --color-green-100: #d2f8e1; --color-green-200: #b0efc9; --color-green-300: #87dfac; --color-green-400: #58c98b; --color-green-500: #1aa865; --color-green-600: #02884e; --color-green-700: #036d3c; --color-green-800: #02532c; --color-green-900: #013e1e; --color-green-950: #002610;
-  --color-lime-50: #e8fdf0; --color-lime-100: #d2f8e1; --color-lime-200: #b0efc9; --color-lime-300: #87dfac; --color-lime-400: #58c98b; --color-lime-500: #1aa865; --color-lime-600: #02884e; --color-lime-700: #036d3c; --color-lime-800: #02532c; --color-lime-900: #013e1e; --color-lime-950: #002610;
   --color-warning-50: #fef6e8; --color-warning-100: #feeacc; --color-warning-200: #ffd7a1; --color-warning-300: #ffca84; --color-warning-400: #fdaf3f; --color-warning-500: #e99608; --color-warning-600: #a46603; --color-warning-700: #845005; --color-warning-800: #643a03; --color-warning-900: #4b2a02; --color-warning-950: #301700;
   --color-amber-50: #fef6e8; --color-amber-100: #feeacc; --color-amber-200: #ffd7a1; --color-amber-300: #ffca84; --color-amber-400: #fdaf3f; --color-amber-500: #e99608; --color-amber-600: #a46603; --color-amber-700: #845005; --color-amber-800: #643a03; --color-amber-900: #4b2a02; --color-amber-950: #301700;
   --color-yellow-50: #fef6e8; --color-yellow-100: #feeacc; --color-yellow-200: #ffd7a1; --color-yellow-300: #ffca84; --color-yellow-400: #fdaf3f; --color-yellow-500: #e99608; --color-yellow-600: #a46603; --color-yellow-700: #845005; --color-yellow-800: #643a03; --color-yellow-900: #4b2a02; --color-yellow-950: #301700;
@@ -259,22 +245,22 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
   --color-orange-50: #fef4f0; --color-orange-100: #ffe7dc; --color-orange-200: #fed4c0; --color-orange-300: #ffb591; --color-orange-400: #ff8c50; --color-orange-500: #e16201; --color-orange-600: #b54e03; --color-orange-700: #923e02; --color-orange-800: #712e02; --color-orange-900: #552101; --color-orange-950: #351200;
 }
 :root {
-  /* ── calm surface system (design preview v4) ──
+  /* ── calm surface system ──
      page → surface (cards) → surface-2 (inset / icon buttons) → surface-3 (hover / active tab).
      No borders or shadows on cards; one accent used sparingly. */
   --page: #e6e9e9; --surface: #f1f3f3; --surface-2: #e4e8e8; --surface-3: #d9dfdf; --field: #f9fafa; --bar: #d5dcdc;
-  /* accent — option A (brand): Elite Skin teal */
+  /* accent: Elite Skin teal */
   --accent: #33b3a6; --accent-strong: #1f9488; --accent-ink: #07302c; --accent-text: #13756b; --accent-soft: #d4ece8;
   --hero-from: #bfe3dd; --hero-to: #e3e8e8;
 
   /* legacy tokens → mapped onto the new surfaces (names kept: the whole app reads them) */
-  --navy: #10484f; --navy-2: #0d3a40; --navy-3: #15646a;
+  --navy: #10484f; --navy-3: #15646a;
   --sky: var(--accent); --sky-deep: var(--accent-text); --sky-soft: var(--accent-soft);
   --sky-light: color-mix(in oklab, var(--accent-soft) 40%, var(--surface-2)); --sky-border: color-mix(in oklab, var(--accent) 35%, var(--border));
-  --gold: #15646a; --gold-2: #10484f; --gold-soft: var(--sky-light); --gold-border: var(--sky-border);
+  --gold: #15646a; --gold-2: #10484f; --gold-soft: var(--sky-light);
   --bg: var(--page); --card: var(--surface); --ink: #14262a; --ink-soft: #3d4c4f; --muted: #627274;
   --border: #dce2e2; --border-strong: #c6cfcf;
-  --success: #036d3c; --danger: #c92f36; --warn: #845005;
+  --danger: #c92f36; --warn: #845005;
 }
 ::selection { background: var(--accent-soft); color: var(--ink); }
 
@@ -305,11 +291,9 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
 .es-shimmer { position: relative; overflow: hidden; background: var(--bg); }
 .es-shimmer::after { content: ""; position: absolute; inset: 0; transform: translateX(100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent); animation: es-shimmer 1.3s infinite; }
 @keyframes es-shimmer { to { transform: translateX(-100%); } }
-.es-pulse-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s; }
-.group:hover .es-pulse-glow, .group:focus-visible .es-pulse-glow { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .es-card-in, .es-shimmer::after { animation: none !important; }
-  .es-report-link, .es-pulse-glow { transition: none !important; }
+  .es-report-link { transition: none !important; }
 }
 
 /* Employee requests: balance ring fills in */
@@ -317,7 +301,7 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
 @keyframes es-hr-ring { from { stroke-dashoffset: var(--hr-len); } }
 @media (prefers-reduced-motion: reduce) { .es-hr-ring { animation: none !important; } }
 
-/* ───────── Phone / iPad fixes (p64) ─────────
+/* ───────── Phone / iPad fixes ─────────
    Entry animations above end with "backwards" (not "both") so no transform stays on the page:
    a lingering transform turns the page into the containing block of position:fixed popups,
    which then opened at the top of a long page instead of on screen. */
@@ -344,10 +328,10 @@ html[data-theme="dark"] {
   --hero-from: #1e4744; --hero-to: #1a2627;
   --bg: var(--page); --card: var(--surface); --ink: #e4eeee; --ink-soft: #c1d0d2; --muted: #95a8aa;
   --border: #253536; --border-strong: #33494a;
-  --navy: #8adbd1; --navy-2: #5cc9bd; --navy-3: #5cc9bd;
+  --navy: #8adbd1; --navy-3: #5cc9bd;
   --sky: var(--accent); --sky-deep: var(--accent-text); --sky-soft: var(--accent-soft); --sky-light: color-mix(in oklab, var(--accent-soft) 45%, var(--surface-2)); --sky-border: #2a4a4c;
-  --gold: #5cc9bd; --gold-2: #7fd6cc; --gold-soft: var(--sky-light); --gold-border: #2a4a4c;
-  --success: #4cc38a; --danger: #f0716a; --warn: #e3b04b;
+  --gold: #5cc9bd; --gold-2: #7fd6cc; --gold-soft: var(--sky-light);
+  --danger: #f0716a; --warn: #e3b04b;
   --color-brand-50: #0b1d20; --color-brand-100: #0d3a40; --color-brand-200: #10484f; --color-brand-300: #15646a; --color-brand-400: #198181; --color-brand-500: #33b3a6; --color-brand-600: #53c5b8; --color-brand-700: #84dace; --color-brand-800: #b0eae2; --color-brand-900: #d4f5f0; --color-brand-950: #eafbf8;
   --color-teal-50: #0b1d20; --color-teal-100: #0d3a40; --color-teal-200: #10484f; --color-teal-300: #15646a; --color-teal-400: #198181; --color-teal-500: #33b3a6; --color-teal-600: #53c5b8; --color-teal-700: #84dace; --color-teal-800: #b0eae2; --color-teal-900: #d4f5f0; --color-teal-950: #eafbf8;
   --color-cyan-50: #0b1d20; --color-cyan-100: #0d3a40; --color-cyan-200: #10484f; --color-cyan-300: #15646a; --color-cyan-400: #198181; --color-cyan-500: #33b3a6; --color-cyan-600: #53c5b8; --color-cyan-700: #84dace; --color-cyan-800: #b0eae2; --color-cyan-900: #d4f5f0; --color-cyan-950: #eafbf8;
@@ -359,7 +343,6 @@ html[data-theme="dark"] {
   --color-success-50: #002610; --color-success-100: #013e1e; --color-success-200: #02532c; --color-success-300: #036d3c; --color-success-400: #02884e; --color-success-500: #1aa865; --color-success-600: #58c98b; --color-success-700: #87dfac; --color-success-800: #b0efc9; --color-success-900: #d2f8e1; --color-success-950: #e8fdf0;
   --color-emerald-50: #002610; --color-emerald-100: #013e1e; --color-emerald-200: #02532c; --color-emerald-300: #036d3c; --color-emerald-400: #02884e; --color-emerald-500: #1aa865; --color-emerald-600: #58c98b; --color-emerald-700: #87dfac; --color-emerald-800: #b0efc9; --color-emerald-900: #d2f8e1; --color-emerald-950: #e8fdf0;
   --color-green-50: #002610; --color-green-100: #013e1e; --color-green-200: #02532c; --color-green-300: #036d3c; --color-green-400: #02884e; --color-green-500: #1aa865; --color-green-600: #58c98b; --color-green-700: #87dfac; --color-green-800: #b0efc9; --color-green-900: #d2f8e1; --color-green-950: #e8fdf0;
-  --color-lime-50: #002610; --color-lime-100: #013e1e; --color-lime-200: #02532c; --color-lime-300: #036d3c; --color-lime-400: #02884e; --color-lime-500: #1aa865; --color-lime-600: #58c98b; --color-lime-700: #87dfac; --color-lime-800: #b0efc9; --color-lime-900: #d2f8e1; --color-lime-950: #e8fdf0;
   --color-warning-50: #301700; --color-warning-100: #4b2a02; --color-warning-200: #643a03; --color-warning-300: #845005; --color-warning-400: #a46603; --color-warning-500: #e99608; --color-warning-600: #fdaf3f; --color-warning-700: #ffca84; --color-warning-800: #ffd7a1; --color-warning-900: #feeacc; --color-warning-950: #fef6e8;
   --color-amber-50: #301700; --color-amber-100: #4b2a02; --color-amber-200: #643a03; --color-amber-300: #845005; --color-amber-400: #a46603; --color-amber-500: #e99608; --color-amber-600: #fdaf3f; --color-amber-700: #ffca84; --color-amber-800: #ffd7a1; --color-amber-900: #feeacc; --color-amber-950: #fef6e8;
   --color-yellow-50: #301700; --color-yellow-100: #4b2a02; --color-yellow-200: #643a03; --color-yellow-300: #845005; --color-yellow-400: #a46603; --color-yellow-500: #e99608; --color-yellow-600: #fdaf3f; --color-yellow-700: #ffca84; --color-yellow-800: #ffd7a1; --color-yellow-900: #feeacc; --color-yellow-950: #fef6e8;
@@ -379,7 +362,7 @@ html[data-theme="dark"] {
 /* soft status tints: calmer than the flipped 950 shades (Figma dangerSoft / warnSoft / successSoft) */
 html[data-theme="dark"] { --color-red-50: #2e1b1b; --color-rose-50: #2e1b1b; --color-pink-50: #2e1b1b; --color-danger-50: #2e1b1b;
   --color-amber-50: #2c2618; --color-yellow-50: #2c2618; --color-warning-50: #2c2618; --color-orange-50: #2e2119;
-  --color-emerald-50: #16302a; --color-green-50: #16302a; --color-lime-50: #16302a; --color-success-50: #16302a;
+  --color-emerald-50: #16302a; --color-green-50: #16302a; --color-success-50: #16302a;
   --color-sky-50: #172a3a; --color-blue-50: #172a3a; --color-info-50: #172a3a; --color-violet-50: #241f38; --color-purple-50: #241f38; --color-indigo-50: #241f38; --color-fuchsia-50: #241f38; }
 html[data-theme="dark"] .bg-white { background-color: var(--card); }
 html[data-theme="dark"] .bg-white\/70, html[data-theme="dark"] .bg-white\/80, html[data-theme="dark"] .bg-white\/90 { background-color: color-mix(in oklab, var(--card) 85%, transparent); }
@@ -392,7 +375,7 @@ html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="
 html[data-theme="dark"] ::selection { background: var(--accent-soft); color: var(--ink); }
 html[data-theme="dark"] img:not([src$=".svg"]) { filter: brightness(.92); }
 
-/* ═════════ Calm surfaces v4 (design preview) ═════════
+/* ═════════ Calm surfaces ═════════
    Plain white areas follow the surface token so legacy screens sit on the grey page like the new cards;
    form fields stay a touch lighter so they still read as fields. */
 .bg-white { background-color: var(--card); }

@@ -73,7 +73,58 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
 }
 
-// Account removal must use the audited, session-revoking lifecycle route instead.
-export async function DELETE(_req: Request, _context: { params: Promise<{ id: string }> }) {
-  return NextResponse.json({ error: "حذف المستخدم غير متاح؛ استخدم إيقاف الحساب" }, { status: 405, headers: { Allow: "PATCH" } });
+/** Work records that keep a user from being deleted: the history is the company's, so it is never cascaded away. */
+const RECORDS: Array<[label: string, sql: string]> = [
+  ["زيارة", "SELECT count(*) FROM visits WHERE sales_rep_id=$1"],
+  ["خطة", "SELECT count(*) FROM plans WHERE user_id=$1"],
+  ["مصروف أو عهدة", "SELECT count(*) FROM expenses WHERE rep_id=$1"],
+  ["متابعة تحصيل", "SELECT count(*) FROM collection_followups WHERE rep_id=$1"],
+  ["متابعة طبيب", "SELECT count(*) FROM doctor_followups WHERE sales_rep_id=$1"],
+  ["جلسة تعريف بمنتج", "SELECT count(*) FROM detailing_sessions WHERE rep_id=$1"],
+  ["طلب", "SELECT (SELECT count(*) FROM service_requests WHERE requester_id=$1) + (SELECT count(*) FROM doctor_requests WHERE requester_id=$1)"],
+  ["مهمة", "SELECT count(*) FROM tasks WHERE assigned_to=$1 OR created_by=$1"],
+  ["سجل مبيعات أو هدف", "SELECT (SELECT count(*) FROM rep_monthly_sales WHERE rep_id=$1) + (SELECT count(*) FROM targets WHERE user_id=$1) + (SELECT count(*) FROM rep_target_years WHERE rep_id=$1) + (SELECT count(*) FROM rep_target_versions WHERE rep_id=$1) + (SELECT count(*) FROM forecast_versions WHERE rep_id=$1)"],
+  ["ملف أو مستند", "SELECT (SELECT count(*) FROM library_files WHERE owner_id=$1) + (SELECT count(*) FROM document_assets WHERE owner_id=$1) + (SELECT count(*) FROM sign_requests WHERE requested_by=$1)"],
+  ["سجل دوام أو موعد", "SELECT (SELECT count(*) FROM office_time WHERE user_id=$1) + (SELECT count(*) FROM calendar_events WHERE owner_id=$1)"],
+];
+
+/**
+ * The owner deletes an account that has no work history (created by mistake, or emptied by «تصفير البيانات»).
+ * A user with records is refused with what is left; stopping the account keeps him and his history.
+ */
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "admin" || user.manager) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!validIds(await params)) return badId();
+  const { id } = await params;
+  if (id === user.id) return NextResponse.json({ error: "لا يمكنك حذف حسابك" }, { status: 400 });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query("SELECT name,email,role FROM users WHERE id=$1 FOR UPDATE", [id]);
+    const target = found.rows[0] as { name: string; email: string; role: string } | undefined;
+    if (!target) { await client.query("ROLLBACK"); return NextResponse.json({ error: "المستخدم غير موجود" }, { status: 404 }); }
+    if (target.role === "admin") { await client.query("ROLLBACK"); return NextResponse.json({ error: "لا يُحذف حساب مالك" }, { status: 400 }); }
+    const blockers: Array<{ label: string; count: number }> = [];
+    for (const [label, sql] of RECORDS) {
+      const count = Number(Object.values((await client.query(sql, [id])).rows[0] ?? {})[0] ?? 0);
+      if (count > 0) blockers.push({ label, count });
+    }
+    if (blockers.length) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "لا يمكن حذف الحساب لأن له سجلات عمل. أوقف الحساب للإبقاء على سجلاته، أو صفّر بياناته التشغيلية ثم احذفه.", blockers }, { status: 409 });
+    }
+    await client.query("DELETE FROM users WHERE id=$1", [id]);
+    await client.query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'delete','user',$2,$3)", [user.id, id, JSON.stringify(target)]);
+    await client.query("COMMIT");
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => {});
+    // a reference the list above does not cover (an approval or review he made) still keeps the account
+    if ((e as { code?: string }).code === "23503") return NextResponse.json({ error: "لا يمكن حذف الحساب لأنه مرتبط بسجلات أخرى (اعتمادات أو مراجعات قام بها). أوقف الحساب بدلًا من حذفه." }, { status: 409 });
+    console.error("user delete failed", e);
+    return NextResponse.json({ error: "تعذر حذف الحساب" }, { status: 500 });
+  } finally {
+    client.release();
+  }
 }

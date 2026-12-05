@@ -5,8 +5,7 @@ import { sniffUpload } from "@/lib/upload-sniff";
 import { UUID_RE } from "@/lib/fmt";
 
 export type Who = { id: string; role: string; name: string };
-export const SOURCES = ["lib", "brochure", "visit", "task", "request", "request_signed"] as const;
-export type Src = typeof SOURCES[number];
+const SOURCES = ["lib", "brochure", "visit", "task", "request", "request_signed"] as const;
 export { UUID_RE };
 export const MAX_UPLOAD = 15 * 1024 * 1024;
 
@@ -26,7 +25,7 @@ const UNION = `
   UNION ALL
   SELECT 'visit', a.id::text, a.file_name, a.mime_type, a.size_bytes::bigint, a.created_at, v.sales_rep_id::text, u.name,
     'مرفقات الزيارات', '', 'private', false, 'visit', v.id::text,
-    'زيارة · ' || d.name || ' · ' || to_char(v.visited_at AT TIME ZONE 'Asia/Riyadh', 'YYYY-MM-DD'), CASE WHEN $2::boolean THEN '/visits' ELSE '/visits/log' END
+    'زيارة · ' || d.name || ' · ' || to_char(v.visited_at AT TIME ZONE 'Asia/Riyadh', 'YYYY-MM-DD'), CASE WHEN $2::boolean THEN '/visits?tab=visits&visit=' || v.id::text ELSE '/visits' END
   FROM visit_attachments a JOIN visits v ON v.id=a.visit_id JOIN users u ON u.id=v.sales_rep_id JOIN doctors d ON d.id=v.doctor_id
   WHERE ($2::boolean OR v.sales_rep_id=$1::uuid)
   UNION ALL
@@ -47,7 +46,7 @@ const UNION = `
   FROM service_requests r JOIN users u ON u.id=r.requester_id
   WHERE r.signed_file_data IS NOT NULL AND ($2::boolean OR r.requester_id=$1::uuid)`;
 
-export type LibFilter = { q?: string; src?: string; type?: string; folder?: string; scope?: string; sort?: string };
+type LibFilter = { q?: string; src?: string; type?: string; folder?: string; scope?: string; sort?: string };
 
 export async function listLibrary(u: Who, f: LibFilter) {
   const vals: unknown[] = [u.id, u.role === "admin"];
@@ -69,7 +68,7 @@ export async function listLibrary(u: Who, f: LibFilter) {
   return { files: rows, counts, folders };
 }
 
-export type FileBytes = { name: string; mime: string; data: Buffer; ownerId: string | null; libVisibility?: string };
+type FileBytes = { name: string; mime: string; data: Buffer; ownerId: string | null; libVisibility?: string };
 
 /** Loads one file's bytes after checking the user may read it. */
 export async function readLibraryFile(u: Who, src: string, id: string): Promise<FileBytes | null> {

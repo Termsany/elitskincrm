@@ -3,7 +3,7 @@ import { z } from 'zod';
 /** A calendar date YYYY-MM-DD that exists (e.g. not 2026-02-30). */
 export const isIsoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 /** A rep may log a visit up to 7 days back, never in the future (5 minutes of clock skew). Returns the error or null. */
-export const VISIT_BACKDATE_DAYS = 7;
+const VISIT_BACKDATE_DAYS = 7;
 export function visitedAtError(at: Date, now = new Date()): string | null {
   const t = at.getTime();
   if (!Number.isFinite(t)) return 'تاريخ الزيارة غير صحيح';
@@ -49,50 +49,8 @@ export const doctorSchema = z.object({
   email: z.union([z.literal(""),z.string().trim().email().max(254)]).optional(),
   status: z.string().trim().max(20).optional(),
 });
-export const doctorContactPatchSchema = z.object({
-  phone: z.string().trim().max(30).optional(),
-  email: z.union([z.literal(""),z.string().trim().email().max(254)]).optional(),
-}).strict().refine(v=>v.phone!==undefined||v.email!==undefined,{message:"لا توجد تغييرات"});
-export const targetSchema = z.object({
-  user_id: z.string().uuid(),
-  product_id: z.string().uuid(),
-  target_value: z.coerce.number().int().min(0).max(10000),
-  period_start: z.string().min(8),
-  period_end: z.string().min(8),
-});
-
-export const taskSchema = z.object({
-  title: z.string().trim().min(3).max(200),
-  description: z.string().trim().max(2000).optional(),
-  assigned_to: z.string().uuid(),
-  priority: z.enum(['low','medium','high','urgent']).optional(),
-  due_date: z.string().optional().or(z.literal("")),
-});
-export const taskUpdateSchema = z.object({
-  status: z.enum(['pending','in_progress','completed','failed']).optional(),
-  failure_note: z.string().max(1000).optional(),
-  priority: z.enum(['low','medium','high','urgent']).optional(),
-  title: z.string().trim().min(3).max(200).optional(),
-  description: z.string().trim().max(2000).optional(),
-  due_date: z.string().optional().or(z.literal("")),
-});
-export const taskMultiSchema = z.object({
-  title: z.string().trim().min(3).max(200),
-  description: z.string().trim().max(2000).optional(),
-  assigned_to: z.array(z.string().uuid()).min(1).max(20).optional(),
-  assigned_ids: z.array(z.string().uuid()).min(1).max(20).optional(),
-  priority: z.enum(['low','medium','high','urgent']).optional(),
-  due_date: z.string().optional().or(z.literal("")),
-  doctor_id: z.string().uuid().optional().or(z.literal("")),
-  repeat_interval: z.enum(['none','weekly','monthly']).optional(),
-});
 export const checklistSchema = z.object({ title: z.string().trim().min(1).max(200) });
 export const commentSchema = z.object({ body: z.string().trim().min(1).max(2000) });
-
-export const monthlySaleSchema = z.object({
-  sale_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
-  amount: z.coerce.number().finite().min(0),
-});
 
 const optUuid = z.string().uuid().nullable().optional().or(z.literal('').transform(() => null));
 const dateTime = z.string().max(40).refine(v => Number.isFinite(Date.parse(v)), 'تاريخ غير صحيح');

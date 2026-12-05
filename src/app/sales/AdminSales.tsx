@@ -4,8 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
 import ItemProductMap from "./ItemProductMap";
 import { useToast } from "@/components/Toast";
-import { actionRequest, buildReportRows, canCloseMonth, postForecastAction, riyadhMonth } from "../forecast/ForecastClient";
-import { targetRequest } from "../forecast/TargetPlanningClient";
+import { actionRequest, buildReportRows, canCloseMonth, postForecastAction, riyadhMonth, targetRequest } from "./forecast-client";
 import PaceBoard from "./PaceBoard";
 
 type Product = { id: string; name: string; unit_price: number | null };
@@ -14,11 +13,10 @@ type TP = { rep_id: string; period: string; product_id: string; product: string;
 type PlanRep = { id: string; name: string; annual_amount: number; months: Array<{ month: string; amount: number | string; source: string; status: string }>; year_plan: { status: string } | null; approved_year_plan: { status: string } | null };
 type Q = { id: string; rep_id: string; rep_name?: string; month?: string; year?: number; reason?: string | null; months?: Array<{ month: string; amount: number | string }>; lines?: Array<{ clinic_id: string; product_id: string; quantity: number | string; unit_price?: number | string }> };
 type Pending = { id: string; rep_id: string; rep_name: string; status: string; submitted_at?: string; reason?: string | null; lines: Array<{ clinic_id: string; product_id: string; quantity: number }> };
-type PSale = { id: string; rep_name: string; clinic_id: string; product_id: string; quantity: number; unit_price: string; kind: string; direction: number; reason?: string | null };
-type MonthView = { pending: Pending[]; pending_sales: PSale[]; team: Array<{ rep_id: string; rep_name: string; target: number; actual: number; target_value: number; actual_value: number; pending: number }>; targets: Array<{ rep_id: string; clinic_id: string; product_id: string; quantity: number; unit_price: string }>; approved_sales: Array<{ rep_id: string; clinic_id: string; product_id: string; quantity: number; unit_price: string; kind: string; direction: number }>; approved_forecasts: Array<{ rep_id: string; clinic_id: string; product_id: string; quantity: number }>; is_closed: boolean; prices: Array<{ clinic_id: string; product_id: string; price: number }> };
+type MonthView = { pending: Pending[]; team: Array<{ rep_id: string; rep_name: string; target: number; actual: number; target_value: number; actual_value: number; pending: number }>; targets: Array<{ rep_id: string; clinic_id: string; product_id: string; quantity: number; unit_price: string }>; approved_sales: Array<{ rep_id: string; clinic_id: string; product_id: string; quantity: number; unit_price: string; kind: string; direction: number }>; approved_forecasts: Array<{ rep_id: string; clinic_id: string; product_id: string; quantity: number }>; is_closed: boolean; prices: Array<{ clinic_id: string; product_id: string; price: number }> };
 type View = { year: number; month: string; plan: { reps: PlanRep[]; pending_year_allocations: Q[]; pending_breakdowns: Q[] }; monthView: MonthView; products: Product[]; clinics: Clinic[]; targetProducts: TP[]; specialPrices: Array<{ clinic_id: string; product_id: string; price: number; month: string }>; manager?: boolean };
 type Hub = { unassigned?: number; team: Array<{ rep_id: string; rep_name: string; annual: number; ytd: number; month_target: number; month_actual: number; month_forecast: number; pending: number }> };
-export type Tab = "team" | "targets" | "approvals" | "spend" | "clinics-report" | "items" | "catalog" | "close";
+type Tab = "team" | "targets" | "approvals" | "spend" | "clinics-report" | "items" | "catalog" | "close";
 
 const money = (n: number) => `${Math.round(n).toLocaleString("en-US")} ر.س`;
 const short = (n: number) => Math.abs(n) >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : Math.abs(n) >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n));
@@ -54,13 +52,13 @@ export default function AdminSales({ only }: { only?: Tab[] } = {}) {
     try { await postForecastAction(url, body); toast(ok, "success"); await load(); return true; }
     catch (e) { toast(e instanceof Error ? e.message : "تعذر الحفظ", "error"); return false; } finally { setBusy(false); }
   };
-  const fAct = (name: string, extra: Record<string, unknown>, ok: string) => { const r = actionRequest("admin", name, extra, month); return run(r.url, r.body, ok); };
+  const fAct = (name: string, extra: Record<string, unknown>, ok: string) => { const r = actionRequest(name, extra, month); return run(r.url, r.body, ok); };
   const tAct = (name: string, extra: Record<string, unknown>, ok: string) => { const r = targetRequest("admin", name, extra, month); return run(r.url, r.body, ok); };
   const sAct = (body: Record<string, unknown>, ok: string) => run("/api/admin/sales", body, ok);
 
   if (!v) return <div className="mt-4 grid gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map(i => <div key={i} className="h-28 animate-pulse rounded-[28px] bg-white" />)}</div>;
   const mv = v.monthView;
-  const approvals = mv.pending.length + mv.pending_sales.length + v.plan.pending_year_allocations.length + v.plan.pending_breakdowns.length;
+  const approvals = mv.pending.length + v.plan.pending_year_allocations.length + v.plan.pending_breakdowns.length;
   const team = hub?.team || [];
   const annualTotal = team.reduce((s, r) => s + r.annual, 0), ytd = team.reduce((s, r) => s + r.ytd, 0);
   const mT = team.reduce((s, r) => s + r.month_target, 0), mA = team.reduce((s, r) => s + r.month_actual, 0);
@@ -79,7 +77,7 @@ export default function AdminSales({ only }: { only?: Tab[] } = {}) {
       </div>
       <Stat l={`هدف الفريق ${year}`} v={money(annualTotal)} s={`محقق ${money(ytd)} · ${pct(ytd, annualTotal)}%`} p={pct(ytd, annualTotal)} c="#1aa865" />
       <Stat l={`هدف ${mName(month, false)}`} v={mT ? money(mT) : "لا يوجد هدف"} s={mT ? `محقق ${money(mA)} · ${pct(mA, mT)}%` : `محقق ${money(mA)} — لم يُوزَّع الهدف على الأشهر`} p={mT ? pct(mA, mT) : 0} c="#33b3a6" />
-      <button type="button" onClick={() => go("approvals")} className="dz-card rounded-[24px] border border-[var(--border)] bg-white p-3 text-right"><div className="text-[11px] font-bold text-[var(--muted)]">بانتظار موافقتك</div><div className={`mt-1 text-2xl font-extrabold ${approvals ? "text-amber-600" : "text-emerald-700"}`}>{approvals || "✓"}</div><div className="text-[10.5px] text-[var(--muted)]">{approvals ? `${mv.pending.length} توقع · ${mv.pending_sales.length} بيع · ${v.plan.pending_year_allocations.length + v.plan.pending_breakdowns.length} أهداف` : "لا يوجد ما هو معلّق"}</div></button>
+      <button type="button" onClick={() => go("approvals")} className="dz-card rounded-[24px] border border-[var(--border)] bg-white p-3 text-right"><div className="text-[11px] font-bold text-[var(--muted)]">بانتظار موافقتك</div><div className={`mt-1 text-2xl font-extrabold ${approvals ? "text-amber-600" : "text-emerald-700"}`}>{approvals || "✓"}</div><div className="text-[10.5px] text-[var(--muted)]">{approvals ? `${mv.pending.length} توقع · ${v.plan.pending_year_allocations.length + v.plan.pending_breakdowns.length} أهداف` : "لا يوجد ما هو معلّق"}</div></button>
       <button type="button" onClick={() => go("catalog")} className="dz-card rounded-[24px] border border-[var(--border)] bg-white p-3 text-right"><div className="text-[11px] font-bold text-[var(--muted)]">العيادات (من دفترة)</div><div className="mt-1 text-2xl font-extrabold text-[var(--navy)]">{v.clinics.length}</div><div className={`text-[10.5px] ${noPrice ? "font-bold text-red-600" : "text-[var(--muted)]"}`}>{noPrice ? `${noPrice} منتج بلا سعر` : `${v.products.length} منتج مسعّر`}</div></button>
     </div>
 
@@ -88,7 +86,7 @@ export default function AdminSales({ only }: { only?: Tab[] } = {}) {
     </div>
 
     <div key={cur} className="dz-in">
-      {cur === "team" && <><PaceBoard ask={() => {}} /><div className="mt-4"><TeamTab v={v} hub={hub} month={month} onTarget={id => { setFocusRep(id); go("targets"); }} /></div></>}
+      {cur === "team" && <><PaceBoard /><div className="mt-4"><TeamTab v={v} hub={hub} month={month} onTarget={id => { setFocusRep(id); go("targets"); }} /></div></>}
       {cur === "targets" && <TargetsAdmin v={v} month={month} busy={busy} rep={focusRep} setRep={setFocusRep} onSave={(b, ok) => sAct({ action: "set_target", ...b }, ok)} />}
       {cur === "approvals" && <Approvals v={v} month={month} busy={busy} fAct={fAct} tAct={tAct} />}
       {cur === "spend" && <SpendTab month={month} />}
@@ -174,13 +172,11 @@ function Approvals({ v, month, busy, fAct, tAct }: { v: View; month: string; bus
   const cl = (id: string) => v.clinics.find(c => c.id === id)?.name || "عيادة";
   const pr = (id: string) => v.products.find(p => p.id === id)?.name || "منتج";
   const price = (c: string, p: string) => Number(mv.prices.find(x => x.clinic_id === c && x.product_id === p)?.price ?? v.specialPrices.find(x => x.clinic_id === c && x.product_id === p)?.price ?? v.products.find(x => x.id === p)?.unit_price ?? 0);
-  const none = !mv.pending.length && !mv.pending_sales.length && !v.plan.pending_year_allocations.length && !v.plan.pending_breakdowns.length;
+  const none = !mv.pending.length && !v.plan.pending_year_allocations.length && !v.plan.pending_breakdowns.length;
   if (none) return <section className={`${card} py-12 text-center`}><div className="es-pop mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600"><Icon name="check" size={30} /></div><div className="mt-2 font-extrabold text-[var(--navy)]">لا يوجد ما ينتظر قرارك</div><div className="text-sm text-[var(--muted)]">في {mName(month)}</div></section>;
   return <div className="space-y-4">
     {mv.pending.length > 0 && <Group title="توقعات المناديب" hint="لا يُفعَّل التوقع إلا بعد اعتماده — يمكنك تعديل الكميات قبل الاعتماد" n={mv.pending.length}>{mv.pending.map(f => <ForecastCard key={f.id} f={f} busy={busy} cl={cl} pr={pr} price={price}
       onApprove={() => fAct("approve", { forecast_id: f.id }, `تم اعتماد توقع ${f.rep_name} ✓`)} onEdit={lines => fAct("approve", { forecast_id: f.id, lines }, `تم تعديل واعتماد توقع ${f.rep_name} ✓`)} onReject={reason => fAct("reject", { forecast_id: f.id, reason }, "تم رفض التوقع")} />)}</Group>}
-    {mv.pending_sales.length > 0 && <Group title="مبيعات ومرتجعات" hint="لا تُحتسب في المحقق إلا بعد الاعتماد" n={mv.pending_sales.length}>{mv.pending_sales.map(s => <Decision key={s.id} busy={busy} who={s.rep_name} title={`${cl(s.clinic_id)} · ${pr(s.product_id)}`} badge={s.kind === "return" ? "مرتجع" : s.kind === "adjustment" ? (s.direction === -1 ? "تصحيح نقص" : "تصحيح زيادة") : "بيع"}
-      detail={`${s.quantity} وحدة × ${money(Number(s.unit_price))} = ${money(s.quantity * Number(s.unit_price))}${s.reason ? ` · السبب: ${s.reason}` : ""}`} onApprove={() => fAct("approve_sale", { sale_id: s.id }, "تم الاعتماد ✓")} onReject={reason => fAct("reject_sale", { sale_id: s.id, reason }, "تم الرفض")} />)}</Group>}
     {v.plan.pending_year_allocations.length > 0 && <Group title="توزيع الهدف السنوي" hint="المندوب قسّم هدفه على الشهور" n={v.plan.pending_year_allocations.length}>{v.plan.pending_year_allocations.map(q => <Decision key={q.id} busy={busy} who={q.rep_name || ""} title={`توزيع ${q.year ?? ""}`} badge="توزيع"
       detail={<div className="mt-1 grid grid-cols-3 gap-1 sm:grid-cols-6">{(q.months || []).map(m => <span key={m.month} className="rounded-lg bg-[var(--bg)] px-2 py-1 text-center text-[10.5px]"><b>{mName(String(m.month).slice(0, 7), false)}</b><br />{short(Number(m.amount))}</span>)}</div>}
       onApprove={() => tAct("approve_year", { id: q.id }, "تم اعتماد التوزيع ✓")} onReject={reason => tAct("reject_year", { id: q.id, reason }, "تم رفض التوزيع")} />)}</Group>}
@@ -451,7 +447,7 @@ function CloseTab({ v, month, busy, fAct }: { v: View; month: string; busy: bool
   const rows = buildReportRows({ targets: mv.targets.map(t => ({ ...t, qty: Number(t.quantity) })) as never, approved_sales: mv.approved_sales as never, approved_forecasts: mv.approved_forecasts as never });
   const name = (id: string, list: Array<{ id: string; name: string }>) => list.find(x => x.id === id)?.name || "—";
   const repsList = v.plan.reps.map(r => ({ id: r.id, name: r.name }));
-  const closable = canCloseMonth(month, { ...mv, sales: mv.pending_sales } as unknown as Parameters<typeof canCloseMonth>[1]);
+  const closable = canCloseMonth(month, mv);
   return <div className="space-y-4">
     <section className={card}>
       <h3 className="mb-3 font-extrabold text-[var(--navy)]">تقرير {mName(month)} — المندوب × العيادة × المنتج</h3>

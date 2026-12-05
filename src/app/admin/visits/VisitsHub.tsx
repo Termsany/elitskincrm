@@ -29,7 +29,7 @@ const FLAGS: Array<[string, string]> = [["review", "🚩 تحتاج إلى مر�
 function useDevice() { const [w, setW] = useState(1400); useEffect(() => { const f = () => setW(window.innerWidth); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []); return w < 768 ? "phone" : w < 1280 ? "tablet" : "desktop"; }
 const initials = (n: string) => n.split(/\s+/).map(x => x[0]).slice(0, 2).join("").toUpperCase();
 
-export default function VisitsHub({ reps, products, initialTab, initialVisit, initialRepId, initialDay, initialFlag = "", initialPeriod = "" }: { initialFlag?: string; initialPeriod?: string; reps: Opt[]; products: Opt[]; initialTab?: string; initialVisit?: string; initialRepId?: string; initialDay?: string }) {
+export default function VisitsHub({ owner = false, reps, products, initialTab, initialVisit, initialRepId, initialDay, initialFlag = "", initialPeriod = "" }: { owner?: boolean; initialFlag?: string; initialPeriod?: string; reps: Opt[]; products: Opt[]; initialTab?: string; initialVisit?: string; initialRepId?: string; initialDay?: string }) {
   const toast = useToast(); const device = useDevice();
   const [tab, setTab] = useState<Tab>((["today", "visits", "insights", "reports"].includes(initialTab || "") ? initialTab : initialRepId || initialVisit ? "visits" : "today") as Tab);
   const [sel, setSel] = useState<string | null>(initialVisit || null);
@@ -155,7 +155,7 @@ export default function VisitsHub({ reps, products, initialTab, initialVisit, in
     <div className="flex items-center justify-between px-1"><div className="flex rounded-xl bg-white p-1 shadow-sm">{([["list", "☰ قائمة"], ["day", "🧭 يوم المندوب"]] as const).map(([k2, l]) => <button key={k2} onClick={() => setView(k2)} className={`rounded-lg px-3 py-1.5 text-xs font-bold ${view === k2 ? "bg-[var(--navy)] text-white" : "text-[var(--muted)]"}`}>{l}</button>)}</div><span className="text-xs text-[var(--muted)]">{loading ? "جاري التحميل…" : data ? `${data.visits.length} زيارة · ${fd(data.from, { day: "numeric", month: "short" })} → ${fd(data.to, { day: "numeric", month: "short" })}` : ""}</span></div>
     <div className={device === "desktop" && sel ? "grid grid-cols-[1fr_440px] items-start gap-3" : ""}>
       <div className="min-w-0">{view === "day" ? dayView : !data ? <div className="space-y-2">{[0, 1, 2, 3].map(i => <div key={i} className="h-20 animate-pulse rounded-2xl bg-white" />)}</div> : data.visits.length ? <div className="space-y-2">{data.visits.map(row)}</div> : <div className={`${card} p-12 text-center`}><div className="text-4xl">🔎</div><div className="mt-2 font-extrabold text-[var(--navy)]">لا توجد زيارات مطابقة</div><div className="text-sm text-[var(--muted)]">جرّب فترة أطول أو أزل بعض الفلاتر</div></div>}</div>
-      {device === "desktop" && sel && <aside className="sticky top-3 max-h-[calc(100vh-24px)] overflow-auto rounded-3xl bg-[var(--bg)] p-1"><VisitPanel id={sel} onClose={() => setSel(null)} onOpen={setSel} onChanged={() => void load()} /></aside>}
+      {device === "desktop" && sel && <aside className="sticky top-3 max-h-[calc(100vh-24px)] overflow-auto rounded-3xl bg-[var(--bg)] p-1"><VisitPanel id={sel} canDelete={owner} onClose={() => setSel(null)} onOpen={setSel} onChanged={() => void load()} /></aside>}
     </div>
   </div>;
 
@@ -230,6 +230,6 @@ export default function VisitsHub({ reps, products, initialTab, initialVisit, in
     {tab === "visits" && visitsTab}
     {tab === "insights" && insights}
     {tab === "reports" && reportsTab}
-    {sel && (device !== "desktop" || tab !== "visits") && <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={() => setSel(null)}><div onClick={e => e.stopPropagation()} className="max-h-[94vh] w-full overflow-auto rounded-t-3xl bg-[var(--bg)] p-2 sm:max-w-xl sm:rounded-3xl"><VisitPanel id={sel} onClose={() => setSel(null)} onOpen={setSel} onChanged={() => { void load(); void loadToday(); }} /></div></div>}
+    {sel && (device !== "desktop" || tab !== "visits") && <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={() => setSel(null)}><div onClick={e => e.stopPropagation()} className="max-h-[94vh] w-full overflow-auto rounded-t-3xl bg-[var(--bg)] p-2 sm:max-w-xl sm:rounded-3xl"><VisitPanel id={sel} canDelete={owner} onClose={() => setSel(null)} onOpen={setSel} onChanged={() => { void load(); void loadToday(); }} /></div></div>}
   </div>;
 }

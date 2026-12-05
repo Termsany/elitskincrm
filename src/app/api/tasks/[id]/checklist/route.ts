@@ -29,11 +29,3 @@ export async function PATCH(req: Request, { params }: { params: Promise<{id:stri
   await query(`UPDATE tasks SET progress=$1 WHERE id=$2`,[pct,id]);
   return NextResponse.json({ok:true});
 }
-export async function DELETE(req: Request, { params }: { params: Promise<{id:string}> }){if(!validIds(await params))return badId();
-  const user=await getCurrentUser(); if(!user || user.role!=="admin") return NextResponse.json({error:"Forbidden"},{status:403});
-  const {id}=await params;
-  const cid=new URL(req.url).searchParams.get("id")||"";
-  if(!UUID_RE.test(cid)) return badId();
-  await query(`DELETE FROM task_checklist WHERE id=$1 AND task_id=$2`,[cid,id]);
-  return NextResponse.json({ok:true});
-}

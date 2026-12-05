@@ -3,7 +3,6 @@ import {
   allowedRequestTransitions,
   canTransitionRequest,
   defaultRequestDueAt,
-  requestNeedsAction,
   requestSlaState,
   type WorkflowRequest,
 } from '@/lib/request-workflow';
@@ -28,13 +27,6 @@ describe('service request workflow', () => {
     expect(allowedRequestTransitions('admin', 'pending')).toEqual(['in_progress', 'needs_info', 'approved', 'rejected', 'deferred']);
     expect(allowedRequestTransitions('admin', 'completed')).toEqual([]);
     expect(allowedRequestTransitions('sales_rep', 'completed')).toEqual(['reopened', 'closed']);
-  });
-
-  it('identifies the next actor without exposing other reps requests', () => {
-    expect(requestNeedsAction({ ...base, status: 'needs_info' }, 'sales_rep', 'rep-1')).toBe(true);
-    expect(requestNeedsAction({ ...base, status: 'needs_info' }, 'sales_rep', 'rep-2')).toBe(false);
-    expect(requestNeedsAction(base, 'admin', 'admin-1')).toBe(true);
-    expect(requestNeedsAction({ ...base, status: 'completed' }, 'admin', 'admin-1')).toBe(false);
   });
 
   it('sets a predictable response target from priority', () => {

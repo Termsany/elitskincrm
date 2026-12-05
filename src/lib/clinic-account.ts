@@ -9,8 +9,8 @@ import { addDays } from "@/lib/fmt";
  */
 export type AInv = { id: number; client_id: number; no: string; date: string; due_days: number | null; status: number; net: number; total: number; unpaid: number; refund: number };
 export type ALine = { invoice_id: number; item: string; quantity: number; net: number };
-export const STOP_DAYS = 45;      // no order for this long (and longer than 1.5× the usual gap) = stopped
-export const DROP = 0.3;          // last 90 days at least 30% below the 90 before = declining
+const STOP_DAYS = 45;      // no order for this long (and longer than 1.5× the usual gap) = stopped
+const DROP = 0.3;          // last 90 days at least 30% below the 90 before = declining
 
 const DAY = 864e5;
 const t = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -92,7 +92,7 @@ async function repLoad(clientIds: number[], repId: string) {
     FROM daftra_sales_v s JOIN daftra_invoices i ON i.id = s.invoice_id WHERE s.rep_id=$2 AND s.client_id = ANY($1::bigint[])`, [clientIds, repId]);
   return { sales: repInvoices(r.rows.map(x => ({ ...x, invoice_id: Number(x.invoice_id), client_id: Number(x.client_id) }))) };
 }
-export type Loaded = Awaited<ReturnType<typeof load>> & { sales?: { inv: AInv[]; lines: ALine[] } };
+type Loaded = Awaited<ReturnType<typeof load>> & { sales?: { inv: AInv[]; lines: ALine[] } };
 
 /** Pure: the whole account (admin), or with `sales` (a rep) everything — buying pattern, products and balance — from the rep's own products. */
 export function scopedAccount(l: Loaded, today: string, keep: (i: AInv) => boolean = () => true) {
@@ -121,7 +121,7 @@ export async function clinicAccount(clinicId: string, today: string, repId?: str
   return { customers: ids.map(i => i.name || `#${i.client_id}`), branches, ...scopedAccount(l, today) };
 }
 
-export type Decline = { client_id: number; name: string; doctor_id: string | null; clinic_id: string | null; clinic_name: string | null; rep_id: string | null; rep_name: string | null; status: "stopped" | "declining";
+type Decline = { client_id: number; name: string; doctor_id: string | null; clinic_id: string | null; clinic_name: string | null; rep_id: string | null; rep_name: string | null; status: "stopped" | "declining";
   days_since: number | null; usual_gap: number | null; last90: number; prev90: number; change: number | null; monthly_avg: number; last: string | null; top: string[] };
 
 /** Linked customers that stopped ordering or are buying clearly less — for one rep, or everyone (repId null). */

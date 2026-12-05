@@ -8,12 +8,12 @@ export type Pick = (p: { repId?: string; city?: string; view?: string }) => void
 type P<K extends keyof HubData> = { d: HubData[K]; pick?: Pick; print?: boolean };
 
 const n0 = (n: number | null | undefined) => n === null || n === undefined ? "—" : Math.round(n).toLocaleString("en-US");
-export const sar = (n: number | null | undefined) => n === null || n === undefined ? "—" : `${n0(n)} ر.س`;
+const sar = (n: number | null | undefined) => n === null || n === undefined ? "—" : `${n0(n)} ر.س`;
 const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 const TONE: Record<Tone, string> = { good: "text-emerald-700", warn: "text-amber-700", bad: "text-red-600", info: "text-[var(--navy)]" };
 const BAR: Record<Tone, string> = { good: "#1aa865", warn: "#e99608", bad: "#c92f36", info: "#3b90e8" };
 
-export function Delta({ v, invert = false }: { v: number | null | undefined; invert?: boolean }) {
+function Delta({ v, invert = false }: { v: number | null | undefined; invert?: boolean }) {
   if (v === null || v === undefined) return <span className="text-[11px] text-[var(--muted)]">—</span>;
   const up = v >= 0, good = invert ? !up : up;
   return <span className={`whitespace-nowrap text-[11px] font-bold ${v === 0 ? "text-[var(--muted)]" : good ? "text-emerald-600" : "text-red-600"}`}>{v === 0 ? "=" : up ? "▲" : "▼"} {Math.abs(v)}%</span>;
@@ -24,7 +24,7 @@ function Section({ title, right, children, print }: { title: string; right?: Rea
     <div className="mb-3 flex flex-wrap items-center gap-2"><h3 className="text-[15px] font-extrabold text-[var(--navy)]">{title}</h3><div className="mr-auto">{right}</div></div>{children}</section>;
 }
 
-export function KpiTile({ k, onClick }: { k: Kpi; onClick?: () => void }) {
+function KpiTile({ k, onClick }: { k: Kpi; onClick?: () => void }) {
   const v = k.unit === "sar" ? sar(k.value) : k.unit === "pct" ? `${k.value}%` : n0(k.value);
   const d = k.prev ? Math.round((k.value - k.prev) / Math.abs(k.prev) * 100) : null;
   const p = k.target ? Math.min(100, Math.round(k.value / k.target * 100)) : null;
@@ -40,7 +40,7 @@ export function KpiTile({ k, onClick }: { k: Kpi; onClick?: () => void }) {
 
 /** Monthly bars (sales) with an optional line (net profit). */
 /** Horizontal bars for a ranked list. */
-export function Bars({ rows, onPick, money = true }: { rows: Array<{ label: string; value: number; sub?: React.ReactNode; key?: string }>; onPick?: (k: string) => void; money?: boolean }) {
+function Bars({ rows, onPick, money = true }: { rows: Array<{ label: string; value: number; sub?: React.ReactNode; key?: string }>; onPick?: (k: string) => void; money?: boolean }) {
   const max = Math.max(1, ...rows.map(r => Math.abs(r.value)));
   return <ul className="space-y-2">{rows.map(r => <li key={r.key || r.label}>
     <button type="button" disabled={!onPick} onClick={() => onPick?.(r.key || r.label)} className="w-full text-right disabled:cursor-default">
@@ -51,7 +51,7 @@ export function Bars({ rows, onPick, money = true }: { rows: Array<{ label: stri
 
 type Col<T> = { key: keyof T & string; label: string; fmt?: (v: T[keyof T], r: T) => React.ReactNode; num?: boolean };
 /** Sortable table; on screen shows the first rows with "show all", printed shows everything. */
-export function RankTable<T extends Record<string, unknown>>({ rows, cols, onRow, print, first = 12, empty = "لا توجد بيانات" }: { rows: T[]; cols: Array<Col<T>>; onRow?: (r: T) => void; print?: boolean; first?: number; empty?: string }) {
+function RankTable<T extends Record<string, unknown>>({ rows, cols, onRow, print, first = 12, empty = "لا توجد بيانات" }: { rows: T[]; cols: Array<Col<T>>; onRow?: (r: T) => void; print?: boolean; first?: number; empty?: string }) {
   const [sort, setSort] = useState<{ k: string; dir: 1 | -1 } | null>(null); const [all, setAll] = useState(false);
   const list = useMemo(() => !sort ? rows : [...rows].sort((a, b) => { const x = a[sort.k], y = b[sort.k]; return (typeof x === "number" && typeof y === "number" ? x - y : String(x ?? "").localeCompare(String(y ?? ""), "ar")) * sort.dir; }), [rows, sort]);
   if (!rows.length) return <p className="py-5 text-center text-sm text-[var(--muted)]">{empty}</p>;

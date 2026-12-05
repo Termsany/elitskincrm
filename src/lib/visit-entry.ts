@@ -13,13 +13,6 @@ export const PURPOSE_LABELS: Record<SamplePurpose, string> = {
   workshop: "ورشة",
 };
 
-export function buildSampleItems(quantity:number,productId:string,purpose?:SamplePurpose){
-  if(quantity<=0)return [];
-  if(!productId)throw new Error("حدد نوع العينة الطبية");
-  if(!purpose)throw new Error("حدد هدف العينة");
-  return [{productId,quantity,purpose}];
-}
-
 export type SampleRow = { productId: string; quantity: number; purpose: SamplePurpose | "" };
 
 /** Turns the "did the doctor take a sample?" answer into API items, requiring a reason for each. */

@@ -8,8 +8,7 @@ const DENY_ALL = [
   "/api/clinics/account", "/api/clinics/balances",                                          // clinic balances and receivables
   "/api/admin/sales/spend",                                                                  // rep promo spend and product cost
   "/expenses", "/api/expenses", "/api/admin/expenses",                                       // company spending
-  "/api/admin/audit",                                                                        // change log
-  "/admin/document-signing", "/api/admin/document-assets", "/library", "/api/library", "/requests", "/api/requests", // company documents & signatures
+  "/library", "/api/library", "/requests", "/api/requests", // company documents & signatures
   "/admin/products", "/api/admin/products",                                                  // products & prices master data
   "/api/admin/reps", "/api/hr-requests", "/api/admin/merge", "/api/admin/password-resets", // rep accounts, pay and lifecycle; leave and salary deductions
 ];
@@ -17,9 +16,13 @@ const DENY_ALL = [
 const DENY_MATCH = [/^\/api\/doctors\/[^/?]+\/account(?:$|[/?])/];
 /** Reading is fine, changes are not: user accounts (create, roles, passwords) and the rep score weights. */
 const DENY_WRITE = ["/api/admin/users", "/api/plans/score"];
+/** Deleting is the owner's alone: a visit (its samples and orders go with it). */
+const DENY_DELETE = ["/api/visits"];
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`) || path.startsWith(`${base}?`);
 export function managerDenied(path: string, method = "GET") {
   const p = (path || "/").split("#")[0];
   if (DENY_ALL.some(b => under(p, b)) || DENY_MATCH.some(r => r.test(p))) return true;
-  return method.toUpperCase() !== "GET" && method.toUpperCase() !== "HEAD" && DENY_WRITE.some(b => under(p, b));
+  const m = method.toUpperCase();
+  if (m === "DELETE" && DENY_DELETE.some(b => under(p, b))) return true;
+  return m !== "GET" && m !== "HEAD" && DENY_WRITE.some(b => under(p, b));
 }

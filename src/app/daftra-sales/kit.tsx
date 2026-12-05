@@ -4,14 +4,13 @@ import { Icon } from "@/components/Icon";
 
 export const sar = (n: number | null | undefined, d = 0) => n === null || n === undefined ? "—" : `${n.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d })}\u00a0ر.س`;
 export const num = (n: number | null | undefined, d = 0) => n === null || n === undefined ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: d });
-export const pct = (n: number | null | undefined) => n === null || n === undefined ? "—" : `${n.toFixed(1)}%`;
 export const short = (n: number) => Math.abs(n) >= 1e6 ? `${(n / 1e6).toFixed(Math.abs(n) >= 1e7 ? 0 : 2)}M` : Math.abs(n) >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n));
-export const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-export const mLabel = (m: string, full = false) => { const t = MONTHS[Number(m.slice(5, 7)) - 1] || m; return full ? `${t} ${m.slice(0, 4)}` : t.slice(0, 3); };
+const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+const mLabel = (m: string, full = false) => { const t = MONTHS[Number(m.slice(5, 7)) - 1] || m; return full ? `${t} ${m.slice(0, 4)}` : t.slice(0, 3); };
 export const C = { green: "#1aa865", teal: "#15646a", mint: "#33b3a6", orange: "#e16201", red: "#c92f36", blue: "#3b90e8", amber: "#e99608", violet: "#9676e3", slate: "#637274" };
 
 /** Small "?" that explains an accounting term in plain words. */
-export function Hint({ text }: { text: string }) {
+function Hint({ text }: { text: string }) {
   const [o, setO] = useState(false);
   return <span className="relative inline-flex align-middle"><button type="button" onClick={e => { e.stopPropagation(); setO(!o); }} onBlur={() => setO(false)} aria-label="شرح" className="mr-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--bg)] text-[10px] font-bold text-[var(--muted)] ring-1 ring-[var(--border)] hover:text-[var(--navy)]">؟</button>
     {o && <span className="absolute right-0 top-6 z-40 w-64 rounded-xl bg-[#0b1d20] p-3 text-[11.5px] font-normal leading-5 text-white shadow-2xl">{text}</span>}</span>;
@@ -67,7 +66,7 @@ export function MonthChart({ data, series, onPick, height = 190 }: { data: Array
 }
 
 /** Sortable, searchable table. */
-export type Column<T> = { key: string; label: string; render?: (r: T) => React.ReactNode; value?: (r: T) => number | string | null; className?: string; hint?: string };
+type Column<T> = { key: string; label: string; render?: (r: T) => React.ReactNode; value?: (r: T) => number | string | null; className?: string; hint?: string };
 export function Table<T extends Record<string, unknown>>({ rows, cols, search, initialSort, rowKey, empty = "لا توجد بيانات", expand, max = 200 }: { rows: T[]; cols: Array<Column<T>>; search?: (r: T) => string; initialSort?: [string, 1 | -1]; rowKey: (r: T) => string; empty?: string; expand?: (r: T) => React.ReactNode; max?: number }) {
   const [q, setQ] = useState(""); const [sort, setSort] = useState<[string, 1 | -1] | null>(initialSort || null); const [open, setOpen] = useState<string | null>(null); const [all, setAll] = useState(false);
   const list = useMemo(() => {
@@ -85,7 +84,3 @@ export function Table<T extends Record<string, unknown>>({ rows, cols, search, i
     {list.length > max && !all && <button type="button" onClick={() => setAll(true)} className="mt-2 w-full rounded-xl bg-[var(--bg)] py-2 text-xs font-bold text-[var(--navy)]">عرض الكل ({list.length})</button>}
   </div>;
 }
-
-export const STATUS_PAY: Record<number, [string, string]> = { 0: ["غير مدفوعة", "bg-red-50 text-red-700 ring-red-200"], 1: ["جزئي", "bg-amber-50 text-amber-800 ring-amber-200"], 2: ["مدفوعة", "bg-emerald-50 text-emerald-700 ring-emerald-200"], 3: ["مرتجعة", "bg-slate-100 text-slate-600 ring-slate-200"] };
-export function Pill({ text, cls }: { text: string; cls: string }) { return <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${cls}`}>{text}</span>; }
-export const AGE: Array<[string, string, string]> = [["current", "لم تستحق بعد", C.blue], ["1-30", "متأخر 1–30 يوم", C.amber], ["31-60", "31–60 يوم", C.orange], ["61-90", "61–90 يوم", C.red], ["90+", "أكثر من 90 يومًا", "#7f151c"]];

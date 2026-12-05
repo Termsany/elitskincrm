@@ -17,8 +17,8 @@ export function last6(today: string) {
   return Array.from({ length: 6 }, (_, i) => new Date(Date.UTC(y, m - 6 + i, 1)).toISOString().slice(0, 7));
 }
 
-export type TileDef = { tag: Tag; label: string; sub: string; icon: string; tone: string; on: string };
-export const TILES: TileDef[] = [
+type TileDef = { tag: Tag; label: string; sub: string; icon: string; tone: string; on: string };
+const TILES: TileDef[] = [
   { tag: "a_late", label: "A المتأخرون", sub: "تجاوزوا موعدهم", icon: "⚠️", tone: "text-red-600", on: "bg-red-600 text-white border-red-600" },
   { tag: "followup", label: "متابعات مستحقة", sub: "اليوم أو فات موعدها", icon: "↻", tone: "text-amber-700", on: "bg-amber-600 text-white border-amber-600" },
   { tag: "hot", label: "مهتمون لم يشتروا", sub: "عُرض عليهم دون طلب", icon: "🔥", tone: "text-teal-700", on: "bg-teal-600 text-white border-teal-600" },

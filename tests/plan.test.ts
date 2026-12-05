@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computePlan, cleanPlan, draftPlan, type PlanData } from "@/lib/plan";
+import { computePlan, cleanPlan, type PlanData } from "@/lib/plan";
 
 const base = (): PlanData => ({ target_profit: 10000, variable_pct: 0, notes: "",
   costs: [{ id: "a", name: "رواتب", kind: "salary", planned: 20000, actual: null }, { id: "b", name: "إيجار", kind: "expense", planned: 10000, actual: 12000 }],
@@ -55,11 +55,5 @@ describe("sales planner", () => {
     const c = cleanPlan({ target_profit: "5000", variable_pct: 999, costs: [{ name: "x", planned: -5 }], items: [{ key: "k", name: "n", price: "12.345" }, { key: "k", name: "dup" }, { name: "nokey" }] });
     expect(c.target_profit).toBe(5000); expect(c.variable_pct).toBe(60); expect(c.costs[0].planned).toBe(0);
     expect(c.items).toHaveLength(1); expect(c.items[0].price).toBe(12.35); expect(c.items[0].qty).toBeNull();
-  });
-  it("draft plan uses history mix", () => {
-    const d = draftPlan([{ key: "p1", name: "A", avg_cost: 10, last_cost: 11, price: 20, list_price: 25, hist_qty: 30, stock: 0, d_qty: 0, d_price: null },
-      { key: "p2", name: "B", avg_cost: null, last_cost: 5, price: null, list_price: 9, hist_qty: 10, stock: 0, d_qty: 0, d_price: null },
-      { key: "p3", name: "C", avg_cost: 1, last_cost: 1, price: 2, list_price: 2, hist_qty: 0, stock: 5, d_qty: 0, d_price: null }], [], 15);
-    expect(d.items.map(i => [i.key, i.mix, i.cost, i.price])).toEqual([["p1", 75, 10, 20], ["p2", 25, 5, 9]]);
   });
 });

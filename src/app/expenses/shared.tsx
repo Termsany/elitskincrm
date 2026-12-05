@@ -9,13 +9,13 @@ export type Exp = {
   receipts: Array<{ id: string; file_name: string; mime_type: string }>; flags: string[];
 };
 export const sar = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: n % 1 ? 2 : 0 })} ر.س`;
-export const STATUS: Record<Exp["status"], [string, string]> = {
+const STATUS: Record<Exp["status"], [string, string]> = {
   pending: ["بانتظار الاعتماد", "bg-amber-50 text-amber-700 ring-amber-200"],
   approved: ["معتمد", "bg-sky-50 text-sky-700 ring-sky-200"],
   reimbursed: ["تم الصرف", "bg-emerald-50 text-emerald-700 ring-emerald-200"],
   rejected: ["مرفوض", "bg-red-50 text-red-700 ring-red-200"],
 };
-export const CAT_TONE: Record<string, string> = { fuel: "#3b90e8", parking: "#637274", hospitality: "#e16201", promo: "#9676e3", events: "#c92f36", travel: "#15646a", phone: "#1aa865", print: "#a46603", other: "#526162" };
+const CAT_TONE: Record<string, string> = { fuel: "#3b90e8", parking: "#637274", hospitality: "#e16201", promo: "#9676e3", events: "#c92f36", travel: "#15646a", phone: "#1aa865", print: "#a46603", other: "#526162" };
 export const tone = (code: string) => CAT_TONE[code] || "#15646a";
 export function StatusPill({ s }: { s: Exp["status"] }) { const [l, c] = STATUS[s]; return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ${c}`}>{l}</span>; }
 export function CatIcon({ code, icon, size = 40 }: { code: string; icon: string; size?: number }) {

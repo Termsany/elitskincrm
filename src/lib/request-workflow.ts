@@ -1,4 +1,4 @@
-export type RequestRole = 'admin' | 'sales_rep';
+type RequestRole = 'admin' | 'sales_rep';
 export type RequestStatus =
   | 'pending'
   | 'in_progress'
@@ -42,13 +42,6 @@ export function allowedRequestTransitions(role: RequestRole, from: string): Requ
 
 export function canTransitionRequest(role: RequestRole, from: string, to: string): boolean {
   return allowedRequestTransitions(role, from).includes(to as RequestStatus);
-}
-
-export function requestNeedsAction(request: WorkflowRequest, role: RequestRole, actorId: string): boolean {
-  if (role === 'sales_rep') {
-    return request.requester_id === actorId && request.status === 'needs_info';
-  }
-  return ['pending', 'reopened'].includes(request.status);
 }
 
 export function defaultRequestDueAt(priority: string, now = new Date()): Date {

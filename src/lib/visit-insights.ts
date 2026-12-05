@@ -6,7 +6,7 @@ import { query } from "@/lib/db";
  * on the server, Claude refines them (and the rules stay as the fallback).
  */
 import { OBJECTIONS, POSITIVES, addDays, ruleInsights, type Insights } from "@/lib/visit-insights-rules";
-export { OBJECTIONS, POSITIVES, ruleInsights, type Insights };
+export { OBJECTIONS, POSITIVES, ruleInsights };
 
 /** Optional AI pass (Claude). Returns null on any problem so the rules result stands. */
 async function aiInsights(notes: string, day: string): Promise<Insights | null> {

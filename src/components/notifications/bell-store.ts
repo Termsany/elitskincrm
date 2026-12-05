@@ -6,7 +6,7 @@ import type { Feed } from "@/lib/notifications/feed";
  * One shared feed for every bell on the page (the top bar and the phone header both mount one): a single poll every
  * minute while the tab is visible, however many bells are mounted.
  */
-export type BellState = { feed: Feed | null; error: boolean };
+type BellState = { feed: Feed | null; error: boolean };
 const INITIAL: BellState = { feed: null, error: false };
 let state = INITIAL;
 const listeners = new Set<() => void>();

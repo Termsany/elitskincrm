@@ -119,9 +119,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   } finally { client.release(); }
 }
 
+/** The owner deletes a visit; the sales manager is refused (manager-scope reports his real role here). */
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return json({ error: "Forbidden" }, 403);
+  if (!user || user.role !== "admin" || user.manager) return json({ error: "Forbidden" }, 403);
   const { id } = await params;
   if (!UUID.test(id)) return json({ error: "معرّف غير صحيح" }, 400);
   const client = await pool.connect();
@@ -133,7 +134,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     const orders = await client.query("SELECT id, approval_status FROM visit_items WHERE visit_id=$1 AND kind='order' FOR UPDATE", [id]);
     if ((orders.rows as Array<{ approval_status: string }>).some(o => o.approval_status !== "pending")) {
       await client.query("ROLLBACK");
-      return json({ error: "لا يمكن حذف زيارة فيها طلب تم اعتماده أو رفضه" }, 409);
+      return json({ error: "لا يمكن حذف هذه الزيارة لأن فيها طلبية اعتُمدت أو رُفضت؛ حذفها يمحو قرار الطلبية" }, 409);
     }
     await client.query("DELETE FROM visits WHERE id=$1", [id]);
     await client.query("INSERT INTO audit_logs(actor_id, action, entity, entity_id) VALUES($1,'delete','visit',$2)", [user.id, id]);

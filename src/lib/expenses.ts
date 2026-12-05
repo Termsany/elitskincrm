@@ -3,13 +3,13 @@ import { UUID_RE } from "@/lib/ids";
 import { capExpenseSql } from "@/lib/expense-rules";
 import { notify } from "@/lib/notifications/notify";
 
-export const VAT_RATE = 0.15;
-export const MAX_AGE_DAYS = 60;
-export type ExpenseStatus = "pending" | "approved" | "rejected" | "reimbursed";
+const VAT_RATE = 0.15;
+const MAX_AGE_DAYS = 60;
+type ExpenseStatus = "pending" | "approved" | "rejected" | "reimbursed";
 export const STATUS_LABEL: Record<ExpenseStatus, string> = { pending: "بانتظار الاعتماد", approved: "معتمد", rejected: "مرفوض", reimbursed: "تم الصرف" };
 
 export type Category = { id: string; code: string; name: string; icon: string; monthly_cap: number | null; receipt_required_above: number; allows_doctor: boolean; active: boolean; sort: number };
-export type ExpenseRow = {
+type ExpenseRow = {
   id: string; rep_id: string; rep_name: string; category_id: string; category_code: string; category_name: string; category_icon: string;
   expense_date: string; amount: number; vat_amount: number; merchant: string; description: string; doctor_id: string | null; doctor_name: string | null;
   status: ExpenseStatus; review_note: string; reviewer_name: string | null; reviewed_at: string | null; reimbursed_at: string | null; payment_ref: string;
@@ -20,12 +20,12 @@ export type ExpenseRow = {
 export class ExpenseError extends Error { constructor(message: string, public status = 400) { super(message); } }
 
 /** Riyadh calendar date (YYYY-MM-DD). */
-export function riyadhDate(d = new Date()) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(d); }
+function riyadhDate(d = new Date()) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(d); }
 const DAY = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const validDay = (s: string) => DAY.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 const money = (v: unknown) => { const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, "")); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
 
-export type ExpenseInput = { category_id: string; expense_date: string; amount: number; vat_amount: number; merchant: string; description: string; doctor_id: string | null };
+type ExpenseInput = { category_id: string; expense_date: string; amount: number; vat_amount: number; merchant: string; description: string; doctor_id: string | null };
 
 /** Validates a rep's expense payload against policy. `today` is injectable for tests. */
 export function parseExpense(body: unknown, cats: Category[], today = riyadhDate()): ExpenseInput {

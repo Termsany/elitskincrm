@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { UUID_RE, cleanName, cleanFolder } from "@/lib/library";
-import { deleteItems } from "@/lib/library-trash";
 
 async function own(id: string, uid: string, admin: boolean) {
   if (!UUID_RE.test(id)) return null;
@@ -35,11 +34,4 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   vals.push(id);
   await query(`UPDATE library_files SET ${sets.join(",")}, updated_at=now() WHERE id=$${vals.length}`, vals);
   return NextResponse.json({ ok: true });
-}
-export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const { id } = await params;
-  const r = await deleteItems(u, [{ src: "lib", id }]);
-  return r.deleted.length ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "مسموح لصاحب الملف أو المدير فقط" }, { status: 403 });
 }

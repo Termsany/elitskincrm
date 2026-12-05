@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
-import { BROCHURE_MAX, BROCHURE_TYPES, UUID_RE, countPdfPages, isHtmlFile, syncLegacyBrochure } from "@/lib/product-studio";
+import { BROCHURE_MAX, BROCHURE_TYPES, UUID_RE, countPdfPages, isHtmlFile, touchProduct } from "@/lib/product-studio";
 import { checkHtmlUpload } from "@/lib/product-html";
 
 // Upload a brochure (PDF or image). Client sends the page count it read with pdf.js.
@@ -37,6 +37,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const r = await query(`INSERT INTO product_brochures(product_id,title,file_name,mime,data,size_bytes,pages,sort_order)
     VALUES($1,$2,$3,$4,$5,$6,$7,COALESCE((SELECT max(sort_order)+1 FROM product_brochures WHERE product_id=$1),0)) RETURNING id`,
     [id, title, file.name.slice(0, 200), file.type, buf, buf.length, pages]);
-  await syncLegacyBrochure(id);
+  await touchProduct(id);
   return NextResponse.json({ id: r.rows[0].id }, { status: 201 });
 }

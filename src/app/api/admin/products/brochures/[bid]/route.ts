@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
-import { BROCHURE_MAX, BROCHURE_TYPES, UUID_RE, countPdfPages, isHtmlFile, syncLegacyBrochure } from "@/lib/product-studio";
+import { BROCHURE_MAX, BROCHURE_TYPES, UUID_RE, countPdfPages, isHtmlFile, touchProduct } from "@/lib/product-studio";
 import { checkHtmlUpload } from "@/lib/product-html";
 
 async function guard(params: Promise<{ bid: string }>) {
@@ -44,13 +44,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ bid: s
     await query(`UPDATE product_brochures SET ${sets.join(",")}, updated_at=now() WHERE id=$1`, vals);
   }
   await query("UPDATE products SET content_updated_at=now() WHERE id=$1", [g.productId]);
-  await syncLegacyBrochure(g.productId);
+  await touchProduct(g.productId);
   return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ bid: string }> }) {
   const g = await guard(params); if ("error" in g) return g.error;
   await query("DELETE FROM product_brochures WHERE id=$1", [g.bid]);
-  await syncLegacyBrochure(g.productId);
+  await touchProduct(g.productId);
   return NextResponse.json({ ok: true });
 }

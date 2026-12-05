@@ -1,6 +1,5 @@
 import { query } from "@/lib/db";
 import { PACE_BEHIND_PCT, paceStatus } from "@/lib/pace-rules";
-import { riyadhToday } from "@/lib/fmt";
 
 /**
  * Day-by-day sales tracker for a month. For each active rep: target, actuals so far, expected end-of-month,
@@ -18,7 +17,7 @@ const monthDays = (m: string) => Array.from({ length: daysInMonth(m) }, (_, i) =
 export const lastWorkDay = (d: string) => { let x = addD(d, -1); while (!isWork(x)) x = addD(x, -1); return x; };
 const addD = (d: string, n: number) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 
-export type GapSource = { kind: "reorder" | "forecast" | "order" | "declining"; label: string; value: number; n: number };
+type GapSource = { kind: "reorder" | "forecast" | "order" | "declining"; label: string; value: number; n: number };
 export type PaceRep = {
   rep_id: string; name: string; target: number; actual: number; expected_today: number; projected: number; gap: number; pct: number | null;
   daily_avg: number; required_per_day: number; work_days: number; days_passed: number; days_left: number; leave_days: number; last_sale_day: string | null; idle_days: number;

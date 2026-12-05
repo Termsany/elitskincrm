@@ -22,9 +22,39 @@ beforeEach(() => {
 });
 
 describe('user route lifecycle guards', () => {
-  it('never deletes a user or dependent records through DELETE', async () => {
-    const response = await DELETE(new Request('http://localhost/api/admin/users/rep-1', { method: 'DELETE' }), params);
-    expect(response.status).toBe(405);
+  const del = () => DELETE(new Request(`http://localhost/api/admin/users/${REP}`, { method: 'DELETE' }), params);
+  const target = (counts: Record<string, number> = {}, fk = false) => db.client.query.mockImplementation(async (sql: string) => {
+    if (sql.startsWith('SELECT name,email,role')) return { rows: [{ name: 'Rep', email: 'r@x', role: 'sales_rep' }] };
+    if (sql.startsWith('SELECT')) { const hit = Object.entries(counts).find(([t]) => sql.includes(`FROM ${t} `)); return { rows: [{ count: hit ? hit[1] : 0 }] }; }
+    if (fk && sql.startsWith('DELETE FROM users')) throw Object.assign(new Error('fk'), { code: '23503' });
+    return { rows: [] };
+  });
+  it('refuses to delete a user who still has work records and names them', async () => {
+    target({ visits: 12, expenses: 2 });
+    const response = await del();
+    expect(response.status).toBe(409);
+    expect((await response.json()).blockers).toEqual([{ label: 'زيارة', count: 12 }, { label: 'مصروف أو عهدة', count: 2 }]);
+    expect(statements().join('\n')).not.toMatch(/DELETE FROM users/i);
+    expect(statements()).toContain('ROLLBACK');
+  });
+  it('deletes an account without history and audits it in the same transaction', async () => {
+    target();
+    expect((await del()).status).toBe(200);
+    const s = statements();
+    expect(s.indexOf('DELETE FROM users WHERE id=$1')).toBeLessThan(s.indexOf('COMMIT'));
+    expect(s.some(q => q.startsWith('INSERT INTO audit_logs'))).toBe(true);
+  });
+  it('turns a reference the checks missed into a clear refusal', async () => {
+    target({}, true);
+    const response = await del();
+    expect(response.status).toBe(409);
+    expect(statements()).not.toContain('COMMIT');
+  });
+  it('the owner cannot delete himself or another owner', async () => {
+    vi.mocked(getCurrentUser).mockResolvedValueOnce({ id: REP, role: 'admin' } as never);
+    expect((await del()).status).toBe(400);
+    db.client.query.mockImplementation(async (sql: string) => sql.startsWith('SELECT name,email,role') ? { rows: [{ name: 'O', email: 'o@x', role: 'admin' }] } : { rows: [] });
+    expect((await del()).status).toBe(400);
     expect(statements().join('\n')).not.toMatch(/DELETE FROM users/i);
   });
   it('revokes sessions in the same transaction as deactivation and audit', async () => {
@@ -75,10 +105,11 @@ describe('one way to change a rep', () => {
     expect(statements()).toContain('ROLLBACK');
     expect(statements().some(s => s.startsWith('UPDATE users'))).toBe(false);
   });
-  it('the sales manager cannot add or change users', async () => {
+  it('the sales manager cannot add, change or delete users', async () => {
     vi.mocked(getCurrentUser).mockResolvedValue({ id: 'm', role: 'admin', manager: true } as never);
     expect((await PATCH(request({ active: false }), params)).status).toBe(403);
     expect((await POST(new Request('http://localhost/api/admin/users', { method: 'POST', body: JSON.stringify({ name: 'Rep', email: 'r@x.co', role: 'sales_rep', password: 'Passw0rd!x' }) }))).status).toBe(403);
+    expect((await DELETE(new Request(`http://localhost/api/admin/users/${REP}`, { method: 'DELETE' }), params)).status).toBe(403);
     expect(db.connect).not.toHaveBeenCalled();
     vi.mocked(getCurrentUser).mockResolvedValue({ id: 'admin-1', role: 'admin' } as never);
   });

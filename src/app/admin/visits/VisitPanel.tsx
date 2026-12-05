@@ -7,17 +7,18 @@ type Detail = { visit: any; items: any[]; views: any[]; followups: any[]; follow
 const Section = ({ title, icon, children, right }: { title: string; icon: string; children: React.ReactNode; right?: React.ReactNode }) =>
   <section className="rounded-2xl border border-[var(--border)] bg-white p-3.5"><div className="mb-2 flex items-center justify-between gap-2"><div className="text-sm font-extrabold text-[var(--navy)]">{icon} {title}</div>{right}</div>{children}</section>;
 
-export default function VisitPanel({ id, onClose, onOpen, onChanged }: { id: string; onClose: () => void; onOpen: (id: string) => void; onChanged?: () => void }) {
+export default function VisitPanel({ id, canDelete = false, onClose, onOpen, onChanged }: { id: string; canDelete?: boolean; onClose: () => void; onOpen: (id: string) => void; onChanged?: () => void }) {
   const toast = useToast();
   const [d, setD] = useState<Detail | null>(null); const [err, setErr] = useState("");
   const [rating, setRating] = useState(0); const [hover, setHover] = useState(0); const [comment, setComment] = useState(""); const [saving, setSaving] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false), [deleting, setDeleting] = useState(false), [delErr, setDelErr] = useState("");
   const load = async () => {
     setErr("");
     const r = await fetch(`/api/admin/visits/v/${id}`, { cache: "no-store" }); const j = await r.json().catch(() => null);
     if (!r.ok || !j?.visit) { setErr(j?.error || "تعذر تحميل الزيارة"); return; }
     setD(j); setRating(j.review?.rating || 0); setComment(j.review?.comment || "");
   };
-  useEffect(() => { setD(null); void load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setD(null); setConfirmDel(false); setDelErr(""); void load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (err) return <div className="rounded-2xl bg-red-50 p-6 text-center text-sm text-red-700">{err}</div>;
   if (!d) return <div className="space-y-3">{[0, 1, 2, 3].map(i => <div key={i} className="h-24 animate-pulse rounded-2xl bg-white" />)}</div>;
   const v = d.visit; const band = v.band ? BAND[v.band] : null;
@@ -36,6 +37,14 @@ export default function VisitPanel({ id, onClose, onOpen, onChanged }: { id: str
     const r = await fetch(`/api/admin/visits/v/${id}/pin`, { method: on ? "POST" : "DELETE" });
     if (!r.ok) { const j = await r.json().catch(() => null); toast(j?.error || "فشل", "error"); return; }
     toast(on ? "تم تثبيت موقع العيادة — ستُقاس عليه جميع الزيارات القادمة ✓" : "أُلغي التثبيت", "success"); await load(); onChanged?.();
+  };
+  const remove = async () => {
+    setDeleting(true); setDelErr("");
+    try {
+      const r = await fetch(`/api/visits/${id}`, { method: "DELETE" }); const j = await r.json().catch(() => null);
+      if (!r.ok) { setDelErr(r.status === 403 ? "حذف الزيارات للمالك فقط" : r.status === 404 ? "الزيارة غير موجودة؛ ربما حُذفت من قبل" : j?.error || "تعذر حذف الزيارة"); return; }
+      toast("حُذفت الزيارة", "success"); onChanged?.(); onClose();
+    } catch { setDelErr("تعذر الاتصال بالخادم؛ حاول مرة أخرى"); } finally { setDeleting(false); }
   };
   const parts: Array<[string, number, number]> = [["الموقع", v.parts.location, 25], ["المحتوى", v.parts.content, 45], ["النتيجة", v.parts.outcome, 15], ["الخطة", v.parts.plan, 15]];
   const pageSec = d.views.reduce((a: Record<string, number>, x: any) => { a[x.product_name || "—"] = (a[x.product_name || "—"] || 0) + x.seconds; return a; }, {});
@@ -95,5 +104,17 @@ export default function VisitPanel({ id, onClose, onOpen, onChanged }: { id: str
       <textarea value={comment} onChange={e => setComment(e.target.value)} rows={3} placeholder="توجيه للمندوب — مثال: أحسنت بعرض المنتج الجديد، في المرة القادمة ركّز على العينات وحدد متابعة" className="mt-2 w-full rounded-xl border border-[var(--border)] p-3 text-sm" />
       <div className="mt-2 flex items-center justify-between gap-2"><span className="text-[11px] text-[var(--muted)]">{d.review ? `آخر تقييم: ${d.review.reviewer} · ${new Date(d.review.updated_at).toLocaleDateString(L, { day: "numeric", month: "short" })}` : "سيصل إلى المندوب كإشعار"}</span><button disabled={saving} onClick={() => void saveReview()} className="rounded-xl bg-[var(--navy)] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? "جاري…" : d.review ? "تحديث التقييم" : "إرسال التقييم"}</button></div>
     </Section>
+
+    {canDelete && <section className="es-card">
+      <h3 className="es-card-title">حذف الزيارة</h3>
+      <p className="es-card-sub mt-1">يحذف الزيارة نهائيًا مع عيناتها ومرفقاتها. لا تُحذف زيارة فيها طلبية اعتُمدت أو رُفضت.</p>
+      {!confirmDel ? <button type="button" onClick={() => { setDelErr(""); setConfirmDel(true); }} className="es-btn-soft mt-3 !text-[var(--danger)]">حذف الزيارة</button>
+        : <div role="alertdialog" aria-labelledby="visit-del-q" className="mt-3 rounded-2xl bg-[var(--surface-2)] p-3">
+          <p id="visit-del-q" className="text-sm font-semibold text-[var(--ink)]">هل تريد حذف زيارة {v.rep_name} إلى {v.doctor_name} نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.</p>
+          {delErr && <p role="alert" className="mt-2 text-[13px] text-[var(--danger)]">{delErr}</p>}
+          <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={deleting} onClick={() => void remove()} className="inline-flex min-h-11 items-center justify-center rounded-[14px] bg-[var(--danger)] px-4 text-sm font-semibold text-white disabled:opacity-40">{deleting ? "جارٍ الحذف…" : "نعم، احذف الزيارة"}</button>
+            <button type="button" disabled={deleting} onClick={() => { setConfirmDel(false); setDelErr(""); }} className="es-btn-soft">إلغاء</button></div>
+        </div>}
+    </section>}
   </div>;
 }

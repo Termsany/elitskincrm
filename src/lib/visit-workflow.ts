@@ -1,5 +1,5 @@
-export type VisitStatusTone = "success" | "info" | "danger" | "warn" | "neutral";
-export type VisitStatusMeta = { label: string; tone: VisitStatusTone; icon: string };
+type VisitStatusTone = "success" | "info" | "danger" | "warn" | "neutral";
+type VisitStatusMeta = { label: string; tone: VisitStatusTone; icon: string };
 
 /**
  * The one definition of a visit's status, used by every screen, export and report (no db import, so client code can use it).
@@ -8,7 +8,7 @@ export type VisitStatusMeta = { label: string; tone: VisitStatusTone; icon: stri
  * - planned: legacy rows written before «تأجلت» had its own status. Not a visit.
  * - cancelled: not a visit.
  */
-export const DONE_STATUSES = ["completed", "follow_up"] as const;
+const DONE_STATUSES = ["completed", "follow_up"] as const;
 /** SQL list of the done statuses, for `status::text IN …`. */
 export const DONE_SQL = `(${DONE_STATUSES.map(s => `'${s}'`).join(",")})`;
 export const isDoneStatus = (status: string | null | undefined) => (DONE_STATUSES as readonly string[]).includes(String(status));
@@ -52,15 +52,4 @@ export function canEditVisit({
   // the server measures the 24h window from when the visit was recorded (visited_at can be back-dated)
   const age = now - new Date(visit.created_at || visit.visited_at).getTime();
   return age >= 0 && age < 24 * 60 * 60 * 1000;
-}
-
-export function buildVisitQuery(filters: { q: string; repId: string; status: string; from: string; to: string }): string {
-  const params = new URLSearchParams();
-  if (filters.q) params.set("q", filters.q);
-  if (filters.repId) params.set("repId", filters.repId);
-  if (filters.status) params.set("status", filters.status);
-  if (filters.from) params.set("from", filters.from);
-  if (filters.to) params.set("to", filters.to);
-  params.set("limit", "100");
-  return params.toString();
 }

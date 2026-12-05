@@ -1,6 +1,6 @@
 import { query } from "@/lib/db";
 
-export type Verification = { found: boolean; ref?: string; signer?: string; signed_at?: string; name?: string; kinds?: string[]; sha256?: string; source?: "library" | "request"; intact?: boolean | null };
+type Verification = { found: boolean; ref?: string; signer?: string; signed_at?: string; name?: string; kinds?: string[]; sha256?: string; source?: "library" | "request"; intact?: boolean | null };
 
 /** Public check of a signed document by reference number and/or SHA-256 fingerprint. Exposes no file contents. */
 export async function verify(ref: string, hash: string): Promise<Verification> {

@@ -28,7 +28,7 @@ const actionClass = 'inline-flex min-h-11 items-center justify-center rounded-xl
 
 const TONE: Record<string, string> = { red: 'bg-red-50 text-red-800 ring-red-200', amber: 'bg-amber-50 text-amber-900 ring-amber-200', teal: 'bg-teal-50 text-teal-900 ring-teal-200', gold: 'bg-amber-50 text-amber-800 ring-amber-200',
   slate: 'bg-slate-50 text-slate-700 ring-slate-200', navy: 'bg-[var(--sky-light)] text-[var(--navy)] ring-[var(--sky-border)]', green: 'bg-emerald-50 text-emerald-800 ring-emerald-200' };
-export type NextStep = { reason: string; icon: string; tone: string; days: number | null; paused: boolean };
+type NextStep = { reason: string; icon: string; tone: string; days: number | null; paused: boolean };
 
 /** The doctor's page: who they are, the rep's next step and actions, the clinic account, and one timeline of everything. */
 export default function DoctorProfile({ doctor, summary, timeline, isAdmin, next, actions, account }: {

@@ -1,4 +1,3 @@
-import { query } from "@/lib/db";
 import { salesPace } from "@/lib/sales-pace";
 import { PACE_BEHIND_PCT } from "@/lib/pace-rules";
 import { notify } from "@/lib/notifications/notify";

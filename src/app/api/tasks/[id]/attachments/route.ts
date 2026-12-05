@@ -9,13 +9,6 @@ import { canAccessTask } from "@/lib/task-access";
 import { sniffDocUpload } from "@/lib/upload-sniff";
 const UPLOAD_DIR=process.env.UPLOAD_DIR||"/tmp/elite-crm-uploads";
 const MAX_BYTES=10*1024*1024, MAX_FILES_PER_TASK=20;
-export async function GET(_req: Request, { params }: { params: Promise<{id:string}> }){if(!validIds(await params))return badId();
-  const user=await getCurrentUser(); if(!user) return NextResponse.json({error:"Unauthorized"},{status:401});
-  const {id}=await params;
-  if(!(await canAccessTask(id,user))) return NextResponse.json({error:"Not found"},{status:404});
-  const r=await query(`SELECT id,file_name,mime_type,size_bytes,created_at FROM task_attachments WHERE task_id=$1 ORDER BY created_at`,[id]);
-  return NextResponse.json({attachments:r.rows});
-}
 export async function POST(req: Request, { params }: { params: Promise<{id:string}> }){if(!validIds(await params))return badId();
   const user=await getCurrentUser(); if(!user) return NextResponse.json({error:"Unauthorized"},{status:401});
   const {id}=await params;

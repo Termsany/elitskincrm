@@ -66,10 +66,3 @@ export default function CommandPalette() {
     </div>
   </div>;
 }
-
-/** Sidebar trigger (desktop) — the palette itself is mounted once in AppShell. */
-export function PaletteButton() {
-  return <button type="button" onClick={() => window.dispatchEvent(new Event("open-command-palette"))} data-tip="بحث سريع (Ctrl K)" className="es-search flex w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.07] px-3.5 py-2.5 text-sm text-white/70 transition hover:bg-white/10 hover:text-white">
-    <Icon name="search" size={18} className="shrink-0" /><span className="es-hide flex-1 text-right">بحث سريع</span><kbd className="es-hide rounded-md bg-white/10 px-1.5 text-[10px]" dir="ltr">Ctrl K</kbd>
-  </button>;
-}

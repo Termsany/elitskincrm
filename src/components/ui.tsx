@@ -78,131 +78,6 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   );
 }
 
-/* ── Stepper: matches NewVisitClient header ── */
-export function Stepper({
-  steps,
-  current,
-}: {
-  steps: number;
-  current: number;
-}) {
-  return (
-    <div className="flex flex-col items-center gap-1">
-      <div className="flex gap-1.5">
-        {Array.from({ length: steps }).map((_, i) => (
-          <span key={i} className={`h-2 w-8 rounded-full transition ${i + 1 <= current ? "bg-[var(--gold)]" : "bg-white/20"}`} />
-        ))}
-      </div>
-      <span className="text-[11px] text-white/60">خطوة {current} من {steps}</span>
-    </div>
-  );
-}
-
-/* Light variant for use on white backgrounds */
-export function StepperLight({
-  steps,
-  current,
-}: {
-  steps: number;
-  current: number;
-}) {
-  return (
-    <div className="flex items-center gap-1.5">
-      {Array.from({ length: steps }).map((_, i) => (
-        <span
-          key={i}
-          className={`h-2 rounded-full transition-all ${i + 1 <= current ? "w-8 bg-[var(--navy)]" : i + 1 === current + 1 ? "w-8 bg-[var(--gold)]/40" : "w-2 bg-[var(--border)]"}`}
-        />
-      ))}
-    </div>
-  );
-}
-
-export function Segmented({
-  options,
-  value,
-  onChange,
-}: {
-  options: Array<{ value: string; label: string; icon?: string }>;
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  const cols = options.length === 4 ? "grid-cols-4" : options.length === 3 ? "grid-cols-3" : "grid-cols-2";
-  return (
-    <div className={`grid ${cols} gap-2`}>
-      {options.map((o) => {
-        const active = value === o.value;
-        return (
-          <button
-            key={o.value}
-            type="button"
-            onClick={() => onChange(o.value)}
-            className={`rounded-xl border-2 py-2.5 flex flex-col items-center gap-0.5 font-bold text-xs sm:text-sm transition ${
-              active
-                ? "bg-[var(--navy)] text-white border-[var(--navy)] shadow-md"
-                : "bg-white border-[var(--border)] text-[var(--muted)] hover:border-[var(--navy)]/25 hover:text-[var(--navy)]"
-            }`}
-          >
-            {o.icon && <Icon name={o.icon} size={16} />}
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-export function KpiCard({
-  label,
-  value,
-  sub,
-  icon,
-  variant = "default",
-}: {
-  label: string;
-  value: string | number;
-  sub: string;
-  icon?: string;
-  variant?: "default" | "navy";
-}) {
-  if (variant === "navy") {
-    return (
-      <div className="rounded-2xl bg-[var(--navy)] text-white p-4 relative overflow-hidden shadow-sm border border-[var(--navy)]">
-        <div className="absolute top-0 inset-x-0 h-1 bg-[var(--gold)]" />
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="text-xs text-white/60 font-semibold">{label}</div>
-            <div className="text-3xl font-extrabold text-[var(--sky)] mt-1">{value}</div>
-            <div className="text-[11px] text-white/50 mt-1">{sub}</div>
-          </div>
-          {icon && (
-            <span className="h-10 w-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0">
-              <Icon name={icon} size={20} />
-            </span>
-          )}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="rounded-2xl bg-white border border-[var(--border)] shadow-sm p-4 relative overflow-hidden">
-      <div className="absolute top-0 inset-x-0 h-1 bg-[var(--gold)]" />
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="text-xs text-[var(--muted)] font-semibold">{label}</div>
-          <div className="text-3xl font-extrabold text-[var(--navy)] mt-1">{value}</div>
-          <div className="text-[11px] text-[var(--muted)] mt-1">{sub}</div>
-        </div>
-        {icon && (
-          <span className="h-10 w-10 rounded-xl bg-[var(--navy)] text-[var(--sky)] flex items-center justify-center shrink-0">
-            <Icon name={icon} size={20} />
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function EmptyState({
   icon = "empty",
   title,
@@ -227,18 +102,8 @@ export function EmptyState({
 }
 
 /* ── Skeletons: loading placeholders, replace plain "جارٍ التحميل..." text ── */
-export function Skeleton({ className = "" }: { className?: string }) {
+function Skeleton({ className = "" }: { className?: string }) {
   return <div className={`animate-pulse rounded-lg bg-[var(--border)] ${className}`} />;
-}
-
-export function SkeletonText({ lines = 3, className = "" }: { lines?: number; className?: string }) {
-  return (
-    <div className={`space-y-2 ${className}`}>
-      {Array.from({ length: lines }).map((_, i) => (
-        <Skeleton key={i} className={`h-3 ${i === lines - 1 ? "w-2/3" : "w-full"}`} />
-      ))}
-    </div>
-  );
 }
 
 export function SkeletonCard({ className = "" }: { className?: string }) {
@@ -249,19 +114,6 @@ export function SkeletonCard({ className = "" }: { className?: string }) {
         <Skeleton className="h-3 w-full" />
         <Skeleton className="h-3 w-5/6" />
       </div>
-    </div>
-  );
-}
-
-export function SkeletonRows({ rows = 4, className = "" }: { rows?: number; className?: string }) {
-  return (
-    <div className={`space-y-3 ${className}`}>
-      {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="flex items-center gap-3 rounded-xl border border-[var(--border)] p-3">
-          <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
-          <div className="flex-1 space-y-2"><Skeleton className="h-3 w-1/3" /><Skeleton className="h-3 w-2/3" /></div>
-        </div>
-      ))}
     </div>
   );
 }

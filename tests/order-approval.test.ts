@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canTransitionOrder, orderStatusLabel } from "@/lib/order-approval";
+import { canTransitionOrder } from "@/lib/order-approval";
 
 describe("order approval workflow", () => {
   it("allows an admin to approve or reject a pending order", () => {
@@ -13,10 +13,5 @@ describe("order approval workflow", () => {
 
   it("does not approve an already rejected order", () => {
     expect(canTransitionOrder("rejected", "approved", "admin")).toBe(false);
-  });
-
-  it("provides Arabic status labels", () => {
-    expect(orderStatusLabel("pending")).toBe("بانتظار الموافقة");
-    expect(orderStatusLabel("approved")).toBe("تمت الموافقة");
   });
 });

@@ -1,7 +1,7 @@
 import { query } from "@/lib/db";
 import { riyadhDateParts } from "@/lib/plan-reminders";
 
-export class AnnualReportFilterError extends Error {}
+class AnnualReportFilterError extends Error {}
 
 // Annual targets cannot be compared with a partial or cross-year sales window.
 export function annualReportSelection(params: URLSearchParams, allowFormat = false) {

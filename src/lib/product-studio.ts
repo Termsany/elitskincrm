@@ -27,13 +27,9 @@ export async function repCatalog(): Promise<CatalogProduct[]> {
   return r.rows;
 }
 
-/** Keep the legacy single-brochure columns pointing at the first active brochure (older screens + offline kit). */
-export async function syncLegacyBrochure(productId: string) {
-  await query(`UPDATE products p SET
-      brochure_data = b.data, brochure_name = b.file_name, brochure_mime = b.mime, content_updated_at = now()
-    FROM (SELECT NULL::int k) z
-    LEFT JOIN LATERAL (SELECT data, file_name, mime FROM product_brochures WHERE product_id=$1 AND active AND mime <> 'text/html' ORDER BY sort_order, created_at LIMIT 1) b ON true
-    WHERE p.id=$1`, [productId]);
+/** Marks a product's content as changed (shown as «آخر تحديث» in the studio) after its brochures change. */
+export async function touchProduct(productId: string) {
+  await query("UPDATE products SET content_updated_at=now() WHERE id=$1", [productId]);
 }
 
 /** Admin view: every product + brochures + 90-day activity. */

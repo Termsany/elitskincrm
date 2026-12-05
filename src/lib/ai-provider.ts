@@ -16,7 +16,7 @@ export const PROVIDERS = [
   { id: "custom", name: "مزوّد آخر (متوافق مع OpenAI)", base_url: "", keys: "" },
 ] as const;
 export type ProviderId = typeof PROVIDERS[number]["id"];
-export type AiConfig = { provider: ProviderId; base_url: string; model: string; api_key: string };
+type AiConfig = { provider: ProviderId; base_url: string; model: string; api_key: string };
 export type ChatMsg = { role: "user" | "assistant"; content: string };
 export class AiError extends Error {}
 

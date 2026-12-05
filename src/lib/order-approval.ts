@@ -5,7 +5,3 @@ export function canTransitionOrder(current: OrderApprovalStatus, next: OrderAppr
   if (current !== "pending") return false;
   return next === "approved" || next === "rejected";
 }
-
-export function orderStatusLabel(status: OrderApprovalStatus) {
-  return ({ pending: "بانتظار الموافقة", approved: "تمت الموافقة", rejected: "مرفوض" } as const)[status];
-}

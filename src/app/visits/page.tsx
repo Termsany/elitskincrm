@@ -17,7 +17,7 @@ export default async function VisitsPage({ searchParams }: { searchParams: Promi
     <AppShell role={user.role} email={user.email} name={user.name} jobTitle={user.job_title} productName={user.product_name} active="/visits">
       <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-extrabold text-[var(--navy)]">الزيارات</h1>{isAdmin && <ReportLink href="/admin/reports?type=visits" label="تقارير الزيارات" className="mr-auto" />}</div>
       {isAdmin
-        ? <VisitsHub reps={reps.rows as any} products={products as any} initialTab={sp.tab} initialVisit={/^[0-9a-f-]{36}$/i.test(sp.visit || "") ? sp.visit : undefined} initialRepId={sp.repId || ""} initialDay={/^\d{4}-\d{2}-\d{2}$/.test(sp.day || "") ? sp.day : ""} initialFlag={sp.flag || ""} initialPeriod={sp.period || ""} />
+        ? <VisitsHub owner={!user.manager} reps={reps.rows as any} products={products as any} initialTab={sp.tab} initialVisit={/^[0-9a-f-]{36}$/i.test(sp.visit || "") ? sp.visit : undefined} initialRepId={sp.repId || ""} initialDay={/^\d{4}-\d{2}-\d{2}$/.test(sp.day || "") ? sp.day : ""} initialFlag={sp.flag || ""} initialPeriod={sp.period || ""} />
         : <div className="mt-4"><MyVisits /></div>}
     </AppShell>
   );

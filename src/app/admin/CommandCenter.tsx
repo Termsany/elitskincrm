@@ -25,7 +25,6 @@ type D = {
 };
 const L = "ar-EG-u-nu-latn";
 const card = "rounded-[24px] bg-[var(--surface)]";
-const mgrFlag = (x: { manager?: boolean } | object) => !!(x as { manager?: boolean }).manager;
 const initialsOf = (n: string) => n.split(/\s+/).map(x => x[0]).slice(0, 2).join("").toUpperCase();
 const mins = (m: number) => m < 1 ? "الآن" : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.floor(m / 60)} س` : `منذ ${Math.floor(m / 1440)} يوم`;
 const short = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n));
@@ -85,13 +84,13 @@ export default function CommandCenter() { return <UndoProvider><Dash /></UndoPro
 function Dash() {
   const [pop, setPop] = useState<"" | "visits">(""); const [rep, setRep] = useState<D["team"][number] | null>(null);
   const [d, setD] = useState<D | null>(null); const [err, setErr] = useState(false); const [grp, setGrp] = useState<string>(""); const [hover, setHover] = useState<number | null>(null);
-  const [f, setF] = useState<DaftraPulse | null>(null); const ser = "sales"; const [fh, setFh] = useState<number | null>(null);
+  const [f, setF] = useState<DaftraPulse | null>(null); const [fh, setFh] = useState<number | null>(null);
   const load = async () => { try { const r = await fetch("/api/admin/dashboard", { cache: "no-store" }); if (!r.ok) throw 0; const j = await r.json(); setD(j); setErr(false); } catch { setErr(true); } };
   const loadF = async () => { try { const r = await fetch("/api/admin/dashboard/daftra", { cache: "no-store" }); if (r.ok) setF(await r.json()); else setF({ configured: false }); } catch { /* keep last */ } };
-  const isMgr = !!(d as { manager?: boolean } | null)?.manager, known = !!d;
-  const isMgrRef = useRef(false); useEffect(() => { isMgrRef.current = isMgr; }, [isMgr]);
-  useEffect(() => { if (known && !isMgr) void loadF(); }, [known, isMgr]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { void load(); const t = setInterval(() => { if (document.visibilityState === "visible") { void load(); if (!isMgrRef.current) void loadF(); } }, 120000); return () => clearInterval(t); }, []);
+  const mgr = !!(d as { manager?: boolean } | null)?.manager, known = !!d;
+  const mgrRef = useRef(false); useEffect(() => { mgrRef.current = mgr; }, [mgr]);
+  useEffect(() => { if (known && !mgr) void loadF(); }, [known, mgr]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void load(); const t = setInterval(() => { if (document.visibilityState === "visible") { void load(); if (!mgrRef.current) void loadF(); } }, 120000); return () => clearInterval(t); }, []);
   useEffect(() => { if (d && (!grp || !d.inbox.some(g => g.key === grp))) setGrp(d.inbox[0]?.key || ""); }, [d]); // eslint-disable-line react-hooks/exhaustive-deps
   const [nx, setNx] = useState<number | null>(null);
   useEffect(() => { if (known) fetch("/api/smart", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => setNx(typeof j?.nextWeek?.withPlan === "number" ? j.nextWeek.withPlan : null)).catch(() => {}); }, [known]);
@@ -104,7 +103,7 @@ function Dash() {
   const maxDay = Math.max(1, ...d.daily.map(x => x.visits));
   const topDay = d.daily.reduce((m, x, k) => x.visits > (d.daily[m]?.visits ?? -1) ? k : m, 0);
   const dateLabel = new Date(`${d.today}T12:00:00`).toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long" });
-  const sec = [["#dash-today", "اليوم"], ["#dash-visits", "الزيارات"], ...(!mgrFlag(d) ? [["#dash-money", "المبيعات"]] : []), ["#inbox", "القرارات"], ["#dash-team", "الفريق"]] as Array<[string, string]>;
+  const sec = [["#dash-today", "اليوم"], ["#dash-visits", "الزيارات"], ...(!mgr ? [["#dash-money", "المبيعات"]] : []), ["#inbox", "القرارات"], ["#dash-team", "الفريق"]] as Array<[string, string]>;
 
   const header = <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
     <div className="min-w-0"><div className="text-[13px] text-[var(--muted)]">{dateLabel}</div><h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight text-[var(--ink)] sm:text-[30px]">{d.greeting}، {d.name}</h1><p className="mt-1.5 text-sm text-[var(--muted)]">{d.summary}</p></div>
@@ -114,15 +113,13 @@ function Dash() {
     </div>
   </section>;
 
-  const mgr0 = !!(d as { manager?: boolean }).manager;
-  const hIn: HealthIn = { salesPct: !mgr0 && f?.configured && f.plan?.target_revenue ? Math.round(f.mtd.sales / f.plan.target_revenue * 100) : null, expectedPct: f?.configured ? f.day / f.days_in_month * 100 : null, coverage: p.coverage, quality: p.quality.visits ? p.quality.week : null };
+  const hIn: HealthIn = { salesPct: !mgr && f?.configured && f.plan?.target_revenue ? Math.round(f.mtd.sales / f.plan.target_revenue * 100) : null, expectedPct: f?.configured ? f.day / f.days_in_month * 100 : null, coverage: p.coverage, quality: p.quality.visits ? p.quality.week : null };
   // the sales-behind insight comes from the Daftra pulse (owner only); it goes after the red flags
-  const salesIns = mgr0 ? null : salesPaceInsight(f);
+  const salesIns = mgr ? null : salesPaceInsight(f);
   const allInsights = salesIns ? [...d.insights.filter(x => x.tone === "red"), salesIns, ...d.insights.filter(x => x.tone !== "red")].slice(0, 5) : d.insights;
-  const aIn: ActionIn = { manager: mgr0, reps: p.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: allInsights, morning: d.morning || null };
+  const aIn: ActionIn = { manager: mgr, reps: p.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: allInsights, morning: d.morning || null };
 
   /* ───────── hero: the team today ───────── */
-  const mgr = !!(d as { manager?: boolean } | null)?.manager;
   const execPct = p.today.planned ? Math.min(100, Math.round(p.today.done / p.today.planned * 100)) : null;
   const shownTeam = d.team.slice(0, 5);
   const hero = <section id="dash-today" className="es-card es-hero dz-in flex scroll-mt-24 flex-col col-span-2 xl:row-span-2" style={{ "--d": "0ms" } as React.CSSProperties} aria-labelledby="today-h">
@@ -192,15 +189,14 @@ function Dash() {
   </section>;
 
   /* ───────── Daftra sales panel ───────── */
-  const SER: Record<string, [string, string]> = { sales: ["المبيعات", "var(--accent-strong)"] };
   const daftra = <section id="dash-money" className={`${card} dz-in scroll-mt-24 p-5 sm:p-6`} style={{ "--d": "320ms" } as React.CSSProperties}>
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="es-card-title">مبيعات دفترة</h2><div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[var(--muted)]">{f?.configured && <><span className={`h-1.5 w-1.5 rounded-full ${f.sync.running ? "animate-pulse bg-amber-500" : f.sync.ok === false ? "bg-red-500" : "bg-[var(--accent-strong)]"}`} />{f.sync.running ? "جارٍ التحديث من دفترة…" : f.sync.at ? `آخر تحديث ${rel(f.sync.at)}` : "لم يُحدَّث بعد"}</>}</div></div>
       <Link href="/sales" aria-label="فتح مبيعات دفترة" className="es-iconbtn es-iconbtn-sm"><Icon name="expand" size={16} /></Link></div>
     {!f ? <div className="mt-4 h-56 animate-pulse rounded-2xl bg-[var(--surface-2)]" /> : !f.configured ? <div className="mt-4 rounded-2xl bg-[var(--surface-2)] p-6 text-center text-sm text-[var(--muted)]">دفترة غير مربوطة على الخادم.</div> : <>
       <div className="mt-4"><Delta label={fh !== null ? mFull(f.series[fh].m) : "آخر 12 شهرًا"} value={planPct !== null ? `${planPct}%` : undefined} tone="up" />
-        <div className="mt-2 flex items-baseline"><span className="es-num es-num-md">{(fh !== null ? f.series[fh][ser as "sales"] : f.series.reduce((s, x) => s + x[ser as "sales"], 0)).toLocaleString("en-US", { maximumFractionDigits: 0 })}</span><span className="es-unit">ر.س</span></div></div>
-      {f.series.length >= 3 ? <Area key={ser} data={f.series.map(x => x[ser as "sales"])} labels={f.series.map(x => x.m)} color={SER[ser][1]} hover={fh} setHover={setFh} />
-        : <div className="mt-3 rounded-2xl bg-[var(--surface-2)] p-4"><div className="grid grid-cols-1 gap-2">{([["sales", "المبيعات"]] as const).map(([key, lbl]) => { const v = f.series.reduce((a, x) => a + x[key], 0); const mx = Math.max(1, ...f.series.map(x => x.sales)); return <div key={key}><div className="text-[11px] text-[var(--muted)]">{lbl}</div><div className="text-base font-medium text-[var(--ink)]">{short(v)}</div><div className="mt-1.5 flex h-16 items-end rounded-xl bg-[var(--surface)] p-1"><div className="dz-bar es-bar es-bar-on w-full" style={{ height: `${Math.max(8, v / mx * 100)}%` }} /></div></div>; })}</div>
+        <div className="mt-2 flex items-baseline"><span className="es-num es-num-md">{(fh !== null ? f.series[fh].sales : f.series.reduce((s, x) => s + x.sales, 0)).toLocaleString("en-US", { maximumFractionDigits: 0 })}</span><span className="es-unit">ر.س</span></div></div>
+      {f.series.length >= 3 ? <Area data={f.series.map(x => x.sales)} labels={f.series.map(x => x.m)} color="var(--accent-strong)" hover={fh} setHover={setFh} />
+        : <div className="mt-3 rounded-2xl bg-[var(--surface-2)] p-4"><div className="text-[11px] text-[var(--muted)]">المبيعات</div><div className="text-base font-medium text-[var(--ink)]">{short(f.series.reduce((a, x) => a + x.sales, 0))}</div><div className="mt-1.5 flex h-16 items-end rounded-xl bg-[var(--surface)] p-1"><div className="dz-bar es-bar es-bar-on w-full" style={{ height: f.series.some(x => x.sales > 0) ? "100%" : "8%" }} /></div>
           <p className="mt-3 text-[11px] text-[var(--muted)]">سيظهر الرسم الشهري عند اكتمال 3 أشهر من بداية الدفاتر ({f.series[0] ? mFull(f.series[0].m) : "هذا الشهر"}).</p></div>}
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Link href="/sales?tab=plan" className="group rounded-2xl bg-[var(--surface-2)] p-3.5 transition hover:bg-[var(--surface-3)]">

@@ -8,11 +8,12 @@ const labels: Record<keyof Counts, string> = { visits: "الزيارات", visit
 const NEW_KEYS = ["forecastSales", "targetYears", "targetVersions", "targetMonths", "targetLines", "targetOverrides", "forecastLateExceptions"];
 const DANGER = "inline-flex min-h-11 items-center justify-center rounded-[14px] bg-[var(--danger)] px-4 text-sm font-semibold text-white disabled:opacity-40";
 
-/** The owner stops or restores a rep's account (the one way to do it), or wipes his operational records after typing his name. */
+/** The owner stops or restores a rep's account (the one way to do it), wipes his operational records, or deletes an account left without records, each after confirming. */
 export default function RepLifecycle({ repId, name, active }: { repId: string; name: string; active: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [confirm, setConfirm] = useState(false), [resetOpen, setResetOpen] = useState(false);
   const [counts, setCounts] = useState<Counts | null>(null), [blocker, setBlocker] = useState<string | null>(null), [enteredName, setEnteredName] = useState(""), [phrase, setPhrase] = useState("");
+  const [delOpen, setDelOpen] = useState(false), [delName, setDelName] = useState(""), [delError, setDelError] = useState(""), [delBlockers, setDelBlockers] = useState<Array<{ label: string; count: number }>>([]);
   const endpoint = `/api/admin/reps/${repId}/lifecycle`;
   async function call(method: "PATCH" | "POST", body: object, fallback: string) {
     const r = await fetch(endpoint, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -37,13 +38,25 @@ export default function RepLifecycle({ repId, name, active }: { repId: string; n
     try { await call("POST", { action: "reset", enteredName, phrase, expectedCounts: counts }, "تعذر تصفير البيانات"); setResetOpen(false); setCounts(null); setBlocker(null); setMessage("صُفّرت البيانات التشغيلية، والحساب والملف وسجل التدقيق محفوظة"); router.refresh(); }
     catch (e) { setMessage(e instanceof Error ? e.message : "تعذر تصفير البيانات"); } finally { setBusy(false); }
   }
+  async function remove() {
+    setBusy(true); setDelError(""); setDelBlockers([]);
+    try {
+      const r = await fetch(`/api/admin/users/${repId}`, { method: "DELETE" });
+      const j = await r.json().catch(() => null);
+      if (r.ok) { router.push("/admin/reps"); router.refresh(); return; }
+      setDelError(r.status === 403 ? "حذف الحسابات للمالك فقط" : j?.error || "تعذر حذف الحساب");
+      setDelBlockers(Array.isArray(j?.blockers) ? j.blockers : []);
+    } catch { setDelError("تعذر الاتصال بالخادم؛ حاول مرة أخرى"); } finally { setBusy(false); }
+  }
+  const closeDelete = () => { setDelOpen(false); setDelName(""); setDelError(""); setDelBlockers([]); };
   return <section className="es-card es-card-in" style={{ animationDelay: "180ms" }}>
-    <h2 className="es-card-title">إيقاف الحساب أو تصفيره</h2>
-    <p className="es-card-sub mt-1">الإيقاف يمنع الدخول ويحفظ السجلات. التصفير يحذف سجلاته التشغيلية ويُبقي ملفه وسجل التدقيق.</p>
+    <h2 className="es-card-title">إيقاف الحساب أو تصفيره أو حذفه</h2>
+    <p className="es-card-sub mt-1">الإيقاف يمنع الدخول ويحفظ السجلات. التصفير يحذف سجلاته التشغيلية ويُبقي ملفه وسجل التدقيق. الحذف يزيل الحساب نهائيًا، ولا يُتاح إلا لحساب ليس له سجلات عمل.</p>
     <div className="mt-4 flex flex-wrap gap-2">
       {active ? <button type="button" className="es-btn-soft" disabled={busy} onClick={() => setConfirm(true)}>إيقاف الحساب</button>
         : <button type="button" className="es-btn-accent" disabled={busy} onClick={() => void changeStatus("reactivate")}>إعادة التفعيل</button>}
       <button type="button" className="es-btn-soft !text-[var(--danger)]" disabled={busy} onClick={() => void preview()}>تصفير البيانات التشغيلية</button>
+      <button type="button" className="es-btn-soft !text-[var(--danger)]" disabled={busy} onClick={() => setDelOpen(true)}>حذف الحساب</button>
     </div>
     {message && <p role="status" aria-live="polite" className="mt-3 rounded-2xl bg-[var(--surface-2)] p-3 text-[13px] text-[var(--ink)]">{message}</p>}
     {confirm && <Modal label="rep-stop-title" onClose={() => setConfirm(false)}>
@@ -62,6 +75,17 @@ export default function RepLifecycle({ repId, name, active }: { repId: string; n
       {message && <p role="alert" className="mt-2 text-[13px] text-[var(--danger)]">{message}</p>}
       <div className="mt-4 flex flex-wrap gap-2"><button type="button" className={DANGER} disabled={busy || !!blocker || enteredName !== name || phrase !== "تصفير"} onClick={() => void reset()}>{busy ? "جارٍ التصفير…" : "تصفير نهائي"}</button>
         <button type="button" className="es-btn-soft" disabled={busy} onClick={() => { setResetOpen(false); setCounts(null); setBlocker(null); }}>إلغاء</button></div>
+    </Modal>}
+    {delOpen && <Modal label="rep-delete-title" onClose={closeDelete}>
+      <h2 id="rep-delete-title" className="text-lg font-semibold text-[var(--danger)]">حذف حساب {name} نهائيًا؟</h2>
+      <p className="mt-2 text-[13.5px] text-[var(--ink-soft)]">يُحذف الحساب وملفه الوظيفي ولا يمكن استرجاعهما. يُرفض الحذف إن كانت له زيارات أو خطط أو مصروفات أو أي سجلات عمل أخرى؛ عندها أوقف الحساب، أو صفّر بياناته أولًا ثم احذفه.</p>
+      <label className="mt-3 block text-[12px] text-[var(--muted)]">للتأكيد اكتب اسم المندوب كما هو: <b className="text-[var(--ink)]">{name}</b><input aria-label="اسم المندوب لتأكيد الحذف" value={delName} onChange={e => setDelName(e.target.value)} autoComplete="off" className={`${FIELD} mt-1`} /></label>
+      {delError && <div role="alert" className="mt-3 rounded-2xl bg-[var(--surface-2)] p-3 text-[13px] text-[var(--danger)]">
+        <p>{delError}</p>
+        {delBlockers.length > 0 && <ul className="mt-2 flex flex-wrap gap-1.5 text-[12.5px] text-[var(--ink)]">{delBlockers.map(b => <li key={b.label} className="rounded-xl bg-[var(--surface)] px-2.5 py-1"><b className="tabular-nums">{b.count}</b> {b.label}</li>)}</ul>}
+      </div>}
+      <div className="mt-4 flex flex-wrap gap-2"><button type="button" className={DANGER} disabled={busy || delName.trim() !== name.trim()} onClick={() => void remove()}>{busy ? "جارٍ الحذف…" : "حذف نهائي"}</button>
+        <button type="button" className="es-btn-soft" disabled={busy} onClick={closeDelete}>إلغاء</button></div>
     </Modal>}
   </section>;
 }

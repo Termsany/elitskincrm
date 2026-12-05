@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useToast } from "@/components/Toast";
 import type { PaceOut, PaceRep } from "@/lib/sales-pace";
@@ -37,17 +37,14 @@ function Bar({ v, t, exp }: { v: number; t: number; exp?: number }) {
   </div>;
 }
 
-type Props = { ask: (q: string) => void };
-
 /** Daily sales tracker: team strip, rep cards ranked by risk, day-by-day grid, gap sources, actions. */
-export default function PaceBoard({ ask }: Props) {
+export default function PaceBoard() {
   const toast = useToast();
   const [p, setP] = useState<PaceOut | null>(null);
   const [open, setOpen] = useState<string>("");
   const [busy, setBusy] = useState("");
   const load = useCallback(() => { fetch("/api/admin/sales/pace").then(r => r.ok ? r.json() : null).then(j => j && setP(j)).catch(() => toast("تعذر تحميل المتابعة", "error")); }, [toast]);
   useEffect(() => { load(); }, [load]);
-  const grid = useMemo(() => p?.reps.map(r => r.daily.map(d => d.v)) || [], [p]);
   if (!p) return <div className="es-shimmer h-40 rounded-[22px]" />;
   const t = p.team, tt = t.target ? paceStatus(t.pct) : "none";
 
@@ -76,7 +73,6 @@ export default function PaceBoard({ ask }: Props) {
         <div><div className="text-[11px] text-[var(--muted)]">المطلوب يوميًا</div><div className="text-xl font-extrabold text-[var(--navy)]">{money(t.required_per_day)}</div></div>
         <div><div className="text-[11px] text-[var(--muted)]">النسبة</div><div className={`text-xl font-extrabold ${TONE[tt].txt}`}>{t.pct ?? "—"}%</div><div className="mt-1"><Bar v={t.actual} t={t.target} exp={t.expected_today} /></div></div>
       </div>
-      <button type="button" onClick={() => ask(`راجع متابعة ${mName(p.month)}: من سيحقق هدف الشهر ومن لن يحققه، والإجراءات العاجلة لكل مندوب.`)} className="mt-3 rounded-xl bg-[var(--navy)] px-4 py-2 text-xs font-bold text-white">✨ اسأل المستشار</button>
     </section>
 
     {/* rep cards */}
@@ -105,7 +101,6 @@ export default function PaceBoard({ ask }: Props) {
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={!!busy} onClick={() => void sendPlan(r)} className="rounded-xl bg-[var(--navy)] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50">📨 أرسل له خطته</button>
             <Link href={`/admin/reps/${r.rep_id}`} className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[var(--navy)] ring-1 ring-[var(--border)]">ملف المندوب</Link>
-            <button type="button" onClick={() => ask(`لماذا ${r.name} متأخر عن هدفه (${r.pct}%)، وما أفضل خطة لليوم؟`)} className="rounded-xl bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-800">✨ اسأل عنه</button>
           </div>
         </div>}
       </section>

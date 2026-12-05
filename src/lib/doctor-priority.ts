@@ -9,7 +9,6 @@ export type Prio = { score: number; reason: string; icon: string; tone: Tone; ta
 
 const DAY = 864e5;
 const t = (d: string) => Date.parse(`${d.slice(0, 10)}T12:00:00Z`);
-export const daysBetween = (a: string, b: string) => Math.round((t(b) - t(a)) / DAY);
 const short = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 
 /** Next Saudi working day (Fri/Sat off). */

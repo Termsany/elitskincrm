@@ -19,9 +19,8 @@ const STYLE = `
 @media (prefers-reduced-motion:reduce){.dp-spark-line,.dp-first,.dp-fab-item{animation:none}.dp-cta{transition:none}}
 `;
 
-
 /** Small sparkline (fixed size, thin line, dotted points). Newest value on the left (RTL reading order). */
-export function Spark({ data, w = 96, h = 38, muted = false }: { data: number[]; w?: number; h?: number; muted?: boolean; color?: string }) {
+function Spark({ data, w = 96, h = 38, muted = false }: { data: number[]; w?: number; h?: number; muted?: boolean; color?: string }) {
   if (data.length < 2) return null;
   const d = data.slice(-10), max = Math.max(...d), min = Math.min(...d), span = max - min || 1, pad = 4;
   const pts = d.map((v, i) => [w - pad - i / (d.length - 1) * (w - pad * 2), pad + (1 - (v - min) / span) * (h - pad * 2)] as const);

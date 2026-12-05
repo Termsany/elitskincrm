@@ -3,7 +3,7 @@
 // is shared across all app instances — unlike a per-process in-memory map.
 import { pool, query } from "./db";
 
-export type RlResult = { allowed: boolean; retryAfterMs: number };
+type RlResult = { allowed: boolean; retryAfterMs: number };
 
 type Row = { attempts: number; window_started_at: Date; blocked_until: Date | null; now: Date };
 

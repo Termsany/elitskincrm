@@ -54,6 +54,8 @@ describe("notification links", () => {
   it("keeps a safe in-app link, never an external one", () => {
     expect(notificationHref({ kind: "service_request_updated", action_url: "/requests?request=r1" }, "sales_rep")).toBe("/requests?request=r1");
     expect(notificationHref({ kind: "service_request_updated", action_url: "https://evil.example" }, "sales_rep")).toBe("/requests");
+    expect(notificationHref({ kind: "service_request_updated", action_url: "/visits/log?repId=r1" }, "sales_rep")).toBe("/requests");
+    expect(notificationHref({ kind: "service_request_updated", action_url: "/admin/rep/r1" }, "sales_rep")).toBe("/requests");
     expect(notificationHref({ kind: "service_request_created", action_url: "//evil.example" }, "admin")).toBe("/admin/requests");
     expect(notificationHref({ kind: "morning_summary", action_url: "/\\evil.example" }, "admin")).toBe("/admin");
     expect(notificationHref({ kind: "report_alert", action_url: "/doctors/abc" }, "admin")).toBe("/doctors/abc");

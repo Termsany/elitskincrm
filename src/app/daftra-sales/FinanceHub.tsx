@@ -11,8 +11,7 @@ import AdminSales from "../sales/AdminSales";
 import PaceBoard from "../sales/PaceBoard";
 
 export type FinData = ReturnType<typeof salesHubView> & { docs?: { total: number; before_start: number; in_period: number }; sync: { started_at: string | null; finished_at: string | null; ok: boolean | null; message: string; invoices?: number; running: boolean }; today: string };
-export type Tab = "sales" | "team" | "settings";
-export type Ask = (q: string) => void;
+type Tab = "sales" | "team" | "settings";
 const TAB_IDS: Tab[] = ["sales", "team", "settings"];
 const OLD_TAB: Record<string, Tab> = { workspace: "team", targets: "team", items: "settings", catalog: "settings", approvals: "settings", close: "settings", overview: "sales", goals: "sales", plan: "sales" };
 const NO_RANGE: Partial<Record<Tab, boolean>> = { team: true, settings: true };
@@ -21,7 +20,6 @@ const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(ne
 const back = (months: number) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - months); return `${new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(d).slice(0, 7)}-01`; };
 const lastDay = (m: string) => { const [y, mo] = m.split("-").map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
 const PRESETS: Array<[string, () => [string, string]]> = [["هذا الشهر", () => [`${today().slice(0, 7)}-01`, today()]], ["الشهر الماضي", () => [back(1), lastDay(back(1).slice(0, 7))]], ["آخر 3 أشهر", () => [back(2), today()]], ["آخر 6 أشهر", () => [back(5), today()]], ["هذه السنة", () => [`${today().slice(0, 4)}-01-01`, today()]], ["آخر 12 شهرًا", () => [back(11), today()]]];
-
 
 export default function FinanceHub({ subdomain }: { subdomain: string }) {
   const toast = useToast();
@@ -47,7 +45,6 @@ export default function FinanceHub({ subdomain }: { subdomain: string }) {
     try { const t = pick(sessionStorage.getItem("fin-tab")); if (t) setTab(t); } catch { /* ignore */ }
   }, []);
   const go = (t: Tab) => { setTab(t); try { sessionStorage.setItem("fin-tab", t); } catch { /* ignore */ } };
-  const ask: Ask = () => { window.open("https://finance.eliteskinsa.com", "_blank"); };
   const pickMonth = (m: string) => { setPreset(-1); setRange([`${m}-01`, lastDay(m)]); };
   async function sync() {
     setSyncing(true);
@@ -57,19 +54,17 @@ export default function FinanceHub({ subdomain }: { subdomain: string }) {
   const x = (section: string) => `/api/admin/finance/export?from=${range[0]}&to=${range[1]}&section=${section}`;
   const lastSync = d?.sync?.finished_at ? new Date(d.sync.finished_at).toLocaleString("ar-EG-u-nu-latn", { timeZone: tz, dateStyle: "medium", timeStyle: "short" }) : "—";
 
-  // ── the four linked parts, each a live button: number now, what it means, where it stands against the others
+  // ── the two parts, each a live button: number now and what it means
   const L = d?.link || null;
   const tone = (ok: boolean | null) => ok === null ? "text-[var(--muted)]" : ok ? "text-emerald-700" : "text-red-700";
-  const cards: Array<{ id: Tab; label: string; icon: string; value: string; line: string; cls: string; bar: number | null; q: string }> = [
-    { id: "sales", label: "المبيعات", icon: "sales", value: L ? sar(L.sales.mtd) : "—", line: L ? `بهذا المعدل ستُغلق الشهر عند ${short(L.sales.projected)}` : "", cls: tone(null), bar: null,
-      q: "لخّص لي وضع الشهر في 5 أسطر: المبيعات حتى اليوم، والإغلاق المتوقع، ومدى البعد عن هدف الشهر وعن الخطة، ومن المتأخر من المناديب، وأهم 3 إجراءات لهذا الأسبوع." },
+  const cards: Array<{ id: Tab; label: string; icon: string; value: string; line: string; cls: string; bar: number | null }> = [
+    { id: "sales", label: "المبيعات", icon: "sales", value: L ? sar(L.sales.mtd) : "—", line: L ? `بهذا المعدل ستُغلق الشهر عند ${short(L.sales.projected)}` : "", cls: tone(null), bar: null },
     { id: "team", label: "الفريق", icon: "reps", value: L?.team?.total ? `${L.team.on_track} من ${L.team.total}` : "حدد الأهداف", line: L?.team?.total ? (L.team.behind.length ? `متأخر: ${L.team.behind.slice(0, 2).map(b => `${b.name.split(" ")[0]} ${b.pct}%`).join("، ")}` : "جميع المناديب يسيرون وفق أهدافهم") : "لا توجد أهداف شهرية للمناديب بعد",
-      cls: tone(L?.team?.total ? L.team.on_track === L.team.total : null), bar: L?.team?.total ? L.team.on_track / L.team.total * 100 : null,
-      q: "من المتأخر من المناديب عن هدفه هذا الشهر (نصيبه من الخطة) ولماذا؟ لكل مندوب: كم باع من أصل كم، وما الأصناف والعملاء الذين يركّز عليهم هذا الأسبوع." },
+      cls: tone(L?.team?.total ? L.team.on_track === L.team.total : null), bar: L?.team?.total ? L.team.on_track / L.team.total * 100 : null },
   ];
 
   return <div className="mt-5 space-y-4 pb-20">
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">{cards.map(c => { const on = tab === c.id; return <div key={c.id} className={`relative overflow-hidden rounded-[22px] border bg-white transition ${on ? "border-[var(--navy)] shadow-lg ring-2 ring-[var(--navy)]/10" : "border-[var(--border)] hover:border-[var(--sky-border)]"}`}>
+    <div className="grid grid-cols-2 gap-3">{cards.map(c => { const on = tab === c.id; return <div key={c.id} className={`relative overflow-hidden rounded-[22px] border bg-white transition ${on ? "border-[var(--navy)] shadow-lg ring-2 ring-[var(--navy)]/10" : "border-[var(--border)] hover:border-[var(--sky-border)]"}`}>
       <button type="button" onClick={() => go(c.id)} aria-pressed={on} className="block w-full p-4 pb-3 text-right">
         <span className="flex items-center gap-2 text-[13px] font-extrabold text-[var(--navy)]"><span className={`flex h-8 w-8 items-center justify-center rounded-xl ${on ? "bg-[var(--navy)] text-white" : "bg-[var(--sky-light)] text-[var(--navy)]"}`}><Icon name={c.icon} size={16} /></span>{c.label}</span>
         <span className={`mt-2 block text-2xl font-extrabold tabular-nums ${c.cls === "text-[var(--muted)]" ? "text-[var(--navy)]" : c.cls}`}>{c.value}</span>
@@ -97,9 +92,9 @@ export default function FinanceHub({ subdomain }: { subdomain: string }) {
     {d?.sync?.ok === false && <div className="rounded-xl bg-red-50 p-3 text-xs text-red-800 ring-1 ring-red-200">آخر تحديث من دفترة فشل: {d.sync.message}</div>}
     {!d ? <div className="grid gap-3 sm:grid-cols-4">{[0, 1, 2, 3].map(i => <div key={i} className="h-28 animate-pulse rounded-2xl bg-white" />)}</div>
       : <div className={`transition-opacity ${loading ? "opacity-50" : ""}`}>
-        {tab === "sales" && <Sales d={d} pickMonth={pickMonth} x={x} subdomain={subdomain} ask={ask} />}
+        {tab === "sales" && <Sales d={d} pickMonth={pickMonth} x={x} subdomain={subdomain} />}
         {tab === "team" && <>
-          <PaceBoard ask={ask} />
+          <PaceBoard />
           <div className="my-4 flex gap-2">
             <a href="/admin/reports?view=reps" className="flex items-center gap-1.5 rounded-xl bg-teal-50 px-4 py-2.5 text-sm font-bold text-teal-800 ring-1 ring-teal-200 transition hover:bg-teal-100">📊 تقارير المناديب</a>
             <a href="/admin/reports?view=market" className="flex items-center gap-1.5 rounded-xl bg-teal-50 px-4 py-2.5 text-sm font-bold text-teal-800 ring-1 ring-teal-200 transition hover:bg-teal-100">🏥 العيادات والسوق</a>

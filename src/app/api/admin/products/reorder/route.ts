@@ -14,6 +14,6 @@ export async function POST(req: Request) {
     await query("UPDATE product_brochures b SET sort_order=x.i, updated_at=now() FROM unnest($1::uuid[]) WITH ORDINALITY x(id,i) WHERE b.id=x.id AND b.product_id=$2", [ids, body.productId]);
   else
     await query("UPDATE products p SET sort_order=x.i FROM unnest($1::uuid[]) WITH ORDINALITY x(id,i) WHERE p.id=x.id", [ids]);
-  if (body?.productId) await (await import("@/lib/product-studio")).syncLegacyBrochure(body.productId);
+  if (body?.productId) await (await import("@/lib/product-studio")).touchProduct(body.productId);
   return NextResponse.json({ ok: true });
 }

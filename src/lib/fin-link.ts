@@ -29,7 +29,7 @@ export async function financeLink(inp: Input, today: string) {
     ar: { total: r0(yFin.ar.total), overdue: r0(yFin.ar.overdue), old60, clients: yFin.ar.parties.filter(p => p.overdue > 0).length },
   };
 }
-export type FinLink = Awaited<ReturnType<typeof financeLink>>;
+type FinLink = Awaited<ReturnType<typeof financeLink>>;
 
 /** Only what the owner's sales hub renders: sales totals, months, products, customers' purchases and invoices, and the month's pace. */
 export function salesHubView(fin: ReturnType<typeof computeFinance>, link: FinLink | null) {

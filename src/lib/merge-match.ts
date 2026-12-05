@@ -4,7 +4,7 @@ const AR: Array<[RegExp, string]> = [[/[أإآ]/g, "ا"], [/ة/g, "ه"], [/ى/g,
 const CLINIC_STOP = new Set(["clinic", "clinics", "center", "centre", "medical", "complex", "polyclinic", "co", "company", "عياده", "عيادات", "مركز", "مجمع", "طبي", "الطبي", "شركه"]);
 const DR = /^(dr|doctor|د)\.?\s+|^د\./i;
 
-export function arNorm(s: string) { let x = (s || "").toLowerCase().trim(); for (const [re, r] of AR) x = x.replace(re, r); return x; }
+function arNorm(s: string) { let x = (s || "").toLowerCase().trim(); for (const [re, r] of AR) x = x.replace(re, r); return x; }
 const words = (s: string) => arNorm(s).replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter(Boolean);
 
 /** Compact clinic key: no punctuation/spaces, generic words dropped, and the clinic's own city dropped ("HOSN - Dammam" in Dammam → "hosn"). */
@@ -13,9 +13,9 @@ export function clinicKey(name: string, city = "") {
   const w = words(name).filter(x => !CLINIC_STOP.has(x) && !cityWords.has(x) && !cityWords.has(x.replace(/^al/, "")) && x !== "al" && x !== "ال");
   return (w.join("") || words(name).join("")).replace(/^al(?=[a-z]{3,})/, "");
 }
-export function doctorKey(name: string) { return words(arNorm(name).replace(DR, "")).join("").replace(/^(dr|د)(?=[\p{L}]{4,})/u, ""); }
+function doctorKey(name: string) { return words(arNorm(name).replace(DR, "")).join("").replace(/^(dr|د)(?=[\p{L}]{4,})/u, ""); }
 
-export function lev(a: string, b: string, max = 3) {
+function lev(a: string, b: string, max = 3) {
   if (Math.abs(a.length - b.length) > max) return max + 1;
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {

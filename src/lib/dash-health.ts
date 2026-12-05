@@ -9,8 +9,8 @@ export type HealthIn = {
   coverage: Array<{ total: number; visited: number }>;
   quality: number | null;
 };
-export type HealthKey = "sales" | "visits" | "quality";
-export type Chip = { key: HealthKey; label: string; value: number; score: number };
+type HealthKey = "sales" | "visits" | "quality";
+type Chip = { key: HealthKey; label: string; value: number; score: number };
 const NAME: Record<HealthKey, string> = { sales: "المبيعات", visits: "تغطية الأطباء", quality: "جودة الزيارات" };
 const W: Record<HealthKey, number> = { sales: 0.4, visits: 0.3, quality: 0.3 };
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
@@ -29,7 +29,6 @@ export function healthScore(i: HealthIn) {
   const note = weakest.score < 70 ? `يحتاج إلى انتباه: ${weakest.label}` : "جميع المؤشرات تسير بشكل جيد";
   return { score, chips, weakest, headline, note };
 }
-export const toneOf = (s: number) => s >= 75 ? "#1aa865" : s >= 50 ? "#e9a23b" : "#d64545";
 
 export type Action = { id: string; icon: string; tone: "red" | "amber" | "blue"; prio: number; title: string; sub: string; cta: string; href?: string; run?: "remind" };
 export type ActionIn = {
@@ -50,7 +49,7 @@ export function startActions(i: ActionIn): Action[] {
   return out.sort((a, b) => b.prio - a.prio).slice(0, 3);
 }
 
-export type Insight = { tone: "red" | "amber" | "green" | "blue"; icon: string; title: string; text: string; href: string };
+type Insight = { tone: "red" | "amber" | "green" | "blue"; icon: string; title: string; text: string; href: string };
 /**
  * "Sales behind pace" from the Daftra pulse the home already loads: the month's run rate (sales so far ÷ days passed × days in month)
  * under PACE_BEHIND_PCT of the month target, after the first 3 days. Same threshold as lib/sales-pace. Pure.

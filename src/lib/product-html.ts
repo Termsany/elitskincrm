@@ -2,17 +2,11 @@ import { createHash } from "node:crypto";
 import { sniffUpload } from "@/lib/upload-sniff";
 
 export const HTML_MAX = 2 * 1024 * 1024;
-export const HTML_EXT_RE = /\.html?$/i;
+const HTML_EXT_RE = /\.html?$/i;
 
-export type HtmlWarning = "scripts" | "embeds" | "forms" | "external";
-export const WARNING_LABELS: Record<HtmlWarning, string> = {
-  scripts: "تفاعلي (JavaScript)",
-  embeds: "يحتوي على iframe/embed — معطّل",
-  forms: "يحتوي على نماذج إدخال — الإرسال معطّل",
-  external: "يحمّل ملفات من مواقع خارجية",
-};
+type HtmlWarning = "scripts" | "embeds" | "forms" | "external";
 
-export type HtmlCheck =
+type HtmlCheck =
   | { ok: false; error: string }
   | { ok: true; fileName: string; title: string; size: number; sha256: string; data: Buffer; warnings: HtmlWarning[] };
 

@@ -1,4 +1,4 @@
-export type SniffedUpload = { mime: string; ext: string };
+type SniffedUpload = { mime: string; ext: string };
 
 const HEIC_BRANDS = ["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"];
 

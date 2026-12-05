@@ -9,9 +9,3 @@ export async function POST() {
   await query("UPDATE users SET onboarded_at=COALESCE(onboarded_at, now()) WHERE id=$1", [u.id]);
   return NextResponse.json({ ok: true });
 }
-export async function DELETE() {
-  const u = await getCurrentUser();
-  if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  await query("UPDATE users SET onboarded_at=NULL WHERE id=$1", [u.id]);
-  return NextResponse.json({ ok: true });
-}

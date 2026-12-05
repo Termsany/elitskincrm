@@ -2,7 +2,6 @@ import { query } from "@/lib/db";
 import { salesPace as workPace, paceBehind } from "@/lib/sales-pace";
 import { load as loadAccounts, scopedAccount } from "@/lib/clinic-account";
 import { clinicsOfClientSql } from "@/lib/clinic-groups";
-import { addDays } from "@/lib/fmt";
 
 const DAY = 864e5;
 const t = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -79,4 +78,3 @@ export async function discountAlerts(sinceDays = 60) {
   return { max, lines: rows, lost: Math.round(rows.reduce((s, r) => s + r.lost, 0)) };
 }
 
-export { addDays };

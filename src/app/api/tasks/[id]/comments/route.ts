@@ -5,13 +5,6 @@ import { badId, validIds } from "@/lib/ids";
 import { canAccessTask } from "@/lib/task-access";
 import { commentSchema } from "@/lib/validation";
 import { notify } from "@/lib/notifications/notify";
-export async function GET(_req: Request, { params }: { params: Promise<{id:string}> }){if(!validIds(await params))return badId();
-  const user=await getCurrentUser(); if(!user) return NextResponse.json({error:"Unauthorized"},{status:401});
-  const {id}=await params;
-  if(!(await canAccessTask(id,user))) return NextResponse.json({error:"Not found"},{status:404});
-  const r=await query(`SELECT c.*, u.name user_name FROM task_comments c JOIN users u ON u.id=c.user_id WHERE c.task_id=$1 ORDER BY c.created_at`,[id]);
-  return NextResponse.json({comments:r.rows});
-}
 export async function POST(req: Request, { params }: { params: Promise<{id:string}> }){if(!validIds(await params))return badId();
   const user=await getCurrentUser(); if(!user) return NextResponse.json({error:"Unauthorized"},{status:401});
   const {id}=await params;

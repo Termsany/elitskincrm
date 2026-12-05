@@ -6,31 +6,8 @@ import { useToast } from "@/components/Toast";
 import Sheet, { Field, FailBox, fieldCls, btnPrimary, btnSoft, btnGhost } from "@/components/Sheet";
 import { useUndo } from "@/components/UndoToast";
 import type { Gap } from "@/lib/data-gaps";
-import type { Morning } from "@/lib/morning-summary";
 
-const k = (n: number) => Math.round(n).toLocaleString("en-US");
 const rel = (d: string) => { const m = Math.round((Date.now() - new Date(d).getTime()) / 60000); return m < 1 ? "الآن" : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.floor(m / 60)} س` : m < 2880 ? "أمس" : `منذ ${Math.floor(m / 1440)} يوم`; };
-
-/** "ملخص الصباح": yesterday in one glance, each number opens its page. */
-export function MorningCard({ m, mgr }: { m: Morning; mgr: boolean }) {
-  const tiles: Array<[string, string, string, string, string]> = [
-    ["visits", "زيارات آخر يوم عمل", k(m.visits.total), m.visits.reps.map(r => `${r.name.split(" ")[0]} ${r.n}`).join(" · ") || "لا توجد زيارات", `/visits?tab=visits`],
-    ["reps", "بلا زيارات", String(m.visits.idle.length), m.visits.idle.join("، ") || "الجميع نشطون ✓", "/admin/reps"],
-    ["check", "بانتظار قرارك", String(m.pending), m.pending ? "في قسم «بانتظار قرارك» أدناه" : "لا يوجد ✓", "#inbox"],
-    ["time", "متابعات اليوم", String(m.followupsToday), "مواعيد متابعة مع أطباء", "/visits?tab=visits"],
-  ];
-  if (!mgr && m.salesYesterday) tiles.splice(1, 0, ["sales", "مبيعات أمس", k(m.salesYesterday), "من فواتير دفترة", "/sales"]);
-  return <section className="es-card-in overflow-hidden rounded-[28px] border border-amber-200 bg-gradient-to-l from-amber-50 via-white to-white p-4 sm:p-5" aria-labelledby="morning-h">
-    <div className="mb-3 flex flex-wrap items-center gap-2"><span className="text-2xl">☀️</span><h2 id="morning-h" className="text-lg font-extrabold text-[var(--navy)]">ملخص الصباح</h2>
-      {m.onLeave.length > 0 && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">🌴 في إجازة اليوم: {m.onLeave.join("، ")}</span>}</div>
-    <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6">{tiles.map(([ic, l, v, sub, href], i) =>
-      <Link key={l} href={href} style={{ animationDelay: `${i * 60}ms` }} className="es-card-in group rounded-2xl border border-[var(--border)] bg-white p-3 transition hover:-translate-y-0.5 hover:shadow-md">
-        <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]"><Icon name={ic} size={14} />{l}</div>
-        <div className={`mt-1 text-xl font-extrabold ${l === "بلا زيارات" && v !== "0" ? "text-amber-700" : "text-[var(--navy)]"}`}>{v}{l.includes("مبيعات") ? <span className="text-[11px]"> ر.س</span> : null}</div>
-        <div className="truncate text-[10.5px] text-[var(--muted)]" title={sub}>{sub}</div>
-      </Link>)}</div>
-  </section>;
-}
 
 /** "بيانات ناقصة": setup gaps with a link to fix each, and one-tap deactivate for unused admin accounts. */
 export function GapsCard({ gaps, onDone }: { gaps: Gap[]; onDone: () => void }) {

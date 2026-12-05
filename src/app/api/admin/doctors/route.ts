@@ -3,13 +3,6 @@ import { query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { doctorSchema } from "@/lib/validation";
 
-export async function GET() {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const r = await query("SELECT * FROM doctors ORDER BY name LIMIT 500");
-  return NextResponse.json({ doctors: r.rows });
-}
-
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });

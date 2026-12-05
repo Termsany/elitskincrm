@@ -1,6 +1,6 @@
 import { query } from "@/lib/db";
 import { openFollowupsSql } from "@/lib/followups-sql";
-export { dueFollowupDoctorsSql, followupClosedSql, openFollowupsSql, overdueFollowupsSql } from "@/lib/followups-sql";
+export { dueFollowupDoctorsSql, openFollowupsSql, overdueFollowupsSql } from "@/lib/followups-sql";
 
 /**
  * A rep's open follow-ups in one list: the follow-up date set on a visit (open until a later done visit

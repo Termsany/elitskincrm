@@ -165,7 +165,7 @@ const GLYPH: Record<string, [string, string]> = {
   "🧭": ["calendar", "#3b90e8"], "📑": ["reports", "#e16201"], "👥": ["reps", "#33b3a6"], "🧪": ["samples", "#9676e3"],
   "⏰": ["time", "#ef4b4e"], "✎": ["pen", "#e99608"], "🔎": ["search", "#10484f"], "⚠": ["warn", "#e99608"], "💵": ["wallet", "#e16201"], "🌴": ["travel", "#33b3a6"],
 };
-export function glyphIcon(g: string): [string, string] | null {
+function glyphIcon(g: string): [string, string] | null {
   return GLYPH[g] ?? GLYPH[g.replace(/️/g, "")] ?? null;
 }
 

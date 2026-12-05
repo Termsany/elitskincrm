@@ -1,16 +1,10 @@
 import {describe,expect,it} from "vitest";
-import {buildSampleItems, collectSampleItems, validateVisitProducts} from "@/lib/visit-entry";
+import {collectSampleItems, validateVisitProducts} from "@/lib/visit-entry";
 import {visitSchema} from "@/lib/validation";
 
 const A="11111111-1111-4111-8111-111111111111";
 const B="22222222-2222-4222-8222-222222222222";
 const DOC="33333333-3333-4333-8333-333333333333";
-
-describe("visit sample entry",()=>{
- it("requires the medical sample type when quantity is positive",()=>{expect(()=>buildSampleItems(2,"")).toThrow("حدد نوع العينة الطبية")});
- it("stores the selected product as the sample type",()=>{expect(buildSampleItems(2,"p1","personal_use")).toEqual([{productId:"p1",quantity:2,purpose:"personal_use"}])});
- it("creates no sample row when quantity is zero",()=>{expect(buildSampleItems(0,"")).toEqual([])});
-});
 
 describe("did the doctor take a sample",()=>{
  it("saves no samples when the answer is no, even with leftover rows",()=>{

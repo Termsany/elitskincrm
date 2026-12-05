@@ -28,7 +28,7 @@ const headerKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 const ALIAS_TO_FIELD = new Map<string, Field | "id">();
 for (const [f, list] of Object.entries(ALIASES)) for (const a of list) ALIAS_TO_FIELD.set(headerKey(a), f as Field | "id");
 /** Header text → field. Combined headers like "Account / Clinic" or "City / Area" match on any of their parts. */
-export function headerField(text: string): Field | "id" | undefined {
+function headerField(text: string): Field | "id" | undefined {
   const whole = headerKey(text.replace(/[*:]+$/, ""));
   if (!whole) return undefined;
   return ALIAS_TO_FIELD.get(whole) ?? whole.split(/\s*[/|\\،,()-]\s*/).map(headerKey).filter(Boolean).map(p => ALIAS_TO_FIELD.get(p)).find(Boolean);

@@ -5,7 +5,7 @@
  * - auth: the session expired (401, or the request was redirected to the login page) → keep in the queue, stop this round
  * - quarantine: the server refused this visit (other 4xx) → move to the failed list the rep sees, with the reason
  */
-export type QueueResponseClass = "success" | "retry" | "quarantine" | "auth";
+type QueueResponseClass = "success" | "retry" | "quarantine" | "auth";
 
 export function classifyOfflineResponse(status: number, redirected = false): QueueResponseClass {
   if (redirected || status === 401) return "auth";
@@ -47,7 +47,7 @@ export function readList<T>(raw: string | null): T[] {
   try { const v = JSON.parse(raw || "[]"); return Array.isArray(v) ? v as T[] : []; } catch { return []; }
 }
 
-export type FlushResult = { remaining: QueuedVisit[]; failed: FailedVisit[]; synced: number; stopped: QueueResponseClass | null };
+type FlushResult = { remaining: QueuedVisit[]; failed: FailedVisit[]; synced: number; stopped: QueueResponseClass | null };
 
 /**
  * Send queued visits in order. Only real successes count as synced. A refused visit moves to `failed`;

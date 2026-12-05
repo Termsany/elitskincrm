@@ -6,7 +6,6 @@ vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: R
 vi.mock('next/navigation', () => ({ redirect: vi.fn((to: string) => { throw Error(`redirect ${to}`); }), notFound: vi.fn(() => { throw Error('notFound'); }) }));
 import DashboardPage from '@/app/page';
 import RepsPage from '@/app/admin/reps/page';
-import OldRepPage from '@/app/admin/rep/[id]/page';
 import { getDetailedReportData } from '@/lib/report-data';
 
 beforeEach(() => {
@@ -28,9 +27,6 @@ describe('annual targets and approved forecast achievement across dashboards', (
   const sql = (mock.query.mock.calls as [string, unknown[]][]).map(([q]) => q);
   expect(sql.some(q => q.includes("u.role='sales_rep'"))).toBe(true);
   expect(sql.some(q => /rep_monthly_sales|u\.annual_sales_target/.test(q))).toBe(false);
- });
- it('the old rep page sends you to the rep profile', async () => {
-  await expect(OldRepPage({ params: Promise.resolve({ id: 'rep-1' }) })).rejects.toThrow('redirect /admin/reps/rep-1');
  });
  it('report sales uses approved signed values and selected Riyadh dates, not legacy', async () => {
   await getDetailedReportData(new URLSearchParams('from=2026-01-01&to=2026-02-28&repId=rep-1'));

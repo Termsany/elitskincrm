@@ -22,12 +22,6 @@ async function resolve(req: Request, body?: { repId?: unknown; month?: unknown }
   return { u, rep, month };
 }
 
-export async function GET(req: Request) {
-  const x = await resolve(req); if ("err" in x) return x.err;
-  const r = await query("SELECT doctor_id, reason, created_at FROM doctor_month_pauses WHERE rep_id=$1 AND month=$2", [x.rep, x.month]);
-  return NextResponse.json({ month: x.month, rep_id: x.rep, pauses: r.rows });
-}
-
 /** body: { doctorIds: string[], paused: boolean, month?: 'YYYY-MM-01', reason?, repId? (admin) } */
 export async function POST(req: Request) {
   const b = await req.json().catch(() => null) as { doctorIds?: unknown; paused?: unknown; month?: unknown; reason?: unknown; repId?: unknown } | null;

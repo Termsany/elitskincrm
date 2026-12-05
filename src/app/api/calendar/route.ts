@@ -1,5 +1,4 @@
 import {NextResponse} from "next/server";import {getCurrentUser} from "@/lib/session";import {query} from "@/lib/db";
-import {UUID_RE} from "@/lib/ids";
 import {canAccessTask} from "@/lib/task-access";
 import {calendarEventSchema} from "@/lib/validation";
 function validDates(start:unknown,end:unknown){const s=new Date(String(start||"")),e=new Date(String(end||""));return Number.isFinite(s.getTime())&&Number.isFinite(e.getTime())&&e>s?{s,e}:null}
@@ -13,9 +12,6 @@ async function linksAccessible(user:{id:string;role:string},b:{task_id?:string|n
   if(b.doctor_id&&!(await query("SELECT 1 FROM doctors WHERE id=$1",[b.doctor_id])).rowCount)return false;
   return true;
 }
-export async function GET(req:Request){const user=await getCurrentUser();if(!user)return NextResponse.json({error:"Unauthorized"},{status:401});const sp=new URL(req.url).searchParams;const from=sp.get("from")||new Date().toISOString(),to=sp.get("to")||new Date(Date.now()+7*86400000).toISOString(),owner=sp.get("owner");
-  if(!Number.isFinite(Date.parse(from))||!Number.isFinite(Date.parse(to)))return bad("الفترة الزمنية غير صحيحة");if(owner&&!UUID_RE.test(owner))return bad("معرّف غير صحيح");
-  const vals:unknown[]=[from,to];let extra="";if(user.role!=="admin"){vals.push(user.id);extra=`AND (e.owner_id=$${vals.length} OR EXISTS (SELECT 1 FROM collaboration_requests cr WHERE cr.id=e.collaboration_request_id AND (cr.requester_id=$${vals.length} OR cr.target_user_id=$${vals.length})))`}else if(owner){vals.push(owner);extra=`AND e.owner_id=$${vals.length}`}const r=await query(`SELECT e.*,u.name owner_name,d.name doctor_name,COALESCE(t.title,'') task_title,COALESCE(sr.title,'') service_request_title FROM calendar_events e JOIN users u ON u.id=e.owner_id LEFT JOIN doctors d ON d.id=e.doctor_id LEFT JOIN tasks t ON t.id=e.task_id LEFT JOIN visits v ON v.id=e.visit_id LEFT JOIN service_requests sr ON sr.id=e.service_request_id WHERE e.starts_at < $2::timestamptz AND e.ends_at > $1::timestamptz ${extra} ORDER BY e.starts_at`,vals);return NextResponse.json({events:r.rows})}
 export async function POST(req:Request){const user=await getCurrentUser();if(!user)return NextResponse.json({error:"Unauthorized"},{status:401});
   const p=calendarEventSchema.safeParse(await req.json().catch(()=>null));if(!p.success)return bad(p.error.issues[0]?.message||"بيانات غير صحيحة");const b=p.data;
   const dates=validDates(b.starts_at,b.ends_at);if(!dates)return bad("الفترة الزمنية غير صحيحة");

@@ -70,8 +70,7 @@ describe('task comments and checklist access', () => {
   beforeEach(() => { db.query.mockReset(); session.user = { id: 'u-rep', role: 'sales_rep', name: 'Rep' }; });
   it('hides comments of a task the rep is not on', async () => {
     db.query.mockResolvedValue({ rows: [], rowCount: 0 });
-    const { GET, POST } = await import('@/app/api/tasks/[id]/comments/route');
-    expect((await GET(new Request('http://localhost/x'), params())).status).toBe(404);
+    const { POST } = await import('@/app/api/tasks/[id]/comments/route');
     expect((await POST(json({ body: 'hello' }), params())).status).toBe(404);
     expect(sqls().some(s => s.includes('task_comments'))).toBe(false);
   });

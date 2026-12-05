@@ -3,7 +3,7 @@ import { targetsByMonth } from "@/lib/sales-pace";
 import { riyadhToday } from "@/lib/fmt";
 
 const SIGN = "(CASE WHEN fs.kind='return' THEN -1 ELSE fs.direction END)";
-export type RepRow = { rep_id: string; rep_name: string; annual: number; ytd: number; month_target: number; month_actual: number; month_forecast: number; pending: number };
+type RepRow = { rep_id: string; rep_name: string; annual: number; ytd: number; month_target: number; month_actual: number; month_forecast: number; pending: number };
 
 /** Read-only sales picture for one year: targets (sales-pace.targetsByMonth), actual sales from Daftra invoices (daftra_sales_v), approved forecasts. */
 export async function salesHub(u: { id: string; role: string }, year: number, repId: string | null) {
@@ -25,9 +25,8 @@ export async function salesHub(u: { id: string; role: string }, year: number, re
       FROM forecast_versions v JOIN forecast_lines l ON l.version_id=v.id
       WHERE v.status='approved' AND v.month >= $1::date AND v.month < $2::date AND v.rep_id = ANY($3::uuid[])
         AND v.version=(SELECT max(version) FROM forecast_versions x WHERE x.rep_id=v.rep_id AND x.month=v.month AND x.status='approved') GROUP BY 1,2`, [y0, y1, ids]),
-    query<{ rep_id: string; forecasts: number; sales: number; targets: number }>(`SELECT r.id rep_id,
+    query<{ rep_id: string; forecasts: number; targets: number }>(`SELECT r.id rep_id,
         (SELECT count(*) FROM forecast_versions v WHERE v.rep_id=r.id AND v.status IN ('pending','submitted'))::int forecasts,
-        (SELECT count(*) FROM forecast_sales s WHERE s.rep_id=r.id AND s.status='pending')::int sales,
         (SELECT count(*) FROM rep_target_versions t WHERE t.rep_id=r.id AND t.status='pending')::int targets
       FROM unnest($1::uuid[]) r(id)`, [ids]),
     query<{ product: string; value: string; qty: string }>(`SELECT COALESCE(p.name, fs.item) product, sum(${SIGN}*fs.quantity*fs.unit_price) value, sum(${SIGN}*fs.quantity) qty FROM daftra_sales_v fs LEFT JOIN products p ON p.id=fs.product_id
@@ -54,9 +53,9 @@ export async function salesHub(u: { id: string; role: string }, year: number, re
     annual: Number(annual.rows.find(a => a.rep_id === r.id)?.amount || 0),
     ytd: months.filter(m => m <= nowMonth).reduce((a, m) => a + (act[r.id]?.[m]?.value || 0), 0),
     month_target: target[r.id]?.[nowMonth] || 0, month_actual: act[r.id]?.[nowMonth]?.value || 0, month_forecast: fct[r.id]?.[nowMonth]?.value || 0,
-    pending: (() => { const p = pend.rows.find(x => x.rep_id === r.id); return p ? p.forecasts + p.sales + p.targets : 0; })(),
+    pending: (() => { const p = pend.rows.find(x => x.rep_id === r.id); return p ? p.forecasts + p.targets : 0; })(),
   }));
-  const pending = pend.rows.reduce((a, p) => ({ forecasts: a.forecasts + p.forecasts, sales: a.sales + p.sales, targets: a.targets + p.targets }), { forecasts: 0, sales: 0, targets: 0 });
+  const pending = pend.rows.reduce((a, p) => ({ forecasts: a.forecasts + p.forecasts, targets: a.targets + p.targets }), { forecasts: 0, targets: 0 });
   return {
     year, nowMonth, annual: team.reduce((a, r) => a + r.annual, 0), monthly, unassigned, source: "daftra" as const, team: u.role === "admin" ? team : [], pending,
     byProduct: byProduct.rows.map(r => ({ name: r.product, value: Number(r.value), qty: Number(r.qty) })),

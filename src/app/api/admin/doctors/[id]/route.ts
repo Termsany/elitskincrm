@@ -15,10 +15,3 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   await query(`UPDATE doctors SET ${sets.join(", ")} WHERE id=$${i}`, vals);
   return NextResponse.json({ ok: true });
 }
-export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const { id } = await params;
-  await query("DELETE FROM doctors WHERE id=$1", [id]);
-  return NextResponse.json({ ok: true });
-}

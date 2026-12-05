@@ -7,7 +7,7 @@ import { countedExpenseSql } from "@/lib/expense-rules";
 
 /** One-screen health of the whole system for a period: sales (Daftra) vs target, visits, doctor coverage,
  *  plan compliance, collections and rep expenses — overall and per rep. Read-only. */
-export type Tone = "good" | "warn" | "bad" | "info";
+type Tone = "good" | "warn" | "bad" | "info";
 const DAY = 864e5;
 const t = (d: string) => Date.parse(`${d}T00:00:00Z`);
 const iso = (n: number) => new Date(n).toISOString().slice(0, 10);

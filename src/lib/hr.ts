@@ -7,14 +7,13 @@ import { query } from "@/lib/db";
  */
 import { HR_KINDS } from "@/lib/admin-pending";
 export { HR_KINDS };
-export type HrKind = (typeof HR_KINDS)[number];
+type HrKind = (typeof HR_KINDS)[number];
 export const isHrKind = (k: string): k is HrKind => (HR_KINDS as readonly string[]).includes(k);
 export const LEAVE_TYPES = { annual: "إجازة سنوية", sick: "إجازة مرضية", unpaid: "إجازة بدون راتب" } as const;
 export const VISA_TYPES = { single: "مفردة", multiple: "متعددة" } as const;
 export const LETTER_TYPES = { bank: "للبنك", embassy: "للسفارة", other: "جهة أخرى" } as const;
-export const KIND_LABEL: Record<HrKind, string> = { leave: "إجازة", exit_reentry: "خروج وعودة", advance: "سلفة", salary_letter: "تعريف بالراتب" };
 /** Statuses where the request counts (balance used, salary deducted). */
-export const GRANTED = ["approved", "completed", "closed"];
+const GRANTED = ["approved", "completed", "closed"];
 export const OPEN = ["pending", "in_progress", "needs_info", "reopened", "deferred"];
 
 const DAY = 864e5;
@@ -30,8 +29,8 @@ export function overlapDays(start: string, end: string, from: string, to: string
   const a = Math.max(t(start), t(from)), b = Math.min(t(end), t(to));
   return b < a ? 0 : Math.round((b - a) / DAY) + 1;
 }
-export const monthStart = (m: string) => `${m}-01`;
-export const monthEnd = (m: string) => iso(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0));
+const monthStart = (m: string) => `${m}-01`;
+const monthEnd = (m: string) => iso(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0));
 export const addMonths = (m: string, n: number) => { const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 
 /** Annual entitlement for a calendar year: override, else 21 days (30 once five years are completed), prorated in the hire year. */

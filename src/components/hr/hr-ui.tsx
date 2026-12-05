@@ -9,9 +9,9 @@ export const KINDS = [
   { id: "salary_letter", label: "تعريف بالراتب", sub: "خطاب للبنك أو السفارة", icon: "file", color: "#9676e3" },
 ] as const;
 export const kindOf = (k: string) => KINDS.find(x => x.id === k) || KINDS[0];
-export const LEAVE: Record<string, string> = { annual: "سنوية", sick: "مرضية", unpaid: "بدون راتب" };
+const LEAVE: Record<string, string> = { annual: "سنوية", sick: "مرضية", unpaid: "بدون راتب" };
 
-export const STATUS: Record<string, [string, string]> = {
+const STATUS: Record<string, [string, string]> = {
   pending: ["بانتظار الموافقة", "bg-amber-50 text-amber-800 ring-amber-200"],
   reopened: ["بانتظار الموافقة", "bg-amber-50 text-amber-800 ring-amber-200"],
   in_progress: ["قيد التنفيذ", "bg-sky-50 text-sky-800 ring-sky-200"],

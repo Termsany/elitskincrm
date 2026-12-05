@@ -1,14 +1,12 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
-import { fetchForecast, postForecastAction, riyadhMonth, type ForecastData } from "../forecast/ForecastClient";
-import { fetchTargetPlan, targetRequest } from "../forecast/TargetPlanningClient";
+import { fetchForecast, fetchTargetPlan, postForecastAction, riyadhMonth, targetRequest, type ForecastData } from "./forecast-client";
 import { riyadhToday } from "@/lib/fmt";
 import PaceBoard from "./PaceBoard";
 
-type Sale = ForecastData["sales"][number];
 type HubMonth = { month: string; target: number; actual: number; actual_qty: number; forecast: number; allocated: boolean };
 type Hub = { year: number; nowMonth: string; annual: number; monthly: HubMonth[]; pending: { forecasts: number; sales: number; targets: number }; byProduct: Array<{ name: string; value: number; qty: number }>; byClinic: Array<{ name: string; city: string | null; value: number; qty: number }> };
 type Plan = { year: number; annual_target: number | string | null; months: Array<{ month: string; amount: number | string; source?: string | null; status?: string }>;
@@ -64,7 +62,7 @@ export default function RepSales() {
     try {
       const [h, f, p] = await Promise.all([
         fetch(`/api/sales/hub?year=${year}`, { cache: "no-store" }).then(r => r.ok ? r.json() : Promise.reject(new Error("تعذر تحميل المبيعات"))),
-        fetchForecast(month, "sales_rep") as Promise<ForecastData>, fetchTargetPlan(month, "sales_rep"),
+        fetchForecast(month), fetchTargetPlan(month),
       ]);
       setHub(h); setFd(f); setPlan(p as Plan);
       fetch(`/api/sales/target-products?year=${year}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => j && setTp(j.lines || [])).catch(() => {});
@@ -163,7 +161,7 @@ export default function RepSales() {
     </div>
 
     <div key={tab} className="dz-in">
-      {tab === "month" && <><PaceBoard ask={() => {}} /><div className="mt-4"><MonthTab fd={fd} /></div></>}
+      {tab === "month" && <><PaceBoard /><div className="mt-4"><MonthTab fd={fd} /></div></>}
       {tab === "samples" && <SamplesTab data={samples} month={month} />}
       {tab === "targets" && (plan ? <TargetsTab plan={plan} fd={fd} month={month} busy={busy} onAction={(n, b) => void targetAct(n, b)} /> : <div className={`${card} text-center text-sm text-[var(--muted)]`}>لا توجد بيانات أهداف</div>)}
       {tab === "year" && <YearTab hub={hub} onMonth={(m) => { setMonth(m); go("month"); }} />}
@@ -190,7 +188,7 @@ function MonthTab({ fd }: { fd: ForecastData }) {
     <section className={card}>
       <h3 className="mb-3 flex items-center justify-between gap-2 font-extrabold text-[var(--navy)]"><span className="flex items-center gap-2"><Icon name="receipt" size={18} />فواتير الشهر</span><span className="text-xs font-bold text-[var(--muted)]">{fd.sales.length} عملية</span></h3>
       {!sales.length ? <div className="rounded-2xl border border-dashed border-[var(--border-strong)] p-8 text-center text-sm text-[var(--muted)]">لا توجد فواتير لمنتجك هذا الشهر في دفترة بعد</div>
-        : <div className="max-h-[420px] space-y-1.5 overflow-y-auto">{sales.map(x => { const sx = x as Sale & { review_note?: string; quantity?: number }; const neg = x.kind === "return" || x.direction === -1; const val = x.qty * Number(x.unit_price ?? priceOf(fd, x.clinic_id, x.product_id)); return <div key={x.id} className="rounded-xl border border-[var(--border)] px-3 py-2">
+        : <div className="max-h-[420px] space-y-1.5 overflow-y-auto">{sales.map(x => { const neg = x.kind === "return" || x.direction === -1; const val = x.qty * Number(x.unit_price ?? priceOf(fd, x.clinic_id, x.product_id)); return <div key={x.id} className="rounded-xl border border-[var(--border)] px-3 py-2">
           <div className="flex items-center justify-between gap-2"><span className="min-w-0 truncate text-sm font-bold" dir="auto">{(x as { client_name?: string }).client_name || fd.clinics.find(c => c.id === x.clinic_id)?.name || "—"}</span>{(x as { invoice_no?: string }).invoice_no && <span className="shrink-0 text-[11px] text-[var(--muted)]">فاتورة {(x as { invoice_no?: string }).invoice_no}</span>}</div>
           <div className="mt-0.5 flex flex-wrap justify-between gap-2 text-[11px] text-[var(--muted)]"><span dir="auto">{fd.products.find(p => p.id === x.product_id)?.name || (x as { item?: string }).item} · {neg ? "−" : ""}{x.qty} وحدة{x.kind === "return" ? " · مرتجع" : x.kind === "adjustment" ? " · تصحيح" : ""}</span><b className={neg ? "text-red-700" : "text-[var(--navy)]"}>{neg ? "−" : ""}{money(val)}</b></div>
         </div>; })}</div>}
@@ -306,7 +304,7 @@ function Stepper({ v, set, min = 0 }: { v: number; set: (n: number) => void; min
   return <div className="flex items-center overflow-hidden rounded-xl ring-1 ring-[var(--border)]"><button type="button" onClick={() => set(Math.max(min, v - 1))} className="h-10 w-10 text-lg font-bold text-[var(--navy)] hover:bg-[var(--bg)]">−</button><input type="number" inputMode="numeric" min={min} value={v} onChange={e => { const n = Math.floor(Number(e.target.value)); if (Number.isFinite(n) && n >= min) set(n); }} className="h-10 w-16 border-x border-[var(--border)] text-center text-sm font-extrabold" /><button type="button" onClick={() => set(v + 1)} className="h-10 w-10 text-lg font-bold text-[var(--navy)] hover:bg-[var(--bg)]">+</button></div>;
 }
 
-export function TargetsTab({ plan, fd, month, busy, onAction }: { plan: Plan; fd: ForecastData; month: string; busy: boolean; onAction: (name: string, body: Record<string, unknown>) => void }) {
+function TargetsTab({ plan, fd, month, busy, onAction }: { plan: Plan; fd: ForecastData; month: string; busy: boolean; onAction: (name: string, body: Record<string, unknown>) => void }) {
   const annual = Number(plan.annual_target ?? 0);
   const admin = plan.months.filter(m => m.source === "admin");
   const free = monthsOf(plan.year).filter(m => !admin.some(a => a.month === m));

@@ -1,7 +1,7 @@
 import { requestSlaState, requestStatusLabel, type RequestStatus } from './request-workflow';
 
-export type WorkItemType = 'request' | 'task';
-export type WorkItemPriority = 'low' | 'normal' | 'high' | 'urgent';
+type WorkItemType = 'request' | 'task';
+type WorkItemPriority = 'low' | 'normal' | 'high' | 'urgent';
 export type WorkTab = 'mine' | 'following' | 'all';
 
 export type WorkItem = {
@@ -41,7 +41,7 @@ const priorityMap: Record<string, WorkItemPriority> = { low: 'low', medium: 'nor
 const priorityRank: Record<WorkItemPriority, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
 
 export const OPEN_REQUEST_STATUSES = ['pending', 'in_progress', 'needs_info', 'approved', 'deferred', 'reopened'];
-export const OPEN_TASK_STATUSES = ['pending', 'in_progress'];
+const OPEN_TASK_STATUSES = ['pending', 'in_progress'];
 
 export function riyadhDay(value: string | Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));

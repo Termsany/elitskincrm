@@ -57,6 +57,8 @@ describe("visit deletion preserves adjudicated orders", () => {
     database();
     mock.user.mockResolvedValueOnce({ id: id, role: "sales_rep" });
     expect((await call()).status).toBe(403);
+    mock.user.mockResolvedValueOnce({ id: id, role: "admin", manager: true });
+    expect((await call()).status).toBe(403);
     expect((await call("bad-id")).status).toBe(400);
     expect(mock.connect).not.toHaveBeenCalled();
   });

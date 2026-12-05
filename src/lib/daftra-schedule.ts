@@ -1,5 +1,5 @@
 /** Hourly Daftra sync: when admins are alerted, and with what message. Pure (no database). */
-export const STALE_HOURS = 6;
+const STALE_HOURS = 6;
 
 export type SyncState = { ok: boolean | null; last_ok_at: string | Date | null };
 /** Alert when the last run failed, or the last successful sync is older than STALE_HOURS (or never happened). */
