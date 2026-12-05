@@ -49,6 +49,11 @@ export const doctorSchema = z.object({
   email: z.union([z.literal(""),z.string().trim().email().max(254)]).optional(),
   status: z.string().trim().max(20).optional(),
 });
+/** Admin edit of a doctor (PATCH /api/admin/doctors/[id]): any subset of the card, class A/B/C or none, active or inactive. */
+export const doctorUpdateSchema = doctorSchema.partial().extend({
+  classification: z.string().trim().toUpperCase().refine(v => ['', 'A', 'B', 'C'].includes(v), 'التصنيف يجب أن يكون A أو B أو C').optional(),
+  status: z.enum(['active', 'inactive'], { message: 'حالة غير صالحة' }).optional(),
+});
 export const checklistSchema = z.object({ title: z.string().trim().min(1).max(200) });
 export const commentSchema = z.object({ body: z.string().trim().min(1).max(2000) });
 

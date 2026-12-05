@@ -42,7 +42,7 @@ export default function VisitsHub({ owner = false, reps, products, initialTab, i
   const [repId, setRepId] = useState(initialRepId || ""); const [q, setQ] = useState(""); const [qLive, setQLive] = useState("");
   const [f, setF] = useState<Record<string, string>>({ cls: "", productId: "", reaction: "", planned: "", band: "", flag: FLAGS.some(x => x[0] === initialFlag) ? initialFlag : "" });
   const [more, setMore] = useState(false); const [view, setView] = useState<"list" | "day">(initialDay && initialRepId ? "day" : "list");
-  const [data, setData] = useState<{ from: string; to: string; visits: V[]; summary: Sum; overall: Record<string, number>; adherence: Array<{ rep_id: string; planned: number; done: number }> } | null>(null);
+  const [data, setData] = useState<{ from: string; to: string; visits: V[]; summary: Sum; overall: Record<string, number>; adherence: Array<{ rep_id: string; planned: number; done: number }>; capped: number | null } | null>(null);
   const [loading, setLoading] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const qs = useMemo(() => { const p = new URLSearchParams({ period }); if (period === "custom" && from && to) { p.set("from", from); p.set("to", to); } if (repId) p.set("repId", repId); if (qLive) p.set("q", qLive); for (const [k, v] of Object.entries(f)) if (v) p.set(k, v); return p.toString(); }, [period, from, to, repId, qLive, f]);
@@ -154,6 +154,7 @@ export default function VisitsHub({ owner = false, reps, products, initialTab, i
     {filterBar}{kpis}
     <div className="flex items-center justify-between px-1"><div className="flex rounded-xl bg-white p-1 shadow-sm">{([["list", "☰ قائمة"], ["day", "🧭 يوم المندوب"]] as const).map(([k2, l]) => <button key={k2} onClick={() => setView(k2)} className={`rounded-lg px-3 py-1.5 text-xs font-bold ${view === k2 ? "bg-[var(--navy)] text-white" : "text-[var(--muted)]"}`}>{l}</button>)}</div><span className="text-xs text-[var(--muted)]">{loading ? "جاري التحميل…" : data ? `${data.visits.length} زيارة · ${fd(data.from, { day: "numeric", month: "short" })} → ${fd(data.to, { day: "numeric", month: "short" })}` : ""}</span></div>
     <div className={device === "desktop" && sel ? "grid grid-cols-[1fr_440px] items-start gap-3" : ""}>
+      {data?.capped && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">تعرض اللوحة أحدث {data.capped.toLocaleString("en-US")} زيارة في هذه الفترة فقط. اختر فترة أقصر أو مندوبًا واحدًا لرؤية البقية.</p>}
       <div className="min-w-0">{view === "day" ? dayView : !data ? <div className="space-y-2">{[0, 1, 2, 3].map(i => <div key={i} className="h-20 animate-pulse rounded-2xl bg-white" />)}</div> : data.visits.length ? <div className="space-y-2">{data.visits.map(row)}</div> : <div className={`${card} p-12 text-center`}><div className="text-4xl">🔎</div><div className="mt-2 font-extrabold text-[var(--navy)]">لا توجد زيارات مطابقة</div><div className="text-sm text-[var(--muted)]">جرّب فترة أطول أو أزل بعض الفلاتر</div></div>}</div>
       {device === "desktop" && sel && <aside className="sticky top-3 max-h-[calc(100vh-24px)] overflow-auto rounded-3xl bg-[var(--bg)] p-1"><VisitPanel id={sel} canDelete={owner} onClose={() => setSel(null)} onOpen={setSel} onChanged={() => void load()} /></aside>}
     </div>

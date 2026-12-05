@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/guard";
-import { enrichedVisits, summarize, periodRange, UUID_RE } from "@/lib/visit-intel";
+import { enrichedVisits, summarize, periodRange, UUID_RE, VISIT_CAP } from "@/lib/visit-intel";
 import { planAdherence } from "@/lib/rep-metrics";
 
 export async function GET(req: Request) {
@@ -12,5 +12,6 @@ export async function GET(req: Request) {
   const visits = await enrichedVisits(f);
   const all = Object.values({ ...f, from: "", to: "", repId: "" }).some(Boolean) ? await enrichedVisits({ from, to, repId: f.repId }) : visits;
   const adherence = await planAdherence(from, to, UUID_RE.test(f.repId) ? [f.repId] : undefined);
-  return NextResponse.json({ from, to, visits, summary: summarize(visits), overall: summarize(all).kpi, adherence });
+  // `all` is the window as loaded (date and rep only): when it reaches the cap, older visits were left out
+  return NextResponse.json({ from, to, visits, summary: summarize(visits), overall: summarize(all).kpi, adherence, capped: all.length >= VISIT_CAP ? VISIT_CAP : null });
 }

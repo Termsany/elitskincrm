@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { UUID_RE } from "@/lib/ids";
-import { categories, listExpenses, parseExpense, ExpenseError } from "@/lib/expenses";
+import { categories, EXPENSE_LIST_CAP, listExpenses, parseExpense, ExpenseError } from "@/lib/expenses";
 import { notify } from "@/lib/notifications/notify";
 
 const DAY = /^20\d\d-\d\d-\d\d$/;
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   if (categoryId && !UUID_RE.test(categoryId)) return NextResponse.json({ error: "بند غير صحيح" }, { status: 400 });
   try {
     const [items, cats] = await Promise.all([listExpenses({ repId, status: sp.get("status") || undefined, from, to, categoryId }), categories()]);
-    return NextResponse.json({ expenses: items, categories: cats });
+    return NextResponse.json({ expenses: items, categories: cats, capped: items.length >= EXPENSE_LIST_CAP ? EXPENSE_LIST_CAP : null });
   } catch (e) { return err(e); }
 }
 

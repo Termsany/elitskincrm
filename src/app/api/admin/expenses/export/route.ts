@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
   const from = sp.get("from") || "", to = sp.get("to") || "", repId = sp.get("repId") || undefined, status = sp.get("status") || "all";
   if (!DAY.test(from) || !DAY.test(to) || from > to || (repId && !UUID_RE.test(repId))) return NextResponse.json({ error: "فترة غير صحيحة" }, { status: 400 });
-  const rows = await listExpenses({ from, to, repId, status, limit: 2000 });
+  const rows = await listExpenses({ from, to, repId, status, limit: null });
   const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet("المصروفات", { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] });
   ws.columns = [
     { header: "التاريخ", key: "d", width: 12 }, { header: "المندوب", key: "rep", width: 20 }, { header: "البند", key: "cat", width: 22 },

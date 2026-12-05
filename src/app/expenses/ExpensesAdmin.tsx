@@ -28,13 +28,14 @@ export default function ExpensesAdmin({ reps, initialTab }: { reps: Rep[]; initi
 function ExpenseList({ mode, reps, onCount }: { mode: "review" | "all"; reps: Rep[]; onCount: (n: number) => void }) {
   const toast = useToast();
   const [rows, setRows] = useState<Exp[] | null>(null);
+  const [capped, setCapped] = useState<number | null>(null);
   const [sel, setSel] = useState<string[]>([]);
   const [f, setF] = useState({ repId: "", status: mode === "review" ? "pending" : "all", from: mode === "review" ? "" : firstOfMonth(), to: mode === "review" ? "" : today() });
   const [note, setNote] = useState(""); const [ref, setRef] = useState(""); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     const p = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]);
     const j = await fetch(`/api/expenses?${p}`).then(r => r.json()).catch(() => null);
-    const list: Exp[] = j?.expenses || []; setRows(list); setSel([]); if (mode === "review") onCount(list.length);
+    const list: Exp[] = j?.expenses || []; setRows(list); setCapped(j?.capped ?? null); setSel([]); if (mode === "review") onCount(list.length);
   }, [f, mode, onCount]);
   useEffect(() => { void load(); }, [load]);
   const act = async (action: "approve" | "reject" | "reimburse", ids = sel) => {
@@ -77,6 +78,7 @@ function ExpenseList({ mode, reps, onCount }: { mode: "review" | "all"; reps: Re
       <button type="button" onClick={() => setSel([])} className="mr-auto rounded-xl px-3 py-2 text-xs text-white/70 hover:bg-white/10">إلغاء</button>
     </div>}
 
+    {capped && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">يعرض الجدول أحدث {capped} مصروف فقط. ضيّق الفترة أو اختر مندوبًا لرؤية البقية، أو صدّر ملف Excel للكل.</p>}
     {rows === null ? <div className="h-48 animate-pulse rounded-2xl bg-white" /> : !rows.length ? <div className="rounded-2xl border border-[var(--border)] bg-white p-10 text-center"><div className="es-pop mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600"><Icon name="sparkle" size={28} /></div><div className="mt-3 font-extrabold text-[var(--navy)]">{mode === "review" ? "لا توجد مصروفات بانتظار الاعتماد" : "لا توجد مصروفات في هذه الفترة"}</div></div>
       : <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-white">
         <label className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--bg)] px-4 py-2 text-xs font-bold text-[var(--muted)]"><input type="checkbox" className="h-4 w-4 accent-[var(--sky)]" checked={sel.length === rows.length} onChange={e => setSel(e.target.checked ? rows.map(r => r.id) : [])} />تحديد الكل</label>

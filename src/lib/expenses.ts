@@ -59,7 +59,9 @@ export async function categories(all = false): Promise<Category[]> {
   return r.rows as Category[];
 }
 
-type ListFilter = { repId?: string; status?: string; from?: string; to?: string; categoryId?: string; limit?: number };
+/** Rows one expenses screen loads; the screen says so when it reaches it. Exports pass limit: null for every row. */
+export const EXPENSE_LIST_CAP = 300;
+type ListFilter = { repId?: string; status?: string; from?: string; to?: string; categoryId?: string; limit?: number | null };
 export async function listExpenses(f: ListFilter): Promise<ExpenseRow[]> {
   const where: string[] = []; const vals: unknown[] = [];
   const add = (sql: string, v: unknown) => { vals.push(v); where.push(sql.replace("?", `$${vals.length}`)); };
@@ -68,7 +70,7 @@ export async function listExpenses(f: ListFilter): Promise<ExpenseRow[]> {
   if (f.from) add("e.expense_date>=?::date", f.from);
   if (f.to) add("e.expense_date<=?::date", f.to);
   if (f.categoryId) add("e.category_id=?", f.categoryId);
-  vals.push(Math.min(Math.max(f.limit ?? 300, 1), 2000));
+  if (f.limit !== null) vals.push(Math.min(Math.max(f.limit ?? EXPENSE_LIST_CAP, 1), 2000));
   const r = await query(`
     SELECT e.id, e.rep_id, u.name rep_name, e.category_id, c.code category_code, c.name category_name, c.icon category_icon,
            e.expense_date::text expense_date, e.amount::float8 amount, e.vat_amount::float8 vat_amount, e.merchant, e.description,
@@ -81,7 +83,7 @@ export async function listExpenses(f: ListFilter): Promise<ExpenseRow[]> {
     FROM expenses e JOIN users u ON u.id=e.rep_id JOIN expense_categories c ON c.id=e.category_id
     LEFT JOIN doctors d ON d.id=e.doctor_id LEFT JOIN users rv ON rv.id=e.reviewer_id
     ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-    ORDER BY e.expense_date DESC, e.created_at DESC LIMIT $${vals.length}`, vals);
+    ORDER BY e.expense_date DESC, e.created_at DESC${f.limit === null ? "" : ` LIMIT $${vals.length}`}`, vals);
   return (r.rows as Array<ExpenseRow & { receipt_required_above: number; monthly_cap: number | null; month_used: number; dup: boolean }>).map(x => {
     const flags: string[] = [];
     if (!x.receipts.length && x.amount > x.receipt_required_above) flags.push("بدون إيصال");

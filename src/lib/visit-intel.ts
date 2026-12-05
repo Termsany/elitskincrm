@@ -111,6 +111,9 @@ function scoreVisit(v: EVisit) {
 
 export type VFilter = { from: string; to: string; repId?: string; doctorId?: string; q?: string; cls?: string; productId?: string; reaction?: string; planned?: string; band?: string; flag?: string; status?: string; visitId?: string };
 
+/** The most visits one window loads (newest first); screens say so when a window reaches it. */
+export const VISIT_CAP = 3000;
+
 /** All visits in the window, enriched + scored. Burst/location analysis always sees the rep's full day(s). */
 export async function enrichedVisits(f: VFilter): Promise<EVisit[]> {
   const vals: unknown[] = [f.from, f.to]; let extra = "";
@@ -129,7 +132,7 @@ export async function enrichedVisits(f: VFilter): Promise<EVisit[]> {
       r.rating, r.comment review_comment
     FROM visits v JOIN users u ON u.id=v.sales_rep_id JOIN doctors d ON d.id=v.doctor_id LEFT JOIN visit_reviews r ON r.visit_id=v.id
     WHERE v.visited_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Riyadh') AND v.visited_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Riyadh') ${extra}
-    ORDER BY v.visited_at DESC LIMIT 3000`, vals)).rows as Array<Record<string, any>>;
+    ORDER BY v.visited_at DESC LIMIT ${VISIT_CAP}`, vals)).rows as Array<Record<string, any>>;
   if (!rows.length) return [];
   const reps = [...new Set(rows.map(r => r.rep_id))];
   const hist = (await query(`SELECT v.id::text id, v.sales_rep_id::text rep, d.id::text doctor_id, d.clinic_id::text clinic_id, d.clinic_name, v.visited_at, v.lat, v.lng, v.accuracy_m
