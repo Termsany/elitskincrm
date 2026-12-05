@@ -2,6 +2,7 @@
 import { L } from "@/lib/fmt";
 import type { PlanDiff as Diff, PlanItemLike } from "@/lib/plan-diff";
 import { DAY_AR, PLAN_STATUS, weekday } from "@/lib/plan-week-core";
+import { TONE } from "@/components/ui";
 
 /** Small pieces shared by the rep's plan, the team board, the coverage tab and the plan history. */
 export const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
@@ -12,13 +13,7 @@ export const fdate = (d: string, o: Intl.DateTimeFormatOptions = { day: "numeric
 export const weekRange = (a: string, b: string) => a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8, 10))}–${fdate(b)}` : `${fdate(a)} – ${fdate(b)}`;
 export { pct } from "@/lib/fmt";
 
-/** Soft tone backgrounds built from the theme tokens, so they follow every accent and dark mode. */
-export const TONE = {
-  ok: "bg-[var(--accent-soft)] text-[var(--accent-text)]",
-  warn: "bg-[color-mix(in_oklab,var(--warn)_14%,var(--surface))] text-[var(--warn)]",
-  bad: "bg-[color-mix(in_oklab,var(--danger)_12%,var(--surface))] text-[var(--danger)]",
-  mute: "bg-[var(--surface-2)] text-[var(--muted)]",
-};
+export { TONE };
 const STATUS_TONE: Record<string, string> = { approved: TONE.ok, pending: TONE.warn, needs_revision: TONE.bad, rejected: TONE.bad, draft: TONE.mute, none: TONE.mute };
 export function StatusPill({ status }: { status: string }) {
   return <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${STATUS_TONE[status] || TONE.mute}`}>{PLAN_STATUS[status] || status}</span>;

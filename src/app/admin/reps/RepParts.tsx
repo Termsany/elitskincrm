@@ -2,7 +2,7 @@
 import { TONE } from "@/app/plans/PlanParts";
 
 /** Pieces shared by the reps list, the rep profile and the account forms. */
-export const FIELD = "h-11 w-full min-w-0 rounded-2xl bg-[var(--field)] px-3.5 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:ring-2 focus:ring-[var(--accent-strong)]";
+export { FIELD } from "@/components/ui";
 
 /** Today's state of a rep (rep-board): a done visit today, idle on a work day, off (leave, office or weekend), or a stopped account. */
 const STATUS: Record<string, [string, string]> = {
