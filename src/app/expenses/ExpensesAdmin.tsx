@@ -5,7 +5,7 @@ import { useToast } from "@/components/Toast";
 import { type Cat, type Exp, sar, StatusPill, CatIcon, Receipts, Flags } from "./shared";
 import { riyadhToday } from "@/lib/fmt";
 import { isCountedExpense } from "@/lib/expense-rules";
-import { ACCENT_SM, BTN_SM, Empty, FIELD_SM, INK, Shimmer, SOFT_SM, TH, TONE } from "@/components/office/kit";
+import { ACCENT_SM, BTN_SM, DANGER_SM, Empty, FIELD_SM, INK, Shimmer, SOFT_SM, TH, TONE } from "@/components/office/kit";
 
 type Tab = "review" | "all" | "settings";
 type Rep = { id: string; name: string };
@@ -68,15 +68,15 @@ function ExpenseList({ mode, reps, onCount }: { mode: "review" | "all"; reps: Re
       <div className={`${mode === "all" ? "w-full" : "ms-auto"} text-left text-xs text-[var(--muted)]`}>{rows?.length ?? 0} مصروف · المعتمد <b className="font-semibold tabular-nums text-[var(--ink)]">{sar(total)}</b>{pendingSum > 0 && <> · بانتظار الاعتماد <b className={`font-semibold tabular-nums ${INK.warn}`}>{sar(pendingSum)}</b></>}</div>
     </div>
 
-    {sel.length > 0 && <div className="es-hero sticky top-2 z-30 flex flex-wrap items-center gap-2 rounded-[22px] p-3 text-white">
+    {sel.length > 0 && <div className="es-hero sticky top-2 z-30 flex flex-wrap items-center gap-2 rounded-[22px] p-3 text-[var(--ink)]">
       <b className="text-sm font-semibold tabular-nums">{sel.length} محدد · {sar(selSum)}</b>
-      {canDecide && <><input value={note} onChange={e => setNote(e.target.value)} placeholder="ملاحظة (مطلوبة للرفض)" aria-label="ملاحظة" className="h-9 min-w-40 flex-1 rounded-xl !bg-white/15 px-3 text-sm !text-white placeholder:text-white/60 !outline-none" />
+      {canDecide && <><input value={note} onChange={e => setNote(e.target.value)} placeholder="ملاحظة (مطلوبة للرفض)" aria-label="ملاحظة" className={`${FIELD_SM} min-w-40 flex-1 !bg-[var(--surface)]`} />
         <button type="button" disabled={busy} onClick={() => void act("approve")} className={ACCENT_SM}><Icon name="check" size={15} />اعتماد</button>
-        <button type="button" disabled={busy} onClick={() => void act("reject")} className={`${BTN_SM} bg-white/15 text-white hover:bg-white/25`}>رفض</button></>}
-      {canReimburse && <><input value={ref} onChange={e => setRef(e.target.value)} placeholder="مرجع التحويل أو سند الصرف" aria-label="مرجع الصرف" className="h-9 min-w-40 flex-1 rounded-xl !bg-white/15 px-3 text-sm !text-white placeholder:text-white/60 !outline-none" />
+        <button type="button" disabled={busy} onClick={() => void act("reject")} className={DANGER_SM}>رفض</button></>}
+      {canReimburse && <><input value={ref} onChange={e => setRef(e.target.value)} placeholder="مرجع التحويل أو سند الصرف" aria-label="مرجع الصرف" className={`${FIELD_SM} min-w-40 flex-1 !bg-[var(--surface)]`} />
         <button type="button" disabled={busy} onClick={() => void act("reimburse")} className={ACCENT_SM}><Icon name="wallet" size={15} />تسجيل الصرف</button></>}
-      {!canDecide && !canReimburse && <span className="text-xs text-white/75">اختر مصروفات بالحالة نفسها: معلّقة للاعتماد، أو معتمدة للصرف</span>}
-      <button type="button" onClick={() => setSel([])} className={`${BTN_SM} ms-auto text-white/80 hover:bg-white/15`}>إلغاء</button>
+      {!canDecide && !canReimburse && <span className="text-xs text-[var(--ink-soft)]">اختر مصروفات بالحالة نفسها: معلّقة للاعتماد، أو معتمدة للصرف</span>}
+      <button type="button" onClick={() => setSel([])} className={`${BTN_SM} ms-auto text-[var(--ink-soft)] hover:bg-[var(--surface)]`}>إلغاء</button>
     </div>}
 
     {capped && <p role="status" className={`rounded-2xl px-4 py-3 text-xs leading-6 ${TONE.warn}`}>يعرض الجدول أحدث {capped} مصروف فقط. ضيّق الفترة أو اختر مندوبًا لرؤية البقية، أو صدّر ملف Excel للكل.</p>}

@@ -272,7 +272,7 @@ export default function RequestsClient({ isAdmin }: { isAdmin: boolean }) {
         ["متأخرة", counts.overdue, "overdue", "warn"],
         ["مكتملة", counts.completed, "completed", "check"],
         ["الإجمالي", counts.all, "all", "all"],
-      ].map(([label, value, key, icon]) => <button type="button" key={String(key)} onClick={() => setFilter(String(key))} aria-pressed={filter === key} className={`es-card min-h-24 !p-4 text-right transition ${filter === key ? "es-hero text-white" : "hover:bg-[var(--surface-2)]"}`}><div className={`flex items-center justify-between text-[12px] ${filter === key ? "text-white/80" : "text-[var(--muted)]"}`}><span>{label}</span><Icon name={String(icon)} size={16} /></div><div className={`es-num es-num-md mt-2 ${filter === key ? "!text-white" : ""}`}>{value}</div></button>)}
+      ].map(([label, value, key, icon]) => <button type="button" key={String(key)} onClick={() => setFilter(String(key))} aria-pressed={filter === key} className={`es-card min-h-24 !p-4 text-right transition ${filter === key ? "es-hero" : "hover:bg-[var(--surface-2)]"}`}><div className="flex items-center justify-between text-[12px] text-[var(--muted)]"><span>{label}</span><Icon name={String(icon)} size={16} /></div><div className="es-num es-num-md mt-2">{value}</div></button>)}
     </div>
 
     <div className="es-card !p-3 sm:!p-4">
