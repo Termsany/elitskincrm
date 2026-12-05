@@ -37,6 +37,12 @@ export const ROW = "rounded-2xl bg-[var(--surface-2)] p-3";
 /** Table head / cells. */
 export const TH = "whitespace-nowrap px-2.5 py-2 text-[11.5px] font-medium text-[var(--muted)]";
 export const TD = "px-2.5 py-2.5";
+/** Modal backdrop (bottom sheet on phones, centred dialog from sm) and its panel. */
+export const OVERLAY = "fixed inset-0 flex items-end justify-center bg-[color-mix(in_oklab,var(--ink)_32%,transparent)] backdrop-blur-[2px] sm:items-center sm:p-4";
+export const SHEET = "es-card-in max-h-[92vh] w-full overflow-auto rounded-t-[28px] bg-[var(--page)] p-5 sm:rounded-[28px]";
+/** Segmented two/three-way switch inside a field-coloured track; the active option uses aria-pressed. */
+export const SEG = "flex h-11 gap-1 rounded-2xl bg-[var(--surface-2)] p-1 text-[13px] font-medium";
+export const SEG_BTN = "flex flex-1 items-center justify-center gap-1.5 rounded-xl text-[var(--muted)] transition aria-pressed:bg-[var(--surface)] aria-pressed:text-[var(--ink)]";
 
 /** Card header: title, optional line under it and actions at the end. */
 export function Head({ title, sub, children, as: H = "h2", className = "" }: { title: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode; as?: "h1" | "h2" | "h3"; className?: string }) {
