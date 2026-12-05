@@ -23,11 +23,11 @@ type Home = {
   nextBrief: { doctor_id: string; days: number | null; note: string | null; why: string | null } | null; taskList: TaskRow[]; recent: RecentRow[]; office: number; nextWeek: { start: string; plan: { id: string; status: string; visits: number } | null };
 };
 const PRI: Record<string, { box: string; btn: string; bar: string }> = {
-  A: { box: "bg-[var(--surface-2)]", btn: "bg-[var(--navy)]", bar: "#d64545" },
-  B: { box: "bg-[var(--surface-2)]", btn: "bg-[var(--navy)]", bar: "#d39a3c" },
+  A: { box: "bg-[var(--surface-2)]", btn: "bg-[var(--accent)] text-[var(--accent-ink)]", bar: "var(--danger)" },
+  B: { box: "bg-[var(--surface-2)]", btn: "bg-[var(--accent)] text-[var(--accent-ink)]", bar: "var(--warn)" },
 };
-const PRI_DEFAULT = { box: "bg-[var(--surface-2)]", btn: "bg-[var(--navy)]", bar: "#5b8db8" };
-const CLS: Record<string, string> = { A: "bg-emerald-50 text-emerald-700", B: "bg-sky-50 text-sky-700", C: "bg-amber-50 text-amber-800" };
+const PRI_DEFAULT = { box: "bg-[var(--surface-2)]", btn: "bg-[var(--accent)] text-[var(--accent-ink)]", bar: "var(--ink-soft)" };
+const CLS: Record<string, string> = { A: "bg-[var(--accent-soft)] text-[var(--accent-text)]", B: "bg-[var(--accent-soft)] text-[var(--accent-text)]", C: "bg-[color-mix(in_oklab,var(--warn)_14%,var(--surface))] text-[var(--warn)]" };
 const card = "es-card-in rounded-[24px] bg-[var(--surface)]";
 
 function useCount(v: number, ms = 900) {
@@ -57,7 +57,7 @@ export default function RepHome() {
     return [...g.entries()];
   }, [d]);
   const mtd = useCount(d?.pace?.mtd || 0);
-  if (err && !d) return <div className={`${card} p-8 text-center text-sm`}>تعذر تحميل يومك <button onClick={() => { setErr(false); void load(); }} className="mr-2 rounded-xl bg-[var(--navy)] px-3 py-1.5 font-bold text-white">إعادة المحاولة</button></div>;
+  if (err && !d) return <div className={`${card} p-8 text-center text-sm`}>تعذر تحميل يومك <button onClick={() => { setErr(false); void load(); }} className="mr-2 rounded-xl bg-[var(--accent)] px-3 py-1.5 font-semibold text-[var(--accent-ink)]">إعادة المحاولة</button></div>;
   if (!d) return <div className="space-y-4"><div className="es-shimmer h-56 rounded-[28px]" /><div className="es-shimmer h-72 rounded-[28px]" /></div>;
 
   const total = d.plan.length, done = d.plan.filter(p => p.done).length, next = d.plan.find(p => !p.done);
@@ -76,11 +76,11 @@ export default function RepHome() {
     const j = await r.json().catch(() => null); setBusy("");
     if (!r.ok && r.status !== 202) { toast(j?.error || "تعذر الإضافة", "error"); return; }
     if (r.status === 202) { setAdded(a => [...a, doc.id]); toast("خطتك معتمدة — أُرسل طلب إلى المدير لإضافته", "info"); return; }
-    setAdded(a => [...a, doc.id]); toast(`أُضيف ${doc.name} إلى خطة ${new Intl.DateTimeFormat(L, { weekday: "long", timeZone: "UTC" }).format(t)} ✓`, "success");
+    setAdded(a => [...a, doc.id]); toast(`أُضيف ${doc.name} إلى خطة ${new Intl.DateTimeFormat(L, { weekday: "long", timeZone: "UTC" }).format(t)}`, "success");
   }
   async function draftWeek() {
     setBusy("week"); const r = await fetch("/api/plans/auto", { method: "POST" }); const j = await r.json().catch(() => null); setBusy("");
-    const c = j?.created?.[0]; if (c) { toast(`جُهّزت مسودة ${c.visits} زيارة ✓`, "success"); location.assign(`/plans?planId=${c.plan_id}`); } else toast(j?.skipped?.[0]?.why || "تعذر تجهيز الخطة", "error");
+    const c = j?.created?.[0]; if (c) { toast(`جُهّزت مسودة ${c.visits} زيارة`, "success"); location.assign(`/plans?planId=${c.plan_id}`); } else toast(j?.skipped?.[0]?.why || "تعذر تجهيز الخطة", "error");
   }
 
   /* ───── hero: next doctor + today's plan progress ───── */
@@ -145,53 +145,53 @@ export default function RepHome() {
     <Title icon="calendar" t="خطة اليوم" right={<span className="text-[11.5px] text-[var(--muted)]">{total} زيارات · {groups.map(g => g[0]).join(" و")}</span>} />
     {groups.map(([city, rows]) => { const shown = rows.filter(r => visibleIds.has(r.id)); if (!shown.length) return null;
       return <div key={city} className="mb-1">
-        {groups.length > 1 && <div className="mb-1 mt-2 flex items-center gap-2 text-[11px] font-extrabold text-[var(--muted)]"><Icon name="map" size={13} />{city}<span className="h-px flex-1 bg-[var(--border)]" /></div>}
+        {groups.length > 1 && <div className="mb-1 mt-2 flex items-center gap-2 text-[11px] font-semibold text-[var(--muted)]"><Icon name="map" size={13} />{city}<span className="h-px flex-1 bg-[var(--border)]" /></div>}
         <ol className="relative space-y-1 before:absolute before:bottom-3 before:right-[19px] before:top-3 before:w-0.5 before:bg-[var(--border)]">
           {shown.map(r => { const isNext = next?.id === r.id;
             return <li key={r.id} className={`relative flex items-center gap-3 rounded-2xl px-1.5 py-2 transition ${isNext ? "bg-[var(--surface-2)]" : ""} ${r.done ? "opacity-60" : ""}`}>
-              <span className={`relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-xs font-extrabold ${r.done ? "border-transparent bg-[var(--surface-3)] text-[var(--ink-soft)]" : isNext ? "border-transparent bg-[var(--accent)] text-[var(--accent-ink)]" : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--muted)]"}`}>{r.done ? "✓" : d.plan.indexOf(r) + 1}</span>
-              <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><b className="truncate text-sm font-medium" dir="auto">{r.doctor_name}</b>{r.classification && <span className={`shrink-0 rounded-md px-1.5 text-[10px] font-extrabold ${CLS[r.classification] || "bg-slate-100"}`}>{r.classification}</span>}</div>
+              <span className={`relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${r.done ? "bg-[var(--surface-3)] text-[var(--ink-soft)]" : isNext ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface-2)] text-[var(--muted)]"}`}>{r.done ? <Icon name="check" size={14} /> : d.plan.indexOf(r) + 1}</span>
+              <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><b className="truncate text-sm font-medium" dir="auto">{r.doctor_name}</b>{r.classification && <span className={`shrink-0 rounded-md px-1.5 text-[10px] font-semibold ${CLS[r.classification] || "bg-[var(--surface-2)]"}`}>{r.classification}</span>}</div>
                 <div className="truncate text-[11.5px] text-[var(--muted)]" dir="auto">{r.done ? `أُنجزت ${r.done_at || ""}` : isNext ? "التالية" : r.clinic_name}{r.done || isNext ? ` · ${r.clinic_name || ""}` : ""}</div></div>
-              {!r.done && <Link href={`/visits/new?doctorId=${r.doctor_id}`} className={`shrink-0 rounded-xl px-3 py-2 text-[11.5px] font-bold transition ${isNext ? "bg-[var(--navy)] text-white" : "bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--surface-3)]"}`}>زيارة</Link>}
+              {!r.done && <Link href={`/visits/new?doctorId=${r.doctor_id}`} className={`shrink-0 rounded-xl px-3 py-2 text-[11.5px] font-semibold transition ${isNext ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--surface-3)]"}`}>زيارة</Link>}
             </li>; })}
         </ol>
       </div>; })}
-    {total > 4 && <button type="button" onClick={() => setAllPlan(!allPlan)} className="mt-2 w-full border-t border-[var(--border)] pt-3 text-center text-xs font-bold text-[var(--sky-deep)]">{allPlan ? "أقل ▴" : `عرض الكل (${total}) ▾`}</button>}
+    {total > 4 && <button type="button" onClick={() => setAllPlan(!allPlan)} className="mt-2 w-full border-t border-[var(--border)] pt-3 text-center text-xs font-semibold text-[var(--accent-text)]">{allPlan ? "أقل ▴" : `عرض الكل (${total}) ▾`}</button>}
   </section>;
 
   /* ───── month target ───── */
   const target = <section className={`${card} p-4 sm:p-5`} style={{ animationDelay: "120ms" }}>
-    <Title icon="trophy" t="هدفي هذا الشهر" right={<Link href="/sales" className="text-[11.5px] font-bold text-[var(--sky-deep)]">التفاصيل ‹</Link>} />
+    <Title icon="trophy" t="هدفي هذا الشهر" right={<Link href="/sales" className="text-[11.5px] font-semibold text-[var(--accent-text)]">التفاصيل ‹</Link>} />
     <div className="flex flex-wrap items-baseline"><span className="es-num es-num-md">{num(mtd)}</span><span className="es-unit">ر.س{p?.target ? ` من ${num(p.target)}` : ""}</span></div>
     {p && p.target > 0 ? <>
       <div className="relative mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--surface-3)]">
         <div className="absolute inset-y-0 right-0 rounded-full opacity-25 transition-all duration-1000" style={{ width: `${Math.min(100, p.projected / p.target * 100)}%`, background: tone }} />
         <div className="absolute inset-y-0 right-0 rounded-full transition-all duration-1000" style={{ width: `${Math.min(100, p.mtd / p.target * 100)}%`, background: tone }} />
-        <div className="absolute inset-y-0 w-0.5 bg-[var(--navy)]" style={{ right: `${Math.round(p.day / p.days * 100)}%` }} title="موقعك المطلوب اليوم" />
+        <div className="absolute inset-y-0 w-0.5 bg-[var(--accent)]" style={{ right: `${Math.round(p.day / p.days * 100)}%` }} title="موقعك المطلوب اليوم" />
       </div>
-      <div className="mt-2 text-[12.5px] font-bold" style={{ color: tone }}>{pct !== null && pct >= 100 ? `بهذا المعدل ستُغلق الشهر على ${num(p.projected)} ر.س (${pct}%) 🎉` : `بهذا المعدل ستُغلق الشهر على ${num(p.projected)} ر.س (${pct}%) — يلزم ${num(Math.max(0, p.target - p.mtd))} إضافية`}</div>
+      <div className="mt-2 text-[12.5px] font-semibold" style={{ color: tone }}>{pct !== null && pct >= 100 ? `بهذا المعدل ستُغلق الشهر على ${num(p.projected)} ر.س (${pct}%)` : `بهذا المعدل ستُغلق الشهر على ${num(p.projected)} ر.س (${pct}%) — يلزم ${num(Math.max(0, p.target - p.mtd))} إضافية`}</div>
     </> : <div className="mt-2 text-[12px] text-[var(--muted)]">لم يُحدَّد لك هدف هذا الشهر بعد</div>}
     <div className="mt-4 flex h-16 items-end gap-1.5" aria-label="مبيعات آخر 6 شهور">{d.trend.map((t, i) => <div key={t.month} className="group flex flex-1 flex-col items-center gap-1" title={`${num(t.value)} ر.س`}>
       <div className={`w-full max-w-9 transition-all duration-700 ${i === d.trend.length - 1 ? "es-bar es-bar-on" : "es-bar"}`} style={{ height: `${Math.max(4, t.value / maxT * 52)}px` }} />
       <span className="text-[9.5px] text-[var(--muted)]">{new Intl.DateTimeFormat(L, { month: "short", timeZone: "UTC" }).format(new Date(`${t.month}-15T12:00:00Z`))}</span></div>)}</div>
     {d.planShare && <div className="mt-4 rounded-2xl bg-[var(--surface-2)] p-3">
-      <div className="flex items-baseline justify-between gap-2 text-[12.5px] font-bold"><span className="text-[var(--navy)]">هدفك هذا الشهر</span><span><b className="text-[var(--navy)]">{num(d.planShare.actual)}</b> <span className="font-normal text-[var(--muted)]">من {num(d.planShare.target)} ر.س</span></span></div>
+      <div className="flex items-baseline justify-between gap-2 text-[12.5px] font-semibold"><span className="text-[var(--ink)]">هدفك هذا الشهر</span><span><b className="text-[var(--ink)]">{num(d.planShare.actual)}</b> <span className="font-normal text-[var(--muted)]">من {num(d.planShare.target)} ر.س</span></span></div>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface)]"><div className="h-full rounded-full bg-[var(--accent-strong)]" style={{ width: `${Math.min(100, d.planShare.actual / d.planShare.target * 100)}%` }} /></div>
-      <div className="mt-2 flex flex-wrap gap-1.5">{d.planShare.items.map(x => <span key={x.item} className="rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px]" dir="auto">{x.item} <b className="text-[var(--navy)]">{Math.round(x.qty)} قطعة</b></span>)}</div>
+      <div className="mt-2 flex flex-wrap gap-1.5">{d.planShare.items.map(x => <span key={x.item} className="rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px]" dir="auto">{x.item} <b className="text-[var(--ink)]">{Math.round(x.qty)} قطعة</b></span>)}</div>
     </div>}
-    {d.byProduct.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{d.byProduct.map(b => <span key={b.name} className="rounded-full bg-[var(--surface-2)] px-2.5 py-1 text-[11px]">{b.name} <b className="text-[var(--navy)]">{num(b.value)}</b></span>)}</div>}
+    {d.byProduct.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{d.byProduct.map(b => <span key={b.name} className="rounded-full bg-[var(--surface-2)] px-2.5 py-1 text-[11px]">{b.name} <b className="text-[var(--ink)]">{num(b.value)}</b></span>)}</div>}
   </section>;
 
   /* ───── late doctors ───── */
   const late = d.late.length > 0 && <section id="late-doctors" className={`${card} scroll-mt-24 p-4 sm:p-5`} style={{ animationDelay: "180ms" }}>
-    <Title icon="doctors" t="أطباء يحتاجون زيارة" right={<Link href="/doctors?tag=late" className="text-[11.5px] font-bold text-[var(--sky-deep)]">الكل ({d.lateCount}) ‹</Link>} />
+    <Title icon="doctors" t="أطباء يحتاجون زيارة" right={<Link href="/doctors?tag=late" className="text-[11.5px] font-semibold text-[var(--accent-text)]">الكل ({d.lateCount}) ‹</Link>} />
     <ul className="grid gap-2.5 sm:grid-cols-2">{d.late.map(x => { const pr = PRI[x.classification] || PRI_DEFAULT; return <li key={x.id} className={`relative flex items-center gap-2.5 overflow-hidden rounded-2xl p-2.5 pr-3.5 transition ${pr.box}`}><span className="absolute inset-y-3 right-0 w-[3px] rounded-l-full" style={{ background: pr.bar }} />
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[var(--surface)] text-sm font-semibold text-[var(--navy)]">{x.name.replace(/^د\.?\s*/, "").trim()[0] || "د"}</span>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[var(--surface)] text-sm font-semibold text-[var(--ink)]">{x.name.replace(/^د\.?\s*/, "").trim()[0] || "د"}</span>
       <div className="min-w-0 flex-1"><b className="block truncate text-sm font-medium" dir="auto">{x.name}</b><span className="block truncate text-[11px] text-[var(--muted)]" dir="auto">{[x.clinic, x.city].filter(Boolean).join(" · ")}</span>
-        <span className="text-[11px] font-bold" style={{ color: pr.bar }}>متأخر {x.overdue_days} يوم{x.classification ? ` · فئة ${x.classification}` : ""}</span></div>
+        <span className="text-[11px] font-semibold" style={{ color: pr.bar }}>متأخر {x.overdue_days} يوم{x.classification ? ` · فئة ${x.classification}` : ""}</span></div>
       <button type="button" disabled={busy === x.id || added.includes(x.id)} onClick={() => void addToPlan(x)} title="أضفه إلى خطة أول يوم عمل قادم" aria-label={`أضف ${x.name} إلى الخطة`}
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg font-bold transition ${added.includes(x.id) ? "bg-[var(--accent-soft)] text-[var(--accent-text)]" : "bg-[var(--surface)] text-[var(--navy)] hover:bg-[var(--surface-3)]"}`}>{added.includes(x.id) ? "✓" : "＋"}</button>
-      <Link href={`/visits/new?doctorId=${x.id}`} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-[12px] font-semibold text-white transition active:scale-95 ${pr.btn}`}>زيارة</Link>
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg font-semibold transition ${added.includes(x.id) ? "bg-[var(--accent-soft)] text-[var(--accent-text)]" : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-3)]"}`}>{added.includes(x.id) ? <Icon name="check" size={16} /> : "+"}</button>
+      <Link href={`/visits/new?doctorId=${x.id}`} className={`shrink-0 rounded-xl px-3.5 py-2.5 text-[12px] font-semibold transition active:scale-95 ${pr.btn}`}>زيارة</Link>
     </li>; })}</ul>
   </section>;
 
@@ -199,10 +199,10 @@ export default function RepHome() {
   const nw = d.nextWeek.plan, nwCard = (nw || (wd >= 3 && wd <= 6)) && <section className={`${card} p-4`} style={{ animationDelay: "240ms" }}>
     <Title icon="plans" t="الأسبوع القادم" />
     {nw?.status === "draft" ? <><p className="text-[12.5px] text-[var(--ink-soft)]">مسودة خطة الأسبوع القادم جاهزة — <b>{nw.visits} زيارة</b> موزعة حسب المنطقة</p>
-      <Link href={`/plans?planId=${nw.id}`} className="mt-3 flex min-h-11 items-center justify-center rounded-2xl bg-[var(--navy)] text-sm font-bold text-white">راجعها وأرسلها ‹</Link></>
-      : nw ? <p className="text-[12.5px] text-[var(--ink-soft)]">خطتك للأسبوع القادم ({nw.visits} زيارة) <b>{nw.status === "approved" ? "معتمدة ✓" : "بانتظار الاعتماد"}</b> <Link href={`/plans?planId=${nw.id}`} className="font-bold text-[var(--sky-deep)]">افتحها ‹</Link></p>
+      <Link href={`/plans?planId=${nw.id}`} className="mt-3 flex min-h-11 items-center justify-center rounded-2xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-ink)]">راجعها وأرسلها ‹</Link></>
+      : nw ? <p className="text-[12.5px] text-[var(--ink-soft)]">خطتك للأسبوع القادم ({nw.visits} زيارة) <b>{nw.status === "approved" ? "معتمدة" : "بانتظار الاعتماد"}</b> <Link href={`/plans?planId=${nw.id}`} className="font-semibold text-[var(--accent-text)]">افتحها ‹</Link></p>
       : <><p className="text-[12.5px] text-[var(--ink-soft)]">لم تُعدّ خطة الأسبوع القادم بعد. هل أجهّزها لك من الأطباء المتأخرين والعيادات التي اقترب موعد طلبها؟</p>
-        <button type="button" disabled={busy === "week"} onClick={() => void draftWeek()} className="mt-3 flex min-h-11 w-full items-center justify-center rounded-2xl bg-[var(--navy)] text-sm font-bold text-white disabled:opacity-60">{busy === "week" ? "جاري التجهيز…" : "جهّز الخطة"}</button></>}
+        <button type="button" disabled={busy === "week"} onClick={() => void draftWeek()} className="mt-3 flex min-h-11 w-full items-center justify-center rounded-2xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-ink)] disabled:opacity-60">{busy === "week" ? "جاري التجهيز…" : "جهّز الخطة"}</button></>}
   </section>;
 
   return <div className="space-y-4 pb-24 lg:space-y-5 lg:pb-6">

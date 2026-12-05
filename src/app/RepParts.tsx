@@ -1,5 +1,6 @@
 "use client";
 import { L } from "@/lib/fmt";
+import { Icon } from "@/components/Icon";
 import Link from "next/link";
 import type { RepWeek } from "@/lib/plan-week";
 
@@ -8,23 +9,21 @@ export type TaskRow = { id: string; title: string; due: string | null; late: boo
 export type RecentRow = { id: string; doctor_id: string; doctor: string; clinic: string; at: string; status: string };
 
 const TONE: Record<string, { bg: string; fg: string; bar: string }> = {
-  red: { bg: "", fg: "var(--danger)", bar: "#d64545" },
-  amber: { bg: "", fg: "var(--warn)", bar: "#d39a3c" },
+  red: { bg: "", fg: "var(--danger)", bar: "var(--danger)" },
+  amber: { bg: "", fg: "var(--warn)", bar: "var(--warn)" },
   green: { bg: "", fg: "var(--accent-text)", bar: "var(--accent-strong)" },
-  blue: { bg: "", fg: "var(--ink-soft)", bar: "#5b8db8" },
+  blue: { bg: "", fg: "var(--ink-soft)", bar: "var(--ink-soft)" },
 };
 const toneOf = (t: string) => TONE[/red|danger|bad/.test(t) ? "red" : /amber|warn|orange|yellow/.test(t) ? "amber" : /green|ok|good/.test(t) ? "green" : "blue"];
 const dayName = (d: string) => new Intl.DateTimeFormat(L, { weekday: "short", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
 const dnum = (d: string) => Number(d.slice(8, 10));
 
-/** Gold glow + pulse used by the primary CTA; disabled for reduced-motion. */
+/** Entry animation for the home cards; disabled for reduced-motion. */
 export function RepStyles() {
   return <style>{`
-@keyframes rp-glow{0%,100%{box-shadow:0 8px 22px -8px rgba(201,162,74,.7)}50%{box-shadow:0 8px 30px -4px rgba(201,162,74,.95)}}
 @keyframes rp-pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
-.rp-glow{animation:rp-glow 2.4s ease-in-out infinite}
 .rp-pop{animation:rp-pop .5s cubic-bezier(.2,.8,.2,1) both}
-@media (prefers-reduced-motion:reduce){.rp-glow,.rp-pop{animation:none}}
+@media (prefers-reduced-motion:reduce){.rp-pop{animation:none}}
 `}</style>;
 }
 
@@ -34,7 +33,7 @@ export function SmartStrip({ week }: { week: RepWeek | null }) {
   return <section className={`${card} p-4 sm:p-5`} style={{ animationDelay: "40ms" }}>
     <div className="mb-4 flex items-center gap-2.5">
       <h2 className="es-card-title flex-1">أطباء مستحقون</h2>
-      <Link href="/plans" className="text-[11.5px] font-bold text-[var(--sky-deep)]">الخطة ‹</Link>
+      <Link href="/plans" className="text-[11.5px] font-semibold text-[var(--accent-text)]">الخطة ‹</Link>
     </div>
     <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible xl:grid-cols-4">
       {s.map((x, i) => { const t = toneOf(x.tone);
@@ -43,7 +42,7 @@ export function SmartStrip({ week }: { week: RepWeek | null }) {
           <b className="truncate text-sm font-medium text-[var(--ink)]" dir="auto">{x.name}{x.cls ? <span className="mr-1.5 rounded-md bg-[var(--surface)] px-1.5 text-[10px]">{x.cls}</span> : null}</b>
           <span className="truncate text-[11px] text-[var(--muted)]" dir="auto">{[x.clinic, x.city].filter(Boolean).join(" · ")}</span>
           <span className="line-clamp-2 min-h-[2.4em] text-[11.5px] font-medium" style={{ color: t.fg }}>{x.reason}</span>
-          <span className="mt-1 flex items-center justify-between text-[11px] font-semibold text-[var(--navy)]"><span className="tabular-nums text-[var(--muted)]">{x.done}/{x.required} هذا الشهر</span><span>زيارة ‹</span></span>
+          <span className="mt-1 flex items-center justify-between text-[11px] font-semibold text-[var(--ink)]"><span className="tabular-nums text-[var(--muted)]">{x.done}/{x.required} هذا الشهر</span><span>زيارة ‹</span></span>
         </Link>; })}
     </div>
   </section>;
@@ -63,7 +62,7 @@ export function WeekStrip({ week }: { week: RepWeek | null }) {
           <span className={`text-[10.5px] font-medium ${today ? "opacity-80" : "text-[var(--muted)]"}`}>{dayName(d.date)}</span>
           <b className="text-[22px] font-light leading-none tabular-nums">{dnum(d.date)}</b>
           <span className={`text-[10.5px] font-medium ${today ? "" : d.count ? "text-[var(--ink)]" : "text-[var(--muted)]"}`}>{d.count ? `${d.count} زيارة` : "فارغ"}</span>
-          {d.office > 0 && <span className={`text-[9.5px] font-bold ${today ? "" : "text-amber-700"}`}>⏱ {Math.round(d.office / 6) / 10}س</span>}
+          {d.office > 0 && <span className={`inline-flex items-center gap-0.5 text-[9.5px] font-semibold ${today ? "" : "text-[var(--warn)]"}`}><Icon name="time" size={10} />{Math.round(d.office / 6) / 10}س</span>}
           <span className={`h-1 w-8 overflow-hidden rounded-full ${today ? "bg-[var(--accent-ink)]/15" : "bg-[var(--surface-3)]"}`}><span className="block h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, background: today ? "var(--accent-ink)" : "var(--accent-strong)" }} /></span>
         </Link>; })}
     </div>
@@ -75,12 +74,12 @@ export function TasksCard({ tasks, open }: { tasks: TaskRow[]; open: number }) {
   return <section className={`${card} p-4`} style={{ animationDelay: "200ms" }}>
     <div className="mb-4 flex items-center gap-2.5">
       <h2 className="es-card-title flex-1">مهامي</h2>
-      <Link href="/work" className="text-[11.5px] font-bold text-[var(--sky-deep)]">الكل ({open}) ‹</Link>
+      <Link href="/work" className="text-[11.5px] font-semibold text-[var(--accent-text)]">الكل ({open}) ‹</Link>
     </div>
     <ul className="space-y-1.5">{tasks.map(t => <li key={t.id}><Link href="/work" className="flex items-center gap-2.5 rounded-xl bg-[var(--surface-2)] px-3 py-2.5 transition hover:bg-[var(--surface-3)]">
-      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${t.late ? "bg-[#d64545]" : "bg-[#3b82f6]"}`} />
+      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${t.late ? "bg-[var(--danger)]" : "bg-[var(--accent)]"}`} />
       <span className="min-w-0 flex-1 truncate text-[13px] font-medium" dir="auto">{t.title}</span>
-      {t.due && <span className={`shrink-0 text-[10.5px] font-bold ${t.late ? "text-[#d64545]" : "text-[var(--muted)]"}`}>{t.late ? "متأخرة" : new Intl.DateTimeFormat(L, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${t.due.slice(0, 10)}T12:00:00Z`))}</span>}
+      {t.due && <span className={`shrink-0 text-[10.5px] font-semibold ${t.late ? "text-[var(--danger)]" : "text-[var(--muted)]"}`}>{t.late ? "متأخرة" : new Intl.DateTimeFormat(L, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${t.due.slice(0, 10)}T12:00:00Z`))}</span>}
     </Link></li>)}</ul>
   </section>;
 }
@@ -90,10 +89,10 @@ export function RecentVisits({ rows }: { rows: RecentRow[] }) {
   return <section className={`${card} p-4`} style={{ animationDelay: "240ms" }}>
     <div className="mb-4 flex items-center gap-2.5">
       <h2 className="es-card-title flex-1">آخر زياراتي</h2>
-      <Link href="/visits" className="text-[11.5px] font-bold text-[var(--sky-deep)]">الكل ‹</Link>
+      <Link href="/visits" className="text-[11.5px] font-semibold text-[var(--accent-text)]">الكل ‹</Link>
     </div>
     <ul className="space-y-1.5">{rows.map(r => <li key={r.id}><Link href={`/doctors/${r.doctor_id}`} className="flex items-center gap-2.5 rounded-xl px-2 py-2 transition hover:bg-[var(--surface-2)]">
-      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${r.status === "follow_up" ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>{r.status === "follow_up" ? "↻" : "✓"}</span>
+      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${r.status === "follow_up" ? "bg-[color-mix(in_oklab,var(--warn)_14%,var(--surface))] text-[var(--warn)]" : "bg-[var(--accent-soft)] text-[var(--accent-text)]"}`}><Icon name={r.status === "follow_up" ? "repeat" : "check"} size={14} /></span>
       <span className="min-w-0 flex-1"><b className="block truncate text-[13px] font-medium" dir="auto">{r.doctor}</b><span className="block truncate text-[11px] text-[var(--muted)]" dir="auto">{r.clinic}</span></span>
       <span className="shrink-0 text-[10.5px] text-[var(--muted)]">{new Intl.DateTimeFormat(L, { day: "numeric", month: "short", timeZone: "Asia/Riyadh" }).format(new Date(r.at))}</span>
     </Link></li>)}</ul>

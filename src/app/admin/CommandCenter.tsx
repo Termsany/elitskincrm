@@ -28,11 +28,11 @@ const card = "rounded-[24px] bg-[var(--surface)]";
 const initialsOf = (n: string) => n.split(/\s+/).map(x => x[0]).slice(0, 2).join("").toUpperCase();
 const mins = (m: number) => m < 1 ? "الآن" : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.floor(m / 60)} س` : `منذ ${Math.floor(m / 1440)} يوم`;
 const rel = (d: string) => { const m = Math.round((Date.now() - new Date(d).getTime()) / 60000); return m < 1 ? "الآن" : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.floor(m / 60)} س` : m < 2880 ? "أمس" : `منذ ${Math.floor(m / 1440)} يوم`; };
-const qColor = (q: number | null) => q === null ? "#dce5e6" : q >= 75 ? "#6cc0a8" : q >= 50 ? "#e6c27a" : "#e8b49c";
-const STATE: Record<string, [string, string]> = { active: ["نشط", "bg-emerald-500"], paused: ["متوقف", "bg-amber-500"], done: ["أنهى ✓", "bg-sky-500"], idle: ["لم يسجّل", "bg-slate-300"], off: ["إجازة أو مكتب", "bg-slate-200"] };
-const TONE: Record<string, string> = { red: "border-r-[#c25550] bg-[var(--surface-2)]", amber: "border-r-[#d39a3c] bg-[var(--surface-2)]", green: "border-r-[#5cb89a] bg-[var(--surface-2)]", blue: "border-r-[#5b9bd5] bg-[var(--surface-2)]" };
+const qColor = (q: number | null) => q === null ? "var(--muted)" : q >= 75 ? "var(--accent-strong)" : q >= 50 ? "var(--warn)" : "var(--danger)";
+const STATE: Record<string, [string, string]> = { active: ["نشط", "bg-[var(--accent-strong)]"], paused: ["متوقف", "bg-[var(--warn)]"], done: ["أنهى", "bg-[var(--accent)]"], idle: ["لم يسجّل", "bg-[var(--surface-3)]"], off: ["إجازة أو مكتب", "bg-[var(--surface-3)]"] };
+const TONE: Record<string, string> = { red: "border-r-[var(--danger)] bg-[var(--surface-2)]", amber: "border-r-[var(--warn)] bg-[var(--surface-2)]", green: "border-r-[var(--accent-strong)] bg-[var(--surface-2)]", blue: "border-r-[var(--accent)] bg-[var(--surface-2)]" };
 const ACT: Record<string, string> = { visit: "🩺", plan: "🗓️", file: "📄", sign: "🖋️", signreq: "📨" };
-const actIcon = (k: string) => ACT[k] ? <GlyphIcon g={ACT[k]} chip size={16} box={32} /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--bg)] text-sm">•</span>;
+const actIcon = (k: string) => ACT[k] ? <GlyphIcon g={ACT[k]} chip size={16} box={32} /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-2)] text-sm">•</span>;
 
 function useCount(v: number) {
   const [n, setN] = useState(0); const from = useRef(0);
@@ -42,7 +42,7 @@ function useCount(v: number) {
 const Num = ({ v, className = "", fmt = false }: { v: number; className?: string; fmt?: boolean }) => { const n = useCount(v); return <span className={className}>{fmt ? n.toLocaleString("en-US") : n}</span>; };
 /* Calm look for the dashboard: one-colour soft icons, no looping or hover motion, short transitions only. */
 const CALM = `
-.calm .dz-ico{background:var(--sky-light)!important;color:var(--navy)!important}
+.calm .dz-ico{background:var(--accent-soft)!important;color:var(--accent-text)!important}
 .calm .dz-ico .es-ico-line>*{animation:none!important;stroke-dashoffset:0!important}
 .calm .dz-ico .es-ico-duo{animation:none!important}
 .calm .dz-live::after,.calm .animate-ping,.calm .dp-first{animation:none!important}
@@ -51,7 +51,7 @@ const CALM = `
 .calm .dz-in,.calm .dz-tile,.calm .es-card-in{animation-duration:.22s!important;animation-delay:0ms!important}
 .calm .dz-bar,.calm .dz-grow-x,.calm .dz-reveal{animation-duration:.25s!important;animation-delay:0ms!important}
 .calm .dz-card:hover,.calm .dz-tile:hover{transform:none;box-shadow:none}
-.calm .dz-tile>span.absolute{background:var(--navy)!important}
+.calm .dz-tile>span.absolute{background:var(--accent)!important}
 .calm .dp-cta:hover{transform:none}
 @media (prefers-reduced-motion:reduce){.calm *{animation:none!important;transition:none!important}}`;
 const MON = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
@@ -69,7 +69,7 @@ function Area({ data, labels, color, hover, setHover }: { data: number[]; labels
       <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity=".22" /><stop offset="100%" stopColor={color} stopOpacity="0" /></linearGradient>
         <clipPath id={`c${gid}`}><rect className="dz-reveal" x="0" y="-5" width="100" height="110" /></clipPath></defs>
       {[25, 50, 75].map(y => <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="var(--border)" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
-      {min < 0 && <line x1="0" x2="100" y1={Y(0)} y2={Y(0)} stroke="#c92f36" strokeDasharray="3 3" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
+      {min < 0 && <line x1="0" x2="100" y1={Y(0)} y2={Y(0)} stroke="var(--danger)" strokeDasharray="3 3" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
       <g clipPath={`url(#c${gid})`}><path d={area} fill={`url(#${gid})`} /><path d={line} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></g>
       {hover !== null && <line x1={X(hover)} x2={X(hover)} y1="0" y2="100" stroke={color} strokeOpacity=".35" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
     </svg>
@@ -94,8 +94,8 @@ function Dash() {
   const [nx, setNx] = useState<number | null>(null);
   useEffect(() => { if (known) fetch("/api/smart", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => setNx(typeof j?.nextWeek?.withPlan === "number" ? j.nextWeek.withPlan : null)).catch(() => {}); }, [known]);
   const openPalette = () => window.dispatchEvent(new Event("open-command-palette"));
-  if (err && !d) return <div className={`${card} mt-4 p-8 text-center`}><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-500"><Icon name="warn" size={28} /></div><div className="mt-2 font-bold">تعذر تحميل لوحة القيادة</div><button onClick={() => void load()} className="mt-3 rounded-xl bg-[var(--navy)] px-4 py-2 text-sm font-bold text-white">إعادة المحاولة</button></div>;
-  if (!d) return <div className="mt-4 space-y-4"><div className="h-28 animate-pulse rounded-[28px] bg-white" /><div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[0, 1, 2, 3].map(i => <div key={i} className="h-40 animate-pulse rounded-[28px] bg-white" />)}</div><div className="h-72 animate-pulse rounded-[28px] bg-white" /></div>;
+  if (err && !d) return <div className={`${card} mt-4 p-8 text-center`}><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[color-mix(in_oklab,var(--warn)_14%,var(--surface))] text-[var(--warn)]"><Icon name="warn" size={28} /></div><div className="mt-2 font-semibold">تعذر تحميل لوحة القيادة</div><button onClick={() => void load()} className="mt-3 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--accent-ink)]">إعادة المحاولة</button></div>;
+  if (!d) return <div className="mt-4 space-y-4"><div className="h-28 animate-pulse rounded-[28px] bg-[var(--surface)]" /><div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[0, 1, 2, 3].map(i => <div key={i} className="h-40 animate-pulse rounded-[28px] bg-[var(--surface)]" />)}</div><div className="h-72 animate-pulse rounded-[28px] bg-[var(--surface)]" /></div>;
 
   const p = d.pulse; const g = d.inbox.find(x => x.key === grp);
   const qDelta = p.quality.lastWeek ? p.quality.week - p.quality.lastWeek : 0;
@@ -187,7 +187,7 @@ function Dash() {
 
   /* ───────── Daftra sales panel ───────── */
   const daftra = <section id="dash-money" className={`${card} dz-in scroll-mt-24 p-5 sm:p-6`} style={{ "--d": "320ms" } as React.CSSProperties}>
-    <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="es-card-title">مبيعات دفترة</h2><div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[var(--muted)]">{f?.configured && <><span className={`h-1.5 w-1.5 rounded-full ${f.sync.running ? "animate-pulse bg-amber-500" : f.sync.ok === false ? "bg-red-500" : "bg-[var(--accent-strong)]"}`} />{f.sync.running ? "جارٍ التحديث من دفترة…" : f.sync.at ? `آخر تحديث ${rel(f.sync.at)}` : "لم يُحدَّث بعد"}</>}</div></div>
+    <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="es-card-title">مبيعات دفترة</h2><div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[var(--muted)]">{f?.configured && <><span className={`h-1.5 w-1.5 rounded-full ${f.sync.running ? "animate-pulse bg-[var(--warn)]" : f.sync.ok === false ? "bg-[var(--danger)]" : "bg-[var(--accent-strong)]"}`} />{f.sync.running ? "جارٍ التحديث من دفترة…" : f.sync.at ? `آخر تحديث ${rel(f.sync.at)}` : "لم يُحدَّث بعد"}</>}</div></div>
       <Link href="/sales" aria-label="فتح مبيعات دفترة" className="es-iconbtn es-iconbtn-sm"><Icon name="expand" size={16} /></Link></div>
     {!f ? <div className="mt-4 h-56 animate-pulse rounded-2xl bg-[var(--surface-2)]" /> : !f.configured ? <div className="mt-4 rounded-2xl bg-[var(--surface-2)] p-6 text-center text-sm text-[var(--muted)]">دفترة غير مربوطة على الخادم.</div> : <>
       <div className="mt-4"><Delta label={fh !== null ? mFull(f.series[fh].m) : "آخر 12 شهرًا"} value={planPct !== null ? `${planPct}%` : undefined} tone="up" />
@@ -199,7 +199,7 @@ function Dash() {
         <Link href="/sales?tab=plan" className="group rounded-2xl bg-[var(--surface-2)] p-3.5 transition hover:bg-[var(--surface-3)]">
           <div className="text-[12px] text-[var(--muted)]">هذا الشهر حتى اليوم</div>
           {f.plan?.target_revenue ? <><div className="mt-1 text-sm font-medium text-[var(--ink)]">{short(f.mtd.sales)} <span className="font-normal text-[var(--muted)]">من هدف {short(f.plan.target_revenue)}</span></div>
-            <div className="relative mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface)]"><div className="dz-grow-x h-full rounded-full" style={{ width: `${Math.min(100, planPct || 0)}%`, background: (planPct || 0) >= f.day / f.days_in_month * 100 ? "var(--accent-strong)" : "#e99608" }} /><span className="absolute inset-y-0 w-0.5 bg-[var(--ink)]/50" style={{ right: `${f.day / f.days_in_month * 100}%` }} title="موقعك المفترض اليوم" /></div>
+            <div className="relative mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface)]"><div className="dz-grow-x h-full rounded-full" style={{ width: `${Math.min(100, planPct || 0)}%`, background: (planPct || 0) >= f.day / f.days_in_month * 100 ? "var(--accent-strong)" : "var(--warn)" }} /><span className="absolute inset-y-0 w-0.5 bg-[var(--ink)]/50" style={{ right: `${f.day / f.days_in_month * 100}%` }} title="موقعك المفترض اليوم" /></div>
             <div className="mt-1.5 text-[11px] text-[var(--muted)]">الخط = ما يُفترض بلوغه اليوم · بالمعدل نفسه ستُغلق عند {short(f.run_rate)}</div></>
             : <><div className="mt-1 text-sm font-medium text-[var(--ink)]">{short(f.mtd.sales)} <span className="font-normal text-[var(--muted)]">· بالمعدل نفسه {short(f.run_rate)}</span></div><div className="mt-1.5 text-[11.5px] font-medium text-[var(--accent-text)]">أنشئ خطة الشهر وحدّد هدفًا ‹</div></>}
         </Link>
@@ -213,7 +213,7 @@ function Dash() {
   /* ───────── System shortcuts (everything one tap away) ───────── */
   const inbox = <section id="inbox" className={`${card} dz-in scroll-mt-24 overflow-hidden`} style={{ "--d": "360ms" } as React.CSSProperties}>
     <div className="flex items-start justify-between p-5 pb-3 sm:px-6"><div className="flex items-center gap-2"><h2 className="es-card-title">بانتظار قرارك</h2>{d.pendingTotal > 0 && <span className="rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-ink)]">{d.pendingTotal}</span>}</div>{g && <Link href={g.href} aria-label="فتح الكل" className="es-iconbtn es-iconbtn-sm"><Icon name="expand" size={16} /></Link>}</div>
-    {!d.inbox.length ? <div className="px-5 pb-8 pt-4 text-center"><div className="es-pop mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600"><Icon name="sparkle" size={30} /></div><div className="mt-2 font-extrabold text-[var(--navy)]">لا يوجد ما ينتظرك</div><div className="text-sm text-[var(--muted)]">تمت مراجعة جميع الخطط والطلبات والتوقيعات</div></div> : <>
+    {!d.inbox.length ? <div className="px-5 pb-8 pt-4 text-center"><div className="es-pop mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-text)]"><Icon name="sparkle" size={30} /></div><div className="mt-2 font-semibold text-[var(--ink)]">لا يوجد ما ينتظرك</div><div className="text-sm text-[var(--muted)]">تمت مراجعة جميع الخطط والطلبات والتوقيعات</div></div> : <>
       <div className="es-tabs px-5 pb-3 sm:px-6">{d.inbox.map(x => <button key={x.key} onClick={() => setGrp(x.key)} aria-pressed={grp === x.key} className="es-tabpill !bg-[var(--surface-2)] aria-pressed:!bg-[var(--surface-3)]"><GlyphIcon g={x.icon} size={14} />{x.label}<span className="rounded-full bg-[var(--surface)] px-1.5 text-[10.5px]">{x.count}</span></button>)}</div>
       {g && <InboxList key={g.key} g={g} onDone={() => void load()} />}
     </>}
@@ -230,11 +230,11 @@ function Dash() {
   const team = <section id="dash-team" className={`${card} scroll-mt-24 p-5 sm:p-6`}>
     <div className="mb-3 flex items-start justify-between"><div><h2 className="es-card-title">المناديب اليوم</h2><div className="es-card-sub mt-0.5">التقدّم في خطة اليوم وجودة الزيارات</div></div><Link href="/admin/reps" aria-label="صفحة المناديب" className="es-iconbtn es-iconbtn-sm"><Icon name="expand" size={16} /></Link></div>
     <div className="space-y-1">{d.team.map(t => { const [lbl, dot] = STATE[t.state] || STATE.idle; return <button type="button" key={t.rep_id} onClick={() => setRep(t)} className="w-full text-right flex items-center gap-3 rounded-2xl px-2 py-2.5 transition hover:bg-[var(--surface-2)]">
-      <div className="relative"><div className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-[var(--surface-2)] text-xs font-semibold text-[var(--navy)]">{initialsOf(t.rep_name)}</div><span className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full border-2 border-[var(--surface)] ${dot} ${t.state === "active" ? "animate-pulse" : ""}`} /></div>
-      <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><span className="truncate text-sm font-medium">{t.rep_name}</span>{t.redFlags > 0 && <span className="flex items-center gap-0.5 text-[10px] font-bold text-red-600"><Icon name="flag" size={11} />{t.redFlags}</span>}</div>
+      <div className="relative"><div className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-[var(--surface-2)] text-xs font-semibold text-[var(--ink)]">{initialsOf(t.rep_name)}</div><span className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full border-2 border-[var(--surface)] ${dot} ${t.state === "active" ? "animate-pulse" : ""}`} /></div>
+      <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><span className="truncate text-sm font-medium">{t.rep_name}</span>{t.redFlags > 0 && <span className="flex items-center gap-0.5 text-[10px] font-semibold text-[var(--danger)]"><Icon name="flag" size={11} />{t.redFlags}</span>}</div>
         <div className="mt-1 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-3)]"><div className="h-full rounded-full bg-[var(--accent-strong)] transition-all duration-1000" style={{ width: `${t.planned ? Math.min(100, t.done / t.planned * 100) : t.visits ? 100 : 0}%`, opacity: t.planned ? 1 : 0.35 }} /></div><span className="w-24 text-left text-[10px] text-[var(--muted)]">{t.visits} زيارة{t.planned ? ` · ${t.done}/${t.planned}` : ""}</span></div></div>
       <span className="hidden w-16 text-center text-[10px] text-[var(--muted)] sm:block">{lbl}</span>
-      <span className="flex h-8 w-10 items-center justify-center rounded-lg text-xs font-extrabold" style={{ background: t.avgQuality === null ? "#edf2f3" : `${qColor(t.avgQuality)}22`, color: t.avgQuality === null ? "#889799" : qColor(t.avgQuality) }}>{t.avgQuality ?? "—"}</span>
+      <span className="flex h-8 w-10 items-center justify-center rounded-lg text-xs font-semibold" style={{ background: t.avgQuality === null ? "var(--surface-2)" : `color-mix(in srgb, ${qColor(t.avgQuality)} 14%, transparent)`, color: qColor(t.avgQuality) }}>{t.avgQuality ?? "—"}</span>
     </button>; })}</div>
   </section>;
 
@@ -252,8 +252,8 @@ function Dash() {
       </div>;
 
   const repCard = rep && <Sheet title={rep.rep_name} onClose={() => setRep(null)} footer={<><Link href={`/admin/reps/${rep.rep_id}`} className={`${btnPrimary} flex flex-1 items-center justify-center`}>صفحة المندوب</Link><button type="button" className={btnGhost} onClick={() => setRep(null)}>إغلاق</button></>}>
-    <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-[var(--sky-light)] p-4 text-[14px]">{([["الحالة", (STATE[rep.state] || STATE.idle)[0]], ["زيارات اليوم", String(rep.visits)], ["من خطة اليوم", rep.planned ? `${rep.done} من ${rep.planned}` : "لا توجد خطة"], ["جودة الزيارات", rep.avgQuality === null ? "—" : `${rep.avgQuality}/100`], ["آخر نشاط", rep.sinceMin === null ? "لا يوجد" : mins(rep.sinceMin)], ["تنبيهات", rep.redFlags ? `${rep.redFlags} زيارة عليها علامة` : "لا يوجد"]] as const).map(([a, b]) => <div key={a}><dt className="text-[12px] text-[var(--muted)]">{a}</dt><dd className="font-bold">{b}</dd></div>)}</dl>
-    <div className="mt-4 grid grid-cols-2 gap-2"><Link href={`/visits?tab=visits&repId=${rep.rep_id}`} className="rounded-2xl border border-[var(--border)] px-3 py-3 text-center text-[13.5px] font-bold text-[var(--navy)] hover:bg-[var(--sky-light)]">زياراته</Link><Link href={`/plans?repId=${rep.rep_id}`} className="rounded-2xl border border-[var(--border)] px-3 py-3 text-center text-[13.5px] font-bold text-[var(--navy)] hover:bg-[var(--sky-light)]">خطته</Link></div>
+    <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-[var(--accent-soft)] p-4 text-[14px]">{([["الحالة", (STATE[rep.state] || STATE.idle)[0]], ["زيارات اليوم", String(rep.visits)], ["من خطة اليوم", rep.planned ? `${rep.done} من ${rep.planned}` : "لا توجد خطة"], ["جودة الزيارات", rep.avgQuality === null ? "—" : `${rep.avgQuality}/100`], ["آخر نشاط", rep.sinceMin === null ? "لا يوجد" : mins(rep.sinceMin)], ["تنبيهات", rep.redFlags ? `${rep.redFlags} زيارة عليها علامة` : "لا يوجد"]] as const).map(([a, b]) => <div key={a}><dt className="text-[12px] text-[var(--muted)]">{a}</dt><dd className="font-semibold">{b}</dd></div>)}</dl>
+    <div className="mt-4 grid grid-cols-2 gap-2"><Link href={`/visits?tab=visits&repId=${rep.rep_id}`} className="rounded-2xl px-3 py-3 text-center text-[13.5px] font-semibold text-[var(--ink)] hover:bg-[var(--surface-3)]">زياراته</Link><Link href={`/plans?repId=${rep.rep_id}`} className="rounded-2xl px-3 py-3 text-center text-[13.5px] font-semibold text-[var(--ink)] hover:bg-[var(--surface-3)]">خطته</Link></div>
   </Sheet>;
 
   return <div className="calm flex flex-col gap-4 pb-24 lg:gap-5 lg:pb-6">
