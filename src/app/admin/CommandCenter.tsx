@@ -82,7 +82,7 @@ function Area({ data, labels, color, hover, setHover }: { data: number[]; labels
 export default function CommandCenter() { return <UndoProvider><Dash /></UndoProvider>; }
 
 function Dash() {
-  const [pop, setPop] = useState<"" | "visits">(""); const [rep, setRep] = useState<D["team"][number] | null>(null);
+  const [rep, setRep] = useState<D["team"][number] | null>(null);
   const [d, setD] = useState<D | null>(null); const [err, setErr] = useState(false); const [grp, setGrp] = useState<string>(""); const [hover, setHover] = useState<number | null>(null);
   const [f, setF] = useState<DaftraPulse | null>(null); const [fh, setFh] = useState<number | null>(null);
   const load = async () => { try { const r = await fetch("/api/admin/dashboard", { cache: "no-store" }); if (!r.ok) throw 0; const j = await r.json(); setD(j); setErr(false); } catch { setErr(true); } };
@@ -121,18 +121,16 @@ function Dash() {
 
   /* ───────── hero: the team today ───────── */
   const execPct = p.today.planned ? Math.min(100, Math.round(p.today.done / p.today.planned * 100)) : null;
-  const shownTeam = d.team.slice(0, 5);
   const hero = <section id="dash-today" className="es-card es-hero dz-in flex scroll-mt-24 flex-col col-span-2 xl:row-span-2" style={{ "--d": "0ms" } as React.CSSProperties} aria-labelledby="today-h">
     <div className="flex items-start justify-between gap-3">
-      <div><h2 id="today-h" className="es-card-title">الفريق اليوم</h2><div className="es-card-sub mt-0.5">{dateLabel}</div></div>
-      <button type="button" onClick={() => setPop("visits")} aria-label="زيارات اليوم لكل مندوب" className="es-iconbtn"><Icon name="expand" size={17} /></button>
+      <div><h2 id="today-h" className="es-card-title">اليوم في الميدان</h2><div className="es-card-sub mt-0.5">{dateLabel}</div></div>
+      <Link href={`/visits?tab=visits&day=${d.today}`} aria-label="كل زيارات اليوم" className="es-iconbtn"><Icon name="expand" size={17} /></Link>
     </div>
     <div className="mt-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div className="min-w-0">
         <Delta label="زيارات اليوم" value={String(p.today.visits)} tone={p.today.visits ? "up" : "flat"} />
         <div className="mt-2 flex items-baseline"><Num v={p.today.planned ? p.today.done : p.today.visits} className="es-num es-num-xl" /><span className="es-unit text-[13px]">{p.today.planned ? `من ${p.today.planned} زيارة في الخطة` : "زيارة · لا توجد خطة معتمدة"}</span></div>
       </div>
-      {shownTeam.length > 0 && <div className="flex items-center gap-1.5" aria-label="المناديب">{shownTeam.map((t, i) => { const [lbl, dot] = STATE[t.state] || STATE.idle; return <button key={t.rep_id} type="button" onClick={() => setRep(t)} title={`${t.rep_name} · ${lbl}`} aria-label={`${t.rep_name}: ${lbl}`} className={`relative flex h-11 w-11 items-center justify-center rounded-[14px] bg-[var(--surface)] text-[12px] font-semibold text-[var(--navy)] `}>{initialsOf(t.rep_name)}<span className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full border-2 border-[var(--surface)] ${dot}`} /></button>; })}{d.team.length > shownTeam.length && <span className="flex h-11 min-w-11 items-center justify-center rounded-[14px] bg-[var(--surface-2)] px-2 text-[12px] text-[var(--muted)]">+{d.team.length - shownTeam.length}</span>}</div>}
     </div>
     <div className="mt-6">
       <div className="es-capsule" role="img" aria-label={execPct === null ? "لا توجد خطة معتمدة اليوم" : `نُفّذ ${execPct}% من خطة اليوم`}><i className="dz-grow-x" style={{ width: `${execPct ?? 0}%` }} />
@@ -231,7 +229,7 @@ function Dash() {
   </section>;
 
   const team = <section id="dash-team" className={`${card} scroll-mt-24 p-5 sm:p-6`}>
-    <div className="mb-3 flex items-start justify-between"><div><h2 className="es-card-title">المناديب اليوم</h2><div className="es-card-sub mt-0.5">التقدّم في خطة اليوم وجودة الزيارات</div></div><Link href="/visits" aria-label="لوحة المتابعة" className="es-iconbtn es-iconbtn-sm"><Icon name="expand" size={16} /></Link></div>
+    <div className="mb-3 flex items-start justify-between"><div><h2 className="es-card-title">المناديب اليوم</h2><div className="es-card-sub mt-0.5">التقدّم في خطة اليوم وجودة الزيارات</div></div><Link href="/admin/reps" aria-label="صفحة المناديب" className="es-iconbtn es-iconbtn-sm"><Icon name="expand" size={16} /></Link></div>
     <div className="space-y-1">{d.team.map(t => { const [lbl, dot] = STATE[t.state] || STATE.idle; return <button type="button" key={t.rep_id} onClick={() => setRep(t)} className="w-full text-right flex items-center gap-3 rounded-2xl px-2 py-2.5 transition hover:bg-[var(--surface-2)]">
       <div className="relative"><div className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-[var(--surface-2)] text-xs font-semibold text-[var(--navy)]">{initialsOf(t.rep_name)}</div><span className={`absolute -bottom-0.5 -left-0.5 h-3 w-3 rounded-full border-2 border-[var(--surface)] ${dot} ${t.state === "active" ? "animate-pulse" : ""}`} /></div>
       <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><span className="truncate text-sm font-medium">{t.rep_name}</span>{t.redFlags > 0 && <span className="flex items-center gap-0.5 text-[10px] font-bold text-red-600"><Icon name="flag" size={11} />{t.redFlags}</span>}</div>
@@ -258,14 +256,9 @@ function Dash() {
     <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-[var(--sky-light)] p-4 text-[14px]">{([["الحالة", (STATE[rep.state] || STATE.idle)[0]], ["زيارات اليوم", String(rep.visits)], ["من خطة اليوم", rep.planned ? `${rep.done} من ${rep.planned}` : "لا توجد خطة"], ["جودة الزيارات", rep.avgQuality === null ? "—" : `${rep.avgQuality}/100`], ["آخر نشاط", rep.sinceMin === null ? "لا يوجد" : mins(rep.sinceMin)], ["تنبيهات", rep.redFlags ? `${rep.redFlags} زيارة عليها علامة` : "لا يوجد"]] as const).map(([a, b]) => <div key={a}><dt className="text-[12px] text-[var(--muted)]">{a}</dt><dd className="font-bold">{b}</dd></div>)}</dl>
     <div className="mt-4 grid grid-cols-2 gap-2"><Link href={`/visits?tab=visits&repId=${rep.rep_id}`} className="rounded-2xl border border-[var(--border)] px-3 py-3 text-center text-[13.5px] font-bold text-[var(--navy)] hover:bg-[var(--sky-light)]">زياراته</Link><Link href={`/plans?repId=${rep.rep_id}`} className="rounded-2xl border border-[var(--border)] px-3 py-3 text-center text-[13.5px] font-bold text-[var(--navy)] hover:bg-[var(--sky-light)]">خطته</Link></div>
   </Sheet>;
-  const visitsPop = pop === "visits" && <Sheet title="زيارات اليوم" onClose={() => setPop("")} footer={<><Link href={`/visits?tab=visits&day=${d.today}`} className={`${btnPrimary} flex flex-1 items-center justify-center`}>كل زيارات اليوم</Link><button type="button" className={btnGhost} onClick={() => setPop("")}>إغلاق</button></>}>
-    <p className="mb-3 text-[13px] text-[var(--muted)]">{p.today.visits} زيارة، و{p.today.active} مندوب نشط الآن{p.today.planned ? `، ${p.today.done} من ${p.today.planned} في الخطة` : ""}</p>
-    <ul className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)]">{d.team.map(t => <li key={t.rep_id}><button type="button" onClick={() => { setPop(""); setRep(t); }} className="flex w-full items-center gap-3 px-4 py-3 text-right hover:bg-[var(--sky-light)]">
-      <span className={`h-2.5 w-2.5 rounded-full ${(STATE[t.state] || STATE.idle)[1]}`} /><span className="min-w-0 flex-1 truncate font-bold">{t.rep_name}</span><span className="text-[13px] text-[var(--muted)]">{t.visits} زيارة</span>{t.planned > 0 && <b className="text-[13px]">{t.done}/{t.planned}</b>}</button></li>)}</ul>
-  </Sheet>;
 
   return <div className="calm flex flex-col gap-4 pb-24 lg:gap-5 lg:pb-6">
-    <style>{CALM}</style>{repCard}{visitsPop}
+    <style>{CALM}</style>{repCard}
     {header}
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:gap-5 xl:grid-cols-4">{hero}{tiles}</div>
     <div className="grid gap-4 lg:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"><HealthHero h={hIn} />{visits}</div>
