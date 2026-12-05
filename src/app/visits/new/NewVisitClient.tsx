@@ -11,11 +11,14 @@ import { brochureUrl } from "@/components/detailing/pdf";
 import ClinicHint from "./ClinicHint";
 import { FollowupRow } from "@/components/FollowupRow";
 import VoiceNote from "./VoiceNote";
+import EntryTabs from "./EntryTabs";
 import { OBJECTIONS, POSITIVES, ruleInsights } from "@/lib/visit-insights-rules";
 
 import { PURPOSE_LABELS, REACTION_LABELS, collectSampleItems, type Reaction, type SamplePurpose, type SampleRow } from "@/lib/visit-entry";
 import { ensureIdempotencyKey, flushVisits, queuedVisit, readList, QUEUE_KEY, FAILED_KEY, SESSION_EXPIRED, type QueuedVisit, type FailedVisit } from "@/lib/idempotency-queue";
 import { riyadhToday, addDays } from "@/lib/fmt";
+import { Icon } from "@/components/Icon";
+import { AREA, FIELD, Pill, TONE } from "@/components/ui";
 
 type Doctor = { id:string; name:string; clinic_name:string; city:string; classification?: string|null };
 type Product = { id:string; name:string };
@@ -28,7 +31,6 @@ const PRODUCT_DESC: Record<string, string> = {
   "GRO": "GRO — نمو الشعر",
   "SPECTRA LAB": "SPECTRA LAB",
 };
-const REACTION_ICONS: Record<Reaction, string> = { interested: "👍", neutral: "😐", not_interested: "👎" };
 const MAX_FILES = 10;
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -36,7 +38,7 @@ const fuDate = (days: number) => addDays(riyadhToday(), days);
 
 function ProductThumb({ id, name }: { id: string; name: string }) {
   const [failed, setFailed] = useState(false);
-  if (failed) return <div className="flex h-full w-full items-center justify-center bg-slate-100 text-lg font-extrabold text-[var(--navy)]">{name.slice(0, 2).toUpperCase()}</div>;
+  if (failed) return <div className="flex h-full w-full items-center justify-center bg-[var(--surface-2)] text-lg font-semibold text-[var(--ink)]">{name.slice(0, 2).toUpperCase()}</div>;
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={`/api/products/${id}/image`} alt={name} loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover" />;
 }
@@ -384,36 +386,35 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
     <Card>
       <div className="flex items-center gap-3">
         <Avatar text={ctx?.doctor.classification || selectedDoctor.classification || selectedDoctor.name.slice(0, 1)} />
-        <div className="min-w-0 flex-1"><div className="text-[11px] font-bold text-teal-600">{eyebrow(1) || "الطبيب"}</div><div className="truncate text-lg font-extrabold text-[var(--navy)]" dir="auto">{selectedDoctor.name}</div><div className="truncate text-xs text-[var(--muted)]" dir="auto">{[ctx?.doctor.specialty, selectedDoctor.clinic_name, selectedDoctor.city].filter(Boolean).join(" · ")}</div></div>
-        {ctx?.doctor.phone && <a href={`tel:${String(ctx.doctor.phone).replace(/\s/g, "")}`} className="grid h-11 w-11 place-items-center rounded-2xl border border-[var(--border)] bg-white" title="اتصال">📞</a>}
-        {!locked && <button type="button" onClick={() => { setDoctorId(""); setQ(""); }} className="rounded-xl px-2 py-2 text-xs font-bold text-teal-700 hover:text-red-600">تغيير</button>}
+        <div className="min-w-0 flex-1"><div className="text-[11.5px] font-medium text-[var(--accent-text)]">{eyebrow(1) || "الطبيب"}</div><div className="truncate text-lg font-semibold text-[var(--ink)]" dir="auto">{selectedDoctor.name}</div><div className="truncate text-xs text-[var(--muted)]" dir="auto">{[ctx?.doctor.specialty, selectedDoctor.clinic_name, selectedDoctor.city].filter(Boolean).join(" · ")}</div></div>
+        {ctx?.doctor.phone && <a href={`tel:${String(ctx.doctor.phone).replace(/\s/g, "")}`} className="es-iconbtn !h-11 !w-11" title="اتصال" aria-label="اتصال"><Icon name="phone" size={18} /></a>}
+        {!locked && <button type="button" onClick={() => { setDoctorId(""); setQ(""); }} className="rounded-xl px-2 py-2 text-xs font-medium text-[var(--accent-text)] hover:text-[var(--danger)]">تغيير</button>}
       </div>
     </Card>
   ) : (<>
     <Card>
-      <Title eyebrow={eyebrow(1)} title="من ستزور اليوم؟" icon="🔍" />
-      <label className="relative block"><span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted)]">🔍</span>
-        <input value={q} onChange={e => { setQ(e.target.value); }} placeholder="ابحث باسم الطبيب أو العيادة أو المدينة"
-          className="min-h-14 w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)] pl-4 pr-11 text-base outline-none transition focus:border-teal-500 focus:bg-white" /></label>
+      <Title eyebrow={eyebrow(1)} title="من ستزور اليوم؟" icon="search" />
+      <label className="relative block"><Icon name="search" size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+        <input value={q} onChange={e => { setQ(e.target.value); }} placeholder="ابحث باسم الطبيب أو العيادة أو المدينة" aria-label="بحث عن طبيب"
+          className={`${FIELD} !min-h-14 !pr-11 !text-base`} /></label>
       {todayPlan.length > 0 && <div className="mt-4">
-        <div className="mb-2 text-sm font-extrabold">خطة اليوم <span className="text-xs font-bold text-[var(--muted)]">· {planDone} من {todayPlan.length}</span></div>
+        <div className="mb-2 text-sm font-medium text-[var(--ink)]">خطة اليوم <span className="text-xs font-normal text-[var(--muted)]">· {planDone} من {todayPlan.length}</span></div>
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">{todayPlan.map(t => { const isNext = nextPlan?.id === t.id; return (
           <button key={t.id} type="button" onClick={() => pickDoctor(t.doctor_id, t.product_id)} disabled={t.done}
-            className={`shrink-0 rounded-full px-3 py-2 text-xs font-bold transition ${t.done ? "bg-[var(--bg)] text-[var(--muted)]" : isNext ? "bg-teal-50 text-[var(--navy)] ring-1 ring-teal-500" : "border border-[var(--border)] bg-white text-[var(--navy)] hover:border-teal-500"}`}>
-            <span dir="auto">{t.done ? "✓ " : isNext ? "التالية · " : ""}{t.doctor_name}</span>{t.product_name && !t.done ? <span className="font-normal text-[var(--muted)]"> · {t.product_name}</span> : null}</button>); })}</div>
+            className={`shrink-0 rounded-full px-3 py-2 text-xs font-medium transition ${t.done ? "bg-[var(--surface-2)] text-[var(--muted)]" : isNext ? "bg-[var(--accent-soft)] text-[var(--ink)] ring-1 ring-[var(--accent-strong)]" : "bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--surface-3)]"}`}>
+            <span dir="auto" className="inline-flex items-center gap-1">{t.done && <Icon name="check" size={12} />}{isNext && !t.done ? "التالية · " : ""}{t.doctor_name}</span>{t.product_name && !t.done ? <span className="font-normal text-[var(--muted)]"> · {t.product_name}</span> : null}</button>); })}</div>
       </div>}
     </Card>
     <Card>
-      <div className="mb-2 flex items-center justify-between"><h2 className="font-extrabold">{q.trim() ? "نتائج البحث" : "أطباؤك"}</h2>{!q.trim() && planIds.size > 0 && <span className="text-[11px] text-[var(--muted)]">أطباء خطتك أولًا</span>}</div>
+      <div className="mb-2 flex items-center justify-between"><h2 className="es-card-title">{q.trim() ? "نتائج البحث" : "أطباؤك"}</h2>{!q.trim() && planIds.size > 0 && <span className="text-[11px] text-[var(--muted)]">أطباء خطتك أولًا</span>}</div>
       <div className="flex flex-col gap-1">{listDoctors.map(d => (
-        <button key={d.id} type="button" onClick={() => pickDoctor(d.id)} className="flex min-h-16 items-center gap-3 rounded-2xl p-2 text-right transition hover:bg-[var(--bg)]">
+        <button key={d.id} type="button" onClick={() => pickDoctor(d.id)} className="flex min-h-16 items-center gap-3 rounded-2xl p-2 text-right transition hover:bg-[var(--surface-2)]">
           <Avatar soft text={d.name.replace(/^(د|dr)\.?\s*/i, "").slice(0, 2).toUpperCase()} />
-          <span className="min-w-0 flex-1"><span className="block truncate font-extrabold" dir="auto">{d.name}</span><span className="block truncate text-xs text-[var(--muted)]" dir="auto">{[d.clinic_name, d.city].filter(Boolean).join(" · ")}</span></span>
-          {planIds.has(d.id) && <span className="rounded-lg bg-teal-50 px-2 py-1 text-[10.5px] font-bold text-teal-700">في الخطة</span>}
-          {d.classification && <span className="rounded-lg bg-amber-50 px-2 py-1 text-xs font-extrabold text-amber-700">{String(d.classification).toUpperCase()}</span>}
-          <span className="text-[var(--muted)]">‹</span>
+          <span className="min-w-0 flex-1"><span className="block truncate font-medium text-[var(--ink)]" dir="auto">{d.name}</span><span className="block truncate text-xs text-[var(--muted)]" dir="auto">{[d.clinic_name, d.city].filter(Boolean).join(" · ")}</span></span>
+          {planIds.has(d.id) && <Pill tone="ok">في الخطة</Pill>}
+          {d.classification && <span className="grid h-7 w-7 place-items-center rounded-[9px] bg-[var(--surface-2)] text-[11px] font-bold text-[var(--ink-soft)]">{String(d.classification).toUpperCase()}</span>}
         </button>))}
-        {!listDoctors.length && <div className="p-4 text-center text-sm text-[var(--muted)]">لا توجد نتائج — جرّب اسم العيادة أو المدينة</div>}
+        {!listDoctors.length && <div className="rounded-2xl bg-[var(--surface-2)] p-4 text-center text-sm text-[var(--muted)]">لا توجد نتائج</div>}
       </div>
     </Card>
   </>);
@@ -423,49 +424,48 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
 
   // ───────────── 2 · offer ─────────────
   const productsSection = (<>
-    <section className="es-card-in overflow-hidden rounded-[26px] bg-gradient-to-br from-[var(--navy)] to-[#0b2a2f] p-5 text-white shadow-sm">
-      {phone && <p className="text-xs font-bold text-teal-200">{eyebrow(2)}</p>}
-      <h2 className="mt-1 text-2xl font-extrabold">لنبدأ العرض</h2>
-      <button type="button" onClick={() => void presentFrom()} disabled={locked} className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-teal-500 text-base font-extrabold text-white shadow-lg transition hover:bg-teal-400 active:scale-[.99] disabled:opacity-50">ابدأ العرض للطبيب ▶</button>
+    <section className="es-card es-hero es-card-in">
+      {phone && <p className="text-xs font-medium text-[var(--accent-text)]">{eyebrow(2)}</p>}
+      <h2 className="es-card-title !text-xl">العرض على الطبيب</h2>
+      <button type="button" onClick={() => void presentFrom()} disabled={locked} className="es-btn-accent mt-4 min-h-14 w-full !text-base disabled:opacity-50"><Icon name="library" size={18} />ابدأ العرض للطبيب</button>
     </section>
     <Card>
-      <Title title="المنتجات" icon="⭐" />
+      <Title title="المنتجات" icon="products" />
       <div className={`grid gap-3 ${phone ? "grid-cols-2" : "grid-cols-2 xl:grid-cols-3"}`}>
         {productsView.map(p => {
           const sel = presented.find(x => x.productId === p.id); const row = sampleRows.find(x => x.productId === p.id); const qty = row?.quantity || 0;
           const b = p.cat?.brochures?.[0];
           return (
-            <div key={p.id} className={`flex flex-col overflow-hidden rounded-2xl border transition-all ${sel ? "border-teal-500 bg-teal-50/60 shadow-sm" : "border-[var(--border)] bg-white"}`}>
+            <div key={p.id} className={`flex flex-col overflow-hidden rounded-2xl transition-all ${sel ? "bg-[var(--accent-soft)] ring-2 ring-[var(--accent-strong)]" : "bg-[var(--surface-2)]"}`}>
               <button type="button" onClick={() => togglePresented(p.id)} aria-pressed={!!sel} className="flex-1 p-3 text-right">
                 <div className="flex items-start justify-between gap-1">
-                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-slate-100" style={{ background: p.cat?.color || "var(--navy)" }}>
-                    {b ? <BrochureCover url={brochureUrl(b.id)} mime={b.mime} className="h-full w-full bg-white" /> : !p.cat?.image_available ? <div className="grid h-full w-full place-items-center text-sm font-extrabold text-white">{p.name.slice(0, 2).toUpperCase()}</div> : <ProductThumb id={p.id} name={p.name} />}
-                    {sel && <span className="absolute inset-0 grid place-items-center bg-[var(--navy)]/60 text-lg text-white">✓</span>}
+                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[var(--surface-2)]" style={{ background: p.cat?.color || "var(--accent-soft)" }}>
+                    {b ? <BrochureCover url={brochureUrl(b.id)} mime={b.mime} className="h-full w-full bg-[var(--surface)]" /> : !p.cat?.image_available ? <div className={`grid h-full w-full place-items-center text-sm font-semibold ${p.cat?.color ? "text-white" : "text-[var(--ink)]"}`}>{p.name.slice(0, 2).toUpperCase()}</div> : <ProductThumb id={p.id} name={p.name} />}
+                    {sel && <span className="absolute inset-0 grid place-items-center bg-[color-mix(in_oklab,var(--accent)_70%,transparent)] text-[var(--accent-ink)]"><Icon name="check" size={20} /></span>}
                   </div>
-                  <div className="flex flex-col items-end gap-1">{p.suggested && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">مقترح ⭐</span>}{p.id === assignedProductId && <span className="rounded-full bg-[var(--sky-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--navy)]">منتجي</span>}</div>
+                  <div className="flex flex-col items-end gap-1">{p.suggested && <Pill tone="warn">مقترح</Pill>}{p.id === assignedProductId && <Pill tone="ok">منتجي</Pill>}</div>
                 </div>
-                <div className="mt-3 truncate text-base font-extrabold" dir="auto">{p.name}</div>
+                <div className="mt-3 truncate text-base font-medium text-[var(--ink)]" dir="auto">{p.name}</div>
                 <div className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-[var(--muted)]">{p.cat?.tagline || PRODUCT_DESC[p.name] || ""}</div>
               </button>
-              {p.cat && !sel && <button type="button" onClick={() => void presentFrom(p.id)} className="border-t border-[var(--border)] py-2 text-xs font-bold text-[var(--navy)] hover:bg-[var(--bg)]">▶ عرض البروشور</button>}
-              {sel && <div className="space-y-2 border-t border-teal-200 p-2.5">
-                <div className="grid grid-cols-3 gap-1">{(Object.keys(REACTION_LABELS) as Reaction[]).map(v => <button key={v} type="button" onClick={() => setReaction(p.id, v)} aria-pressed={sel.reaction === v} title={REACTION_LABELS[v]}
-                  className={`min-h-10 rounded-xl border text-base transition ${sel.reaction === v ? v === "interested" ? "border-emerald-600 bg-emerald-600" : v === "not_interested" ? "border-red-600 bg-red-600" : "border-slate-500 bg-slate-500" : "border-[var(--border)] bg-white"}`}>{REACTION_ICONS[v]}</button>)}</div>
-                <div className="text-center text-[10.5px] font-bold text-[var(--muted)]">{REACTION_LABELS[sel.reaction]}</div>
-                <div className="flex items-center justify-between gap-1 text-xs font-bold"><span>العينات</span><span className="flex items-center gap-1.5">
-                  <button type="button" aria-label="تقليل" onClick={() => updateSample(p.id, { quantity: Math.max(0, qty - 1) })} disabled={!qty} className="grid h-8 w-8 place-items-center rounded-lg border border-[var(--border)] bg-white disabled:opacity-30">−</button>
-                  <b className="w-6 text-center text-sm">{qty}</b>
-                  <button type="button" aria-label="زيادة" onClick={() => updateSample(p.id, { quantity: Math.min(10000, qty + 1) })} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--navy)] text-white">+</button></span></div>
+              {p.cat && !sel && <button type="button" onClick={() => void presentFrom(p.id)} className="flex items-center justify-center gap-1.5 bg-[var(--surface-3)] py-2 text-xs font-medium text-[var(--ink)] hover:brightness-95"><Icon name="library" size={14} />عرض البروشور</button>}
+              {sel && <div className="space-y-2 p-2.5 pt-0">
+                <div className="grid grid-cols-3 gap-1">{(Object.keys(REACTION_LABELS) as Reaction[]).map(v => <button key={v} type="button" onClick={() => setReaction(p.id, v)} aria-pressed={sel.reaction === v} aria-label={REACTION_LABELS[v]}
+                  className={`min-h-10 rounded-xl px-1 text-[11px] font-medium transition ${sel.reaction === v ? RX_ON[v] : "bg-[var(--surface)] text-[var(--ink-soft)]"}`}>{REACTION_LABELS[v]}</button>)}</div>
+                <div className="flex items-center justify-between gap-1 text-xs font-medium text-[var(--ink-soft)]"><span>العينات</span><span className="flex items-center gap-1.5">
+                  <button type="button" aria-label="تقليل" onClick={() => updateSample(p.id, { quantity: Math.max(0, qty - 1) })} disabled={!qty} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--surface)] text-[var(--ink)] disabled:opacity-30">−</button>
+                  <b className="w-6 text-center text-sm font-medium tabular-nums text-[var(--ink)]">{qty}</b>
+                  <button type="button" aria-label="زيادة" onClick={() => updateSample(p.id, { quantity: Math.min(10000, qty + 1) })} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--accent)] text-[var(--accent-ink)]">+</button></span></div>
                 {qty > 0 && <select value={row?.purpose || ""} onChange={e => updateSample(p.id, { purpose: e.target.value as SamplePurpose })} aria-label="غرض العينة"
-                  className={`min-h-9 w-full rounded-lg border px-2 text-[11.5px] font-bold ${row?.purpose ? "border-[var(--border)] bg-white" : "border-amber-300 bg-amber-50 text-amber-800"}`}>
+                  className={`min-h-9 w-full rounded-lg px-2 text-[11.5px] font-medium ${row?.purpose ? "!bg-[var(--surface)] text-[var(--ink)]" : `!bg-transparent ring-1 ring-[var(--warn)] text-[var(--warn)]`}`}>
                   <option value="">الغرض؟</option>{(Object.keys(PURPOSE_LABELS) as SamplePurpose[]).map(v => <option key={v} value={v}>{PURPOSE_LABELS[v]}</option>)}</select>}
               </div>}
             </div>
           );
         })}
       </div>
-      <p className="mt-4 text-center text-sm font-bold text-[var(--muted)]">{presented.length ? `عُرض ${presented.length} منتج${sampleTotal ? ` · ${sampleTotal} عينة` : ""}` : "لم تختر منتجات بعد — اختياري"}</p>
-      {sampleInvalid && <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-2 text-xs font-bold text-amber-800">{sampleState.error}</div>}
+      <p className="mt-4 text-center text-sm text-[var(--muted)]">{presented.length ? `عُرض ${presented.length} منتج${sampleTotal ? ` · ${sampleTotal} عينة` : ""}` : "لم تختر منتجات (اختياري)"}</p>
+      {sampleInvalid && <div className={`mt-2 rounded-xl p-2 text-xs font-medium ${TONE.warn}`}>{sampleState.error}</div>}
       {presenting && catalog && <DetailingPresenter products={catalog} startId={presenting} doctor={selectedDoctor ? { id: selectedDoctor.id, name: selectedDoctor.name } : null} initialReactions={Object.fromEntries(presented.map(x => [x.productId, x.reaction]))} onClose={presenterClosed} />}
     </Card>
   </>);
@@ -476,104 +476,102 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
   const fuSuggest = detect?.follow_up && detect.follow_up.date !== followUpAt && detectOff !== detect.follow_up.date ? detect.follow_up : null;
   const resultSection = (<>
     <Card>
-      <Title eyebrow={eyebrow(3)} title="ما نتيجة الزيارة؟" icon="✓" />
+      <Title eyebrow={eyebrow(3)} title="ما نتيجة الزيارة؟" icon="check" />
       <div className="grid grid-cols-3 gap-2">
-        {([["completed", "✓ تمت", "border-emerald-500 bg-emerald-50 text-emerald-700"], ["postponed", "🕑 تأجلت", "border-sky-500 bg-sky-50 text-sky-700"], ["cancelled", "✕ أُلغيت", "border-red-500 bg-red-50 text-red-700"]] as const).map(([v, l, c]) =>
-          <button key={v} type="button" onClick={() => setStatus(v)} aria-pressed={status === v} className={`min-h-14 rounded-2xl border-2 text-sm font-extrabold transition ${status === v ? c : "border-[var(--border)] bg-white text-[var(--muted)]"}`}>{l}</button>)}
+        {([["completed", "تمت", "check", "bg-[var(--accent)] text-[var(--accent-ink)]"], ["postponed", "تأجلت", "time", "bg-[var(--surface-3)] text-[var(--ink)]"], ["cancelled", "أُلغيت", "x", "bg-[var(--danger)] text-[var(--surface)]"]] as const).map(([v, l, ic, c]) =>
+          <button key={v} type="button" onClick={() => setStatus(v)} aria-pressed={status === v} className={`flex min-h-14 items-center justify-center gap-1.5 rounded-2xl text-sm font-medium transition ${status === v ? c : "bg-[var(--surface-2)] text-[var(--ink-soft)] hover:bg-[var(--surface-3)]"}`}><Icon name={ic} size={16} />{l}</button>)}
       </div>
     </Card>
     <Card>
-      <div className="mb-2 flex items-center justify-between"><label htmlFor="visit-notes" className="font-extrabold">ملاحظات الزيارة <span className="text-red-600">*</span></label>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${notesOk ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"}`}>{notesOk ? "✓" : `متبقٍ ${Math.max(0, 10 - notesLen)} حرف`}</span></div>
+      <div className="mb-2 flex items-center justify-between"><label htmlFor="visit-notes" className="es-card-title">ملاحظات الزيارة <span className="text-[var(--danger)]">*</span></label>
+        <Pill tone={notesOk ? "ok" : "bad"}>{notesOk ? <Icon name="check" size={12} /> : `متبقٍ ${Math.max(0, 10 - notesLen)} حرف`}</Pill></div>
       <div className="relative">
         <textarea id="visit-notes" value={notes} onChange={e => setNotes(e.target.value)} rows={phone ? 5 : 5} placeholder="اكتب ما حدث باختصار… أو اضغط الميكروفون وتحدّث"
-          className="min-h-32 w-full resize-none rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-3 pl-16 text-base leading-7 outline-none transition focus:border-teal-500 focus:bg-white" />
+          className={`${AREA} min-h-32 resize-none !pl-16 !text-base !leading-7`} />
         <div className="absolute bottom-3 left-3"><VoiceNote compact onText={t => setNotes(n => (n.trim() ? `${n.trim()} ` : "") + t)} /></div>
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">{quick.map(t => <button key={t} type="button" onClick={() => addNote(t)} className="min-h-10 rounded-full border border-[var(--border)] bg-white px-3 text-xs font-bold text-[var(--ink-soft)] transition hover:border-teal-500 active:scale-95">+ {t}</button>)}</div>
-      {(found.length > 0 || fuSuggest || detect?.next) && <div className="es-pop mt-4 rounded-2xl bg-[var(--bg)] p-3 text-xs font-bold text-[var(--ink-soft)]">
-        {found.length > 0 && <div>🧠 تم رصد: {found.join(" · ")}</div>}
-        {detect?.next && <div className="mt-1 text-teal-700">الخطوة التالية: {detect.next}</div>}
-        {fuSuggest && <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white p-2"><span>↻ متابعة {fuSuggest.reason} ({fuSuggest.date.slice(5).split("-").reverse().join("/")})</span>
-          <span className="flex shrink-0 gap-1"><button type="button" onClick={() => setFollowUpAt(fuSuggest.date)} className="rounded-lg bg-teal-500 px-3 py-1.5 text-white">موافق</button><button type="button" onClick={() => setDetectOff(fuSuggest.date)} className="rounded-lg border border-[var(--border)] px-3 py-1.5">لا</button></span></div>}
+      <div className="mt-3 flex flex-wrap gap-1.5">{quick.map(t => <button key={t} type="button" onClick={() => addNote(t)} className="min-h-10 rounded-full bg-[var(--surface-2)] px-3 text-xs font-medium text-[var(--ink-soft)] transition hover:bg-[var(--surface-3)] active:scale-95">+ {t}</button>)}</div>
+      {(found.length > 0 || fuSuggest || detect?.next) && <div className="es-pop mt-4 rounded-2xl bg-[var(--surface-2)] p-3 text-xs font-medium text-[var(--ink-soft)]">
+        {found.length > 0 && <div className="flex items-start gap-1.5"><Icon name="sparkle" size={14} className="mt-0.5 shrink-0 text-[var(--accent-text)]" />رُصد: {found.join(" · ")}</div>}
+        {detect?.next && <div className="mt-1 text-[var(--accent-text)]">الخطوة التالية: {detect.next}</div>}
+        {fuSuggest && <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-[var(--surface)] p-2"><span>متابعة {fuSuggest.reason} ({fuSuggest.date.slice(5).split("-").reverse().join("/")})</span>
+          <span className="flex shrink-0 gap-1"><button type="button" onClick={() => setFollowUpAt(fuSuggest.date)} className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[var(--accent-ink)]">موافق</button><button type="button" onClick={() => setDetectOff(fuSuggest.date)} className="rounded-lg px-3 py-1.5 text-[var(--muted)] hover:text-[var(--ink)]">لا</button></span></div>}
       </div>}
     </Card>
-    {status === "completed" && <Card><Title title="طلب" icon="🛒" />{doctorId && <ClinicHint doctorId={doctorId} order />}<OrderBox products={products} first={presented.map(x => x.productId)} rows={orderRows} set={setOrderRows} /></Card>}
+    {status === "completed" && <Card><Title title="طلب" icon="receipt" />{doctorId && <ClinicHint doctorId={doctorId} order />}<OrderBox products={products} first={presented.map(x => x.productId)} rows={orderRows} set={setOrderRows} /></Card>}
     <Card>
-      <Title title="المتابعة" icon="↻" />
+      <Title title="المتابعة" icon="repeat" />
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-        {([["غداً", 1], ["بعد أسبوع", 7], ["بعد أسبوعين", 14], ["بعد شهر", 30]] as const).map(([l, d]) => { const v = fuDate(d); return <button key={l} type="button" onClick={() => setFollowUpAt(followUpAt === v ? "" : v)} aria-pressed={followUpAt === v} className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-bold transition ${followUpAt === v ? "bg-[var(--navy)] text-white" : "bg-teal-50 text-[var(--navy)]"}`}>{l}</button>; })}
+        {([["غداً", 1], ["بعد أسبوع", 7], ["بعد أسبوعين", 14], ["بعد شهر", 30]] as const).map(([l, d]) => { const v = fuDate(d); return <button key={l} type="button" onClick={() => setFollowUpAt(followUpAt === v ? "" : v)} aria-pressed={followUpAt === v} className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-medium transition ${followUpAt === v ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--surface-3)]"}`}>{l}</button>; })}
       </div>
-      <input type="date" value={followUpAt} onChange={e => setFollowUpAt(e.target.value)} aria-label="تاريخ المتابعة" className="mt-3 min-h-12 w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm" />
-      {followUpAt && <input value={followUpNote} onChange={e => setFollowUpNote(e.target.value)} placeholder="المطلوب في المتابعة (مثال: توصيل عينات)" className="mt-3 min-h-12 w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm" />}
+      <input type="date" value={followUpAt} onChange={e => setFollowUpAt(e.target.value)} aria-label="تاريخ المتابعة" className={`${FIELD} mt-3 !min-h-12`} />
+      {followUpAt && <input value={followUpNote} onChange={e => setFollowUpNote(e.target.value)} placeholder="المطلوب في المتابعة (مثال: توصيل عينات)" aria-label="المطلوب في المتابعة" className={`${FIELD} mt-3 !min-h-12`} />}
     </Card>
   </>);
 
   // ───────────── 4 · send ─────────────
   const extrasSection = (<>
     <Card>
-      <Title eyebrow={eyebrow(4)} title="الموقع والمرفقات" icon="📍" />
-      <div className={`flex min-h-16 items-center gap-3 rounded-2xl p-3 ${!online ? "bg-amber-50 text-amber-800" : gps ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
-        <span className="text-xl">{!online ? "📴" : gps ? "✓" : "📍"}</span>
-        <span className="flex-1 text-sm font-bold">{!online ? "لا يوجد اتصال — ستُحفظ الزيارة على الجهاز وتُرسل تلقائيًا عند عودة الاتصال" : gpsLoading ? "جاري تحديد الموقع…" : gps ? `تم تسجيل موقعك · دقة ${Math.round(gps.accuracy_m)}م` : gpsStatus}</span>
-        <button type="button" onClick={captureGps} disabled={gpsLoading} className="rounded-xl bg-white/70 px-3 py-2 text-xs font-bold underline-offset-2 hover:underline">تحديث</button>
+      <Title eyebrow={eyebrow(4)} title="الموقع والمرفقات" icon="map" />
+      <div className={`flex min-h-16 items-center gap-3 rounded-2xl p-3 ${!online ? "bg-[color-mix(in_oklab,var(--warn)_14%,var(--surface))] text-[var(--warn)]" : gps ? "bg-[var(--accent-soft)] text-[var(--accent-text)]" : "bg-[color-mix(in_oklab,var(--warn)_14%,var(--surface))] text-[var(--warn)]"}`}>
+        <Icon name={!online ? "warn" : gps ? "check" : "map"} size={20} className="shrink-0" />
+        <span className="flex-1 text-sm font-medium">{!online ? "لا يوجد اتصال — ستُحفظ الزيارة على الجهاز وتُرسل تلقائيًا عند عودة الاتصال" : gpsLoading ? "جارٍ تحديد الموقع…" : gps ? `تم تسجيل موقعك · دقة ${Math.round(gps.accuracy_m)}م` : gpsStatus}</span>
+        <button type="button" onClick={captureGps} disabled={gpsLoading} className="rounded-xl bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-3)]">تحديث</button>
       </div>
     </Card>
     <Card>
-      <Title title="مرفقات" icon="📎" />
+      <Title title="مرفقات" icon="file" />
       <div className="grid grid-cols-2 gap-3">
-        <label className="flex min-h-16 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-bold transition hover:border-teal-500">📷 صورة<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={e => { void addFiles(e.target.files); e.target.value = ""; }} /></label>
-        <label className="flex min-h-16 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[var(--border)] text-sm font-bold transition hover:border-teal-500">📎 ملف<input type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={e => { void addFiles(e.target.files); e.target.value = ""; }} /></label>
+        <label className="flex min-h-16 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[var(--surface-2)] text-sm font-medium text-[var(--ink)] transition hover:bg-[var(--surface-3)]"><Icon name="upload" size={18} />صورة<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={e => { void addFiles(e.target.files); e.target.value = ""; }} /></label>
+        <label className="flex min-h-16 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[var(--surface-2)] text-sm font-medium text-[var(--ink)] transition hover:bg-[var(--surface-3)]"><Icon name="file" size={18} />ملف<input type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={e => { void addFiles(e.target.files); e.target.value = ""; }} /></label>
       </div>
       {files.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">{files.map(item => (
-        <div key={item.id} className="relative overflow-hidden rounded-xl border border-[var(--border)] bg-white">
-          <div className="aspect-square bg-slate-100">{item.preview ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={item.preview} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-xs font-bold">PDF</div>}</div>
-          {item.state === "uploading" && <div className="absolute inset-x-0 bottom-0 h-1.5 bg-slate-200"><div className="h-full bg-teal-500" style={{ width: `${item.progress}%` }} /></div>}
-          {item.state === "done" && <span className="absolute left-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-emerald-600 text-xs text-white">✓</span>}
-          {item.state === "error" && <div className="absolute inset-x-0 bottom-0 truncate bg-red-600 p-0.5 text-center text-[10px] text-white">{item.error || "تعذر"}</div>}
-          {item.state !== "uploading" && item.state !== "done" && <button type="button" onClick={() => removeFile(item.id)} className="absolute right-1 top-1 h-6 w-6 rounded-full bg-black/60 text-sm text-white" aria-label="حذف">×</button>}
+        <div key={item.id} className="relative overflow-hidden rounded-xl bg-[var(--surface-2)]">
+          <div className="aspect-square bg-[var(--surface-2)]">{item.preview ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={item.preview} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-xs font-semibold text-[var(--ink-soft)]">PDF</div>}</div>
+          {item.state === "uploading" && <div className="absolute inset-x-0 bottom-0 h-1.5 bg-[var(--surface-3)]"><div className="h-full bg-[var(--accent-strong)]" style={{ width: `${item.progress}%` }} /></div>}
+          {item.state === "done" && <span className="absolute left-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-[var(--accent-strong)] text-[var(--surface)]"><Icon name="check" size={13} /></span>}
+          {item.state === "error" && <div className="absolute inset-x-0 bottom-0 truncate bg-[var(--danger)] p-0.5 text-center text-[10px] text-[var(--surface)]">{item.error || "تعذر"}</div>}
+          {item.state !== "uploading" && item.state !== "done" && <button type="button" onClick={() => removeFile(item.id)} className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-[color-mix(in_oklab,var(--ink)_60%,transparent)] text-[var(--surface)]" aria-label="حذف"><Icon name="x" size={13} /></button>}
         </div>))}</div>}
     </Card>
   </>);
 
-  const saveLabel = loading ? "جاري الحفظ…" : locked ? "إعادة رفع الملفات" : "✓ حفظ الزيارة";
-  const errBox = err && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{err}</div>;
+  const saveLabel = loading ? "جارٍ الحفظ…" : locked ? "إعادة رفع الملفات" : "حفظ الزيارة";
+  const errBox = err && <div role="alert" className={`rounded-2xl p-3 text-sm ${TONE.bad}`}>{err}</div>;
   const summary = (withSave: boolean) => (
     <Card>
-      <p className="text-xs font-bold text-teal-600">ملخص الزيارة</p>
-      <div className="mt-1 truncate text-lg font-extrabold text-[var(--navy)]" dir="auto">{selectedDoctor?.name || "اختر الطبيب أولًا"}</div>
+      <p className="text-xs font-medium text-[var(--accent-text)]">ملخص الزيارة</p>
+      <div className="mt-1 truncate text-lg font-semibold text-[var(--ink)]" dir="auto">{selectedDoctor?.name || "اختر الطبيب أولًا"}</div>
       {selectedDoctor && <div className="truncate text-xs text-[var(--muted)]" dir="auto">{[selectedDoctor.clinic_name, ctx?.doctor.classification ? `فئة ${ctx.doctor.classification}` : ""].filter(Boolean).join(" · ")}</div>}
-      <div className="my-3 h-px bg-[var(--border)]" />
-      <div className="space-y-2">{checks.map(c => <div key={c.label} className={`flex items-center gap-2 text-sm font-bold ${c.ok ? "text-emerald-700" : c.optional ? "text-[var(--muted)]" : "text-red-600"}`}>
-        <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] text-white ${c.ok ? "bg-emerald-600" : c.optional ? "bg-slate-300" : "bg-red-500"}`}>{c.ok ? "✓" : c.optional ? "○" : "!"}</span>{c.label}{c.optional && !c.ok ? <span className="text-[11px] font-normal">(اختياري)</span> : null}</div>)}</div>
-      {presented.length > 0 && <div className="mt-3 flex flex-wrap gap-1">{presented.map(x => { const p = products.find(y => y.id === x.productId); const s = sampleRows.find(r => r.productId === x.productId)?.quantity || 0; return p && <span key={x.productId} className="rounded-full bg-[var(--bg)] px-2 py-0.5 text-[11px] font-bold" dir="auto">{REACTION_ICONS[x.reaction]} {p.name}{s ? ` · ${s} عينة` : ""}</span>; })}</div>}
-      {followUpAt && <div className="mt-2 text-xs font-bold text-[var(--navy)]">↻ متابعة {followUpAt}</div>}
+      <div className="my-3 h-px bg-[var(--surface-3)]" />
+      <div className="space-y-2">{checks.map(c => <div key={c.label} className={`flex items-center gap-2 text-sm font-medium ${c.ok ? "text-[var(--accent-text)]" : c.optional ? "text-[var(--muted)]" : "text-[var(--danger)]"}`}>
+        <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] font-bold ${c.ok ? "bg-[var(--accent-strong)] text-[var(--surface)]" : c.optional ? "bg-[var(--surface-3)] text-[var(--muted)]" : "bg-[var(--danger)] text-[var(--surface)]"}`}>{c.ok ? <Icon name="check" size={12} /> : c.optional ? "" : "!"}</span>{c.label}{c.optional && !c.ok ? <span className="text-[11px] font-normal">(اختياري)</span> : null}</div>)}</div>
+      {presented.length > 0 && <div className="mt-3 flex flex-wrap gap-1">{presented.map(x => { const p = products.find(y => y.id === x.productId); const s = sampleRows.find(r => r.productId === x.productId)?.quantity || 0; return p && <span key={x.productId} className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-soft)]" dir="auto">{p.name} · {REACTION_LABELS[x.reaction]}{s ? ` · ${s} عينة` : ""}</span>; })}</div>}
+      {followUpAt && <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-[var(--ink-soft)]"><Icon name="repeat" size={13} />متابعة {followUpAt}</div>}
       {withSave && <div className="mt-4 space-y-2">{errBox}
-        <button type="submit" disabled={!canSave} className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-[var(--navy)] text-base font-extrabold text-white shadow-lg shadow-[var(--navy)]/20 transition active:scale-[.99] disabled:opacity-40">{saveLabel}</button>
-        {locked && <button type="button" onClick={() => setDone(true)} className="w-full rounded-2xl border border-[var(--border)] py-2.5 text-sm font-bold">المتابعة دون الملفات</button>}</div>}
+        <button type="submit" disabled={!canSave} className="es-btn-accent min-h-14 w-full !text-base disabled:opacity-40">{saveLabel}</button>
+        {locked && <button type="button" onClick={() => setDone(true)} className="es-btn-soft w-full">المتابعة دون الملفات</button>}</div>}
     </Card>
   );
   const banners = <>
-    {offlineQueued > 0 && <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3"><div className="flex items-center justify-between gap-2"><span className="text-sm font-bold text-amber-900">📴 {offlineQueued} زيارة محفوظة على الجهاز لم تُرسل بعد</span><button type="button" onClick={() => void flushQueue()} className="rounded-xl border border-amber-400 bg-white px-3 py-1.5 text-xs font-bold">مزامنة الآن</button></div>
-      {queueNote && <div role="alert" className="mt-2 text-xs font-bold text-red-700">{queueNote}{queueNote === SESSION_EXPIRED && <> — <a href="/login" target="_blank" rel="noopener" className="underline">تسجيل الدخول</a></>}</div>}</div>}
-    {failedVisits.length > 0 && <div role="alert" className="rounded-2xl border border-red-300 bg-red-50 p-3">
-      <div className="text-sm font-extrabold text-red-900">⚠ {failedVisits.length} زيارة لم تُحفظ على الخادم</div>
-      <ul className="mt-2 space-y-2">{failedVisits.map((f, i) => <li key={`${f.at}-${i}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-2 text-xs">
-        <div className="min-w-0"><div className="font-bold text-[var(--navy)]" dir="auto">{f.doctor || doctors.find(d => d.id === f.payload.doctorId)?.name || "طبيب"} · {new Date(f.at).toLocaleString("ar-SA-u-nu-latn-ca-gregory", { timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short" })}</div>
-          <div className="mt-0.5 text-red-700">{f.reason}</div></div>
-        <div className="flex gap-1.5"><button type="button" onClick={() => retryFailed(i)} className="rounded-lg border border-[var(--border)] px-2.5 py-1 font-bold">إعادة المحاولة</button>
-          <button type="button" onClick={() => { if (confirm("حذف هذه الزيارة من الجهاز نهائيًا؟")) dropFailed(i); }} className="rounded-lg border border-red-300 px-2.5 py-1 font-bold text-red-700">حذف</button></div></li>)}</ul></div>}
-    {locked && <div role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 p-3 text-sm font-bold text-emerald-900">✓ تم حفظ الزيارة — يتبقى رفع الملفات فقط</div>}
+    {offlineQueued > 0 && <div className={`rounded-2xl p-3 ${TONE.warn}`}><div className="flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-sm font-medium"><Icon name="warn" size={16} className="shrink-0" />{offlineQueued} زيارة محفوظة على الجهاز لم تُرسل بعد</span><button type="button" onClick={() => void flushQueue()} className="shrink-0 rounded-xl bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--ink)]">مزامنة الآن</button></div>
+      {queueNote && <div role="alert" className="mt-2 text-xs font-medium text-[var(--danger)]">{queueNote}{queueNote === SESSION_EXPIRED && <> — <a href="/login" target="_blank" rel="noopener" className="underline">تسجيل الدخول</a></>}</div>}</div>}
+    {failedVisits.length > 0 && <div role="alert" className={`rounded-2xl p-3 ${TONE.bad}`}>
+      <div className="flex items-center gap-1.5 text-sm font-medium"><Icon name="warn" size={16} />{failedVisits.length} زيارة لم تُحفظ على الخادم</div>
+      <ul className="mt-2 space-y-2">{failedVisits.map((f, i) => <li key={`${f.at}-${i}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface)] p-2 text-xs">
+        <div className="min-w-0"><div className="font-medium text-[var(--ink)]" dir="auto">{f.doctor || doctors.find(d => d.id === f.payload.doctorId)?.name || "طبيب"} · {new Date(f.at).toLocaleString("ar-SA-u-nu-latn-ca-gregory", { timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short" })}</div>
+          <div className="mt-0.5 text-[var(--danger)]">{f.reason}</div></div>
+        <div className="flex gap-1.5"><button type="button" onClick={() => retryFailed(i)} className="rounded-lg bg-[var(--surface-2)] px-2.5 py-1 font-medium text-[var(--ink)]">إعادة المحاولة</button>
+          <button type="button" onClick={() => { if (confirm("حذف هذه الزيارة من الجهاز نهائيًا؟")) dropFailed(i); }} className="rounded-lg px-2.5 py-1 font-medium text-[var(--danger)]">حذف</button></div></li>)}</ul></div>}
+    {locked && <div role="status" className={`flex items-center gap-1.5 rounded-2xl p-3 text-sm font-medium ${TONE.ok}`}><Icon name="check" size={16} />حُفظت الزيارة — يتبقى رفع الملفات فقط</div>}
   </>;
 
   const header = (
     <div className="mb-3">
-      {role === "sales_rep" && <div className="mb-3 grid grid-cols-2 gap-1 rounded-2xl border border-[var(--border)] bg-white p-1 shadow-sm">
-        <span className="flex min-h-11 items-center justify-center rounded-xl bg-[var(--navy)] text-sm font-extrabold text-white shadow">🩺 زيارة</span>
-        <Link href="/my/office-time" className="flex min-h-11 items-center justify-center rounded-xl text-sm font-extrabold text-[var(--muted)] transition hover:text-[var(--navy)]">💼 وقت مكتبي / اجتماع</Link></div>}
+      {role === "sales_rep" && <EntryTabs active="visit" />}
       <div className="flex items-end justify-between gap-3"><div>
-        {todayPlan.length > 0 && <p className="text-xs font-bold text-teal-600">زيارات اليوم · {planDone} من {todayPlan.length}</p>}
-        <h1 className="text-2xl font-extrabold text-[var(--navy)]">تسجيل زيارة</h1>
+        {todayPlan.length > 0 && <p className="text-xs font-medium text-[var(--accent-text)]">زيارات اليوم · {planDone} من {todayPlan.length}</p>}
+        <h1 className="text-xl font-semibold text-[var(--ink)]">تسجيل زيارة</h1>
         </div></div>
     </div>
   );
@@ -589,15 +587,15 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
     const fuText = fuLabel || (followUpAt ? followUpAt.slice(5).split("-").reverse().join("/") : "");
     const chips: Array<[string, number]> = [];
     if (selectedDoctor) chips.push([selectedDoctor.name, 0]);
-    if (wiz > 1) chips.push([presented.length ? presented.map(x => `${pname(x.productId)} ${REACTION_ICONS[x.reaction]}`).join("، ") : "دون منتجات", 1]);
-    if (oc && wiz > 2) chips.push([`${oc.icon} ${oc.label}`, 2]);
-    if (wiz > 3 && sampleStepOn) chips.push([sampleTotal ? `🧪 ${sampleTotal} عينة` : "دون عينات", 3]);
-    if (wiz > 4) chips.push([followUpAt ? `↻ ${fuText}` : "دون متابعة", 4]);
+    if (wiz > 1) chips.push([presented.length ? presented.map(x => `${pname(x.productId)} (${REACTION_LABELS[x.reaction]})`).join("، ") : "دون منتجات", 1]);
+    if (oc && wiz > 2) chips.push([oc.label, 2]);
+    if (wiz > 3 && sampleStepOn) chips.push([sampleTotal ? `${sampleTotal} عينة` : "دون عينات", 3]);
+    if (wiz > 4) chips.push([followUpAt ? `متابعة ${fuText}` : "دون متابعة", 4]);
     const back = () => setWiz(Math.max(0, wiz === 4 && !sampleStepOn ? 2 : wiz - 1));
     const appendNote = (t: string) => { const b = effNotes.trim(); setNotesTouched(true); setNotes((b ? `${b}${/[.!؟?،,]$/.test(b) ? "" : "."} ` : "") + t); };
     const showSamples = samplesYes || sampleTotal > 0;
-    const q = (e: string, t: string) => <div className="mb-4"><p className="text-xs font-extrabold text-teal-600">{e}</p><h2 className="mt-1 text-[26px] font-extrabold leading-tight text-[var(--navy)]">{t}</h2></div>;
-    const review: Array<[string, string, number]> = [["الطبيب", selectedDoctor?.name || "—", 0], ["المنتجات", presented.length ? presented.map(x => `${pname(x.productId)} ${REACTION_ICONS[x.reaction]}`).join("، ") : "لا يوجد", 1], ["النتيجة", oc ? `${oc.icon} ${oc.label}` : status === "completed" ? "✓ تمت" : "—", 2],
+    const q = (e: string, t: string) => <div className="mb-4"><p className="text-xs font-medium text-[var(--accent-text)]">{e}</p><h2 className="mt-1 text-[24px] font-semibold leading-tight text-[var(--ink)]">{t}</h2></div>;
+    const review: Array<[string, string, number]> = [["الطبيب", selectedDoctor?.name || "—", 0], ["المنتجات", presented.length ? presented.map(x => `${pname(x.productId)} (${REACTION_LABELS[x.reaction]})`).join("، ") : "لا يوجد", 1], ["النتيجة", oc ? oc.label : status === "completed" ? "تمت" : "—", 2],
       ...(sampleStepOn ? [["العينات", sampleTotal ? sampleState.items.map(i => `${pname(i.productId)} ×${i.quantity}`).join("، ") : "لا يوجد", 3] as [string, string, number]] : []), ["المتابعة", followUpAt ? fuText : "لا يوجد", 4]];
     return (
       <form id="nv-form" onSubmit={submit} className={`mt-1 pb-28 ${wide ? "grid grid-cols-[minmax(0,1fr)_260px] items-start gap-4" : "mx-auto max-w-2xl"}`}>
@@ -605,109 +603,109 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
         {header}
         <div>
           <div className="flex items-center gap-2">
-            <button type="button" aria-label="رجوع" disabled={wiz === 0 || locked} onClick={back} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-white text-lg font-bold text-[var(--navy)] shadow-sm disabled:opacity-30">›</button>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--border)]"><div className="h-full rounded-full bg-teal-500 transition-all duration-500" style={{ width: `${(wiz + 1) / 6 * 100}%` }} /></div>
-            <span className="shrink-0 text-xs font-bold text-[var(--muted)]">{wiz + 1}/6</span>
+            <button type="button" aria-label="رجوع" disabled={wiz === 0 || locked} onClick={back} className="es-iconbtn !bg-[var(--surface)] disabled:opacity-30"><span aria-hidden className="text-lg leading-none">›</span></button>
+            <div className="es-track flex-1"><i className="transition-all duration-500" style={{ width: `${(wiz + 1) / 6 * 100}%` }} /></div>
+            <span className="shrink-0 text-xs font-medium tabular-nums text-[var(--muted)]">{wiz + 1}/6</span>
           </div>
-          {chips.length > 0 && <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1">{chips.map(([t, s], i) => <button key={i} type="button" onClick={() => !locked && setWiz(s)} className={`max-w-[70%] shrink-0 truncate rounded-full px-3 py-1.5 text-[11.5px] font-bold transition ${s === wiz ? "bg-[var(--navy)] text-white" : "bg-teal-50 text-teal-800"}`} dir="auto">{t} ✎</button>)}</div>}
+          {chips.length > 0 && <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1">{chips.map(([t, s], i) => <button key={i} type="button" onClick={() => !locked && setWiz(s)} className={`max-w-[70%] shrink-0 truncate rounded-full px-3 py-1.5 text-[11.5px] font-medium transition ${s === wiz ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface)] text-[var(--ink-soft)] hover:bg-[var(--surface-3)]"}`} dir="auto">{t}</button>)}</div>}
         </div>
         {banners}
         <div key={wiz} className="nv-step">
         <fieldset disabled={locked} className="m-0 min-w-0 space-y-3 border-0 p-0">
-          {wiz === 0 && <>{doctorSection}{selectedDoctor && <button type="button" onClick={() => setWiz(1)} className="nv-glow flex min-h-14 w-full items-center justify-center rounded-2xl bg-[#c9a24a] text-base font-extrabold text-[#0b2a2f]">المتابعة مع {selectedDoctor.name.split(" ").slice(0, 2).join(" ")} ‹</button>}</>}
+          {wiz === 0 && <>{doctorSection}{selectedDoctor && <button type="button" onClick={() => setWiz(1)} className="es-btn-accent min-h-14 w-full !text-base">المتابعة مع {selectedDoctor.name.split(" ").slice(0, 2).join(" ")}</button>}</>}
 
           {wiz === 1 && <section className="space-y-3 pb-36">
             {q("الخطوة 2", "ما الذي عرضته على الطبيب؟")}
-            {ctx?.brief && <div className="rounded-2xl bg-[var(--navy)] px-3 py-3 text-[13px] font-bold leading-6 text-white">💡 {ctx.brief}</div>}
+            {ctx?.brief && <Brief text={ctx.brief} />}
             {ctx && <QuickBrief ctx={ctx} doctorId={doctorId} onChanged={() => setCtxN(n => n + 1)} onSame={samePresented} already={presented.map(x => x.productId)} />}
-            {contextCard && <details className="rounded-[22px] border border-[var(--border)] bg-white px-4 py-3"><summary className="cursor-pointer text-sm font-extrabold text-[var(--navy)]">كل تفاصيل الطبيب</summary><div className="mt-3">{contextCard}</div></details>}
-            <button type="button" onClick={() => void presentFrom()} className="nv-tap flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-[var(--navy)] to-[#156067] text-base font-extrabold text-white shadow-lg">▶ اعرض البروشور على الطبيب</button>
+            {contextCard && <details className="rounded-[22px] bg-[var(--surface)] px-4 py-3"><summary className="cursor-pointer text-sm font-medium text-[var(--ink)]">كل تفاصيل الطبيب</summary><div className="mt-3">{contextCard}</div></details>}
+            <button type="button" onClick={() => void presentFrom()} className="nv-tap es-btn-accent min-h-14 w-full !text-base"><Icon name="library" size={18} />اعرض البروشور على الطبيب</button>
             {productsView.map((p, i) => { const sel = presented.find(x => x.productId === p.id); const b = p.cat?.brochures?.[0];
-              return <div key={p.id} className={`nv-pop rounded-[22px] border p-3 transition-all ${sel ? "border-teal-500 bg-teal-50/70 shadow-sm" : "border-[var(--border)] bg-white"}`} style={{ animationDelay: `${i * 40}ms` }}>
+              return <div key={p.id} className={`nv-pop rounded-[22px] p-3 transition-all ${sel ? "bg-[var(--accent-soft)] ring-2 ring-[var(--accent-strong)]" : "bg-[var(--surface)]"}`} style={{ animationDelay: `${i * 40}ms` }}>
                 <div className="flex items-center gap-3">
-                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl" style={{ background: p.cat?.color || "var(--navy)" }}>
-                    {b ? <BrochureCover url={brochureUrl(b.id)} mime={b.mime} className="h-full w-full bg-white" /> : !p.cat?.image_available ? <div className="grid h-full w-full place-items-center text-sm font-extrabold text-white">{p.name.slice(0, 2).toUpperCase()}</div> : <ProductThumb id={p.id} name={p.name} />}
-                    {sel && <span className="absolute inset-0 grid place-items-center bg-[var(--navy)]/60 text-lg text-white">✓</span>}
+                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl" style={{ background: p.cat?.color || "var(--accent-soft)" }}>
+                    {b ? <BrochureCover url={brochureUrl(b.id)} mime={b.mime} className="h-full w-full bg-[var(--surface)]" /> : !p.cat?.image_available ? <div className={`grid h-full w-full place-items-center text-sm font-semibold ${p.cat?.color ? "text-white" : "text-[var(--ink)]"}`}>{p.name.slice(0, 2).toUpperCase()}</div> : <ProductThumb id={p.id} name={p.name} />}
+                    {sel && <span className="absolute inset-0 grid place-items-center bg-[color-mix(in_oklab,var(--accent)_70%,transparent)] text-[var(--accent-ink)]"><Icon name="check" size={20} /></span>}
                   </div>
-                  <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><b className="truncate text-base" dir="auto">{p.name}</b>{p.suggested && <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">مقترح ⭐</span>}</div>
+                  <div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><b className="truncate text-base font-medium text-[var(--ink)]" dir="auto">{p.name}</b>{p.suggested && <Pill tone="warn">مقترح</Pill>}</div>
                     <div className="truncate text-[11px] text-[var(--muted)]">{p.cat?.tagline || PRODUCT_DESC[p.name] || ""}</div></div>
-                  {p.cat && <button type="button" onClick={() => void presentFrom(p.id)} className="shrink-0 rounded-xl bg-[var(--bg)] px-3 py-2 text-xs font-bold text-[var(--navy)]">▶ عرض</button>}
+                  {p.cat && <button type="button" onClick={() => void presentFrom(p.id)} className="flex shrink-0 items-center gap-1 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-3)]"><Icon name="library" size={14} />عرض</button>}
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2">{(Object.keys(REACTION_LABELS) as Reaction[]).map(v => { const on = sel?.reaction === v;
-                  return <button key={v} type="button" onClick={() => react(p.id, v)} aria-pressed={on} className={`nv-tap min-h-12 rounded-2xl text-[13px] font-extrabold transition ${on ? RX_ON[v] : "bg-[var(--bg)] text-[var(--ink-soft)]"}`}>{REACTION_ICONS[v]} {REACTION_LABELS[v]}</button>; })}</div>
+                  return <button key={v} type="button" onClick={() => react(p.id, v)} aria-pressed={on} className={`nv-tap min-h-12 rounded-2xl text-[13px] font-medium transition ${on ? RX_ON[v] : "bg-[var(--surface-2)] text-[var(--ink-soft)]"}`}>{REACTION_LABELS[v]}</button>; })}</div>
               </div>; })}
-            <button type="button" onClick={() => { setPresented([]); setSampleRows([]); setWiz(2); }} className="w-full py-2 text-center text-sm font-bold text-[var(--muted)] underline underline-offset-4">لم أعرض منتجات</button>
-            {presented.length > 0 && createPortal(<div className="nv-sheet fixed inset-x-0 bottom-[4.75rem] z-40 px-3" dir="rtl"><div className="mx-auto max-w-lg rounded-[24px] bg-[var(--navy)] p-3 text-white shadow-2xl">
-              <p className="mb-2 text-center text-sm font-extrabold">✓ سُجّل {presented.length} منتج — منتج آخر؟</p>
-              <div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="nv-tap min-h-12 rounded-2xl bg-white/10 font-extrabold">＋ منتج آخر</button>
-                <button type="button" onClick={() => setWiz(2)} className="nv-tap nv-glow min-h-12 rounded-2xl bg-[#c9a24a] font-extrabold text-[#0b2a2f]">تم ✓</button></div></div></div>, document.body)}
+            <button type="button" onClick={() => { setPresented([]); setSampleRows([]); setWiz(2); }} className="w-full py-2 text-center text-sm font-medium text-[var(--muted)] hover:text-[var(--ink)]">لم أعرض منتجات</button>
+            {presented.length > 0 && createPortal(<div className="nv-sheet fixed inset-x-0 bottom-[4.75rem] z-40 px-3" dir="rtl"><div className="mx-auto max-w-lg rounded-[24px] bg-[var(--surface)] p-3 text-[var(--ink)] shadow-[0_24px_48px_-16px_rgba(16,40,44,.35)]">
+              <p className="mb-2 text-center text-sm font-medium">سُجّل {presented.length} منتج — منتج آخر؟</p>
+              <div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="nv-tap es-btn-soft min-h-12">منتج آخر</button>
+                <button type="button" onClick={() => setWiz(2)} className="nv-tap es-btn-accent min-h-12">التالي</button></div></div></div>, document.body)}
             {presenting && catalog && <DetailingPresenter products={catalog} startId={presenting} doctor={selectedDoctor ? { id: selectedDoctor.id, name: selectedDoctor.name } : null} initialReactions={Object.fromEntries(presented.map(x => [x.productId, x.reaction]))} onClose={presenterClosed} />}
           </section>}
 
           {wiz === 2 && <section>
             {q("الخطوة 3", "نتيجة الزيارة؟")}
             <div className="grid grid-cols-2 gap-2.5">{OUTCOMES.map((o, i) => <button key={o.id} type="button" onClick={() => afterOutcome(o)} aria-pressed={outcome === o.id}
-              className={`nv-tap nv-pop flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-[20px] border px-2 text-[13.5px] font-extrabold shadow-sm transition ${outcome === o.id ? "border-[var(--navy)] bg-[var(--navy)] text-white" : o.tone}`} style={{ animationDelay: `${i * 30}ms` }}><span className="text-xl">{o.icon}</span>{o.label}</button>)}</div>
+              className={`nv-tap nv-pop flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-[20px] px-2 text-[13.5px] font-medium transition ${outcome === o.id ? "bg-[var(--accent)] text-[var(--accent-ink)]" : o.tone}`} style={{ animationDelay: `${i * 30}ms` }}><Icon name={o.icon} size={20} />{o.label}</button>)}</div>
           </section>}
 
           {wiz === 3 && <section>
             {q("الخطوة 4", outcome === "order" ? "الطلب والعينات" : "هل قدّمت عينات؟")}
-            {outcome === "order" && doctorId && <ClinicHint doctorId={doctorId} order />}{outcome === "order" && <OrderBox products={products} first={presented.map(x => x.productId)} rows={orderRows} set={setOrderRows} />}
-            {!presented.length ? <button type="button" onClick={() => setWiz(4)} className="nv-tap mt-3 min-h-14 w-full rounded-2xl bg-[var(--navy)] text-base font-extrabold text-white">التالي</button>
+            {outcome === "order" && doctorId && <ClinicHint doctorId={doctorId} order />}{outcome === "order" && <div className="es-card mt-3 !p-3"><OrderBox products={products} first={presented.map(x => x.productId)} rows={orderRows} set={setOrderRows} /></div>}
+            {!presented.length ? <button type="button" onClick={() => setWiz(4)} className="nv-tap es-btn-accent mt-3 min-h-14 w-full !text-base">التالي</button>
             : !showSamples ? <div className="grid grid-cols-2 gap-3">
-              <button type="button" onClick={() => { setSampleRows([]); adv(4); }} className="nv-tap min-h-32 rounded-[24px] border border-[var(--border)] bg-white text-2xl font-extrabold text-[var(--navy)] shadow-sm">لا</button>
-              <button type="button" onClick={() => setSamplesYes(true)} className="nv-tap min-h-32 rounded-[24px] border border-teal-200 bg-teal-50 text-2xl font-extrabold text-teal-800 shadow-sm">نعم 🧪</button></div>
+              <button type="button" onClick={() => { setSampleRows([]); adv(4); }} className="nv-tap min-h-32 rounded-[24px] bg-[var(--surface)] text-2xl font-medium text-[var(--ink)]">لا</button>
+              <button type="button" onClick={() => setSamplesYes(true)} className="nv-tap min-h-32 rounded-[24px] bg-[var(--accent-soft)] text-2xl font-medium text-[var(--accent-text)]">نعم</button></div>
             : <div className="space-y-3">{presented.map(x => { const row = sampleRows.find(r => r.productId === x.productId); const qty = row?.quantity || 0;
-                return <div key={x.productId} className={`rounded-[22px] border p-3 transition ${qty ? "border-teal-400 bg-teal-50/60" : "border-[var(--border)] bg-white"}`}>
-                  <div className="flex items-center justify-between gap-2"><b className="truncate" dir="auto">{pname(x.productId)}</b>
-                    <span className="flex items-center gap-2"><button type="button" aria-label="تقليل" onClick={() => updateSample(x.productId, { quantity: Math.max(0, qty - 1) })} disabled={!qty} className="grid h-11 w-11 place-items-center rounded-xl border border-[var(--border)] bg-white text-lg font-bold disabled:opacity-30">−</button>
-                      <b className="w-7 text-center text-lg">{qty}</b>
-                      <button type="button" aria-label="زيادة" onClick={() => updateSample(x.productId, { quantity: Math.min(10000, qty + 1) })} className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--navy)] text-lg font-bold text-white">+</button></span></div>
+                return <div key={x.productId} className={`rounded-[22px] p-3 transition ${qty ? "bg-[var(--accent-soft)] ring-2 ring-[var(--accent-strong)]" : "bg-[var(--surface)]"}`}>
+                  <div className="flex items-center justify-between gap-2"><b className="truncate font-medium text-[var(--ink)]" dir="auto">{pname(x.productId)}</b>
+                    <span className="flex items-center gap-2"><button type="button" aria-label="تقليل" onClick={() => updateSample(x.productId, { quantity: Math.max(0, qty - 1) })} disabled={!qty} className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--surface-2)] text-lg text-[var(--ink)] disabled:opacity-30">−</button>
+                      <b className="w-7 text-center text-lg font-medium tabular-nums text-[var(--ink)]">{qty}</b>
+                      <button type="button" aria-label="زيادة" onClick={() => updateSample(x.productId, { quantity: Math.min(10000, qty + 1) })} className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--accent)] text-lg text-[var(--accent-ink)]">+</button></span></div>
                   {qty > 0 && <div className="mt-2.5 flex flex-wrap gap-1.5">{(Object.keys(PURPOSE_LABELS) as SamplePurpose[]).map(v => <button key={v} type="button" onClick={() => updateSample(x.productId, { purpose: v })} aria-pressed={row?.purpose === v}
-                    className={`min-h-10 rounded-full px-3 text-xs font-bold transition ${row?.purpose === v ? "bg-[#c9a24a] text-[#0b2a2f]" : row?.purpose ? "bg-white text-[var(--muted)]" : "bg-amber-50 text-amber-800 ring-1 ring-amber-300"}`}>{PURPOSE_LABELS[v]}</button>)}</div>}
+                    className={`min-h-10 rounded-full px-3 text-xs font-medium transition ${row?.purpose === v ? "bg-[var(--accent)] text-[var(--accent-ink)]" : row?.purpose ? "bg-[var(--surface-2)] text-[var(--muted)]" : TONE.warn}`}>{PURPOSE_LABELS[v]}</button>)}</div>}
                 </div>; })}
-              {sampleInvalid && <div className="rounded-xl border border-amber-200 bg-amber-50 p-2 text-xs font-bold text-amber-800">{sampleState.error}</div>}
-              <button type="button" disabled={sampleInvalid} onClick={() => setWiz(4)} className="nv-tap min-h-14 w-full rounded-2xl bg-[var(--navy)] text-base font-extrabold text-white disabled:opacity-40">تأكيد ✓</button></div>}
+              {sampleInvalid && <div className={`rounded-xl p-2 text-xs font-medium ${TONE.warn}`}>{sampleState.error}</div>}
+              <button type="button" disabled={sampleInvalid} onClick={() => setWiz(4)} className="nv-tap es-btn-accent min-h-14 w-full !text-base disabled:opacity-40">تأكيد</button></div>}
           </section>}
 
           {wiz === 4 && <section>
             {q("الخطوة 5", "موعد المتابعة؟")}
             <div className="grid grid-cols-2 gap-2.5">{FU.map(([l, dd], i) => { const v = fuDate(dd); return <button key={l} type="button" onClick={() => { setFollowUpAt(v); setFuLabel(l); setFuCustom(false); adv(5); }} aria-pressed={followUpAt === v}
-              className={`nv-tap nv-pop min-h-[70px] rounded-[20px] border text-base font-extrabold shadow-sm transition ${followUpAt === v ? "border-[var(--navy)] bg-[var(--navy)] text-white" : "border-[var(--border)] bg-white text-[var(--navy)]"}`} style={{ animationDelay: `${i * 30}ms` }}>{l}</button>; })}
-              <button type="button" onClick={() => setFuCustom(true)} className={`nv-tap min-h-[70px] rounded-[20px] border text-base font-extrabold shadow-sm ${fuCustom ? "border-[var(--navy)] bg-teal-50 text-[var(--navy)]" : "border-amber-200 bg-amber-50 text-amber-800"}`}>📅 تاريخ آخر</button>
-              <button type="button" onClick={() => { setFollowUpAt(""); setFuLabel(""); setFollowUpNote(""); setFuCustom(false); adv(5); }} className="nv-tap min-h-[70px] rounded-[20px] border border-[var(--border)] bg-white text-base font-extrabold text-[var(--muted)] shadow-sm">دون متابعة</button></div>
-            {fuCustom && <div className="nv-pop mt-3 space-y-2 rounded-[22px] border border-[var(--border)] bg-white p-3 shadow-sm">
-              <input type="date" min={riyadhDay} value={followUpAt} onChange={e => { setFollowUpAt(e.target.value); setFuLabel(""); }} aria-label="تاريخ المتابعة" className="min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-base" />
-              <input value={followUpNote} onChange={e => setFollowUpNote(e.target.value)} placeholder="المطلوب في المتابعة (اختياري)" className="min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm" />
-              <button type="button" disabled={!followUpAt} onClick={() => setWiz(5)} className="min-h-12 w-full rounded-2xl bg-[var(--navy)] font-extrabold text-white disabled:opacity-40">تأكيد ✓</button></div>}
+              className={`nv-tap nv-pop min-h-[70px] rounded-[20px] text-base font-medium transition ${followUpAt === v ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-3)]"}`} style={{ animationDelay: `${i * 30}ms` }}>{l}</button>; })}
+              <button type="button" onClick={() => setFuCustom(true)} className={`nv-tap flex min-h-[70px] items-center justify-center gap-2 rounded-[20px] text-base font-medium ${fuCustom ? "bg-[var(--accent-soft)] text-[var(--accent-text)] ring-2 ring-[var(--accent-strong)]" : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-3)]"}`}><Icon name="calendar" size={18} />تاريخ آخر</button>
+              <button type="button" onClick={() => { setFollowUpAt(""); setFuLabel(""); setFollowUpNote(""); setFuCustom(false); adv(5); }} className="nv-tap min-h-[70px] rounded-[20px] bg-[var(--surface)] text-base font-medium text-[var(--muted)] hover:bg-[var(--surface-3)]">دون متابعة</button></div>
+            {fuCustom && <div className="nv-pop mt-3 space-y-2 rounded-[22px] bg-[var(--surface)] p-3">
+              <input type="date" min={riyadhDay} value={followUpAt} onChange={e => { setFollowUpAt(e.target.value); setFuLabel(""); }} aria-label="تاريخ المتابعة" className={`${FIELD} !min-h-12 !text-base`} />
+              <input value={followUpNote} onChange={e => setFollowUpNote(e.target.value)} placeholder="المطلوب في المتابعة (اختياري)" aria-label="المطلوب في المتابعة" className={`${FIELD} !min-h-12`} />
+              <button type="button" disabled={!followUpAt} onClick={() => setWiz(5)} className="es-btn-accent min-h-12 w-full disabled:opacity-40">تأكيد</button></div>}
           </section>}
         </fieldset>
 
           {wiz === 5 && <section className="space-y-3 pb-24">
             {q("آخر خطوة", "ملخص الزيارة")}
-            <div className="overflow-hidden rounded-[24px] border border-[var(--border)] bg-white shadow-sm">{review.map(([l, v, s]) => <div key={l} className="flex min-h-14 items-center gap-3 border-b border-[var(--border)] px-4 last:border-0">
-              <span className="w-16 shrink-0 text-xs font-bold text-[var(--muted)]">{l}</span><span className="min-w-0 flex-1 text-sm font-extrabold" dir="auto">{v}</span>
-              {!locked && <button type="button" aria-label={`تعديل ${l}`} onClick={() => setWiz(s)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--bg)] text-teal-700">✎</button>}</div>)}</div>
-            <div className="rounded-[24px] bg-gradient-to-bl from-[#0b2a2f] to-[#156067] p-4 text-white shadow">
-              <div className="mb-2 flex items-center justify-between gap-2"><b>ملاحظات الزيارة</b>{!notesTouched && effNotes && <span className="text-[11px] text-teal-100">✨ كُتبت تلقائيًا من إجاباتك</span>}</div>
+            <div className="overflow-hidden rounded-[24px] bg-[var(--surface)]">{review.map(([l, v, s]) => <div key={l} className="flex min-h-14 items-center gap-3 border-b border-[var(--border)] px-4 last:border-0">
+              <span className="w-16 shrink-0 text-xs text-[var(--muted)]">{l}</span><span className="min-w-0 flex-1 text-sm font-medium text-[var(--ink)]" dir="auto">{v}</span>
+              {!locked && <button type="button" aria-label={`تعديل ${l}`} onClick={() => setWiz(s)} className="es-iconbtn es-iconbtn-sm"><Icon name="pen" size={15} /></button>}</div>)}</div>
+            <div className="es-card !p-4">
+              <div className="mb-2 flex items-center justify-between gap-2"><b className="es-card-title">ملاحظات الزيارة</b>{!notesTouched && effNotes && <span className="flex items-center gap-1 text-[11.5px] text-[var(--accent-text)]"><Icon name="sparkle" size={13} />كُتبت تلقائيًا من إجاباتك</span>}</div>
               <div className="relative"><textarea value={effNotes} disabled={locked} onChange={e => { setNotesTouched(true); setNotes(e.target.value); }} rows={4} placeholder="اكتب أو اضغط الميكروفون وتحدّث…"
-                className="min-h-28 w-full resize-none rounded-2xl bg-white/10 p-3 pl-16 text-[15px] leading-7 text-white outline-none placeholder:text-white/50 focus:bg-white/15" dir="auto" />
+                aria-label="ملاحظات الزيارة" className={`${AREA} min-h-28 resize-none !pl-16 !text-[15px] !leading-7`} dir="auto" />
                 {!locked && <div className="absolute bottom-3 left-3"><VoiceNote compact onText={t => appendNote(t)} /></div>}</div>
-              {!locked && <div className="mt-2 flex flex-wrap gap-1.5">{quick.slice(0, 4).map(t => <button key={t} type="button" onClick={() => appendNote(t)} className="min-h-9 rounded-full bg-white/10 px-3 text-xs font-bold transition active:scale-95">+ {t}</button>)}</div>}
-              {!notesOk && <p className="mt-2 text-xs font-bold text-amber-200">يجب ألا تقل الملاحظات عن 10 أحرف</p>}
+              {!locked && <div className="mt-2 flex flex-wrap gap-1.5">{quick.slice(0, 4).map(t => <button key={t} type="button" onClick={() => appendNote(t)} className="min-h-9 rounded-full bg-[var(--surface-2)] px-3 text-xs font-medium text-[var(--ink-soft)] transition hover:bg-[var(--surface-3)] active:scale-95">+ {t}</button>)}</div>}
+              {!notesOk && <p className="mt-2 text-xs font-medium text-[var(--danger)]">يجب ألا تقل الملاحظات عن 10 أحرف</p>}
             </div>
             {extrasSection}
             {errBox}
-            {locked && <button type="button" onClick={() => setDone(true)} className="w-full rounded-2xl border border-[var(--border)] py-2.5 text-sm font-bold">المتابعة دون الملفات</button>}
+            {locked && <button type="button" onClick={() => setDone(true)} className="es-btn-soft w-full !bg-[var(--surface)]">المتابعة دون الملفات</button>}
             {createPortal(<div className="fixed inset-x-0 bottom-[4.75rem] z-40 px-3" dir="rtl"><div className="mx-auto max-w-lg">
-              <button type="submit" form="nv-form" disabled={!canSave} className="nv-glow flex min-h-14 w-full items-center justify-center rounded-2xl bg-[#c9a24a] text-lg font-extrabold text-[#0b2a2f] shadow-xl transition active:scale-[.98] disabled:opacity-50">{saveLabel}</button></div></div>, document.body)}
+              <button type="submit" form="nv-form" disabled={!canSave} className="es-btn-accent min-h-14 w-full !text-lg shadow-[0_18px_36px_-16px_rgba(16,40,44,.45)] disabled:opacity-50">{saveLabel}</button></div></div>, document.body)}
           </section>}
         </div>
         </div>
-        {wide && <aside className="sticky top-4 space-y-2 rounded-[22px] border border-[var(--border)] bg-white p-3 shadow-sm">
-          <b className="block px-1 text-sm text-[var(--navy)]">ملخص الزيارة</b>
-          {review.map(([l, v, st]) => <button key={l} type="button" disabled={locked} onClick={() => setWiz(st)} className={`block w-full rounded-xl px-3 py-2 text-right transition ${wiz === st ? "bg-teal-50 ring-1 ring-teal-300" : "hover:bg-[var(--bg)]"}`}>
-            <span className="block text-[11px] text-[var(--muted)]">{l}</span><span className="block text-[13px] font-bold leading-5" dir="auto">{v}</span></button>)}
+        {wide && <aside className="sticky top-4 space-y-2 rounded-[22px] bg-[var(--surface)] p-3">
+          <b className="es-card-title block px-1">ملخص الزيارة</b>
+          {review.map(([l, v, st]) => <button key={l} type="button" disabled={locked} onClick={() => setWiz(st)} className={`block w-full rounded-xl px-3 py-2 text-right transition ${wiz === st ? "bg-[var(--accent-soft)]" : "hover:bg-[var(--surface-2)]"}`}>
+            <span className="block text-[11px] text-[var(--muted)]">{l}</span><span className="block text-[13px] font-medium leading-5 text-[var(--ink)]" dir="auto">{v}</span></button>)}
         </aside>}
         <style>{NV_CSS}</style>
       </form>
@@ -729,12 +727,12 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
           {extrasSection}
         </div>
         {mode === "desktop" ? <div className="sticky top-4 space-y-3">{summary(true)}{contextCard}</div>
-          : <div className="fixed bottom-0 left-0 right-0 z-30 bg-gradient-to-t from-[var(--bg)] via-[var(--bg)]/95 to-transparent p-3 lg:right-[272px]">
-            <div className="mx-auto flex max-w-3xl items-center gap-3 rounded-2xl border border-[var(--border)] bg-white p-2.5 shadow-xl">
-              <div className="flex gap-1">{checks.filter(c => !c.optional).map(c => <span key={c.label} title={c.label} className={`h-2.5 w-2.5 rounded-full ${c.ok ? "bg-emerald-500" : "bg-amber-400"}`} />)}</div>
+          : <div className="fixed bottom-0 left-0 right-0 z-30 bg-gradient-to-t from-[var(--page)] via-[color-mix(in_oklab,var(--page)_95%,transparent)] to-transparent p-3 lg:right-[272px]">
+            <div className="mx-auto flex max-w-3xl items-center gap-3 rounded-2xl bg-[var(--surface)] p-2.5">
+              <div className="flex gap-1">{checks.filter(c => !c.optional).map(c => <span key={c.label} title={c.label} className={`h-2.5 w-2.5 rounded-full ${c.ok ? "bg-[var(--accent-strong)]" : "bg-[var(--warn)]"}`} />)}</div>
               <div className="flex-1 truncate text-xs text-[var(--muted)]">{!doctorId ? "اختر الطبيب" : !notesOk ? "اكتب ملاحظات الزيارة" : sampleInvalid ? sampleState.error : "جاهزة للحفظ"}</div>
-              {err && <div className="max-w-[40%] truncate text-xs text-red-700" title={err}>{err}</div>}
-              <button type="submit" disabled={!canSave} className="rounded-xl bg-[var(--navy)] px-6 py-3 font-extrabold text-white disabled:opacity-40">{loading ? "…" : locked ? "إعادة الرفع" : "✓ حفظ الزيارة"}</button>
+              {err && <div className="max-w-[40%] truncate text-xs text-[var(--danger)]" title={err}>{err}</div>}
+              <button type="submit" disabled={!canSave} className="es-btn-accent !px-6 disabled:opacity-40">{loading ? "جارٍ الحفظ…" : locked ? "إعادة الرفع" : "حفظ الزيارة"}</button>
             </div>
           </div>}
       </div>
@@ -743,30 +741,29 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
 }
 
 type Outcome = { id: string; label: string; icon: string; status: "completed" | "postponed" | "cancelled"; note: string; tone: string };
-const POS = "border-emerald-200 bg-emerald-50 text-emerald-800", NEU = "border-[var(--border)] bg-white text-[var(--navy)]", NEG = "border-red-200 bg-red-50 text-red-700", LATER = "border-sky-200 bg-sky-50 text-sky-800";
+const POS = "bg-[var(--surface)] text-[var(--accent-text)] hover:bg-[var(--surface-3)]", NEU = "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-3)]", NEG = "bg-[var(--surface)] text-[var(--danger)] hover:bg-[var(--surface-3)]", LATER = "bg-[var(--surface)] text-[var(--ink-soft)] hover:bg-[var(--surface-3)]";
 /** One tap = the visit's result: sets the status and a sentence for the auto-written notes. */
 const OUTCOMES: Outcome[] = [
-  { id: "interested", label: "مهتم", icon: "🔥", status: "completed", note: "الطبيب مهتم وطلب تفاصيل أكثر", tone: POS },
-  { id: "quote", label: "طلب عرض سعر", icon: "💰", status: "completed", note: "طلب عرض سعر", tone: POS },
-  { id: "samples", label: "طلب عينات", icon: "🧪", status: "completed", note: "طلب عينات إضافية", tone: POS },
-  { id: "order", label: "طلب / سيطلب", icon: "🛒", status: "completed", note: "طلب", tone: POS },
-  { id: "trial", label: "سيجرب مع المرضى", icon: "🧴", status: "completed", note: "سيجرب المنتج مع المرضى", tone: NEU },
-  { id: "followup", label: "يحتاج متابعة", icon: "↻", status: "completed", note: "يحتاج متابعة قريبة", tone: NEU },
-  { id: "price", label: "متحفظ على السعر", icon: "💸", status: "completed", note: "لديه تحفظ على السعر", tone: NEG },
-  { id: "no", label: "غير مهتم", icon: "✋", status: "completed", note: "الطبيب غير مهتم حاليًا", tone: NEG },
-  { id: "later", label: "تأجلت", icon: "🕑", status: "postponed", note: "تأجلت الزيارة", tone: LATER },
-  { id: "absent", label: "الطبيب غير موجود", icon: "🚪", status: "cancelled", note: "الطبيب غير موجود", tone: LATER },
+  { id: "interested", label: "مهتم", icon: "star", status: "completed", note: "الطبيب مهتم وطلب تفاصيل أكثر", tone: POS },
+  { id: "quote", label: "طلب عرض سعر", icon: "receipt", status: "completed", note: "طلب عرض سعر", tone: POS },
+  { id: "samples", label: "طلب عينات", icon: "samples", status: "completed", note: "طلب عينات إضافية", tone: POS },
+  { id: "order", label: "طلب / سيطلب", icon: "sales", status: "completed", note: "طلب", tone: POS },
+  { id: "trial", label: "سيجرب مع المرضى", icon: "products", status: "completed", note: "سيجرب المنتج مع المرضى", tone: NEU },
+  { id: "followup", label: "يحتاج متابعة", icon: "repeat", status: "completed", note: "يحتاج متابعة قريبة", tone: NEU },
+  { id: "price", label: "متحفظ على السعر", icon: "wallet", status: "completed", note: "لديه تحفظ على السعر", tone: NEG },
+  { id: "no", label: "غير مهتم", icon: "x", status: "completed", note: "الطبيب غير مهتم حاليًا", tone: NEG },
+  { id: "later", label: "تأجلت", icon: "time", status: "postponed", note: "تأجلت الزيارة", tone: LATER },
+  { id: "absent", label: "الطبيب غير موجود", icon: "account", status: "cancelled", note: "الطبيب غير موجود", tone: LATER },
 ];
 const FU: Array<[string, number]> = [["غداً", 1], ["بعد أسبوع", 7], ["بعد أسبوعين", 14], ["بعد شهر", 30]];
-const RX_ON: Record<Reaction, string> = { interested: "bg-emerald-600 text-white shadow", neutral: "bg-slate-500 text-white shadow", not_interested: "bg-red-600 text-white shadow" };
+const RX_ON: Record<Reaction, string> = { interested: "bg-[var(--accent)] text-[var(--accent-ink)]", neutral: "bg-[var(--surface-3)] text-[var(--ink)]", not_interested: "bg-[var(--danger)] text-[var(--surface)]" };
 const NV_CSS = `
 @keyframes nv-step{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:none}}
 @keyframes nv-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes nv-sheet{from{transform:translateY(130%)}to{transform:none}}
-@keyframes nv-glow{0%,100%{box-shadow:0 8px 22px -8px rgba(201,162,74,.7)}50%{box-shadow:0 8px 30px -4px rgba(201,162,74,.95)}}
-.nv-step{animation:nv-step .35s cubic-bezier(.2,.8,.2,1) both}.nv-pop{animation:nv-pop .4s cubic-bezier(.2,.8,.2,1) both}.nv-sheet{animation:nv-sheet .35s cubic-bezier(.2,.8,.2,1) both}.nv-glow{animation:nv-glow 2.4s ease-in-out infinite}
+.nv-step{animation:nv-step .35s cubic-bezier(.2,.8,.2,1) both}.nv-pop{animation:nv-pop .4s cubic-bezier(.2,.8,.2,1) both}.nv-sheet{animation:nv-sheet .35s cubic-bezier(.2,.8,.2,1) both}
 .nv-tap{transition:transform .12s}.nv-tap:active{transform:scale(.95)}
-@media (prefers-reduced-motion:reduce){.nv-step,.nv-pop,.nv-sheet,.nv-glow{animation:none}}`;
+@media (prefers-reduced-motion:reduce){.nv-step,.nv-pop,.nv-sheet{animation:none}}`;
 
 // ───────────── helpers ─────────────
 type TodayItem = { id: string; doctor_id: string; doctor_name: string; clinic_name: string; product_id: string | null; product_name: string | null; done: boolean };
@@ -777,49 +774,52 @@ type VisitContext = {
 };
 
 function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <section className={`es-card-in rounded-[26px] border border-[var(--border)] bg-white p-4 shadow-sm sm:p-5 ${className}`}>{children}</section>;
+  return <section className={`es-card es-card-in ${className}`}>{children}</section>;
 }
 function Title({ eyebrow, title, icon, sub }: { eyebrow?: string; title: string; icon: string; sub?: string }) {
   return <div className="mb-3 flex items-center gap-3">
-    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-teal-50 text-base text-[var(--navy)]">{icon}</span>
-    <div className="min-w-0">{eyebrow && <div className="text-[11px] font-bold text-teal-600">{eyebrow}</div>}<h2 className="text-lg font-extrabold leading-tight">{title}</h2>{sub && <div className="text-[11px] text-[var(--muted)]">{sub}</div>}</div>
+    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-[var(--surface-2)] text-[var(--ink-soft)]"><Icon name={icon} size={18} /></span>
+    <div className="min-w-0">{eyebrow && <div className="text-[11.5px] font-medium text-[var(--accent-text)]">{eyebrow}</div>}<h2 className="es-card-title">{title}</h2>{sub && <div className="text-[11px] text-[var(--muted)]">{sub}</div>}</div>
   </div>;
 }
+/** The doctor's one-line brief before going in. */
+function Brief({ text }: { text: string }) {
+  return <div className="es-pop flex items-start gap-2 rounded-2xl bg-[var(--accent-soft)] px-3 py-3 text-[13px] font-medium leading-6 text-[var(--accent-text)]"><Icon name="sparkle" size={16} className="mt-1 shrink-0" /><span dir="auto">{text}</span></div>;
+}
 function Avatar({ text, soft = false }: { text: string; soft?: boolean }) {
-  return <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl font-extrabold ${soft ? "bg-[var(--sky-soft)] text-sm text-[var(--navy)]" : "bg-[var(--navy)] text-base text-white"}`}>{text}</span>;
+  return <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl font-semibold ${soft ? "bg-[var(--surface-2)] text-sm text-[var(--ink-soft)]" : "bg-[var(--accent)] text-base text-[var(--accent-ink)]"}`}>{text}</span>;
 }
 
-const RX: Record<string, string> = { interested: "👍", neutral: "😐", not_interested: "👎" };
 function ContextCard({ ctx, loading, products, onPresent, doctorId, onSame, already, onChanged }: { ctx: VisitContext | null; loading: boolean; products: Array<{ id: string; name: string }>; onPresent: (id: string) => void; doctorId: string; onSame: (ids: string[]) => void; already: string[]; onChanged: () => void }) {
-  if (loading && !ctx) return <div className="space-y-2 rounded-[26px] border border-[var(--border)] bg-white p-4">{[0, 1, 2].map(i => <div key={i} className="es-shimmer h-5 rounded" />)}</div>;
+  if (loading && !ctx) return <div className="es-card space-y-2">{[0, 1, 2].map(i => <div key={i} className="es-shimmer h-5 rounded-lg" />)}</div>;
   if (!ctx) return null;
   const last = ctx.history[0];
   const gap = ctx.doctor.visits_per_month ? Math.ceil(30 / ctx.doctor.visits_per_month) : null;
   const late = gap !== null && ctx.daysSince !== null && ctx.daysSince > gap;
   const name = (id: string) => products.find(p => p.id === id)?.name || "";
   return (
-    <section className="es-card-in space-y-3 rounded-[26px] border border-teal-200 bg-white p-4 shadow-sm sm:p-5">
-      <div className="flex items-center gap-2 font-extrabold text-[var(--navy)]"><span>✨</span>قبل الدخول</div>
-      {ctx.brief && <div className="es-pop rounded-2xl bg-[var(--navy)] px-3 py-3 text-[13px] font-bold leading-6 text-white">💡 {ctx.brief}</div>}
+    <section className="es-card es-card-in space-y-3">
+      <h2 className="es-card-title flex items-center gap-2"><Icon name="sparkle" size={17} className="text-[var(--accent-text)]" />قبل الدخول</h2>
+      {ctx.brief && <Brief text={ctx.brief} />}
       <div className="grid grid-cols-2 gap-2">
-        <div className={`rounded-2xl p-3 ${late ? "bg-red-50" : "bg-[var(--bg)]"}`}><div className="text-[11px] text-[var(--muted)]">آخر زيارة</div><div className={`text-lg font-extrabold ${late ? "text-red-600" : "text-[var(--navy)]"}`}>{ctx.daysSince === null ? "أول زيارة" : ctx.daysSince === 0 ? "اليوم" : `منذ ${ctx.daysSince} يوم`}</div>{gap ? <div className="text-[10.5px] text-[var(--muted)]">يُفترض كل {gap} يوم</div> : null}</div>
-        <div className="rounded-2xl bg-[var(--bg)] p-3"><div className="text-[11px] text-[var(--muted)]">الفئة</div><div className="text-lg font-extrabold text-[var(--navy)]">{ctx.doctor.classification || "—"}{ctx.doctor.classification === "A" ? " · أولوية" : ""}</div></div>
+        <div className={`rounded-2xl p-3 ${late ? "bg-[color-mix(in_oklab,var(--danger)_12%,var(--surface))]" : "bg-[var(--surface-2)]"}`}><div className="text-[11.5px] text-[var(--muted)]">آخر زيارة</div><div className={`text-lg font-medium ${late ? "text-[var(--danger)]" : "text-[var(--ink)]"}`}>{ctx.daysSince === null ? "أول زيارة" : ctx.daysSince === 0 ? "اليوم" : `منذ ${ctx.daysSince} يوم`}</div>{gap ? <div className="text-[10.5px] text-[var(--muted)]">يُفترض كل {gap} يوم</div> : null}</div>
+        <div className="rounded-2xl bg-[var(--surface-2)] p-3"><div className="text-[11.5px] text-[var(--muted)]">الفئة</div><div className="text-lg font-medium text-[var(--ink)]">{ctx.doctor.classification || "—"}{ctx.doctor.classification === "A" ? " · أولوية" : ""}</div></div>
       </div>
       <ClinicHint doctorId={doctorId} />
-      {ctx.plan && <div className="rounded-2xl bg-teal-50 p-3 text-sm">🗓️ <b>في خطة اليوم</b>{ctx.plan.product_name ? ` — ${ctx.plan.product_name}` : ""}{ctx.plan.note ? <div className="mt-1 text-xs text-[var(--muted)]">{ctx.plan.note}</div> : null}</div>}
+      {ctx.plan && <div className="rounded-2xl bg-[var(--accent-soft)] p-3 text-sm text-[var(--accent-text)]"><b className="font-medium">في خطة اليوم</b>{ctx.plan.product_name ? ` — ${ctx.plan.product_name}` : ""}{ctx.plan.note ? <div className="mt-1 text-xs text-[var(--muted)]">{ctx.plan.note}</div> : null}</div>}
       {ctx.followups.length > 0 && <ul className="space-y-2">{ctx.followups.map(f => <FollowupRow key={f.source + f.id} f={f} today={riyadhToday()} onChanged={onChanged} />)}</ul>}
       {last && <div>
-        <div className="mb-1.5 text-sm font-extrabold">آخر مرة ({last.mine ? "أنت" : last.rep_name})</div>
-        {last.presented.length > 0 && <div className="mb-2 flex flex-wrap gap-1.5">{last.presented.map(p => <span key={p.product_id} className={`rounded-full px-3 py-1 text-[11.5px] font-bold ${p.reaction === "interested" ? "bg-emerald-50 text-emerald-800" : p.reaction === "not_interested" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`} dir="auto">{p.name} {RX[p.reaction] || ""}</span>)}</div>}
-        {last.notes && <div className="line-clamp-3 rounded-2xl bg-[var(--bg)] px-3 py-2 text-xs italic leading-5 text-[var(--ink-soft)]" dir="auto">«{last.notes}»</div>}
-        {last.presented.some(p => !already.includes(p.product_id)) && <button type="button" onClick={() => onSame(last.presented.map(p => p.product_id))} className="mt-2 min-h-12 w-full rounded-2xl border border-[var(--border)] bg-white px-3 text-sm font-bold text-[var(--navy)] transition hover:border-teal-500">↺ منتجات المرة السابقة نفسها ({last.presented.length})</button>}
+        <div className="mb-1.5 text-sm font-medium text-[var(--ink)]">آخر مرة ({last.mine ? "أنت" : last.rep_name})</div>
+        {last.presented.length > 0 && <div className="mb-2 flex flex-wrap gap-1.5">{last.presented.map(p => <Pill key={p.product_id} tone={p.reaction === "interested" ? "ok" : p.reaction === "not_interested" ? "bad" : "mute"}><span dir="auto">{p.name} · {REACTION_LABELS[p.reaction as Reaction] || p.reaction}</span></Pill>)}</div>}
+        {last.notes && <div className="line-clamp-3 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-xs italic leading-5 text-[var(--ink-soft)]" dir="auto">«{last.notes}»</div>}
+        {last.presented.some(p => !already.includes(p.product_id)) && <button type="button" onClick={() => onSame(last.presented.map(p => p.product_id))} className="es-btn-soft mt-2 min-h-12 w-full"><Icon name="repeat" size={16} />منتجات المرة السابقة نفسها ({last.presented.length})</button>}
       </div>}
       {ctx.suggested.length > 0 && <div>
-        <div className="mb-1.5 text-sm font-extrabold">اقتراح العرض</div>
-        <div className="grid grid-cols-2 gap-2">{ctx.suggested.map((id, i) => <button key={id} type="button" onClick={() => onPresent(id)} className={`min-h-12 rounded-2xl px-3 text-sm font-bold transition ${i === 0 ? "bg-teal-500 text-white shadow hover:bg-teal-400" : "border border-[var(--border)] bg-white text-[var(--navy)]"}`} dir="auto">{i === 0 ? "▶ " : ""}{name(id)}</button>)}</div>
+        <div className="mb-1.5 text-sm font-medium text-[var(--ink)]">اقتراح العرض</div>
+        <div className="grid grid-cols-2 gap-2">{ctx.suggested.map((id, i) => <button key={id} type="button" onClick={() => onPresent(id)} className={`min-h-12 rounded-2xl px-3 text-sm font-medium transition ${i === 0 ? "bg-[var(--accent)] text-[var(--accent-ink)] hover:brightness-105" : "bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--surface-3)]"}`} dir="auto">{name(id)}</button>)}</div>
       </div>}
-      {ctx.history.length > 1 && <details className="text-xs"><summary className="cursor-pointer font-bold text-[var(--navy)]">سجل الزيارات ({ctx.history.length})</summary>
-        <div className="mt-2 space-y-1.5">{ctx.history.slice(1).map(h => <div key={h.id} className="rounded-xl border border-[var(--border)] bg-white p-2"><div className="text-[11px] text-[var(--muted)]">{new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: "Asia/Riyadh" }).format(new Date(h.visited_at))} · {h.rep_name}</div><div className="line-clamp-2" dir="auto">{h.notes}</div></div>)}</div>
+      {ctx.history.length > 1 && <details className="text-xs"><summary className="cursor-pointer font-medium text-[var(--ink)]">سجل الزيارات ({ctx.history.length})</summary>
+        <div className="mt-2 space-y-1.5">{ctx.history.slice(1).map(h => <div key={h.id} className="rounded-xl bg-[var(--surface-2)] p-2"><div className="text-[11px] text-[var(--muted)]">{new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: "Asia/Riyadh" }).format(new Date(h.visited_at))} · {h.rep_name}</div><div className="line-clamp-2 text-[var(--ink-soft)]" dir="auto">{h.notes}</div></div>)}</div>
       </details>}
     </section>
   );
@@ -831,19 +831,19 @@ function SuccessScreen({ doctor, doctorId, next: planNext, onNew }: { doctor: st
   const next = planNext || (near ? { id: "", doctor_id: near.doctor_id, doctor_name: near.doctor_name, clinic_name: near.clinic_name, product_id: null, product_name: near.reason, done: false } : null);
   return (
     <div className="mx-auto mt-6 max-w-md space-y-5 text-center">
-      <div className="mx-auto grid h-24 w-24 animate-[pop_.45s_ease-out] place-items-center rounded-full bg-emerald-50 text-5xl text-emerald-600">✓</div>
-      <div><div className="text-2xl font-extrabold text-[var(--navy)]">تم تسجيل الزيارة</div><div className="mt-1 text-sm text-[var(--muted)]" dir="auto">{doctor}</div></div>
-      {next ? <div className="rounded-[26px] border border-[var(--border)] bg-white p-4 text-right">
-        <p className="text-xs font-bold text-teal-600">{planNext ? "الزيارة التالية في خطتك" : "الأكثر حاجة إلى زيارة"}</p>
-        <p className="mt-1 font-extrabold" dir="auto">{next.doctor_name}</p>
+      <div className="mx-auto grid h-24 w-24 animate-[pop_.45s_ease-out] place-items-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)]"><Icon name="check" size={44} /></div>
+      <div><div className="text-2xl font-semibold text-[var(--ink)]">سُجّلت الزيارة</div><div className="mt-1 text-sm text-[var(--muted)]" dir="auto">{doctor}</div></div>
+      {next ? <div className="es-card text-right">
+        <p className="text-xs font-medium text-[var(--accent-text)]">{planNext ? "الزيارة التالية في خطتك" : "الأكثر حاجة إلى زيارة"}</p>
+        <p className="mt-1 font-medium text-[var(--ink)]" dir="auto">{next.doctor_name}</p>
         <p className="text-sm text-[var(--muted)]" dir="auto">{[next.clinic_name, next.product_name].filter(Boolean).join(" · ")}</p>
-        <a href={`/visits/new?doctorId=${next.doctor_id}${next.product_id ? `&productId=${next.product_id}` : ""}`} className="mt-3 flex min-h-12 w-full items-center justify-center rounded-2xl bg-teal-500 font-extrabold text-white">ابدأ الزيارة ←</a>
-      </div> : <Link href="/plans" className="block rounded-2xl bg-[var(--navy)] py-3 font-bold text-white">🗓️ خطتي</Link>}
+        <a href={`/visits/new?doctorId=${next.doctor_id}${next.product_id ? `&productId=${next.product_id}` : ""}`} className="es-btn-accent mt-3 min-h-12 w-full">ابدأ الزيارة</a>
+      </div> : <Link href="/plans" className="es-btn-accent w-full"><Icon name="plans" size={17} />خطتي</Link>}
       <div className="grid grid-cols-3 gap-2">
-        <button type="button" onClick={onNew} className="min-h-12 rounded-2xl border border-[var(--border)] bg-white text-sm font-bold text-[var(--navy)]">＋ زيارة</button>
-        <Link href="/visits" className="grid min-h-12 place-items-center rounded-2xl border border-[var(--border)] bg-white text-sm font-bold text-[var(--navy)]">زياراتي</Link>
-        {doctorId ? <Link href={`/doctors/${doctorId}`} className="grid min-h-12 place-items-center rounded-2xl border border-[var(--border)] bg-white text-sm font-bold text-[var(--navy)]">صفحة الطبيب</Link>
-          : <Link href="/" className="grid min-h-12 place-items-center rounded-2xl border border-[var(--border)] bg-white text-sm font-bold text-[var(--navy)]">الرئيسية</Link>}
+        <button type="button" onClick={onNew} className="es-btn-soft min-h-12 !bg-[var(--surface)] hover:!bg-[var(--surface-3)]">زيارة جديدة</button>
+        <Link href="/visits" className="grid min-h-12 place-items-center rounded-2xl bg-[var(--surface)] text-sm font-semibold text-[var(--ink)]">زياراتي</Link>
+        {doctorId ? <Link href={`/doctors/${doctorId}`} className="grid min-h-12 place-items-center rounded-2xl bg-[var(--surface)] text-sm font-semibold text-[var(--ink)]">صفحة الطبيب</Link>
+          : <Link href="/" className="grid min-h-12 place-items-center rounded-2xl bg-[var(--surface)] text-sm font-semibold text-[var(--ink)]">الرئيسية</Link>}
       </div>
       <style>{`@keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.1)}100%{transform:scale(1);opacity:1}}`}</style>
     </div>
@@ -854,10 +854,10 @@ function SuccessScreen({ doctor, doctorId, next: planNext, onNew }: { doctor: st
 function QuickBrief({ ctx, doctorId, onChanged, onSame, already }: { ctx: VisitContext; doctorId: string; onChanged: () => void; onSame: (ids: string[]) => void; already: string[] }) {
   const last = ctx.history[0];
   if (!last && !ctx.followups.length) return <ClinicHint doctorId={doctorId} />;
-  return <section className="space-y-2 rounded-[22px] border border-teal-200 bg-white p-3.5">
-    {last && <div className="text-[13px] leading-6" dir="auto"><b className="text-[var(--navy)]">آخر مرة{ctx.daysSince !== null ? ` (منذ ${ctx.daysSince} يوم)` : ""}: </b>
-      {last.presented.map(p => `${p.name} ${RX[p.reaction] || ""}`).join("، ")}{last.presented.length && last.notes ? " — " : ""}<span className="text-[var(--ink-soft)]">{last.notes ? last.notes.slice(0, 140) : ""}</span></div>}
-    {last && last.presented.some(p => !already.includes(p.product_id)) && <button type="button" onClick={() => onSame(last.presented.map(p => p.product_id))} className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-white text-sm font-bold text-[var(--navy)] transition hover:border-teal-500">↺ منتجات المرة السابقة نفسها</button>}
+  return <section className="es-card space-y-2 !p-3.5">
+    {last && <div className="text-[13px] leading-6" dir="auto"><b className="text-[var(--ink)]">آخر مرة{ctx.daysSince !== null ? ` (منذ ${ctx.daysSince} يوم)` : ""}: </b>
+      {last.presented.map(p => `${p.name} (${REACTION_LABELS[p.reaction as Reaction] || p.reaction})`).join("، ")}{last.presented.length && last.notes ? " — " : ""}<span className="text-[var(--ink-soft)]">{last.notes ? last.notes.slice(0, 140) : ""}</span></div>}
+    {last && last.presented.some(p => !already.includes(p.product_id)) && <button type="button" onClick={() => onSame(last.presented.map(p => p.product_id))} className="es-btn-soft w-full"><Icon name="repeat" size={16} />منتجات المرة السابقة نفسها</button>}
     {ctx.followups.slice(0, 2).map(f => <FollowupRow key={f.source + f.id} f={f} today={riyadhToday()} onChanged={onChanged} />)}
     <ClinicHint doctorId={doctorId} />
   </section>;
@@ -870,12 +870,12 @@ function OrderBox({ products, first, rows, set }: { products: Array<{ id: string
   const shown = more ? list : list.filter(p => first.includes(p.id) || (rows[p.id] || 0) > 0);
   const step = (id: string, d: number) => set(r => ({ ...r, [id]: Math.max(0, Math.min(10000, (r[id] || 0) + d)) }));
   return <div className="space-y-2">
-    {(shown.length ? shown : list.slice(0, 4)).map(p => { const n = rows[p.id] || 0; return <div key={p.id} className={`flex items-center gap-2 rounded-2xl border p-2.5 ${n ? "border-teal-400 bg-teal-50/60" : "border-[var(--border)] bg-white"}`}>
-      <b className="min-w-0 flex-1 truncate text-sm" dir="auto">{p.name}</b>
-      <button type="button" aria-label="تقليل" disabled={!n} onClick={() => step(p.id, -1)} className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)] bg-white text-lg font-bold disabled:opacity-30">−</button>
-      <input type="number" inputMode="numeric" min={0} value={n || ""} placeholder="0" onChange={e => set(r => ({ ...r, [p.id]: Math.max(0, Math.min(10000, Math.floor(Number(e.target.value) || 0))) }))} aria-label={`كمية ${p.name}`} className="h-10 w-16 rounded-xl border border-[var(--border)] text-center text-base font-extrabold" />
-      <button type="button" aria-label="زيادة" onClick={() => step(p.id, 1)} className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)] bg-white text-lg font-bold">＋</button>
+    {(shown.length ? shown : list.slice(0, 4)).map(p => { const n = rows[p.id] || 0; return <div key={p.id} className={`flex items-center gap-2 rounded-2xl p-2.5 ${n ? "ring-2 ring-[var(--accent-strong)] bg-[var(--accent-soft)]" : "bg-[var(--surface-2)]"}`}>
+      <b className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--ink)]" dir="auto">{p.name}</b>
+      <button type="button" aria-label="تقليل" disabled={!n} onClick={() => step(p.id, -1)} className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--surface)] text-lg text-[var(--ink)] disabled:opacity-30">−</button>
+      <input type="number" inputMode="numeric" min={0} value={n || ""} placeholder="0" onChange={e => set(r => ({ ...r, [p.id]: Math.max(0, Math.min(10000, Math.floor(Number(e.target.value) || 0))) }))} aria-label={`كمية ${p.name}`} className="h-10 w-16 rounded-xl text-center text-base font-medium text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent-strong)]" />
+      <button type="button" aria-label="زيادة" onClick={() => step(p.id, 1)} className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--surface)] text-lg text-[var(--ink)]">+</button>
     </div>; })}
-    {!more && list.length > shown.length && <button type="button" onClick={() => setMore(true)} className="w-full py-1.5 text-xs font-bold text-teal-700">كل المنتجات</button>}
+    {!more && list.length > shown.length && <button type="button" onClick={() => setMore(true)} className="w-full py-1.5 text-xs font-medium text-[var(--accent-text)]">كل المنتجات</button>}
   </div>;
 }

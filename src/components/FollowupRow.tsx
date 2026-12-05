@@ -33,7 +33,7 @@ export function FollowupRow({ f, today, onChanged, showDoctor = false }: { f: Pi
     <div className="mt-2 flex flex-wrap gap-1.5">
       {showDoctor && f.doctor_id && <Link href={`/visits/new?doctorId=${f.doctor_id}${f.product_id ? `&productId=${f.product_id}` : ""}`} className="es-btn-accent !min-h-9 !rounded-xl !px-3 !text-xs">تسجيل زيارة</Link>}
       <button type="button" disabled={busy} onClick={() => void act("done")} className="es-btn-soft !min-h-9 !rounded-xl !bg-[var(--surface)] !px-3 !text-xs"><Icon name="check" size={14} />تمت</button>
-      <button type="button" disabled={busy} aria-expanded={snooze} onClick={() => setSnooze(x => !x)} className="es-btn-soft !min-h-9 !rounded-xl !bg-[var(--surface)] !px-3 !text-xs"><Icon name="clock" size={14} />تأجيل</button>
+      <button type="button" disabled={busy} aria-expanded={snooze} onClick={() => setSnooze(x => !x)} className="es-btn-soft !min-h-9 !rounded-xl !bg-[var(--surface)] !px-3 !text-xs"><Icon name="time" size={14} />تأجيل</button>
     </div>
     {snooze && <div className="es-pop mt-2 flex flex-wrap items-center gap-1.5 rounded-2xl bg-[var(--surface)] p-2">
       {[[1, "غدًا"], [7, "أسبوع"], [14, "أسبوعين"], [30, "شهر"]].map(([n, l]) => <button key={n} type="button" disabled={busy} onClick={() => void act("snooze", addDays(today, n as number))} className="rounded-xl bg-[var(--surface-2)] px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-3)]">{l}</button>)}

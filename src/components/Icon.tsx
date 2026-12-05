@@ -36,6 +36,7 @@ import {
   Ellipsis,
   ListFilter,
   Settings,
+  Mic,
   type LucideIcon,
 } from "lucide-react";
 
@@ -58,6 +59,7 @@ const ICONS: Record<string, LucideIcon> = {
   plans: CalendarCheck,
   library: FolderOpen,
   account: UserCircle,
+  mic: Mic,
   more: Menu,
   check: Check,
   clock: Clock,
@@ -153,7 +155,7 @@ export function Icon({
     </svg>;
   }
   const Cmp = ICONS[name] ?? Circle;
-  return <Cmp size={size} strokeWidth={strokeWidth} className={className} fill={fill} aria-hidden="true" />;
+  return <Cmp size={size} strokeWidth={strokeWidth} className={className} {...(fill ? { fill } : {})} aria-hidden="true" />;
 }
 
 /* Legacy emoji glyphs (still produced by some data sources) → duotone icon + brand tone. */

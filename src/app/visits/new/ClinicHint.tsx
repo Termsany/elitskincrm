@@ -17,6 +17,6 @@ export default function ClinicHint({ doctorId, order = false }: { doctorId: stri
   const lines = order ? (due ? [due] : []) : clinicLines({ status: h.status, days_since: h.orders.days_since, change: h.change, top: h.top });
   if (!lines.length) return null;
   return <div className="space-y-1.5" role="status" aria-label={`حساب ${h.clinic || "العيادة"}`}>
-    {lines.map(l => <div key={l.text} className={`rounded-xl px-3 py-2 text-[12.5px] font-bold ring-1 ${LINE_TONE[l.tone]}`}>{l.text}</div>)}
+    {lines.map(l => <div key={l.text} className={`rounded-xl px-3 py-2 text-[12.5px] font-medium ${LINE_TONE[l.tone]}`}>{l.text}</div>)}
   </div>;
 }

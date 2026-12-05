@@ -19,10 +19,10 @@ export default async function NewVisitPage({searchParams}:{searchParams:Promise<
   // the one planned for this doctor, else the last one the doctor liked, else the last one shown
   if(initialDoctorId && !initialProductId && !params.products){
     const r=await query<{p:string|null}>(`SELECT COALESCE(
-        (SELECT pi.product_id FROM plan_items pi JOIN plans pl ON pl.id=pi.plan_id JOIN products pr ON pr.id=pi.product_id AND pr.active
-          WHERE pl.user_id=$1 AND pi.doctor_id=$2 AND pl.status::text<>'rejected' AND pi.planned_date >= (now() AT TIME ZONE 'Asia/Riyadh')::date - 7 ORDER BY abs(pi.planned_date - (now() AT TIME ZONE 'Asia/Riyadh')::date) LIMIT 1),
-        (SELECT pp.product_id FROM visit_presented_products pp JOIN visits v ON v.id=pp.visit_id JOIN products pr ON pr.id=pp.product_id AND pr.active
-          WHERE v.sales_rep_id=$1 AND v.doctor_id=$2 ORDER BY v.visited_at DESC, (pp.reaction='interested') DESC LIMIT 1))::text p`,[user.id,initialDoctorId]).catch(()=>({rows:[]}));
+ (SELECT pi.product_id FROM plan_items pi JOIN plans pl ON pl.id=pi.plan_id JOIN products pr ON pr.id=pi.product_id AND pr.active
+ WHERE pl.user_id=$1 AND pi.doctor_id=$2 AND pl.status::text<>'rejected' AND pi.planned_date >= (now() AT TIME ZONE 'Asia/Riyadh')::date - 7 ORDER BY abs(pi.planned_date - (now() AT TIME ZONE 'Asia/Riyadh')::date) LIMIT 1),
+ (SELECT pp.product_id FROM visit_presented_products pp JOIN visits v ON v.id=pp.visit_id JOIN products pr ON pr.id=pp.product_id AND pr.active
+ WHERE v.sales_rep_id=$1 AND v.doctor_id=$2 ORDER BY v.visited_at DESC, (pp.reaction='interested') DESC LIMIT 1))::text p`,[user.id,initialDoctorId]).catch(()=>({rows:[]}));
     if(r.rows[0]?.p) initialProductId=r.rows[0].p;
   }
   const validIds=new Set(products.rows.map((p:Record<string,unknown>)=>String(p.id)));

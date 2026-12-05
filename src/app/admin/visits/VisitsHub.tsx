@@ -147,7 +147,7 @@ export default function VisitsHub({ owner = false, reps, products, initialTab, i
       <div className="relative space-y-0 pr-5 before:absolute before:right-[9px] before:top-3 before:bottom-3 before:w-0.5 before:bg-[var(--surface-3)]">
         {list.map((v, i) => { const prev = list[i - 1]; const gap = prev ? Math.round((new Date(v.visited_at).getTime() - new Date(prev.visited_at).getTime()) / 60000) : 0; const burstStart = v.burst_clinics >= 3 && !(prev && prev.burst_clinics >= 3);
           return <div key={v.id}>
-            {prev && gap >= 45 && <div className="relative flex items-center gap-1 py-1.5 pr-2 text-[11px] text-[var(--muted)]"><Icon name="clock" size={12} />فاصل {gap >= 60 ? `${Math.floor(gap / 60)} س ${gap % 60 ? `${gap % 60} د` : ""}` : `${gap} د`}</div>}
+            {prev && gap >= 45 && <div className="relative flex items-center gap-1 py-1.5 pr-2 text-[11px] text-[var(--muted)]"><Icon name="time" size={12} />فاصل {gap >= 60 ? `${Math.floor(gap / 60)} س ${gap % 60 ? `${gap % 60} د` : ""}` : `${gap} د`}</div>}
             {burstStart ? <div className={`relative mb-1 mt-2 flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11.5px] font-medium ${TONE.bad}`}><Icon name="flag" size={13} className="shrink-0" />سُجّلت هذه الزيارات متتالية من المكان نفسه لعيادات مختلفة</div> : null}
             <div className="relative py-1"><span className={`absolute -right-5 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border-[3px] border-[var(--surface)] ${v.flags.some(x => x.tone === "red") ? "bg-[var(--danger)]" : v.band ? BAND[v.band].bar : "bg-[var(--surface-3)]"}`} />{row(v)}</div>
           </div>; })}
