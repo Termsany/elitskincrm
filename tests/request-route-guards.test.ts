@@ -20,6 +20,11 @@ describe('request route regression guards', () => {
     expect(updateRoute).toContain('current.kind !== "document_signature" || target !== "completed"');
   });
 
+  it('leaves employee (HR) requests to the HR route', () => {
+    expect(updateRoute).toContain('WHERE id=$1 AND kind <> ALL($2::text[]) FOR UPDATE');
+    expect(updateRoute).toContain('[id, HR_KINDS]');
+  });
+
   it('reserves closed_at for requester-confirmed closure and hides internal counts', () => {
     expect(updateRoute).toContain("closed_at=CASE WHEN status='closed' THEN closed_at ELSE NULL END");
     expect(updateRoute).not.toContain("$1 IN ('closed','rejected')");

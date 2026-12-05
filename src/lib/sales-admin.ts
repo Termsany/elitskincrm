@@ -67,13 +67,13 @@ export async function targetProducts(year: number, repId?: string) {
   return r.rows;
 }
 
-/** Everything the admin console needs in one call. */
-export async function adminSalesView(year: number, month: string) {
+/** Everything the admin console needs in one call; `receivables` adds each clinic's open Daftra balance (owner only). */
+export async function adminSalesView(year: number, month: string, receivables: boolean) {
   const [plan, mv, products, clinics, tp, prices] = await Promise.all([
     adminTargetView(year), adminView(month),
     query<{ id: string; name: string; unit_price: number | null; active: boolean }>("SELECT id, name, unit_price::float8, active FROM products WHERE active ORDER BY name"),
-    query(`SELECT c.id, c.name, c.city, c.daftra_client_id, l.rep_id, u.name rep_name,
-      (SELECT COALESCE(sum(unpaid),0)::float8 FROM daftra_invoices i WHERE i.client_id=c.daftra_client_id AND i.payment_status<>3) unpaid
+    query(`SELECT c.id, c.name, c.city, c.daftra_client_id, l.rep_id, u.name rep_name${receivables ? `,
+      (SELECT COALESCE(sum(unpaid),0)::float8 FROM daftra_invoices i WHERE i.client_id=c.daftra_client_id AND i.payment_status<>3) unpaid` : ""}
       FROM clinics c LEFT JOIN daftra_client_links l ON l.client_id=c.daftra_client_id LEFT JOIN users u ON u.id=l.rep_id
       WHERE c.active AND c.daftra_client_id IS NOT NULL ORDER BY c.name`),
     targetProducts(year),

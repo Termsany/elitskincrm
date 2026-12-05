@@ -7,6 +7,7 @@ import { clinicAccount, doctorClinic } from "@/lib/clinic-account";
 /** Compact Daftra account of a doctor's clinic for the visit screen: balance + ordering status. No prices or suppliers. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const u = await getCurrentUser(); if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (u.role !== "admin" && u.role !== "sales_rep") return NextResponse.json({ error: "Forbidden" }, { status: 403 }); // sales manager: see manager-scope
   const { id } = await params; if (!UUID_RE.test(id)) return NextResponse.json({ error: "طبيب غير صحيح" }, { status: 400 });
   const clinic = await doctorClinic(id);
   const a = clinic ? await clinicAccount(clinic.id, riyadhToday(), u.role === "admin" ? null : u.id) : null;

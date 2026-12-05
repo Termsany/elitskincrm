@@ -3,11 +3,11 @@ import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { syncIfStale, syncRunning } from "@/lib/daftra";
 import { computeFinance, loadInput, riyadhToday } from "@/lib/finance";
-import { financeLink } from "@/lib/fin-link";
+import { financeLink, salesHubView } from "@/lib/fin-link";
 
 const DAY = /^20\d\d-\d\d-\d\d$/;
 
-/** Full finance picture for a period (admin only). Data is a read-only mirror of Daftra. */
+/** Sales figures for the owner's sales hub (Daftra mirror). Profit, costs, receivables and VAT stay in «المالية». */
 export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user || user.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -21,5 +21,5 @@ export async function GET(req: Request) {
   const link = await financeLink(inp, today).catch(e => { console.error("finance link", e); return null; });
   const bs = fin.books_start || "";
   const docs = { total: inp.sales.length, before_start: bs ? inp.sales.filter(s => s.date < bs).length : 0, in_period: inp.sales.filter(s => s.date >= fin.period.from && s.date <= to).length };
-  return NextResponse.json({ ...fin, docs, link, sync: { ...sync.rows[0], running: syncRunning() }, today });
+  return NextResponse.json({ ...salesHubView(fin, link), docs, sync: { ...sync.rows[0], running: syncRunning() }, today });
 }

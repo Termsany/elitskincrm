@@ -15,13 +15,16 @@ export type ActionCenterData = {
   riyadh_date:string;
   queueLimit:number;
 };
-export const ACTION_CENTER_VALUES = [
+export const ACTION_QUEUE_LIMIT = 6;
+/** Query values; `hiddenKinds`: request kinds left out (the HR kinds for the sales manager). */
+export const actionCenterValues = (hiddenKinds: readonly string[] = []) => [
   'pending',
   ['pending', 'in_progress', 'needs_info', 'approved', 'deferred', 'reopened'],
   ['pending', 'in_progress'],
   'Asia/Riyadh',
-  6,
-] as const;
+  ACTION_QUEUE_LIMIT,
+  [...hiddenKinds],
+];
 // One statement gives counts + bounded queue a consistent PostgreSQL snapshot.
 // No creation-date filter: these are all-time outstanding totals, not period activity.
 export const ACTION_CENTER_SQL = `
@@ -38,7 +41,7 @@ WITH actions AS (
   UNION ALL
   SELECT r.id::text, 'activeServiceRequests', r.title,
     (SELECT u.name FROM users u WHERE u.id=r.requester_id), r.created_at
-  FROM service_requests r WHERE r.status=ANY($2::text[])
+  FROM service_requests r WHERE r.status=ANY($2::text[]) AND r.kind <> ALL($6::text[])
   UNION ALL
   SELECT t.id::text, 'overdueTasks', t.title, NULL::text, t.created_at
   FROM tasks t WHERE t.status::text=ANY($3::text[]) AND t.archived=false

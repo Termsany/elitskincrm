@@ -29,3 +29,17 @@ export async function financeLink(inp: Input, today: string) {
   };
 }
 export type FinLink = Awaited<ReturnType<typeof financeLink>>;
+
+/** Only what the owner's sales hub renders: sales totals, months, products, customers' purchases and invoices, and the month's pace. */
+export function salesHubView(fin: ReturnType<typeof computeFinance>, link: FinLink | null) {
+  const k = fin.kpi;
+  return {
+    period: { from: fin.period.from }, books_start: fin.books_start,
+    kpi: { sales: k.sales, sales_total: k.sales_total, refunds: k.refunds, invoices: k.invoices },
+    monthly: fin.monthly.map(m => ({ m: m.m, sales: m.sales })),
+    salesByProduct: fin.salesByProduct.map(p => ({ name: p.name, qty: p.qty, net: p.net })),
+    salesByClient: fin.salesByClient.map(c => ({ name: c.name, net: c.net, share: c.share, n: c.n, last: c.last })),
+    sales: fin.sales.map(s => ({ id: s.id, no: s.no, date: s.date, party: s.party, branch: s.branch, net: s.net, total: s.total })),
+    link: link && { sales: { mtd: link.sales.mtd, projected: link.sales.projected }, team: link.team },
+  };
+}

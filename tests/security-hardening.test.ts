@@ -119,4 +119,44 @@ describe('sales manager limits', () => {
     expect(String(req[0])).toContain('r.kind <> ALL($2::text[])');
     expect(req[1]).toEqual([expect.any(Array), ['leave', 'exit_reentry', 'advance', 'salary_letter'], 'u-mgr']);
   });
+  it('cannot read rep promo spend or product cost', async () => {
+    session.user = { id: 'u-mgr', role: 'sales_manager', name: 'M', manager: true }; // as the session reports him on a denied path
+    const spend = await import('@/app/api/admin/sales/spend/route');
+    expect((await spend.GET(new Request('http://localhost/api/admin/sales/spend?month=2026-12'))).status).toBe(403);
+    expect(db.query).not.toHaveBeenCalled();
+  });
+  it('cannot read clinic balances or a clinic account', async () => {
+    session.user = { id: 'u-mgr', role: 'sales_manager', name: 'M', manager: true };
+    const acc = await import('@/app/api/clinics/account/route');
+    const bal = await import('@/app/api/clinics/balances/route');
+    const doc = await import('@/app/api/doctors/[id]/account/route');
+    expect((await acc.GET(new Request(`http://localhost/api/clinics/account?id=${TASK}`))).status).toBe(403);
+    expect((await bal.GET()).status).toBe(403);
+    expect((await doc.GET(new Request('http://localhost'), params())).status).toBe(403);
+    expect(db.query).not.toHaveBeenCalled();
+  });
+  it('gets the clinics report and the sales console without customer balances', async () => {
+    const report = await import('@/app/api/admin/sales/clinics-report/route');
+    const r = await report.GET(new Request('http://localhost/api/admin/sales/clinics-report?month=2026-12'));
+    expect(r.status).toBe(200);
+    expect((await r.json()).receivables).toBe(false);
+    const sales = await import('@/app/api/admin/sales/route');
+    await sales.GET(new Request('http://localhost/api/admin/sales?year=2026&month=2026-12'));
+    expect(sqls().some(s => s.includes('FROM clinics c'))).toBe(true);
+    expect(sqls().some(s => s.includes('daftra_invoices'))).toBe(false);
+  });
+  it('gets no expenses, password-reset or HR counts in the live bell', async () => {
+    const live = await import('@/app/api/notifications/live/route');
+    expect((await live.GET()).status).toBe(200);
+    expect(sqls().some(s => /FROM expenses|password_reset_requests/.test(s))).toBe(false);
+    const ac = db.query.mock.calls.find(c => String(c[0]).includes('service_requests'))!;
+    expect(ac[1][5]).toEqual(['leave', 'exit_reentry', 'advance', 'salary_letter']);
+  });
+  it('the owner still gets them', async () => {
+    session.user = { id: 'u-own', role: 'admin', name: 'O' };
+    db.query.mockResolvedValue({ rows: [{ n: 2 }], rowCount: 1 });
+    const live = await import('@/app/api/notifications/live/route');
+    const items = (await (await live.GET()).json()).items.map((i: { key: string }) => i.key);
+    expect(items).toEqual(expect.arrayContaining(['pendingExpenses', 'passwordResets']));
+  });
 });

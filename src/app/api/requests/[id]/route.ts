@@ -4,6 +4,7 @@ import { pool, query } from "@/lib/db";
 import { canTransitionRequest, type RequestStatus } from "@/lib/request-workflow";
 import { PDFDocument } from "pdf-lib";
 import { badId, validIds } from "@/lib/ids";
+import { HR_KINDS } from "@/lib/hr";
 
 const priorities = new Set(["low", "normal", "high", "urgent"]);
 const categories = new Set(["general", "hr", "products", "documents", "support", "doctor", "visit", "plan", "samples"]);
@@ -81,8 +82,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   try {
     await client.query("BEGIN");
     const locked = await client.query(
-      "SELECT requester_id,title,status,kind FROM service_requests WHERE id=$1 FOR UPDATE",
-      [id],
+      // employee requests (leave, advances, letters) are decided only through /api/hr-requests
+      "SELECT requester_id,title,status,kind FROM service_requests WHERE id=$1 AND kind <> ALL($2::text[]) FOR UPDATE",
+      [id, HR_KINDS],
     );
     const current = locked.rows[0];
     if (!current) {

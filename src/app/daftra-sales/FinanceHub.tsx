@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
-import type { computeFinance } from "@/lib/finance";
+import type { salesHubView } from "@/lib/fin-link";
 import { ExcelBtn, sar, short } from "./kit";
 import { Sales } from "./tabs";
 import { ClientLinks } from "./guard";
@@ -10,7 +10,7 @@ import { BranchLinks } from "./branches";
 import AdminSales from "../sales/AdminSales";
 import PaceBoard from "../sales/PaceBoard";
 
-export type FinData = ReturnType<typeof computeFinance> & { ai?: boolean; link?: import("@/lib/fin-link").FinLink | null; docs?: { total: number; before_start: number; in_period: number }; sync: { started_at: string | null; finished_at: string | null; ok: boolean | null; message: string; invoices?: number; running: boolean }; today: string };
+export type FinData = ReturnType<typeof salesHubView> & { docs?: { total: number; before_start: number; in_period: number }; sync: { started_at: string | null; finished_at: string | null; ok: boolean | null; message: string; invoices?: number; running: boolean }; today: string };
 export type Tab = "sales" | "team" | "settings";
 export type Ask = (q: string) => void;
 const TAB_IDS: Tab[] = ["sales", "team", "settings"];

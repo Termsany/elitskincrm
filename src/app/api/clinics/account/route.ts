@@ -9,6 +9,7 @@ import { UUID_RE } from "@/lib/fmt";
 /** One clinic's Daftra account (balance, open invoices, what it buys) — by clinic id, or by name for doctors without a clinic id. */
 export async function GET(req: Request) {
   const u = await getCurrentUser(); if (!u) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (u.role !== "admin" && u.role !== "sales_rep") return NextResponse.json({ error: "Forbidden" }, { status: 403 }); // sales manager: see manager-scope
   const sp = new URL(req.url).searchParams; const id = sp.get("id") || ""; const name = (sp.get("name") || "").trim();
   if (id && !UUID_RE.test(id)) return NextResponse.json({ error: "عيادة غير صحيحة" }, { status: 400 });
   if (!id && !name) return NextResponse.json({ error: "عيادة غير صحيحة" }, { status: 400 });

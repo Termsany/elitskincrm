@@ -19,7 +19,7 @@ type RepSpend = {
 
 export async function GET(req: Request) {
   const u = await getCurrentUser();
-  if (!u || u.role === "sales_rep")
+  if (!u || u.role !== "admin")
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
 
   const sp = new URL(req.url).searchParams;

@@ -33,6 +33,10 @@ describe("sales manager scope", () => {
     expect(managerDenied("/api/admin/users")).toBe(false); expect(managerDenied("/api/admin/users", "POST")).toBe(true); expect(managerDenied("/api/admin/users/1", "PATCH")).toBe(true);
     expect(managerDenied("/daftra-salesX")).toBe(false);
   });
+  it("blocks clinic balances, a doctor's clinic account and rep promo spend", () => {
+    for (const p of ["/api/clinics/account", "/api/clinics/account?id=1", "/api/clinics/balances", "/api/doctors/11111111-1111-4111-8111-111111111111/account", "/api/admin/sales/spend"]) expect(managerDenied(p)).toBe(true);
+    for (const p of ["/api/doctors/1", "/api/doctors/1/accounts", "/api/doctors/hub", "/api/admin/sales", "/api/admin/sales/clinics-report", "/doctors/1"]) expect(managerDenied(p)).toBe(false);
+  });
 });
 
 import { similarity } from "@/lib/collections";

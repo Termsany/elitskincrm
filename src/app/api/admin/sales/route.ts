@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams, today = nowParts();
   const year = Number(sp.get("year")) || Number(today.slice(0, 4));
   const month = /^20\d\d-(0[1-9]|1[0-2])$/.test(sp.get("month") || "") ? sp.get("month")! : today.slice(0, 7);
-  try { return NextResponse.json({ ...await adminSalesView(year, month), manager: !!u.manager }, { headers: { "cache-control": "private, no-store" } }); }
+  try { return NextResponse.json({ ...await adminSalesView(year, month, !u.manager), manager: !!u.manager }, { headers: { "cache-control": "private, no-store" } }); }
   catch (e) { return NextResponse.json({ error: safeError(e) }, { status: 400 }); }
 }
 export async function POST(req: Request) {

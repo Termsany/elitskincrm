@@ -2,13 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
-import type { FinData } from "./FinanceHub";
 import { Card } from "./kit";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
 /** Chat with the AI advisor: it reads the period's Daftra numbers on the server and answers in plain Arabic. */
-export function AiAdvisor({ d, range, reload, chips, ask, endpoint = "/api/admin/finance/ai", placeholder = "اكتب سؤالك عن المبيعات، الأهداف، المناديب، العيادات…", canSetup = true, extra }: { d: Pick<FinData, "ai">; range?: [string, string]; reload: () => void; chips: string[]; ask: { q: string; n: number } | null; endpoint?: string; placeholder?: string; canSetup?: boolean; extra?: Record<string, string> }) {
+export function AiAdvisor({ d, range, reload, chips, ask, endpoint = "/api/admin/finance/ai", placeholder = "اكتب سؤالك عن المبيعات، الأهداف، المناديب، العيادات…", canSetup = true, extra }: { d: { ai?: boolean }; range?: [string, string]; reload: () => void; chips: string[]; ask: { q: string; n: number } | null; endpoint?: string; placeholder?: string; canSetup?: boolean; extra?: Record<string, string> }) {
   const [setup, setSetup] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]); const [q, setQ] = useState(""); const [busy, setBusy] = useState(false);
   const ctl = useRef<AbortController | null>(null); const end = useRef<HTMLDivElement>(null);

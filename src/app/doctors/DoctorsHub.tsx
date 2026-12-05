@@ -49,7 +49,8 @@ function useMode() {
   return m;
 }
 
-export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = "", initialTab = "doctors", initialTag = "" }: { isAdmin: boolean; canLink?: boolean; reps: Opt[]; initialQ?: string; initialTab?: Tab; initialTag?: string }) {
+/** `accounts`: show the clinics' Daftra accounts and balances (reps and the owner; never the sales manager). */
+export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, initialQ = "", initialTab = "doctors", initialTag = "" }: { isAdmin: boolean; canLink?: boolean; accounts: boolean; reps: Opt[]; initialQ?: string; initialTab?: Tab; initialTag?: string }) {
   const toast = useToast();
   const mode = useMode();
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -68,7 +69,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
   const [form, setForm] = useState<{ doc: HubDoctor | null; f: Form } | null>(null);
   const [pending, setPending] = useState(0);
   const [showF, setShowF] = useState(false);
-  const [bal, setBal] = useState<ClinicBalance[] | null>(null);
+  const [bal, setBal] = useState<ClinicBalance[] | null>(accounts ? null : []);
   const [openClinic, setOpenClinic] = useState<ClinicGroup | null>(null);
   const [tag, setTag] = useState<Tag | "">((["a_late", "late", "followup", "hot", "reorder", "never", "planned"].includes(initialTag) ? initialTag : "") as Tag | "");
   const [views, setViews] = useState<SavedView[]>([]);
@@ -76,7 +77,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
   const [added, setAdded] = useState<string[]>([]);
   useEffect(() => { try { setViews(JSON.parse(localStorage.getItem(VIEWS) || "[]")); } catch { /* */ } }, []);
   const saveViews = (v: SavedView[]) => { setViews(v); try { localStorage.setItem(VIEWS, JSON.stringify(v)); } catch { /* */ } };
-  useEffect(() => { if (bal) return; fetch("/api/clinics/balances").then(r => r.ok ? r.json() : null).then(j => setBal(j?.clinics || [])).catch(() => setBal([])); }, [bal]);
+  useEffect(() => { if (bal || !accounts) return; fetch("/api/clinics/balances").then(r => r.ok ? r.json() : null).then(j => setBal(j?.clinics || [])).catch(() => setBal([])); }, [bal, accounts]);
 
   useEffect(() => { try { setFav(JSON.parse(localStorage.getItem(FAV) || "[]")); } catch { /* */ } }, []);
   useEffect(() => {
@@ -226,8 +227,8 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
                 onTomorrow={isAdmin ? undefined : day => void tomorrow(d, day)} added={added.includes(d.id)} onPause={canPause ? (p => void setPaused([d.id], p)) : undefined} onEdit={() => openForm(d)} monthName={monthName} /></div>)}
             </div>
             {mode === "desktop" && <aside className="sticky top-[9.5rem] space-y-3">
-              {sel ? <QuickView key={sel.id} inline d={sel} isAdmin={isAdmin} onClose={() => setSel(null)} onPlan={isAdmin ? undefined : date => { void addToPlan([sel.id], date); }} onEdit={() => openForm(sel)} fav={fav.includes(sel.id)} toggleFav={() => toggleFav(sel.id)} sheet={false} onPause={canPause ? (p => { void setPaused([sel.id], p); setSel({ ...sel, paused: p }); }) : undefined} monthName={monthName} />
-                : <div className="rounded-[26px] border border-dashed border-[var(--border-strong)] bg-white p-5 text-center text-sm text-[var(--muted)]">{isAdmin ? "اضغط على أي طبيب لعرض ملخصه هنا: آخر الزيارات وحساب العيادة" : "اضغط على أي طبيب لعرض ملخصه هنا: آخر الزيارات وحساب العيادة وإضافته إلى الخطة"}</div>}
+              {sel ? <QuickView key={sel.id} inline d={sel} isAdmin={isAdmin} accounts={accounts} onClose={() => setSel(null)} onPlan={isAdmin ? undefined : date => { void addToPlan([sel.id], date); }} onEdit={() => openForm(sel)} fav={fav.includes(sel.id)} toggleFav={() => toggleFav(sel.id)} sheet={false} onPause={canPause ? (p => { void setPaused([sel.id], p); setSel({ ...sel, paused: p }); }) : undefined} monthName={monthName} />
+                : <div className="rounded-[26px] border border-dashed border-[var(--border-strong)] bg-white p-5 text-center text-sm text-[var(--muted)]">{isAdmin ? `اضغط على أي طبيب لعرض ملخصه هنا: آخر الزيارات${accounts ? " وحساب العيادة" : ""}` : "اضغط على أي طبيب لعرض ملخصه هنا: آخر الزيارات وحساب العيادة وإضافته إلى الخطة"}</div>}
               {!isAdmin && <PlanWeekCard list={all} prio={prio} />}
               {isAdmin && !repId && <TeamCoverage rows={all} reps={reps} />}
             </aside>}
@@ -241,8 +242,8 @@ export default function DoctorsHub({ isAdmin, canLink = false, reps, initialQ = 
       {tab === "merge" && canLink && <MergeTab onChanged={() => { setReload(n => n + 1); setBal(null); }} />}
       {tab === "requests" && (isAdmin ? <div className="rounded-3xl border border-[var(--border)] bg-white p-3"><DoctorRequestsClient /></div> : <MyRequests />)}
 
-      {sel && !(mode === "desktop" && effView === "cards" && tab === "doctors") && <QuickView d={sel} isAdmin={isAdmin} onClose={() => setSel(null)} onPlan={isAdmin ? undefined : date => { void addToPlan([sel.id], date); setSel(null); }} onEdit={() => { openForm(sel); setSel(null); }} fav={fav.includes(sel.id)} toggleFav={() => toggleFav(sel.id)} sheet={mode === "phone"} onPause={canPause ? (p => { void setPaused([sel.id], p); setSel({ ...sel, paused: p }); }) : undefined} monthName={monthName} />}
-      {openClinic && <ClinicPanel g={openClinic} canLink={canLink} sheet={mode === "phone"} onClose={() => setOpenClinic(null)}
+      {sel && !(mode === "desktop" && effView === "cards" && tab === "doctors") && <QuickView d={sel} isAdmin={isAdmin} accounts={accounts} onClose={() => setSel(null)} onPlan={isAdmin ? undefined : date => { void addToPlan([sel.id], date); setSel(null); }} onEdit={() => { openForm(sel); setSel(null); }} fav={fav.includes(sel.id)} toggleFav={() => toggleFav(sel.id)} sheet={mode === "phone"} onPause={canPause ? (p => { void setPaused([sel.id], p); setSel({ ...sel, paused: p }); }) : undefined} monthName={monthName} />}
+      {openClinic && <ClinicPanel g={openClinic} canLink={canLink} accounts={accounts} sheet={mode === "phone"} onClose={() => setOpenClinic(null)}
         onDoctor={d => { setOpenClinic(null); setSel(d); }} onFilter={() => { setClinic(openClinic.name); setTab("doctors"); setSeg("all"); setOpenClinic(null); }} />}
       {form && <DoctorForm form={form} setForm={setForm} isAdmin={isAdmin} cities={cities} clinics={clinics} onSave={() => void saveForm()} />}
     </div>
@@ -312,7 +313,7 @@ function BulkBar({ n, onPlan, exportHref, onClear, onPause }: { n: number; onPla
 
 type Ctx = { history: Array<{ id: string; visited_at: string; status: string; notes: string; rep_name: string; presented: Array<{ product_id: string; name: string; reaction: string }> }>; followups: Array<{ due: string; note: string }>; plan: { product_name: string | null } | null };
 const RX: Record<string, string> = { interested: "👍", neutral: "😐", not_interested: "👎" };
-function QuickView({ d, isAdmin, onClose, onPlan, onEdit, fav, toggleFav, sheet, onPause, monthName, inline = false }: { inline?: boolean; d: HubDoctor; isAdmin: boolean; onClose: () => void; onPlan?: (date: string) => void; onEdit: () => void; fav: boolean; toggleFav: () => void; sheet: boolean; onPause?: (paused: boolean) => void; monthName: string }) {
+function QuickView({ d, isAdmin, accounts, onClose, onPlan, onEdit, fav, toggleFav, sheet, onPause, monthName, inline = false }: { inline?: boolean; d: HubDoctor; isAdmin: boolean; accounts: boolean; onClose: () => void; onPlan?: (date: string) => void; onEdit: () => void; fav: boolean; toggleFav: () => void; sheet: boolean; onPause?: (paused: boolean) => void; monthName: string }) {
   const [ctx, setCtx] = useState<Ctx | null>(null);
   const [date, setDate] = useState(addDays(today(), 1));
   useEffect(() => { fetch(`/api/visits/context?doctorId=${d.id}`).then(r => r.ok ? r.json() : null).then(setCtx).catch(() => {}); }, [d.id]);
@@ -347,7 +348,7 @@ function QuickView({ d, isAdmin, onClose, onPlan, onEdit, fav, toggleFav, sheet,
           <div className="flex gap-2"><input type="date" value={date} min={today()} onChange={e => setDate(e.target.value)} className="flex-1 rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm bg-white" /><button onClick={() => onPlan(date)} className="rounded-lg bg-[var(--navy)] text-white px-4 text-sm font-bold">إضافة</button></div>
           {d.in_plan_next && <div className="text-[11px] text-[var(--navy)] mt-1">موجود في الخطة يوم {fmtD(d.in_plan_next)}</div>}
         </div> : d.in_plan_next && <div className="rounded-2xl bg-[var(--sky-light)] p-3 text-[11px] text-[var(--navy)]">موجود في الخطة يوم {fmtD(d.in_plan_next)}</div>}
-        <ClinicMini clinicId={d.clinic_id} clinicName={d.clinic_name} />
+        {accounts && <ClinicMini clinicId={d.clinic_id} clinicName={d.clinic_name} />}
         {ctx?.followups?.length ? <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-sm space-y-1">{ctx.followups.map((f, i) => <div key={i}>↻ <b>{fmtD(f.due)}</b>{f.note ? ` — ${f.note}` : ""}</div>)}</div> : null}
         <div>
           <div className="font-bold text-sm mb-2">آخر الزيارات</div>
@@ -408,15 +409,16 @@ function Clinics({ rows, bal, onOpen }: { rows: HubDoctor[]; bal: ClinicBalance[
 
 const ACC_STATUS: Record<string, [string, string]> = { stopped: ["توقفت عن الطلب", "bg-red-50 text-red-700"], declining: ["مشترياتها تتراجع", "bg-amber-50 text-amber-800"], ok: ["منتظمة", "bg-emerald-50 text-emerald-700"], none: ["لم تطلب بعد", "bg-slate-100 text-slate-600"] };
 type ClinicAcc = Account & { customers: string[]; branches?: string[] };
-function ClinicPanel({ g, canLink, sheet, onClose, onDoctor, onFilter }: { g: ClinicGroup; canLink: boolean; sheet: boolean; onClose: () => void; onDoctor: (d: HubDoctor) => void; onFilter: () => void }) {
+function ClinicPanel({ g, canLink, accounts, sheet, onClose, onDoctor, onFilter }: { g: ClinicGroup; canLink: boolean; accounts: boolean; sheet: boolean; onClose: () => void; onDoctor: (d: HubDoctor) => void; onFilter: () => void }) {
   const [data, setData] = useState<{ clinic: { id: string; name: string; city: string | null } | null; account: ClinicAcc | null } | null>(null);
   const [inv, setInv] = useState(false);
   useEffect(() => {
+    if (!accounts) return;
     let on = true; setData(null);
     const qs = g.id ? `id=${g.id}` : `name=${encodeURIComponent(g.name)}`;
     fetch(`/api/clinics/account?${qs}`).then(r => r.ok ? r.json() : { clinic: null, account: null }).then(j => { if (on) setData(j); }).catch(() => { if (on) setData({ clinic: null, account: null }); });
     return () => { on = false; };
-  }, [g.id, g.name]);
+  }, [g.id, g.name, accounts]);
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   const a = data?.account || null;
   const docs = [...g.ds].sort((x, y) => { const p = (d: HubDoctor) => ({ overdue: 0, never: 1, soon: 2, ok: 3 })[health(d)]; return p(x) - p(y) || (x.classification || "Z").localeCompare(y.classification || "Z"); });
@@ -447,7 +449,7 @@ function ClinicPanel({ g, canLink, sheet, onClose, onDoctor, onFilter }: { g: Cl
             <div className="rounded-2xl border border-[var(--border)] bg-white p-2.5"><div className={`text-lg font-extrabold ${g.overdue ? "text-red-600" : "text-[var(--navy)]"}`}>{g.overdue}</div><div className="text-[10.5px] text-[var(--muted)]">طبيب متأخر</div></div>
           </div>
 
-          {!data ? <div className="space-y-2">{[0, 1, 2, 3].map(i => <div key={i} className="es-shimmer h-14 rounded-2xl" />)}</div>
+          {!accounts ? null : !data ? <div className="space-y-2">{[0, 1, 2, 3].map(i => <div key={i} className="es-shimmer h-14 rounded-2xl" />)}</div>
             : !a ? <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-white p-5 text-center text-sm text-[var(--muted)]">هذه العيادة غير مربوطة بعميل في دفترة، لذا لا تظهر مشترياتها ولا مديونيتها.
               {canLink && <Link href="/sales?tab=settings" className="mt-2 block text-xs font-bold text-[var(--sky-deep)] hover:underline">اربطها من صفحة دفترة ‹</Link>}</div>
             : <>

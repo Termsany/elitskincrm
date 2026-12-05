@@ -9,7 +9,7 @@ import { targetRequest } from "../forecast/TargetPlanningClient";
 import PaceBoard from "./PaceBoard";
 
 type Product = { id: string; name: string; unit_price: number | null };
-type Clinic = { id: string; name: string; city: string; daftra_client_id: number; rep_id: string | null; rep_name: string | null; unpaid: number };
+type Clinic = { id: string; name: string; city: string; daftra_client_id: number; rep_id: string | null; rep_name: string | null; unpaid?: number };
 type TP = { rep_id: string; period: string; product_id: string; product: string; mode: "amount" | "units"; quantity: number; unit_price: number; amount: number };
 type PlanRep = { id: string; name: string; annual_amount: number; months: Array<{ month: string; amount: number | string; source: string; status: string }>; year_plan: { status: string } | null; approved_year_plan: { status: string } | null };
 type Q = { id: string; rep_id: string; rep_name?: string; month?: string; year?: number; reason?: string | null; months?: Array<{ month: string; amount: number | string }>; lines?: Array<{ clinic_id: string; product_id: string; quantity: number | string; unit_price?: number | string }> };
@@ -65,7 +65,8 @@ export default function AdminSales({ only }: { only?: Tab[] } = {}) {
   const annualTotal = team.reduce((s, r) => s + r.annual, 0), ytd = team.reduce((s, r) => s + r.ytd, 0);
   const mT = team.reduce((s, r) => s + r.month_target, 0), mA = team.reduce((s, r) => s + r.month_actual, 0);
   const noPrice = v.products.filter(p => !p.unit_price).length;
-  const TABS = ([["team", "الفريق", "reps", 0, ""], ["targets", "الأهداف", "trophy", 0, ""], ["approvals", "الموافقات", "check", approvals, "bg-amber-500"], ["spend", "العينات والبرومو", "products", 0, ""], ["clinics-report", "تقرير العيادات", "doctors", 0, ""], ["items", "الأصناف والمناديب", "receipt", hub?.unassigned ? 1 : 0, "bg-amber-500"], ["catalog", "العيادات والأسعار", "products", noPrice, "bg-red-500"], ["close", "إقفال الشهر", "calendar", 0, ""]] as Array<[Tab, string, string, number, string]>).filter(x => (!only || only.includes(x[0])) && !(v.manager && (x[0] === "items" || x[0] === "close")));
+  const TABS = ([["team", "الفريق", "reps", 0, ""], ["targets", "الأهداف", "trophy", 0, ""], ["approvals", "الموافقات", "check", approvals, "bg-amber-500"], ["spend", "العينات والبرومو", "products", 0, ""], ["clinics-report", "تقرير العيادات", "doctors", 0, ""], ["items", "الأصناف والمناديب", "receipt", hub?.unassigned ? 1 : 0, "bg-amber-500"], ["catalog", "العيادات والأسعار", "products", noPrice, "bg-red-500"], ["close", "إقفال الشهر", "calendar", 0, ""]] as Array<[Tab, string, string, number, string]>).filter(x => (!only || only.includes(x[0])) && !(v.manager && (x[0] === "items" || x[0] === "close" || x[0] === "spend")));
+  const cur = TABS.some(x => x[0] === tab) ? tab : TABS[0][0]; // a remembered tab this user cannot see falls back to the first
 
   return <div className="mt-4 space-y-4 pb-24 lg:pb-6">
     <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--sky-border)] bg-[var(--sky-light)] px-4 py-3 text-[12.5px] text-[var(--navy)]"><Icon name="receipt" size={16} /><span className="min-w-0 flex-1">يُحتسب المحقق من <b>فواتير دفترة</b> فقط (بعد المرتجعات) — وتُحتسب أي عملية بيع لمنتج في أي عيادة <b>للمندوب المسؤول عن المنتج</b>.{hub?.unassigned ? <> توجد <b>{Math.round(hub.unassigned).toLocaleString("en-US")} ر.س</b> مبيعات هذا العام لأصناف غير مرتبطة بمنتج له مندوب.</> : null}</span>{hub?.unassigned ? <button type="button" onClick={() => go("items")} className="rounded-xl bg-[var(--navy)] px-3 py-1.5 text-xs font-bold text-white">ربط الأصناف ‹</button> : null}<ReportLink href="/admin/reports?type=sales" label="تقرير المبيعات" /></div>
@@ -83,18 +84,18 @@ export default function AdminSales({ only }: { only?: Tab[] } = {}) {
     </div>
 
     <div className="tabs-bar z-20 -mx-4 bg-[var(--bg)]/90 px-4 py-1.5 backdrop-blur sm:mx-0 sm:px-0 lg:sticky lg:top-0">
-      <div className={`${TABS.length < 2 ? "hidden" : "flex"} gap-1 overflow-x-auto rounded-2xl border border-[var(--border)] bg-white p-1.5`}>{TABS.map(([k, l, i, n, nc]) => <button key={k} type="button" onClick={() => go(k)} className={`relative flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-bold transition ${tab === k ? "bg-[var(--navy)] text-white shadow" : "text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--navy)]"}`}><Icon name={i} size={16} />{l}{n > 0 && <span className={`rounded-full px-1.5 text-[10px] font-extrabold text-white ${nc}`}>{n}</span>}</button>)}</div>
+      <div className={`${TABS.length < 2 ? "hidden" : "flex"} gap-1 overflow-x-auto rounded-2xl border border-[var(--border)] bg-white p-1.5`}>{TABS.map(([k, l, i, n, nc]) => <button key={k} type="button" onClick={() => go(k)} className={`relative flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-bold transition ${cur === k ? "bg-[var(--navy)] text-white shadow" : "text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--navy)]"}`}><Icon name={i} size={16} />{l}{n > 0 && <span className={`rounded-full px-1.5 text-[10px] font-extrabold text-white ${nc}`}>{n}</span>}</button>)}</div>
     </div>
 
-    <div key={tab} className="dz-in">
-      {tab === "team" && <><PaceBoard ask={() => {}} /><div className="mt-4"><TeamTab v={v} hub={hub} month={month} onTarget={id => { setFocusRep(id); go("targets"); }} /></div></>}
-      {tab === "targets" && <TargetsAdmin v={v} month={month} busy={busy} rep={focusRep} setRep={setFocusRep} onSave={(b, ok) => sAct({ action: "set_target", ...b }, ok)} />}
-      {tab === "approvals" && <Approvals v={v} month={month} busy={busy} fAct={fAct} tAct={tAct} />}
-      {tab === "spend" && <SpendTab month={month} />}
-      {tab === "clinics-report" && <ClinicsReportTab month={month} />}
-      {tab === "items" && !v.manager && <ItemProductMap year={year} onChange={() => void load()} />}
-      {tab === "catalog" && <Catalog v={v} month={month} busy={busy} readOnly={!!v.manager} onPrice={(product_id, unit_price) => sAct({ action: "set_product_price", product_id, unit_price }, "تم حفظ السعر ✓")} onSync={() => sAct({ action: "sync_clinics" }, "تم تحديث العيادات من دفترة ✓")} onSpecial={b => fAct("set_price", { month, ...b }, "تم حفظ السعر الخاص ✓")} />}
-      {tab === "close" && !v.manager && <CloseTab v={v} month={month} busy={busy} fAct={fAct} />}
+    <div key={cur} className="dz-in">
+      {cur === "team" && <><PaceBoard ask={() => {}} /><div className="mt-4"><TeamTab v={v} hub={hub} month={month} onTarget={id => { setFocusRep(id); go("targets"); }} /></div></>}
+      {cur === "targets" && <TargetsAdmin v={v} month={month} busy={busy} rep={focusRep} setRep={setFocusRep} onSave={(b, ok) => sAct({ action: "set_target", ...b }, ok)} />}
+      {cur === "approvals" && <Approvals v={v} month={month} busy={busy} fAct={fAct} tAct={tAct} />}
+      {cur === "spend" && <SpendTab month={month} />}
+      {cur === "clinics-report" && <ClinicsReportTab month={month} />}
+      {cur === "items" && <ItemProductMap year={year} onChange={() => void load()} />}
+      {cur === "catalog" && <Catalog v={v} month={month} busy={busy} readOnly={!!v.manager} onPrice={(product_id, unit_price) => sAct({ action: "set_product_price", product_id, unit_price }, "تم حفظ السعر ✓")} onSync={() => sAct({ action: "sync_clinics" }, "تم تحديث العيادات من دفترة ✓")} onSpecial={b => fAct("set_price", { month, ...b }, "تم حفظ السعر الخاص ✓")} />}
+      {cur === "close" && <CloseTab v={v} month={month} busy={busy} fAct={fAct} />}
     </div>
   </div>;
 }
@@ -336,7 +337,7 @@ type ClinicReport = {
 };
 
 function ClinicsReportTab({ month }: { month: string }) {
-  const [data, setData] = useState<{ month: string; clinics: ClinicReport[]; totals: { sales: number; samples: number; unpaid: number; overdue: number } } | null>(null);
+  const [data, setData] = useState<{ month: string; clinics: ClinicReport[]; totals: { sales: number; samples: number; unpaid: number; overdue: number }; receivables: boolean } | null>(null);
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -348,11 +349,13 @@ function ClinicsReportTab({ month }: { month: string }) {
   const filtered = data.clinics.filter(c => !q.trim() || c.clinic_name.toLowerCase().includes(q.trim().toLowerCase()));
 
   return <div className="space-y-4">
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className={`grid grid-cols-2 gap-3 ${data.receivables ? "lg:grid-cols-4" : ""}`}>
       <MiniStat l="إجمالي المبيعات" v={money(data.totals.sales)} />
       <MiniStat l="عينات موزّعة" v={`${data.totals.samples.toLocaleString("en-US")} وحدة`} />
-      <MiniStat l="رصيد مستحق" v={money(data.totals.unpaid)} warn={data.totals.unpaid > 0} />
-      <MiniStat l="متأخر" v={money(data.totals.overdue)} warn={data.totals.overdue > 0} />
+      {data.receivables && <>
+        <MiniStat l="رصيد مستحق" v={money(data.totals.unpaid)} warn={data.totals.unpaid > 0} />
+        <MiniStat l="متأخر" v={money(data.totals.overdue)} warn={data.totals.overdue > 0} />
+      </>}
     </div>
 
     <section className={card}>
@@ -434,7 +437,7 @@ function Catalog({ v, month, busy, readOnly, onPrice, onSync, onSpecial }: { v: 
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 ابحث…" className="mb-2 h-10 w-full rounded-xl border border-[var(--border)] px-3 text-sm" />
       <div className="max-h-[560px] space-y-1.5 overflow-y-auto">{list.map(c => <div key={c.id} className="flex items-center gap-3 rounded-xl border border-[var(--border)] px-3 py-2">
         <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold" dir="auto">{c.name}</div><div className="text-[10.5px] text-[var(--muted)]">{c.city || "—"} · دفترة #{c.daftra_client_id}</div></div>
-        {c.unpaid > 0 && <span className="text-[11px] font-bold text-amber-700">مستحق لك {short(c.unpaid)}</span>}
+        {!!c.unpaid && c.unpaid > 0 && <span className="text-[11px] font-bold text-amber-700">مستحق لك {short(c.unpaid)}</span>}
         <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ring-1 ${c.rep_name ? "bg-[var(--sky-light)] text-[var(--navy)] ring-[var(--sky-border)]" : "bg-slate-50 text-slate-500 ring-slate-200"}`}>{c.rep_name || "غير مرتبط بمندوب"}</span>
       </div>)}</div>
       <a href="/sales?tab=settings" className="mt-2 block text-center text-[11px] font-bold text-[var(--sky-deep)] hover:underline">ربط العملاء بالمناديب من «مبيعات دفترة» ‹</a>

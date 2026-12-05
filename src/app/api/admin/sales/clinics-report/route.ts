@@ -5,8 +5,9 @@ import { riyadhToday } from "@/lib/fmt";
 
 export async function GET(req: Request) {
   const u = await getCurrentUser();
-  if (!u || u.role === "sales_rep")
+  if (!u || u.role !== "admin")
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  const receivables = !u.manager; // customer balances are company receivables: owner only
 
   const sp = new URL(req.url).searchParams;
   const month = sp.get("month") || riyadhToday().slice(0, 7);
@@ -51,7 +52,7 @@ export async function GET(req: Request) {
         [from, to]
       ),
 
-      query<{ clinic_id: string; unpaid: string; overdue: string }>(
+      !receivables ? { rows: [] } : query<{ clinic_id: string; unpaid: string; overdue: string }>(
         `SELECT c.id::text as clinic_id,
                 COALESCE(SUM(i.unpaid), 0)::float8 as unpaid,
                 COALESCE(SUM(i.unpaid) FILTER (WHERE i.invoice_date + COALESCE(i.due_days,0) < $1::date), 0)::float8 as overdue
@@ -113,7 +114,7 @@ export async function GET(req: Request) {
       overdue: clinics.reduce((s, c) => s + c.overdue, 0),
     };
 
-    return NextResponse.json({ month, clinics, totals });
+    return NextResponse.json({ month, clinics, totals, receivables });
   } catch (e) {
     console.error("clinics-report error:", e);
     return NextResponse.json({ error: "تعذر تحميل تقرير العيادات" }, { status: 500 });

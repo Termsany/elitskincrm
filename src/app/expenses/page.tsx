@@ -8,6 +8,7 @@ import ExpensesAdmin from "./ExpensesAdmin";
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  if (user.manager) redirect("/"); // expenses are the owner's and the reps' only
   const sp = await searchParams;
   const isAdmin = user.role === "admin";
   const doctors = isAdmin ? [] : (await query("SELECT id, name, clinic_name, city FROM doctors WHERE status IS DISTINCT FROM 'inactive' ORDER BY name LIMIT 2000")).rows;
