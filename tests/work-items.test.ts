@@ -23,7 +23,7 @@ describe('work items', () => {
   });
 
   it('builds role-specific deep links', () => {
-    expect(taskToWorkItem(task(), 'sales_rep', 0, now).href).toBe('/tasks?view=full');
+    expect(taskToWorkItem(task(), 'sales_rep', 0, now).href).toBe('/tasks?view=full&task=t1');
     expect(requestToWorkItem(req(), 'admin', 'a1', 0, now).href).toBe('/admin/requests?request=r1');
     expect(requestToWorkItem(req(), 'sales_rep', 'rep-1', 0, now).href).toBe('/requests?request=r1');
   });

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { cronAuthorized } from "@/lib/push-cron";
+import { cronAuthorized } from "@/lib/cron-auth";
 import { dispatchPending } from "@/lib/push";
 
 export const maxDuration = 120;

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { UUID_RE } from "@/lib/visit-intel";
+import { notify } from "@/lib/notifications/notify";
 
 /** Manager coaching: a 1–5 rating + comment the rep receives as a notification. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -15,7 +16,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!v) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const existed = (await query(`SELECT 1 FROM visit_reviews WHERE visit_id=$1`, [id])).rowCount;
   await query(`INSERT INTO visit_reviews(visit_id,reviewer_id,rating,comment) VALUES($1,$2,$3,$4) ON CONFLICT (visit_id) DO UPDATE SET rating=$3, comment=$4, reviewer_id=$2, updated_at=now()`, [id, u.id, rating, comment]);
-  await query(`INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,entity_type,entity_id) VALUES($1,NULL,'visit_review',$2,'/visits','visit',$3)`,
-    [v.rep, `${"★".repeat(rating)}${"☆".repeat(5 - rating)} ${existed ? "عدّل المدير تقييم" : "قيّم المدير"} زيارتك لـ ${v.doctor}${comment ? `: ${comment.slice(0, 140)}` : ""}`, id]);
+  // a re-rating while the rep has not read the first one does not add a second notice
+  await notify({ kind: "visit_review", to: v.rep, entity: { type: "visit", id }, once: true,
+    message: `${"★".repeat(rating)}${"☆".repeat(5 - rating)} ${existed ? "عدّل المدير تقييم" : "قيّم المدير"} زيارتك لـ ${v.doctor}${comment ? `: ${comment.slice(0, 140)}` : ""}` });
   return NextResponse.json({ ok: true });
 }

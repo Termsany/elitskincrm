@@ -5,6 +5,7 @@ import { canTransitionRequest, type RequestStatus } from "@/lib/request-workflow
 import { PDFDocument } from "pdf-lib";
 import { badId, validIds } from "@/lib/ids";
 import { HR_KINDS } from "@/lib/hr";
+import { notify } from "@/lib/notifications/notify";
 
 const priorities = new Set(["low", "normal", "high", "urgent"]);
 const categories = new Set(["general", "hr", "products", "documents", "support", "doctor", "visit", "plan", "samples"]);
@@ -148,10 +149,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         [id, user.id, internalNote],
       );
     }
-    await client.query(
-      "INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,entity_type,entity_id) VALUES($1,NULL,'service_request_updated',$2,$3,'service_request',$4)",
-      [current.requester_id, `تم تحديث طلبك: ${current.title}`, `/requests?request=${id}`, id],
-    );
+    await notify({ kind: "service_request_updated", to: current.requester_id, entity: { type: "service_request", id }, url: `/requests?request=${id}`, message: `تم تحديث طلبك: ${current.title}` }, client);
     await client.query("COMMIT");
     return NextResponse.json({ ok: true, status: target });
   } catch (error) {

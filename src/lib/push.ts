@@ -2,8 +2,7 @@ import webpush from "web-push";
 import { z } from "zod";
 import { query } from "@/lib/db";
 import { decryptSecret, encryptSecret } from "@/lib/secret-box";
-import { levelOf, pushTitle } from "@/lib/notification-levels";
-import { notificationHref } from "@/lib/notification-links";
+import { kindDef, notificationHref, PUSH_WINDOW_MIN } from "@/lib/notifications/registry";
 
 type Db = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[]; rowCount: number | null }> }; // eslint-disable-line @typescript-eslint/no-explicit-any
 const defaultDb: Db = { query: (sql, params) => query(sql, params ?? []) };
@@ -21,11 +20,12 @@ export function isPushEndpoint(raw: string): boolean {
 }
 
 const b64url = (min: number, max: number) => z.string().min(min).max(max).regex(/^[A-Za-z0-9_-]+={0,2}$/);
-/** Body of POST /api/push/subscribe: the browser's PushSubscription.toJSON(). */
+/** Body of POST /api/push/subscribe: the browser's PushSubscription.toJSON(), and the endpoint it replaces after a rotation (service worker). */
 export const pushSubscribeSchema = z.object({
   endpoint: z.string().max(2048).refine(isPushEndpoint),
   expirationTime: z.number().nullable().optional(),
   keys: z.object({ p256dh: b64url(80, 120), auth: b64url(16, 40) }),
+  replaces: z.string().max(2048).refine(isPushEndpoint).optional(),
 });
 export const pushUnsubscribeSchema = z.object({ endpoint: z.string().max(2048).refine(isPushEndpoint) });
 
@@ -61,57 +61,77 @@ export async function getVapidKeys(db: Db = defaultDb): Promise<VapidKeys> {
   return getVapidKeys(db); // another process may have inserted first; use whatever is stored
 }
 
-export type PushPayload = { title: string; body: string; url: string; tag: string };
+export type PushPayload = { title: string; body: string; url: string; tag: string; id?: string };
 export type PushSub = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
 /** Sends one push; resolves on success, throws an error carrying `statusCode` on a refusal (web-push's WebPushError). */
 export type PushSender = (sub: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string,
   options: { vapidDetails: VapidKeys & { subject: string }; TTL: number; urgency: "high" | "normal"; timeout: number }) => Promise<unknown>;
 export const webPushSender: PushSender = (sub, payload, options) => webpush.sendNotification(sub, payload, options);
 
-/** Rows that come back from the claim, with whether the user should still get them on the phone. */
-export type ClaimedRow = { id: string; user_id: string; kind: string; message: string; action_url: string | null; task_id: string | null; plan_id: string | null; role: string; deliver: boolean };
+/** Rows that come back from the claim. */
+export type ClaimedRow = { id: string; user_id: string; kind: string; message: string; action_url: string | null; task_id: string | null; plan_id: string | null;
+  entity_id: string | null; role: string; active: boolean; is_read: boolean; due_at: string | Date };
 
 /**
- * Takes up to $1 notifications not yet sent to phones (oldest first; rows locked by a concurrent run are skipped) and
- * marks them sent in the same statement, so two runs never push one row twice. Only unread, un-snoozed notifications
- * of active users created in the last two hours are delivered; older ones are just marked.
+ * Takes up to $1 notifications not yet sent to phones (oldest first; snoozed ones wait until their time; rows locked by a
+ * concurrent run are skipped) and marks them sent in the same statement, so two runs never push one row twice.
+ * `due_at` is when the reader should hear about it: its creation, or the end of its snooze.
  */
 export const CLAIM_SQL = `
 WITH picked AS (
-  SELECT id FROM task_notifications WHERE pushed_at IS NULL ORDER BY created_at LIMIT $1 FOR UPDATE SKIP LOCKED
+  SELECT id FROM task_notifications WHERE pushed_at IS NULL AND (snoozed_until IS NULL OR snoozed_until <= now())
+  ORDER BY created_at LIMIT $1 FOR UPDATE SKIP LOCKED
 )
 UPDATE task_notifications n SET pushed_at = now()
 FROM picked p, users u
 WHERE n.id = p.id AND u.id = n.user_id
-RETURNING n.id, n.user_id, n.kind, n.message, n.action_url, n.task_id, n.plan_id, u.role,
-  (u.active AND NOT n.is_read AND n.created_at > now() - interval '2 hours'
-   AND (n.snoozed_until IS NULL OR n.snoozed_until <= now())) AS deliver`;
+RETURNING n.id, n.user_id, n.kind, n.message, n.action_url, n.task_id, n.plan_id, n.entity_id, u.role::text AS role, u.active, n.is_read,
+  COALESCE(n.snoozed_until, n.created_at) AS due_at`;
+
+/** Whether a claimed row still goes to the phone: an unread row of an active user, of a pushed kind, still timely. */
+export function shouldDeliver(row: Pick<ClaimedRow, "kind" | "active" | "is_read" | "due_at">, now = Date.now()): boolean {
+  const def = kindDef(row.kind);
+  if (!row.active || row.is_read || def.push === "none") return false;
+  const ageMin = (now - new Date(row.due_at).getTime()) / 60000;
+  return ageMin <= (def.pushWithinMin ?? PUSH_WINDOW_MIN);
+}
 
 export const BODY_MAX = 300;
-export function payloadFor(row: Pick<ClaimedRow, "kind" | "message" | "action_url" | "task_id" | "plan_id" | "role">): PushPayload {
-  const body = row.message.length > BODY_MAX ? `${row.message.slice(0, BODY_MAX - 1)}…` : row.message;
-  return { title: pushTitle(row.kind), body, url: notificationHref(row, row.role === "sales_rep" ? "sales_rep" : "admin"), tag: row.kind };
+/** Title from the registry; the message only for kinds that may show on a lock screen; one phone notification per row. */
+export function payloadFor(row: Pick<ClaimedRow, "id" | "kind" | "message" | "action_url" | "task_id" | "plan_id" | "entity_id" | "role">): PushPayload {
+  const def = kindDef(row.kind);
+  const body = def.push !== "full" ? "" : row.message.length > BODY_MAX ? `${row.message.slice(0, BODY_MAX - 1)}…` : row.message;
+  return { title: def.title, body, url: notificationHref(row, row.role), tag: `n-${row.id}`, id: row.id };
 }
 
 /** Subscriptions refused this many times in a row are dropped. */
 export const MAX_FAILS = 30;
 export type SendOutcome = { sent: number; failed: number; removed: number };
+/** Network errors, timeouts, rate limits and server errors are worth another try; other refusals are not. */
+export const isTransient = (status: number | undefined) => status === undefined || status === 408 || status === 429 || status >= 500;
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-/** Sends each (subscription, payload) pair and records the outcome on the subscriptions: 404/410 delete them. */
+/**
+ * Sends each (subscription, payload) pair and records the outcome on the subscriptions: 404/410 delete them, a transient
+ * failure is retried (after `delays` ms), and a subscription refused MAX_FAILS rounds in a row is dropped.
+ */
 export async function sendPushes(pairs: { sub: PushSub; payload: PushPayload; urgency: "high" | "normal" }[], keys: VapidKeys,
-  db: Db = defaultDb, send: PushSender = webPushSender): Promise<SendOutcome> {
+  db: Db = defaultDb, send: PushSender = webPushSender, { delays = [1000, 4000], sleep = wait }: { delays?: number[]; sleep?: (ms: number) => Promise<unknown> } = {}): Promise<SendOutcome> {
   const ok = new Set<string>(), gone = new Set<string>(), fail = new Map<string, number>();
   const vapidDetails = { ...keys, subject: pushSubject() };
   for (let i = 0; i < pairs.length; i += 20) {
     await Promise.all(pairs.slice(i, i + 20).map(async ({ sub, payload, urgency }) => {
-      if (gone.has(sub.id)) return;
-      try {
-        await send({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(payload), { vapidDetails, TTL: 86400, urgency, timeout: 15000 });
-        ok.add(sub.id);
-      } catch (e) {
-        const status = (e as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) gone.add(sub.id);
-        else { fail.set(sub.id, (fail.get(sub.id) ?? 0) + 1); console.error("push send failed", status ?? (e as Error).message); }
+      for (let attempt = 0; ; attempt++) {
+        if (gone.has(sub.id)) return;
+        try {
+          await send({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(payload), { vapidDetails, TTL: 86400, urgency, timeout: 15000 });
+          ok.add(sub.id); return;
+        } catch (e) {
+          const status = (e as { statusCode?: number }).statusCode;
+          if (status === 404 || status === 410) { gone.add(sub.id); return; }
+          if (isTransient(status) && attempt < delays.length) { await sleep(delays[attempt]); continue; }
+          fail.set(sub.id, (fail.get(sub.id) ?? 0) + 1); console.error("push send failed", status ?? (e as Error).message); return;
+        }
       }
     }));
   }
@@ -128,9 +148,9 @@ export async function sendPushes(pairs: { sub: PushSub; payload: PushPayload; ur
 }
 
 /** One dispatch round: claim pending notifications, push them to the owners' subscriptions. */
-export async function dispatchPending({ db = defaultDb, send = webPushSender, limit = 200, keys }: { db?: Db; send?: PushSender; limit?: number; keys?: () => Promise<VapidKeys> } = {}) {
+export async function dispatchPending({ db = defaultDb, send = webPushSender, limit = 200, keys, now = Date.now(), delays }: { db?: Db; send?: PushSender; limit?: number; keys?: () => Promise<VapidKeys>; now?: number; delays?: number[] } = {}) {
   const rows = (await db.query(CLAIM_SQL, [limit])).rows as ClaimedRow[];
-  const due = rows.filter(r => r.deliver);
+  const due = rows.filter(r => shouldDeliver(r, now));
   const empty = { claimed: rows.length, delivered: due.length, sent: 0, failed: 0, removed: 0 };
   if (!due.length) return empty;
   const subs = (await db.query("SELECT id, user_id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ANY($1::uuid[])",
@@ -138,8 +158,8 @@ export async function dispatchPending({ db = defaultDb, send = webPushSender, li
   if (!subs.length) return empty;
   const byUser = new Map<string, PushSub[]>();
   for (const s of subs) byUser.set(s.user_id, [...(byUser.get(s.user_id) ?? []), s]);
-  const pairs = due.flatMap(r => (byUser.get(r.user_id) ?? []).map(sub => ({ sub, payload: payloadFor(r), urgency: levelOf(r.kind) === "important" ? "high" as const : "normal" as const })));
-  const outcome = await sendPushes(pairs, await (keys ?? (() => getVapidKeys(db)))(), db, send);
+  const pairs = due.flatMap(r => (byUser.get(r.user_id) ?? []).map(sub => ({ sub, payload: payloadFor(r), urgency: kindDef(r.kind).priority })));
+  const outcome = await sendPushes(pairs, await (keys ?? (() => getVapidKeys(db)))(), db, send, { delays });
   return { ...empty, ...outcome };
 }
 

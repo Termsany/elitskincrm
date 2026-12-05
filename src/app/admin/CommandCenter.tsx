@@ -7,7 +7,6 @@ import type { Gap } from "@/lib/data-gaps";
 import type { Morning } from "@/lib/morning-summary";
 import { GapsCard, InboxList } from "./HomeExtras";
 import { Delta, HealthHero, KpiTile, QuickFab, StartHere } from "./DashParts";
-import NotificationsBell from "@/components/NotificationsBell";
 import { salesPaceInsight, type ActionIn, type HealthIn } from "@/lib/dash-health";
 import AdminSmartBoard from "@/components/smart/AdminSmartBoard";
 import { UndoProvider } from "@/components/UndoToast";

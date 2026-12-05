@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/session";
 import { badId, validIds } from "@/lib/ids";
 import { sniffUpload } from "@/lib/upload-sniff";
 import { HR_KINDS, OPEN } from "@/lib/hr";
+import { notify } from "@/lib/notifications/notify";
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const NEXT: Record<string, { to: string; from: string[]; label: string }> = {
@@ -54,9 +55,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       "INSERT INTO service_request_events(request_id,actor_id,event_type,visibility,message,from_status,to_status) VALUES($1,$2,'status_changed','shared',$3,$4,$5)",
       [id, user.id, `${user.name} ${step.label} الطلب${message ? ` — ${message}` : ""}`, cur.status, step.to]);
     const verdict = { approved: "اعتُمد ✓", rejected: "رُفض", needs_info: "يحتاج إلى توضيح", completed: "جاهز ✓" }[step.to] || "حُدّث";
-    await client.query(
-      "INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,entity_type,entity_id) VALUES($1,NULL,'service_request_updated',$2,$3,'service_request',$4)",
-      [cur.requester_id, `طلبك ${verdict}: ${cur.title}`, `/work?hr=${id}`, id]);
+    await notify({ kind: "service_request_updated", to: cur.requester_id, entity: { type: "service_request", id }, url: `/work?hr=${id}`, message: `طلبك ${verdict}: ${cur.title}` }, client);
     await client.query("COMMIT");
     return NextResponse.json({ ok: true, status: step.to });
   } catch (e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }

@@ -36,24 +36,12 @@ export function dueDailyJobs(lastRun, now = new Date()) {
   };
 }
 
-export async function sendTaskReminders({ secret = process.env.CRON_SECRET, baseUrl = process.env.APP_BASE_URL || "http://app:3100", fetchImpl = fetch } = {}) {
-  const token = secret?.trim();
-  if (!token) throw new Error("CRON_SECRET is not configured");
-  const response = await fetchImpl(new URL("/api/tasks/reminders", baseUrl), {
-    method: "GET",
-    headers: { authorization: `Bearer ${token}` },
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error(`task reminder endpoint returned HTTP ${response.status}`);
-  const payload = await response.json();
-  return Number(payload.created) || 0;
-}
-
 function reminderMessage(names) {
   if (names.length === 1) return `لديك اليوم زيارة واحدة: ${names[0]}`;
   return `لديك اليوم ${names.length === 2 ? "زيارتان" : `${names.length} زيارات`}: ${names.join("، ")}`;
 }
 
+/** The morning list of the day's planned visits (kind daily_plan, see src/lib/notifications/registry.ts); one per plan and day. */
 async function sendDailyPlanReminders(date, db = pool) {
   const rows = await db.query(`
     SELECT p.id plan_id, p.user_id, d.name doctor_name
@@ -103,15 +91,6 @@ export async function runDailyCleanup(db = pool) {
   return removed;
 }
 
-async function sendCalendarReminders({ secret = process.env.CRON_SECRET, baseUrl = process.env.APP_BASE_URL || "http://app:3100", fetchImpl = fetch } = {}) {
-  const token = secret?.trim();
-  if (!token) throw new Error("CRON_SECRET is not configured");
-  const response = await fetchImpl(new URL("/api/calendar/reminders", baseUrl), { method: "GET", headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
-  if (!response.ok) throw new Error(`calendar reminder endpoint returned HTTP ${response.status}`);
-  const payload = await response.json();
-  return Number(payload.created) || 0;
-}
-
 /** Calls a scheduled-job endpoint of the app with the CRON_SECRET bearer; throws on a missing secret, timeout or non-2xx. */
 export async function callCron(path, { secret = process.env.CRON_SECRET, baseUrl = process.env.APP_BASE_URL || "http://app:3100", fetchImpl = fetch, timeoutMs = 60_000 } = {}) {
   const token = secret?.trim();
@@ -138,11 +117,35 @@ export async function daftraSyncedRecently(db = pool) {
   return result.rows[0]?.recent === true;
 }
 
-/** Monthly rep report notice: day 1 of each Riyadh month from 09:00, once per month (worker_job_runs keeps it across restarts). */
-export function dueMonthlyReport(lastMonth, now = new Date()) {
-  const { date, hour } = riyadhParts(now);
-  const month = date.slice(0, 7);
-  return { month, due: date.endsWith("-01") && hour >= 9 && lastMonth !== month };
+const WEEKDAY = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+const riyadhWeekday = (now) => WEEKDAY[new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Riyadh", weekday: "short" }).format(now)];
+
+/**
+ * App jobs on a Riyadh schedule. Each runs once per period (a day, or a month for `monthDay`), recorded in worker_job_runs
+ * so a restart never repeats it; from `at` until `until` (hour, exclusive) on its day, so a late start still catches up
+ * the same day but never sends a morning message in the evening.
+ */
+export const SCHEDULED_JOBS = [
+  // reorder suggestions for the reps (skips Fri/Sat itself)
+  { job: "smart_daily", path: "/api/admin/smart-daily", at: [7, 55], until: 12, timeoutMs: 300_000 },
+  // the admins' morning summary, then the weekly/monthly reports, sales alerts and pace messages
+  { job: "morning_summary", path: "/api/admin/morning-summary", at: [8, 0], until: 12, timeoutMs: 300_000 },
+  // last month's report notice to every rep and admin
+  { job: "monthly_report_notify", path: "/api/reports/monthly/notify", monthDay: 1, at: [9, 0], until: 24, timeoutMs: 120_000 },
+  // next week's draft plan for every rep without one (the week starts on Sunday)
+  { job: "auto_plans", path: "/api/plans/auto", weekday: 4, at: [12, 0], until: 24, timeoutMs: 300_000 },
+  // the weekly visits report (Sunday to Thursday) into the library
+  { job: "visit_weekly_report", path: "/api/admin/visits/weekly-report", weekday: 4, at: [18, 0], until: 24, timeoutMs: 300_000 },
+];
+
+/** The scheduled jobs due on this tick, each with its period key; `lastRun` maps a job to the period it last completed. */
+export function dueScheduledJobs(lastRun, now = new Date(), jobs = SCHEDULED_JOBS) {
+  const { date, hour, minute } = riyadhParts(now), weekday = riyadhWeekday(now), minutes = hour * 60 + minute;
+  return jobs.filter((j) => {
+    if (j.weekday !== undefined && j.weekday !== weekday) return false;
+    if (j.monthDay !== undefined && Number(date.slice(8, 10)) !== j.monthDay) return false;
+    return minutes >= j.at[0] * 60 + j.at[1] && hour < j.until;
+  }).map((j) => ({ ...j, period: j.monthDay !== undefined ? date.slice(0, 7) : date })).filter((j) => lastRun[j.job] !== j.period);
 }
 
 export async function jobRan(job, period, db = pool) {
@@ -181,24 +184,26 @@ async function runPeriodicJobs(state, inFlight, now) {
     });
   }
 
-  const monthly = dueMonthlyReport(state.reportMonth, now);
-  // a failed attempt is retried at most once an hour
-  if (monthly.due && state.reportTried !== `${monthly.month}:${riyadhParts(now).hour}`) {
-    state.reportTried = `${monthly.month}:${riyadhParts(now).hour}`;
-    runDetached(inFlight, "monthly report notice", async () => {
-      if (await jobRan("monthly_report_notify", monthly.month)) { state.reportMonth = monthly.month; return; }
-      await callCron("/api/reports/monthly/notify", { timeoutMs: 120_000 });
-      await markJobRan("monthly_report_notify", monthly.month);
-      state.reportMonth = monthly.month;
-      console.log(`monthly report notice sent for ${monthly.month}`);
+  for (const j of dueScheduledJobs(state.jobRuns, now)) {
+    // a failed attempt is retried at most once an hour
+    const attempt = `${j.period}:${riyadhParts(now).hour}`;
+    if (state.jobTried[j.job] === attempt) continue;
+    state.jobTried[j.job] = attempt;
+    runDetached(inFlight, j.job, async () => {
+      if (!(await jobRan(j.job, j.period))) {
+        await callCron(j.path, { timeoutMs: j.timeoutMs });
+        await markJobRan(j.job, j.period);
+        console.log(`${j.job} done for ${j.period}`);
+      }
+      state.jobRuns[j.job] = j.period;
     });
   }
 }
 
 async function runWorker() {
-  console.log("plan and task reminder worker started — daily reminders from Asia/Riyadh 08:00");
+  console.log("reminder worker started — daily reminders from Asia/Riyadh 08:00, scheduled jobs per SCHEDULED_JOBS");
   const lastRun = { plans: "", tasks: "", cleanup: "" };
-  const periodic = { syncHour: "", reportMonth: "", reportTried: "" };
+  const periodic = { syncHour: "", jobRuns: {}, jobTried: {} };
   const inFlight = new Map();
   let dbFailures = 0;
   while (true) {
@@ -232,16 +237,16 @@ async function runWorker() {
       }
     }
     try {
-      const insertedCalendar = await sendCalendarReminders();
-      if (insertedCalendar) console.log(`inserted ${insertedCalendar} calendar reminders`);
+      const calendar = await callCron("/api/calendar/reminders");
+      if (calendar.created) console.log(`inserted ${calendar.created} calendar reminders`);
     } catch (error) {
       console.error("calendar reminders failed", error.message);
     }
     if (due.tasks) {
       try {
-        const insertedTasks = await sendTaskReminders();
+        const tasks = await callCron("/api/tasks/reminders");
         lastRun.tasks = due.date;
-        console.log(`inserted ${insertedTasks} task reminders for ${due.date}`);
+        console.log(`inserted ${Number(tasks.created) || 0} task reminders for ${due.date}`);
       } catch (error) {
         console.error("task reminders failed", error.message);
       }

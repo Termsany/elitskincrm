@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { hitRateLimitDb } from "@/lib/rate-limit";
 import { query } from "@/lib/db";
 import { getClientIp } from "@/lib/client-ip";
+import { notify } from "@/lib/notifications/notify";
 
 // Self-service "forgot password": there is no mail flow, so the request goes to the admin(s),
 // who set a new password from the reps page. The answer is always the same (no account enumeration).
@@ -20,11 +21,7 @@ export async function POST(req: Request) {
       const open = await query("SELECT 1 FROM password_reset_requests WHERE user_id=$1 AND handled_at IS NULL", [user.id]);
       if (!open.rows.length) {
         await query("INSERT INTO password_reset_requests(user_id) VALUES($1)", [user.id]);
-        await query(
-          `INSERT INTO task_notifications(user_id, task_id, kind, message, action_url)
-           SELECT id, NULL, 'password_reset_request', $1, '/admin/reps' FROM users WHERE role::text='admin' AND active=true`,
-          [`${user.name} طلب إعادة تعيين كلمة المرور`],
-        ).catch(() => {});
+        await notify({ kind: "password_reset_request", to: { group: "admins" }, message: `${user.name} طلب إعادة تعيين كلمة المرور` }).catch(() => {});
       }
     }
   }

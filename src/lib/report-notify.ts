@@ -4,7 +4,7 @@ import { decliningClients } from "@/lib/clinic-account";
 import { sendWeekWrap } from "@/lib/plan-wrap";
 import { addDays } from "@/lib/fmt";
 import { weekday } from "@/lib/plan-week-core";
-import { putDaily, type DailyKind } from "@/lib/daily-notify";
+import { notify } from "@/lib/notifications/notify";
 
 /**
  * Reports that come to the bell on their own (run with the daily morning job, never throw):
@@ -37,7 +37,8 @@ export function salesDrop(last7: number, prev4: number[]) {
 async function people() {
   return (await query<{ id: string; role: string }>("SELECT id, role::text role FROM users WHERE role::text IN ('admin','sales_manager') AND active")).rows;
 }
-const put = (uid: string, kind: DailyKind, msg: string, url: string, day: string, force = false) => putDaily(uid, kind, msg, url, day, { force });
+type Daily = "report_week" | "report_month" | "report_drop";
+const put = async (to: string[], kind: Daily, message: string, url: string, day: string, refresh = false) => (await notify({ kind, to, message, url, day, refresh })).written;
 const qs = (f: HubFilters) => `from=${f.from}&to=${f.to}`;
 
 export async function sendReports(today: string, force = false) {
@@ -52,7 +53,7 @@ export async function sendReports(today: string, force = false) {
         const who = ppl.filter(p => (p.role === "sales_manager") === mgr); if (!who.length) continue;
         const s = await hubSummary(f, today, mgr);
         const msg = reportText(`📈 تقرير الأسبوع ${dm(f.from)}–${dm(f.to)}`, s, wrap.team);
-        for (const p of who) sent += await put(p.id, "report_week", msg, `/admin/reports?${qs(f)}`, today, force);
+        sent += await put(who.map(p => p.id), "report_week", msg, `/admin/reports?${qs(f)}`, today, force);
       }
     }
     // monthly (1st): last month, with the full PDF
@@ -62,7 +63,7 @@ export async function sendReports(today: string, force = false) {
         const who = ppl.filter(p => (p.role === "sales_manager") === mgr); if (!who.length) continue;
         const s = await hubSummary(f, today, mgr);
         const msg = reportText(`🗓️ تقرير ${MONTHS[Number(to.slice(5, 7)) - 1]} — التقرير الشامل بصيغة PDF في الرابط`, s);
-        for (const p of who) sent += await put(p.id, "report_month", msg, `/admin/reports/print?view=summary&${qs(f)}`, today, force);
+        sent += await put(who.map(p => p.id), "report_month", msg, `/admin/reports/print?view=summary&${qs(f)}`, today, force);
       }
     }
     sent += await instantAlerts(today, ppl);
@@ -79,17 +80,17 @@ async function instantAlerts(today: string, ppl: Array<{ id: string; role: strin
   if (drop) {
     // once a week at most
     const recent = (await query("SELECT 1 FROM task_notifications WHERE kind='report_drop' AND notification_date > $1::date - 7 LIMIT 1", [today])).rowCount;
-    if (!recent) for (const p of ppl) sent += await put(p.id, "report_drop", `🚨 مبيعات آخر 7 أيام ${sar(wk(0))} — أقل بـ ${drop.drop}% من المعتاد (${sar(drop.avg)} في الأسبوع)`, `/admin/reports?view=sales&from=${addDays(today, -7)}&to=${addDays(today, -1)}`, today);
+    if (!recent) sent += await put(ppl.map(p => p.id), "report_drop", `🚨 مبيعات آخر 7 أيام ${sar(wk(0))} — أقل بـ ${drop.drop}% من المعتاد (${sar(drop.avg)} في الأسبوع)`, `/admin/reports?view=sales&from=${addDays(today, -7)}&to=${addDays(today, -1)}`, today);
   }
   const stopped = (await decliningClients(null, today).catch(() => [])).filter(x => x.status === "stopped");
   if (stopped.length) {
     const big = [...stopped].sort((a, b) => b.monthly_avg - a.monthly_avg).filter(x => x.monthly_avg >= 3000).slice(0, 3);
     for (const x of big) {
-      const seen = (await query("SELECT 1 FROM task_notifications WHERE kind='report_alert' AND message LIKE $1 AND notification_date > $2::date - 30 LIMIT 1", [`%${x.name}%`, today])).rowCount;
+      const key = String(x.client_id);
+      const seen = (await query("SELECT 1 FROM task_notifications WHERE kind='report_alert' AND entity_type='client' AND entity_id=$1 AND notification_date > $2::date - 30 LIMIT 1", [key, today])).rowCount;
       if (seen) continue;
       const msg = `🚨 ${x.name} توقف عن الطلب منذ ${x.days_since} يوم — كان يطلب بمتوسط ${sar(x.monthly_avg)} في الشهر${x.rep_name ? ` (${x.rep_name})` : ""}`;
-      for (const p of ppl) { await query("INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,notification_date) VALUES($1,NULL,'report_alert',$2,$3,$4::date)",
-        [p.id, msg, x.doctor_id ? `/doctors/${x.doctor_id}` : "/admin/reports?view=market", today]); sent++; }
+      sent += (await notify({ kind: "report_alert", to: ppl.map(p => p.id), message: msg, url: x.doctor_id ? `/doctors/${x.doctor_id}` : "/admin/reports?view=market", day: today, entity: { type: "client", id: key } })).written;
     }
   }
   return sent;

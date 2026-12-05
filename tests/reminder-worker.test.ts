@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CLEANUP_STATEMENTS, callCron, daftraSyncedRecently, dueDailyJobs, dueHourlySync, dueMonthlyReport, isReminderHour, jobRan, runDailyCleanup, runDetached, sendTaskReminders } from "../scripts/plan-reminder-worker.mjs";
+import { CLEANUP_STATEMENTS, SCHEDULED_JOBS, callCron, daftraSyncedRecently, dueDailyJobs, dueHourlySync, dueScheduledJobs, isReminderHour, jobRan, runDailyCleanup, runDetached } from "../scripts/plan-reminder-worker.mjs";
 
 describe("reminder worker", () => {
   it("runs the daily task reminders from 08:00 Riyadh time onwards", () => {
@@ -33,23 +33,6 @@ describe("reminder worker", () => {
     expect(sql).toContain("interval '180 days'");
   });
 
-  it("calls the protected task reminder endpoint with the configured bearer secret", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify({ created: 3 }), { status: 200 }));
-    const created = await sendTaskReminders({ secret: "unit-test-secret", baseUrl: "http://app:3100", fetchImpl });
-    expect(created).toBe(3);
-    expect(fetchImpl).toHaveBeenCalledWith(new URL("/api/tasks/reminders", "http://app:3100"), expect.objectContaining({
-      method: "GET",
-      headers: { authorization: "Bearer unit-test-secret" },
-      cache: "no-store",
-    }));
-  });
-
-  it("does not make unauthenticated requests", async () => {
-    const fetchImpl = vi.fn();
-    await expect(sendTaskReminders({ secret: "", fetchImpl })).rejects.toThrow("CRON_SECRET is not configured");
-    expect(fetchImpl).not.toHaveBeenCalled();
-  });
-
   it("runs the Daftra sync once per Riyadh hour, from minute 5", () => {
     // 10:04 Riyadh — not yet
     expect(dueHourlySync("", new Date("2026-10-25T07:04:00.000Z"))).toEqual({ key: "2026-10-25T10", due: false });
@@ -68,11 +51,29 @@ describe("reminder worker", () => {
     expect(await daftraSyncedRecently(db)).toBe(false);
   });
 
+  // Riyadh is UTC+3: 2026-12-03 is a Thursday, 2026-12-01 a Tuesday
+  const due = (last: Record<string, string>, iso: string) => dueScheduledJobs(last, new Date(iso)).map((j: { job: string; period: string }) => `${j.job}@${j.period}`);
+  it("schedules the morning jobs from 07:55 and 08:00 Riyadh, once a day, and not after noon", () => {
+    expect(due({}, "2026-12-02T04:54:00.000Z")).toEqual([]); // 07:54
+    expect(due({}, "2026-12-02T04:55:00.000Z")).toEqual(["smart_daily@2026-12-02"]);
+    expect(due({}, "2026-12-02T05:00:00.000Z")).toEqual(["smart_daily@2026-12-02", "morning_summary@2026-12-02"]);
+    expect(due({ smart_daily: "2026-12-02", morning_summary: "2026-12-02" }, "2026-12-02T06:00:00.000Z")).toEqual([]);
+    expect(due({}, "2026-12-02T09:30:00.000Z")).toEqual([]); // 12:30: a missed morning is not sent in the afternoon
+  });
+  it("drafts next week's plans on Thursday at noon and builds the weekly visits report on Thursday evening", () => {
+    expect(due({ smart_daily: "2026-12-03", morning_summary: "2026-12-03" }, "2026-12-03T09:00:00.000Z")).toEqual(["auto_plans@2026-12-03"]);
+    expect(due({ auto_plans: "2026-12-03" }, "2026-12-03T15:00:00.000Z")).toEqual(["visit_weekly_report@2026-12-03"]);
+    expect(due({}, "2026-12-02T15:00:00.000Z")).toEqual([]); // Wednesday evening
+  });
   it("sends the monthly report notice on day 1 from 09:00 Riyadh, once per month", () => {
-    expect(dueMonthlyReport("", new Date("2026-11-01T05:59:00.000Z"))).toEqual({ month: "2026-11", due: false });
-    expect(dueMonthlyReport("", new Date("2026-11-01T06:00:00.000Z"))).toEqual({ month: "2026-11", due: true });
-    expect(dueMonthlyReport("2026-11", new Date("2026-11-01T10:00:00.000Z")).due).toBe(false);
-    expect(dueMonthlyReport("", new Date("2026-11-02T06:00:00.000Z")).due).toBe(false);
+    const m = (last: Record<string, string>, iso: string) => due(last, iso).filter((x: string) => x.startsWith("monthly"));
+    expect(m({}, "2026-12-01T05:59:00.000Z")).toEqual([]);
+    expect(m({}, "2026-12-01T06:00:00.000Z")).toEqual(["monthly_report_notify@2026-12"]);
+    expect(m({ monthly_report_notify: "2026-12" }, "2026-12-01T10:00:00.000Z")).toEqual([]);
+    expect(m({}, "2026-12-02T06:00:00.000Z")).toEqual([]);
+  });
+  it("covers every scheduled endpoint the proxy lets through", () => {
+    expect(SCHEDULED_JOBS.map((j: { path: string }) => j.path)).toEqual(expect.arrayContaining(["/api/admin/morning-summary", "/api/admin/smart-daily", "/api/plans/auto", "/api/admin/visits/weekly-report", "/api/reports/monthly/notify"]));
   });
 
   it("checks the job ledger for the month", async () => {

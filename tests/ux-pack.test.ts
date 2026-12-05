@@ -1,18 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ query: vi.fn(), pool: {} }));
-import { levelOf, QUICK_APPROVE } from "@/lib/notification-levels";
 import { morningText, type Morning } from "@/lib/morning-summary";
-
-describe("notification levels", () => {
-  it("counts only actionable kinds as important", () => {
-    expect(levelOf("plan_pending")).toBe("important");
-    expect(levelOf("expense_pending")).toBe("important");
-    expect(levelOf("plan_approved")).toBe("info");
-    expect(levelOf("visit_weekly_report")).toBe("info");
-    expect(levelOf("morning_summary")).toBe("important");
-    expect(QUICK_APPROVE).toEqual(["plan_pending", "expense_pending"]);
-  });
-});
 
 describe("morning summary text", () => {
   it("lists only what is non-zero", () => {

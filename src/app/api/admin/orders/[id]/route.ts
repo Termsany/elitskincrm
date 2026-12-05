@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { pool } from "@/lib/db";
 import { canTransitionOrder, type OrderApprovalStatus } from "@/lib/order-approval";
+import { notify } from "@/lib/notifications/notify";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -25,7 +26,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (!canTransitionOrder(row.approval_status, status, user.role)) { await client.query("ROLLBACK"); return NextResponse.json({ error: "لا يمكن تغيير حالة هذا الطلب" }, { status: 409 }); }
     await client.query(`UPDATE visit_items SET approval_status=$1, approval_note=$2, approved_by=$3, approved_at=now() WHERE id=$4`, [status, note, user.id, id]);
     const message = status === "approved" ? `تمت الموافقة على طلب ${row.product_name}` : `تم رفض طلب ${row.product_name}${note ? `: ${note}` : ""}`;
-    await client.query(`INSERT INTO task_notifications(user_id, task_id, order_item_id, kind, message) VALUES($1,NULL,$2,$3,$4)`, [row.sales_rep_id, id, `order_${status}`, message]);
+    await notify({ kind: status === "approved" ? "order_approved" : "order_rejected", to: row.sales_rep_id, orderItemId: id, message }, client);
     await client.query("COMMIT");
     return NextResponse.json({ ok: true });
   } catch (e) {

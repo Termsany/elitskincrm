@@ -22,14 +22,6 @@ async function enrich(items: PlanItemLike[]) {
   return items.map(x => ({ ...x, doctor_name: dm.get(x.doctor_id)?.name || x.doctor_name || "", clinic_name: dm.get(x.doctor_id)?.clinic_name || x.clinic_name || "", city: dm.get(x.doctor_id)?.city || x.city || "", product_name: x.product_id ? pm.get(String(x.product_id)) || x.product_name || "" : "" }));
 }
 
-/** Notify every active admin/manager about a plan, linked to it. `once`: skip admins who still have an unread one of this kind for the plan. */
-export async function notifyAdmins(planId: string, kind: string, message: string, once = false) {
-  await query(`INSERT INTO task_notifications(user_id,task_id,plan_id,kind,message,action_url)
-    SELECT u.id, NULL, $1, $2, $3, $4 FROM users u WHERE u.role IN ('admin','sales_manager') AND u.active
-      AND NOT ($5::boolean AND EXISTS (SELECT 1 FROM task_notifications n WHERE n.user_id=u.id AND n.plan_id=$1 AND n.kind=$2 AND n.is_read=false))`,
-    [planId, kind, message, `/plans?planId=${planId}`, once]);
-}
-
 /** Friday/Saturday are closed unless the rep opened that day. */
 export const CLOSED_DAY_ERROR = "هذا اليوم عطلة — افتحه أولًا من خطتك ثم أضف الزيارات إليه";
 /** The dates among `dates` that are closed for this rep (Fri/Sat not opened). */

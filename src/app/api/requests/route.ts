@@ -3,6 +3,7 @@ import { pool, query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { defaultRequestDueAt } from "@/lib/request-workflow";
 import { sniffDocUpload } from "@/lib/upload-sniff";
+import { notify } from "@/lib/notifications/notify";
 
 const priorities = new Set(["low", "normal", "high", "urgent"]);
 const categories = new Set(["general", "hr", "products", "documents", "support", "doctor", "visit", "plan", "samples"]);
@@ -118,13 +119,7 @@ export async function POST(req: Request) {
        VALUES($1,$2,'created',$3,'pending')`,
       [id, user.id, `أنشأ ${user.name} الطلب`],
     );
-    const admins = await client.query("SELECT id FROM users WHERE role='admin' AND active=true");
-    for (const admin of admins.rows) {
-      await client.query(
-        "INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,entity_type,entity_id) VALUES($1,NULL,'service_request_created',$2,$3,'service_request',$4)",
-        [admin.id, `${user.name} أرسل طلبًا جديدًا: ${title}`, `/admin/requests?request=${id}`, id],
-      );
-    }
+    await notify({ kind: "service_request_created", to: { group: "admins" }, entity: { type: "service_request", id }, url: `/admin/requests?request=${id}`, message: `${user.name} أرسل طلبًا جديدًا: ${title}` }, client);
     await client.query("COMMIT");
     return NextResponse.json({ id }, { status: 201 });
   } catch (error) {

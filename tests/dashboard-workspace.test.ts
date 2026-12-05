@@ -13,7 +13,7 @@ describe("dashboard workspace", () => {
       "/doctors",
       "/plans",
       "/products",
-      "/tasks",
+      "/tasks?view=full",
       "/sales",
     ]);
     expect(dashboardQuickLinks("admin").map((item) => item.href)).toEqual([

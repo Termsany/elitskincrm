@@ -54,7 +54,7 @@ describe.skipIf(!process.env.PGHOST && !process.env.DATABASE_URL)('admin action 
       expect(row.queue).toHaveLength(6);
       expect(row.riyadh_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(row.queue.every((item:{kind:string})=>ACTION_CARDS.some(card=>card.key===item.kind))).toBe(true);
-      expect(ACTION_CARDS.map(card=>card.href)).toEqual(['/plans','/admin/requests','/admin/requests','/tasks','/doctors']);
+      expect(ACTION_CARDS.map(card=>card.href)).toEqual(['/plans','/admin/requests','/admin/requests','/tasks?view=full','/doctors']);
       expect(ACTION_CARDS.map(card=>card.key)).toEqual(['pendingPlans','pendingDoctorRequests','activeServiceRequests','overdueTasks','overdueFollowups']);
       await db.query('ROLLBACK');
     } finally { await db.end(); }

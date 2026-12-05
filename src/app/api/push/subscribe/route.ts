@@ -15,7 +15,9 @@ export async function POST(req: Request) {
   if (!rl.allowed) return NextResponse.json({ error: "محاولات كثيرة، حاول لاحقًا" }, { status: 429 });
   const parsed = pushSubscribeSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "بيانات الاشتراك غير صالحة" }, { status: 400 });
-  const { endpoint, keys } = parsed.data;
+  const { endpoint, keys, replaces } = parsed.data;
+  // a rotated subscription (service worker pushsubscriptionchange) takes the place of the old one
+  if (replaces && replaces !== endpoint) await query("DELETE FROM push_subscriptions WHERE endpoint=$1 AND user_id=$2", [replaces, user.id]);
   const ua = (req.headers.get("user-agent") ?? "").slice(0, 300);
   await query(`INSERT INTO push_subscriptions(user_id, endpoint, p256dh, auth, user_agent) VALUES($1,$2,$3,$4,$5)
     ON CONFLICT (endpoint) DO UPDATE SET user_id=EXCLUDED.user_id, p256dh=EXCLUDED.p256dh, auth=EXCLUDED.auth,

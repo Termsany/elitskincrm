@@ -3,7 +3,7 @@ import { repWeek } from "@/lib/plan-week";
 import { repScores } from "@/lib/rep-score";
 import { addDays } from "@/lib/fmt";
 import { weekday } from "@/lib/plan-week-core";
-import { putDaily } from "@/lib/daily-notify";
+import { notify } from "@/lib/notifications/notify";
 
 /** Pure: the rep's line for the week that just ended. */
 export function repWrapText(w: { done: number; planned: number; aDone: number; aPlanned: number; missed: number }, score: number | null, lift: string | null) {
@@ -28,7 +28,7 @@ export async function sendWeekWrap(today: string, force = false) {
     const { PART_AR } = await import("@/lib/rep-score-core");
     let sent = 0, done = 0, planned = 0;
     const put = async (uid: string, msg: string, url: string) => {
-      sent += await putDaily(uid, "week_wrap", msg, url, today, { force });
+      sent += (await notify({ kind: "week_wrap", to: uid, message: msg, url, day: today, refresh: force })).written;
     };
     for (const r of reps) {
       const w = await repWeek(r.id, start, today).catch(() => null); if (!w) continue;

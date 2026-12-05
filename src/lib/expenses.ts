@@ -1,6 +1,7 @@
 import { query, pool } from "@/lib/db";
 import { UUID_RE } from "@/lib/ids";
 import { capExpenseSql } from "@/lib/expense-rules";
+import { notify } from "@/lib/notifications/notify";
 
 export const VAT_RATE = 0.15;
 export const MAX_AGE_DAYS = 60;
@@ -110,8 +111,7 @@ export async function review(actor: string, ids: string[], action: "approve" | "
     const byRep = new Map<string, { n: number; sum: number }>();
     for (const r of rows.rows as Array<{ rep_id: string; amount: number }>) { const x = byRep.get(r.rep_id) || { n: 0, sum: 0 }; x.n++; x.sum += r.amount; byRep.set(r.rep_id, x); }
     const verb = to === "approved" ? "تم اعتماد" : to === "rejected" ? "تم رفض" : "تم صرف";
-    for (const [rep, x] of byRep) await client.query("INSERT INTO task_notifications(user_id, kind, message, action_url, entity_type) VALUES($1,$2,$3,'/expenses','expense')",
-      [rep, `expense_${to}`, `${verb} ${x.n} مصروف بقيمة ${x.sum.toLocaleString("en-US")} ريال${to === "rejected" && note ? `: ${note}` : ""}`]);
+    for (const [rep, x] of byRep) await notify({ kind: `expense_${to}`, to: rep, message: `${verb} ${x.n} مصروف بقيمة ${x.sum.toLocaleString("en-US")} ريال${to === "rejected" && note ? `: ${note}` : ""}` }, client);
     await client.query("INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,$2,'expense',$3,$4)", [actor, action, ids[0], JSON.stringify({ ids, note, paymentRef }).slice(0, 2000)]);
     await client.query("COMMIT");
     return { updated: ids.length };

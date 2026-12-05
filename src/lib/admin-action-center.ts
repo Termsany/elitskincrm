@@ -5,7 +5,7 @@ export const ACTION_CARDS = [
   { key: 'pendingPlans', label: 'خطط بانتظار الموافقة', href: '/plans', detail: 'الحالة: بانتظار الموافقة فقط', action: 'مراجعة الخطط' },
   { key: 'pendingDoctorRequests', label: 'طلبات الأطباء المعلقة', href: '/admin/requests', detail: 'طلبات الإضافة والتعديل بانتظار الموافقة', action: 'مراجعة طلبات الأطباء' },
   { key: 'activeServiceRequests', label: 'طلبات الخدمة النشطة', href: '/admin/requests', detail: 'طلبات بانتظار قرارك أو تنفيذها', action: 'متابعة الطلبات' },
-  { key: 'overdueTasks', label: 'مهام متأخرة', href: '/tasks', detail: 'غير مؤرشفة، قيد الانتظار أو التنفيذ، استحقاقها قبل اليوم', action: 'متابعة المهام' },
+  { key: 'overdueTasks', label: 'مهام متأخرة', href: '/tasks?view=full', detail: 'غير مؤرشفة، قيد الانتظار أو التنفيذ، استحقاقها قبل اليوم', action: 'متابعة المهام' },
   { key: 'overdueFollowups', label: 'متابعات متأخرة', href: '/doctors', detail: 'متابعات الأطباء المفتوحة التي تجاوزت موعدها', action: 'فتح الأطباء' },
 ] as const;
 export type ActionKind = typeof ACTION_CARDS[number]['key'];

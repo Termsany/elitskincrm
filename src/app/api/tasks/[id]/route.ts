@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { taskReminderDateWindow } from "@/lib/plan-reminders";
 import { badId, validIds } from "@/lib/ids";
+import { notify } from "@/lib/notifications/notify";
 
 function isAdmin(user:{role:string}){ return user.role==="admin"; }
 
@@ -73,9 +74,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{id:stri
       const creatorId=String(task.created_by);
       const msg=newStatus==="completed"? `أكمل ${user.name} مهمة: ${task.title}`: `${user.name} لم يكمل: ${task.title} — ${failureNote}`;
       const kind=newStatus==="completed"?"completed":"failed";
-      if(creatorId!==user.id) await query(`INSERT INTO task_notifications(user_id, task_id, kind, message) VALUES($1,$2,$3,$4)`,[creatorId,id,kind,msg]);
-      // Also notify other assignees
-      for(const uid of assigneeIds) if(uid!==user.id) await query(`INSERT INTO task_notifications(user_id, task_id, kind, message) VALUES($1,$2,'update',$3)`,[uid,id,msg]);
+      await notify({ kind, to: creatorId, except: user.id, taskId: id, message: msg });
+      // the other assignees see the progress too
+      await notify({ kind: "update", to: [...assigneeIds].filter(uid => uid !== creatorId), except: user.id, taskId: id, message: msg });
     }
     const allAssigneesCompleted=Number(prog.rows[0].total)>0&&Number(prog.rows[0].done)===Number(prog.rows[0].total);
     if(newStatus==="completed"&&allAssigneesCompleted&&task.repeat_interval&&String(task.repeat_interval)!=="none"){

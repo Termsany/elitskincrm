@@ -3,6 +3,7 @@ import { rankedDoctors } from "@/lib/doctor-suggest";
 import { dueDoctors, fullWeek, isClosedDay, nextWeekStart } from "@/lib/plan-week-core";
 import { monthDone } from "@/lib/plan-week";
 import { frequencies } from "@/lib/rep-metrics";
+import { notify } from "@/lib/notifications/notify";
 
 const PER_DAY = 8;
 
@@ -72,8 +73,7 @@ export async function buildAutoPlans(today: string, opts: { repId?: string; week
       for (const x of items) await client.query(`INSERT INTO plan_items(plan_id, doctor_id, planned_date, note, priority, sort_order)
         VALUES($1,$2,$3,$4,$5,COALESCE((SELECT max(sort_order)+1 FROM plan_items WHERE plan_id=$1),0))`, [planId, x.id, x.date, x.reason, x.score >= 80 ? "high" : "medium"]);
       await client.query("UPDATE plans SET period_start=LEAST(period_start,$2::date), period_end=GREATEST(period_end,$3::date), updated_at=now() WHERE id=$1", [planId, weekStart, weekEnd]);
-      if (opts.notify) await client.query("INSERT INTO task_notifications(user_id, task_id, plan_id, kind, message, action_url) VALUES($1,NULL,$2,'plan_draft',$3,$4)",
-        [rep.id, planId, `مسودة خطة الأسبوع القادم جاهزة: ${items.length} زيارة — راجعها وأرسلها للاعتماد`, `/plans?planId=${planId}`]);
+      if (opts.notify) await notify({ kind: "plan_draft", to: rep.id, planId, once: true, message: `مسودة خطة الأسبوع القادم جاهزة: ${items.length} زيارة — راجعها وأرسلها للاعتماد` }, client);
       await client.query("COMMIT");
       created.push({ rep: rep.name, plan_id: planId, visits: items.length });
     } catch (e) { await client.query("ROLLBACK").catch(() => {}); console.error("auto plan", rep.name, e); skipped.push({ rep: rep.name, why: "خطأ" }); } finally { client.release(); }

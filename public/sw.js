@@ -47,20 +47,24 @@ self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data ? event.data.text() : "" }; }
   const title = typeof data.title === "string" && data.title ? data.title : "eliteSkin";
+  const tag = typeof data.tag === "string" && data.tag ? data.tag : undefined;
   event.waitUntil(self.registration.showNotification(title, {
     body: typeof data.body === "string" ? data.body : "",
     icon: "/icons/icon-192.png",
     dir: "rtl",
     lang: "ar",
-    tag: typeof data.tag === "string" && data.tag ? data.tag : undefined,
-    renotify: !!data.tag,
-    data: { url: safePath(data.url) },
+    tag,
+    renotify: !!tag,
+    data: { url: safePath(data.url), id: typeof data.id === "string" ? data.id : null },
   }));
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = new URL(safePath(event.notification.data && event.notification.data.url), self.location.origin).href;
+  const data = event.notification.data || {};
+  const target = new URL(safePath(data.url), self.location.origin).href;
   event.waitUntil((async () => {
+    // opening it from the phone counts as reading it in the bell
+    if (data.id) await fetch("/api/notifications", { method: "PATCH", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: data.id }) }).catch(() => null);
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {
       if (new URL(client.url).origin !== self.location.origin) continue;
@@ -68,5 +72,27 @@ self.addEventListener("notificationclick", (event) => {
       if ("navigate" in client) { try { await client.navigate(target); return; } catch { /* uncontrolled tab */ } }
     }
     await self.clients.openWindow(target);
+  })());
+});
+
+function keyBytes(base64url) {
+  const b64 = (base64url + "=".repeat((4 - (base64url.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+}
+/** The push service rotated or expired the subscription: subscribe again and tell the server which one it replaces. */
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil((async () => {
+    const old = event.oldSubscription || null;
+    let sub = event.newSubscription || null;
+    if (!sub) {
+      const r = await fetch("/api/push/key", { credentials: "same-origin" }).catch(() => null);
+      if (!r || !r.ok) return;
+      const { publicKey } = await r.json();
+      sub = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
+    }
+    await fetch("/api/push/subscribe", {
+      method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...sub.toJSON(), ...(old && old.endpoint !== sub.endpoint ? { replaces: old.endpoint } : {}) }),
+    }).catch(() => null);
   })());
 });

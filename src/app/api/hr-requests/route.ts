@@ -5,6 +5,7 @@ import { sniffUpload } from "@/lib/upload-sniff";
 import { riyadhToday } from "@/lib/visit-intel";
 import { LEAVE_TYPES, LETTER_TYPES, OPEN, VISA_TYPES, addMonths, daysBetween, hrRequests, overlapDays, hrTitle, isDate, isHrKind, leaveBalances, payrollMonth } from "@/lib/hr";
 import { addDays } from "@/lib/fmt";
+import { notify } from "@/lib/notifications/notify";
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -124,10 +125,7 @@ export async function POST(req: Request) {
         fileData, fileData && file instanceof File ? file.name : null, fileMime]);
     const id = created.rows[0].id;
     await client.query("INSERT INTO service_request_events(request_id,actor_id,event_type,message,to_status) VALUES($1,$2,'created',$3,'pending')", [id, user.id, `قدّم ${user.name} ${title}`]);
-    const admins = await client.query<{ id: string }>("SELECT id FROM users WHERE role='admin' AND active=true");
-    for (const a of admins.rows) await client.query(
-      "INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,entity_type,entity_id) VALUES($1,NULL,'service_request_created',$2,$3,'service_request',$4)",
-      [a.id, `${user.name}: ${title}`, `/admin/requests?hr=${id}`, id]);
+    await notify({ kind: "service_request_created", to: { group: "admins" }, entity: { type: "service_request", id }, url: `/admin/requests?hr=${id}`, message: `${user.name}: ${title}` }, client);
     await client.query("COMMIT");
     return NextResponse.json({ id, title }, { status: 201 });
   } catch (e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }

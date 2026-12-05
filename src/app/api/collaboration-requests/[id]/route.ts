@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { pool, query } from "@/lib/db";
 import { UUID_RE } from "@/lib/fmt";
+import { notify } from "@/lib/notifications/notify";
+import { riyadhDay } from "@/lib/riyadh-day";
 
 const DECIDED = "تم اتخاذ قرار بشأن هذا الطلب بالفعل — حدّث الصفحة";
 
@@ -15,7 +17,7 @@ export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){
   if(status!=="accepted"){
     const done=await query(`UPDATE collaboration_requests SET status=$1,reviewed_by=$2,reviewed_at=now(),review_note=$3,updated_at=now() WHERE id=$4 AND status='pending' RETURNING id`,[status,u.id,String(b?.review_note||""),id]);
     if(!done.rowCount)return NextResponse.json({error:DECIDED},{status:409});
-    await query(`INSERT INTO task_notifications(user_id,kind,message) VALUES($1,'collaboration_update',$2)`,[cr.requester_id,`تم ${status==="rejected"?"رفض":"إلغاء"} طلب المساعدة: ${cr.title}`]);
+    await notify({kind:"collaboration_update",to:cr.requester_id,entity:{type:"collaboration_request",id},message:`تم ${status==="rejected"?"رفض":"إلغاء"} طلب المساعدة: ${cr.title}`});
     return NextResponse.json({ok:true});
   }
   const ownerIds=[cr.requester_id,cr.target_user_id||u.id];
@@ -30,7 +32,7 @@ export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){
     eventId=ev.rows[0].id;
     for(const owner of ownerIds.slice(1))await client.query(`INSERT INTO calendar_events(owner_id,created_by,collaboration_request_id,title,description,event_type,starts_at,ends_at) VALUES($1,$2,$3,$4,$5,'help',$6,$7)`,[owner,u.id,id,cr.title,cr.body,cr.starts_at,cr.ends_at]);
     await client.query(`UPDATE collaboration_requests SET status='accepted',event_id=$1,reviewed_by=$2,reviewed_at=now(),updated_at=now() WHERE id=$3`,[eventId,u.id,id]);
-    for(const owner of [...new Set(ownerIds)])await client.query(`INSERT INTO task_notifications(user_id,calendar_event_id,kind,message) VALUES($1,$2,'calendar_confirmed',$3)`,[owner,eventId,`تم تأكيد موعد المساعدة: ${cr.title}`]);
+    await notify({kind:"calendar_confirmed",to:ownerIds,calendarEventId:eventId,url:`/calendar?date=${riyadhDay(cr.starts_at)}`,message:`تم تأكيد موعد المساعدة: ${cr.title}`},client);
     await client.query("COMMIT");
   }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
   return NextResponse.json({ok:true,event_id:eventId});

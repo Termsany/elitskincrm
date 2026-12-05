@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { daftraConfigured, syncDaftra } from "@/lib/daftra";
 import { query } from "@/lib/db";
-import { cronAuthorized } from "@/lib/push-cron";
+import { cronAuthorized } from "@/lib/cron-auth";
+import { notify } from "@/lib/notifications/notify";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { daftraAlertMessage, syncNeedsAlert, type SyncState } from "@/lib/daftra-schedule";
 
@@ -38,11 +39,8 @@ export async function GET(req: Request) {
   try {
     const s = (await query<SyncState>("SELECT ok, last_ok_at FROM daftra_sync WHERE id=1")).rows[0];
     if (syncNeedsAlert(s)) {
-      const r = await query(`INSERT INTO task_notifications(user_id, task_id, kind, message, action_url, notification_date)
-        SELECT u.id, NULL, 'daftra_sync_failed', $1, '/sales?tab=settings', $2::date FROM users u WHERE u.role='admin' AND u.active
-        ON CONFLICT (user_id, notification_date) WHERE kind = 'daftra_sync_failed' AND notification_date IS NOT NULL DO NOTHING`,
-        [daftraAlertMessage(s?.last_ok_at ?? null), riyadhToday()]);
-      alerted = r.rowCount ?? 0;
+      // once a day per admin (unique index, migration 081)
+      alerted = (await notify({ kind: "daftra_sync_failed", to: { group: "admins" }, message: daftraAlertMessage(s?.last_ok_at ?? null), url: "/sales?tab=settings", day: riyadhToday() })).created;
     }
   } catch (e) { console.error("daftra sync alert", e); }
   return NextResponse.json({ outcome, alerted }, { status: outcome === "ok" ? 200 : 502 });

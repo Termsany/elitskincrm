@@ -3,11 +3,11 @@ import { analyzeVisit } from "@/lib/visit-insights";
 import { query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { visitSchema, visitedAtError } from "@/lib/validation";
-import { notifyAdminNewVisit } from "@/lib/notify";
 import { canCreateVisit } from "@/lib/permissions";
 import { validateVisitProducts } from "@/lib/visit-entry";
 import { isDone } from "@/lib/rep-metrics";
 import { followupClosedSql } from "@/lib/followups-sql";
+import { notify } from "@/lib/notifications/notify";
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
@@ -102,12 +102,9 @@ export async function POST(req: Request) {
     for (const it of filteredSamples) await client.query("INSERT INTO visit_items(visit_id, product_id, kind, quantity, sample_purpose) VALUES($1,$2,'sample',$3,$4)", [visitId, it.productId, it.quantity, it.purpose]);
     for (const it of filteredOrders) {
       const order = await client.query("INSERT INTO visit_items(visit_id, product_id, kind, quantity, approval_status) VALUES($1,$2,'order',$3,'pending') RETURNING id", [visitId, it.productId, it.quantity]);
-      const admins = await client.query("SELECT id FROM users WHERE role IN ('admin','sales_manager') AND active=true");
-      for (const admin of admins.rows) await client.query("INSERT INTO task_notifications(user_id, task_id, order_item_id, kind, message) VALUES($1,NULL,$2,'order_pending',$3)", [admin.id, order.rows[0].id, `${user.name} أرسل طلب أوردر جديد يحتاج موافقة`]);
+      await notify({ kind: "order_pending", to: { group: "staff" }, orderItemId: order.rows[0].id, message: `${user.name} أرسل طلبية جديدة تحتاج إلى اعتماد` }, client);
     }
     await client.query("COMMIT");
-        // fire-and-forget notify (outside tx)
-        notifyAdminNewVisit(visitId).catch(()=>{});
         analyzeVisit(visitId).catch(e => console.error("visit insights", e));
     return NextResponse.json({ id: visitId }, { status: 201 });
   } catch (e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }

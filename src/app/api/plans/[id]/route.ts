@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { pool, query } from "@/lib/db";
-import { notifyAdmins, planItemsNow, planRequests } from "@/lib/plan-changes";
+import { planItemsNow, planRequests } from "@/lib/plan-changes";
+import { notify } from "@/lib/notifications/notify";
 import { ADMIN_PLAN_EDIT_ERROR } from "@/lib/agenda";
 import { planPeriodLabel } from "@/lib/plan-week-core";
 import { badId, validIds } from "@/lib/ids";
@@ -62,7 +63,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       await client.query(`UPDATE plans SET status=$1, admin_note=$2, approved_by=$3, approved_at=$4, updated_at=now() WHERE id=$5`, [status, note, user.id, status === "approved" ? new Date().toISOString() : null, id]);
       const label = `خطتك ال${planPeriodLabel(cur.period)} (${cur.ps})`;
       const msg = status === "approved" ? `اعتُمدت ${label}` : status === "rejected" ? `رُفضت ${label}: ${note}` : `مطلوب تعديل ${label}: ${note}`;
-      await client.query(`INSERT INTO task_notifications(user_id,task_id,plan_id,kind,message,action_url) VALUES($1,NULL,$2,$3,$4,$5)`, [cur.user_id, id, `plan_${status}`, msg, `/plans?planId=${id}`]);
+      await notify({ kind: `plan_${status as "approved" | "rejected" | "needs_revision"}`, to: cur.user_id, planId: id, message: msg }, client);
       await client.query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,$2,'plan',$3,$4)`, [user.id, status, id, JSON.stringify({ from: cur.status, to: status, note })]);
       await client.query("COMMIT");
       return NextResponse.json({ ok: true });
@@ -79,7 +80,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (!cur.n) return NextResponse.json({ error: "أضف زيارة واحدة على الأقل قبل الإرسال" }, { status: 400 });
     return NextResponse.json({ error: "أُرسلت هذه الخطة بالفعل — حدّث الصفحة" }, { status: 409 });
   }
-  await notifyAdmins(id, "plan_pending", `${user.name} أرسل خطة أسبوع ${sent.rows[0].ps} للاعتماد`);
+  await notify({ kind: "plan_pending", to: { group: "staff" }, planId: id, message: `${user.name} أرسل خطة أسبوع ${sent.rows[0].ps} للاعتماد` });
   return NextResponse.json({ ok: true });
 }
 

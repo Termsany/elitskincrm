@@ -2,6 +2,7 @@ import { PDFDocument, StandardFonts, rgb, degrees, type PDFPage } from "pdf-lib"
 import { query, pool } from "@/lib/db";
 import { readLibraryFile, sha256, cleanName, type Who } from "@/lib/library";
 import { fulfillInTx } from "@/lib/sign-requests";
+import { notify } from "@/lib/notifications/notify";
 const VERIFY_HOST = process.env.PUBLIC_HOST || "crm.eliteskinsa.com";
 
 /** A placement as the user drew it on the page preview: fractions (0..1) of the displayed page, top-left origin. */
@@ -84,7 +85,7 @@ export async function signDocument(u: Who, src: string, id: string, placements: 
       [u.id, name, `${placements.some(p => assets.find(a => a.id === p.asset_id)?.kind === "stamp") ? "مختوم" : "موقّع"} بواسطة ${u.name} · Ref ${ref}`, out.length, out, hash, opts.visibility === "team" ? "team" : "private", src, id, JSON.stringify(meta), file.ownerId && file.ownerId !== u.id ? file.ownerId : null]);
     if (opts.requestId && !(await fulfillInTx(client, u, opts.requestId, src, id, r.rows[0].id))) { await client.query("ROLLBACK"); return { status: 409, error: "طلب التوقيع مغلق أو غير مطابق للملف" }; }
     await client.query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'sign','library_file',$2,$3)`, [u.id, r.rows[0].id, JSON.stringify({ ref, src, id, sha256: hash, placements: placements.length })]);
-    if (!opts.requestId && file.ownerId && file.ownerId !== u.id) await client.query(`INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,entity_type,entity_id) VALUES($1,NULL,'document_signed',$2,$3,'library_file',$4)`, [file.ownerId, `${u.name} وقّع/ختم مستند: ${file.name}`, `/library?file=${r.rows[0].id}`, r.rows[0].id]);
+    if (!opts.requestId && file.ownerId && file.ownerId !== u.id) await notify({ kind: "document_signed", to: file.ownerId, entity: { type: "library_file", id: r.rows[0].id }, url: `/library?file=${r.rows[0].id}`, message: `${u.name} وقّع/ختم مستند: ${file.name}` }, client);
     await client.query("COMMIT");
     return { status: 201, id: r.rows[0].id as string, ref, sha256: hash, name };
   } catch (e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }

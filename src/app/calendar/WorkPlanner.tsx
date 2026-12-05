@@ -470,7 +470,7 @@ function Detail({ item: i, mode, isAdmin, today, onClose, onMove, onMoveEvent, o
           <div className="rounded-xl border border-[var(--border)] p-2.5"><div className="text-xs font-bold text-[var(--muted)] mb-1.5">نقل إلى الساعة نفسها في يوم آخر</div>
             <div className="flex gap-2"><input type="date" value={to} onChange={e => setTo(e.target.value)} className="flex-1 rounded-lg border border-[var(--border)] px-2 py-1.5 text-sm" /><button onClick={() => onMoveEvent(r.id, to)} disabled={to === r.date} className="rounded-lg bg-[var(--navy)] text-white px-3 text-sm font-bold disabled:opacity-40">نقل</button></div></div>
         </>}
-        {r.task_id && <Link href={`/tasks?task=${r.task_id}`} className="block rounded-xl border border-[var(--border)] py-2 text-center text-sm font-bold">فتح المهمة المرتبطة</Link>}
+        {r.task_id && <Link href={`/tasks?view=full&task=${r.task_id}`} className="block rounded-xl border border-[var(--border)] py-2 text-center text-sm font-bold">فتح المهمة المرتبطة</Link>}
       </>;
     }
     if (i.kind === "followup") { const r = i.row; return <>
@@ -486,7 +486,7 @@ function Detail({ item: i, mode, isAdmin, today, onClose, onMove, onMoveEvent, o
     </>; }
     const r = i.row; return <>
       <div className="text-lg font-extrabold text-[var(--navy)]">{r.title}</div><div className="text-sm text-[var(--muted)]">مستحقة {fmtDay(r.date)}</div>
-      <Link href={`/tasks?task=${r.id}`} className="block rounded-xl bg-[var(--navy)] text-white py-3 text-center font-bold">فتح المهمة</Link>
+      <Link href={`/tasks?view=full&task=${r.id}`} className="block rounded-xl bg-[var(--navy)] text-white py-3 text-center font-bold">فتح المهمة</Link>
     </>;
   })();
   return (

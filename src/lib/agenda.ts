@@ -1,6 +1,7 @@
 import { query, pool } from "@/lib/db";
 import type { Q } from "@/lib/plan-changes";
-import { applyReplace, CLOSED_DAY_ERROR, closedDates, mergeIntoPending, notifyAdmins, requestWhat } from "@/lib/plan-changes";
+import { applyReplace, CLOSED_DAY_ERROR, closedDates, mergeIntoPending, requestWhat } from "@/lib/plan-changes";
+import { notify } from "@/lib/notifications/notify";
 import { addDays, weekStartOf } from "@/lib/plan-week-core";
 import { UUID_RE } from "@/lib/fmt";
 
@@ -103,9 +104,11 @@ async function requestChange(db: Q, planId: string, u: Who, op: Record<string, u
 }
 /** A visit added or moved onto a day outside the plan's dates widens them (a weekly plan grows into an opened Fri/Sat). */
 const widen = (db: Q, planId: string, date: string) => db.query("UPDATE plans SET period_start=LEAST(period_start,$2::date), period_end=GREATEST(period_end,$2::date), updated_at=now() WHERE id=$1", [planId, date]);
+/** A change to an approved plan waits for the admin: one unread notice per plan, however many changes are merged into it. */
+const changeRequested = (planId: string, message: string) => notify({ kind: "plan_change_request", to: { group: "staff" }, planId, message, once: true });
 /** The admin is reviewing a pending plan: tell him it changed (once until he reads it). A plan sent back for changes waits for the rep to resubmit. */
 async function afterDirectEdit(res: { status: number; edited?: { planId: string; status: string } }, u: Who) {
-  if (res.edited?.status === "pending") await notifyAdmins(res.edited.planId, "plan_updated", `${u.name} عدّل خطته المرسلة للاعتماد`, true);
+  if (res.edited?.status === "pending") await notify({ kind: "plan_updated", to: { group: "staff" }, planId: res.edited.planId, message: `${u.name} عدّل خطته المرسلة للاعتماد`, once: true });
   const { edited: _e, ...out } = res; void _e; return out;
 }
 
@@ -138,7 +141,7 @@ export async function movePlanItem(u: Who, itemId: string, date: string, note: s
     await requestChange(db, it.plan_id, u, op, { item_id: itemId, date: it.date }, note, "نقل زيارة");
     return { status: 202, requested: true, notify: `${u.name} طلب نقل زيارة ${it.doctor_name} من ${it.date} إلى ${date}`, planId: it.plan_id };
   });
-  if ("notify" in res && res.notify) { await notifyAdmins(res.planId, "plan_change_request", res.notify); return { status: 202, requested: true }; }
+  if ("notify" in res && res.notify) { await changeRequested(res.planId, res.notify); return { status: 202, requested: true }; }
   return afterDirectEdit(res, u);
 }
 
@@ -174,7 +177,7 @@ export async function addPlanItem(u: Who, ownerId: string, date: string, doctorI
     await insert(p.rows[0].id);
     return { status: 201, ok: true, planId: p.rows[0].id as string, newPlan: true };
   });
-  if ("notify" in res && res.notify) { await notifyAdmins(res.notify.planId, "plan_change_request", res.notify.msg); return { status: 202, requested: true }; }
+  if ("notify" in res && res.notify) { await changeRequested(res.notify.planId, res.notify.msg); return { status: 202, requested: true }; }
   return afterDirectEdit(res, u);
 }
 
@@ -201,7 +204,7 @@ export async function removePlanItem(u: Who, itemId: string, reason: string) {
     await requestChange(db, it.plan_id, u, op, { item_id: itemId, date: it.date }, n, n);
     return { status: 202, requested: true, notify: `${u.name} طلب حذف زيارة ${it.doctor_name} يوم ${it.date}${reason ? ` — ${reason}` : ""}`, planId: it.plan_id };
   });
-  if ("notify" in res && res.notify) { await notifyAdmins(res.planId, "plan_change_request", res.notify); return { status: 202, requested: true }; }
+  if ("notify" in res && res.notify) { await changeRequested(res.planId, res.notify); return { status: 202, requested: true }; }
   return afterDirectEdit(res, u);
 }
 
@@ -249,8 +252,8 @@ export async function reviewChangeRequest(u: Who, id: string, approve: boolean, 
     }
     await db.query("UPDATE plan_edit_requests SET status=$2, admin_note=$3, reviewed_by=$4, reviewed_at=now() WHERE id=$1", [id, approve ? "approved" : "rejected", adminNote, u.id]);
     const what = requestWhat(ops);
-    await db.query("INSERT INTO task_notifications(user_id,task_id,plan_id,kind,message,action_url) VALUES($1,NULL,$2,$3,$4,$5)",
-      [req.requested_by, req.plan_id, approve ? "plan_change_approved" : "plan_change_rejected", `${approve ? "تمت الموافقة على" : "تم رفض"} طلبك: ${what}${adminNote ? ` — ${adminNote}` : ""}`, `/plans?planId=${req.plan_id}`]);
+    await notify({ kind: approve ? "plan_change_approved" : "plan_change_rejected", to: req.requested_by, planId: req.plan_id,
+      message: `${approve ? "تمت الموافقة على" : "تم رفض"} طلبك: ${what}${adminNote ? ` — ${adminNote}` : ""}` }, db);
     await db.query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,$2,'plan_edit_request',$3,$4)", [u.id, approve ? "approve" : "reject", id, what]);
     return { status: 200, ok: true };
   });

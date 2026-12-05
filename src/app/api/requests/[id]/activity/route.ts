@@ -3,6 +3,7 @@ import { pool, query } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { canTransitionRequest } from "@/lib/request-workflow";
 import { badId, validIds } from "@/lib/ids";
+import { notify } from "@/lib/notifications/notify";
 
 async function authorizedRequest(id: string, user: { id: string; role: string }) {
   const result = await query("SELECT requester_id,title,status,assigned_to FROM service_requests WHERE id=$1", [id]);
@@ -100,21 +101,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     if (user.role === "admin") {
       if (visibility === "shared") {
-        await client.query(
-          "INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,entity_type,entity_id) VALUES($1,NULL,'service_request_comment',$2,$3,'service_request',$4)",
-          [request.requester_id, `رد جديد على طلبك: ${request.title}`, `/requests?request=${id}`, id],
-        );
+        await notify({ kind: "service_request_comment", to: request.requester_id, entity: { type: "service_request", id }, url: `/requests?request=${id}`, message: `رد جديد على طلبك: ${request.title}` }, client);
       }
     } else {
-      const recipients = request.assigned_to
-        ? [{ id: request.assigned_to }]
-        : (await client.query("SELECT id FROM users WHERE role='admin' AND active=true")).rows;
-      for (const recipient of recipients) {
-        await client.query(
-          "INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,entity_type,entity_id) VALUES($1,NULL,'service_request_comment',$2,$3,'service_request',$4)",
-          [recipient.id, `${user.name} أضاف تحديثًا على الطلب: ${request.title}`, `/admin/requests?request=${id}`, id],
-        );
-      }
+      await notify({ kind: "service_request_comment", to: request.assigned_to ? String(request.assigned_to) : { group: "admins" }, entity: { type: "service_request", id },
+        url: `/admin/requests?request=${id}`, message: `${user.name} أضاف تحديثًا على الطلب: ${request.title}` }, client);
     }
     await client.query("COMMIT");
     return NextResponse.json({ ok: true, status: nextStatus });

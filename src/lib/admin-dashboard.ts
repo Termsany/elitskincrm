@@ -45,7 +45,7 @@ export async function inbox(): Promise<Group[]> {
     g("sales", "مبيعات وتوقعات", "💰", "/sales?tab=workspace", sales as Array<Record<string, any>>, () => "/sales?tab=workspace"),
     g("doctors", "طلبات أطباء", "🩺", "/admin/requests", doctorReqs, () => "/admin/requests"),
     g("service", "طلبات خدمة", "📨", "/admin/requests", service, r => `/admin/requests?request=${r.id}`),
-    g("tasks", "مهام متأخرة", "⏰", "/tasks", tasks, () => "/tasks"),
+    g("tasks", "مهام متأخرة", "⏰", "/tasks?view=full", tasks, r => `/tasks?view=full&task=${r.id}`),
   ].filter(x => x.count > 0);
 }
 

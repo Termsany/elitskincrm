@@ -79,7 +79,7 @@ export function taskToWorkItem(row: TaskRow, role: string, unread = 0, now = new
     priority: priorityMap[row.priority] || 'normal', due_at: dueAt, overdue,
     needs_action: role !== 'admin' && open,
     owner_name: row.assignee_names, requester_name: row.creator_name, unread,
-    href: '/tasks?view=full', updated_at: iso(row.updated_at) || new Date(0).toISOString(),
+    href: `/tasks?view=full&task=${row.id}`, updated_at: iso(row.updated_at) || new Date(0).toISOString(),
   };
 }
 

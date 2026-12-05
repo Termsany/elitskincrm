@@ -19,7 +19,7 @@ const REP_LINKS: DashboardQuickLink[] = [
   { href: "/doctors", label: "الأطباء", detail: "ملفات الأطباء والمتابعات والمفضلة", icon: "doctors" },
   { href: "/plans", label: "الخطط", detail: "رتّب خطتك وتابع التنفيذ", icon: "plans" },
   { href: "/products", label: "المنتجات", detail: "العروض والبروشورات و e-Detailing", icon: "products" },
-  { href: "/tasks", label: "المهام", detail: "المهام المطلوبة والمتأخرة", icon: "tasks" },
+  { href: "/tasks?view=full", label: "المهام", detail: "المهام المطلوبة والمتأخرة", icon: "tasks" },
   { href: "/sales", label: "المبيعات", detail: "الهدف السنوي والأداء الشهري", icon: "sales" },
 ];
 

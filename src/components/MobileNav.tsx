@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { dashboardMobileLinks } from "@/lib/dashboard-workspace";
 import NotificationsBell from "./NotificationsBell";
+import { signOut } from "@/lib/sign-out";
 import { Icon } from "@/components/Icon";
 import { Logo, BrandMark, Wordmark } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -22,7 +23,7 @@ export default function MobileNav({ items, active, name, role }: { items: Item[]
   async function logout() {
     setLoggingOut(true);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await signOut();
     } finally {
       router.replace("/login");
       router.refresh();
@@ -36,7 +37,7 @@ export default function MobileNav({ items, active, name, role }: { items: Item[]
         <span dir="ltr" className="inline-flex items-center justify-center gap-1.5"><BrandMark size={24} /><Wordmark height={16} tone="onLight" className="es-on-light-only" /><Wordmark height={16} tone="onDark" className="es-on-dark-only" /></span>
         <span className="block truncate text-[10.5px] text-[var(--muted)]">{name}</span>
       </Link>
-      <div className="flex shrink-0 items-center gap-1"><NotificationsBell role={role} /></div>
+      <div className="flex shrink-0 items-center gap-1"><NotificationsBell variant="mobile" /></div>
     </header>
 
     <nav aria-label="التنقل السريع" className="es-tabbar lg:hidden">

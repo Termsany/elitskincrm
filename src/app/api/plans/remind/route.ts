@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { nextWeekStart, weekDays } from "@/lib/plan-week-core";
 import { riyadhToday } from "@/lib/visit-intel";
-import { putDaily } from "@/lib/daily-notify";
+import { notify } from "@/lib/notifications/notify";
 
 /** Admin: remind every active rep with no plan for next week to send one (once a day per rep). The admin never builds the plan. */
 export async function POST() {
@@ -15,7 +15,7 @@ export async function POST() {
     ORDER BY u.name`, [ws, we])).rows;
   const sent: string[] = [];
   for (const r of reps) {
-    if (await putDaily(r.id, "plan_remind", `🗓️ المدير بانتظار خطتك للأسبوع القادم (من ${ws}) — رتّبها وأرسلها`, "/plans", today)) sent.push(r.name);
+    if ((await notify({ kind: "plan_remind", to: r.id, message: `🗓️ المدير بانتظار خطتك للأسبوع القادم (من ${ws}) — رتّبها وأرسلها`, url: "/plans", day: today })).written) sent.push(r.name);
   }
   return NextResponse.json({ sent, missing: reps.map(r => r.name) });
 }

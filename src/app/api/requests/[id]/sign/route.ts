@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { PDFDocument, type PDFImage } from "pdf-lib";
 import { pool } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { notify } from "@/lib/notifications/notify";
 
 type SignBody = { asset_id?: unknown; kind?: unknown; page_number?: unknown; x?: unknown; y?: unknown; width?: unknown; height?: unknown };
 type RequestRow = { requester_id: string; title: string; file_data: Buffer | null; file_name: string | null; file_mime: string | null; signed_file_data: Buffer | null; signed_file_mime: string | null; status: string };
@@ -52,7 +53,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const action = await client.query(`INSERT INTO document_sign_actions(request_id,actor_id,asset_id,kind,page_number,x,y,width,height) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [id, user.id, asset.id, kind, pageNumber, x, y, width, height]);
     await client.query(`UPDATE service_requests SET status='completed',signed_file_data=$1,signed_file_name=$2,signed_file_mime='application/pdf',signed_sha256=$3,signed_at=now(),signed_by=$4,responded_at=now(),responded_by=$4,updated_at=now(),last_action_at=now(),claimed_at=COALESCE(claimed_at,now()),closed_at=NULL,resolution_summary=$5,response=$5 WHERE id=$6`, [output, `signed-${request.file_name || "document.pdf"}`, hash, user.id, responseMessage, id]);
     await client.query(`INSERT INTO service_request_events(request_id,actor_id,event_type,visibility,message,from_status,to_status) VALUES($1,$2,'document_signed','shared',$3,$4,'completed')`, [id, user.id, responseMessage, request.status]);
-    await client.query(`INSERT INTO task_notifications(user_id,task_id,kind,message,action_url,entity_type,entity_id) VALUES($1,NULL,'document_signed',$2,$3,'service_request',$4)`, [request.requester_id, `تم توقيع/ختم مستندك: ${request.title}`, `/requests?request=${id}`, id]);
+    await notify({ kind: "document_signed", to: request.requester_id, entity: { type: "service_request", id }, url: `/requests?request=${id}`, message: `تم توقيع/ختم مستندك: ${request.title}` }, client);
     await client.query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'sign','service_request',$2,$3)`, [user.id, id, JSON.stringify({ kind, page_number: pageNumber, asset_id: asset.id, sha256: hash, action_id: action.rows[0].id })]);
     await client.query("COMMIT");
     return NextResponse.json({ ok: true, sha256: hash, action_id: action.rows[0].id });

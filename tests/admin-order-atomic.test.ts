@@ -33,6 +33,13 @@ function database(options: { failNotification?: boolean; holdNotification?: Retu
       query: async (sql: string, args: unknown[] = []) => {
         queries.push(sql);
         if (sql === 'BEGIN') return { rows: [] };
+        if (/^INSERT INTO task_notifications\b/i.test(sql)) {
+          enteredNotification.resolve();
+          if (options.holdNotification) await options.holdNotification.promise;
+          if (options.failNotification) throw new Error('notification failed');
+          notification = { user: String((args[0] as string[])[0]), id: String(args[6]), kind: String(args[1]), message: String(args[2]) };
+          return { rowCount: 1, rows: [{ created: true }] };
+        }
         if (/SELECT\b/i.test(sql)) {
           if (!/FOR UPDATE\b/i.test(sql)) throw new Error('missing row lock');
           const prior = lock;
@@ -45,13 +52,6 @@ function database(options: { failNotification?: boolean; holdNotification?: Retu
         if (/^UPDATE visit_items\b/i.test(sql)) {
           if (!unlock) throw new Error('update without lock');
           pending = { status: String(args[0]), note: String(args[1]) };
-          return { rowCount: 1, rows: [] };
-        }
-        if (/^INSERT INTO task_notifications\b/i.test(sql)) {
-          enteredNotification.resolve();
-          if (options.holdNotification) await options.holdNotification.promise;
-          if (options.failNotification) throw new Error('notification failed');
-          notification = { user: String(args[0]), id: String(args[1]), kind: String(args[2]), message: String(args[3]) };
           return { rowCount: 1, rows: [] };
         }
         if (sql === 'COMMIT' || sql === 'ROLLBACK') {

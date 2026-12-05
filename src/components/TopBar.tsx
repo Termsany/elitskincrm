@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import NotificationsBell from "./NotificationsBell";
+import { signOut } from "@/lib/sign-out";
 
 /** Desktop top bar: page title, search (command palette for admins, doctors search for reps), bell, one accent action and the account menu. */
 export default function TopBar({ title, role, name, email, roleLabel, initials, palette }: { title: string; role: string; name: string; email: string; roleLabel: string; initials: string; palette: boolean }) {
@@ -26,7 +27,7 @@ export default function TopBar({ title, role, name, email, roleLabel, initials, 
   };
   async function logout() {
     setBusy(true);
-    try { await fetch("/api/auth/logout", { method: "POST" }); } finally { router.replace("/login"); router.refresh(); }
+    try { await signOut(); } finally { router.replace("/login"); router.refresh(); }
   }
   const search = <><Icon name="search" size={18} /><span className="flex-1 truncate text-right">{palette ? "ابحث أو نفّذ إجراءً" : "ابحث عن طبيب أو عيادة"}</span>{palette && <kbd dir="ltr">Ctrl K</kbd>}</>;
 
@@ -35,7 +36,7 @@ export default function TopBar({ title, role, name, email, roleLabel, initials, 
     {palette
       ? <button type="button" onClick={() => window.dispatchEvent(new Event("open-command-palette"))} className="es-search-pill w-[300px] xl:w-[340px]">{search}</button>
       : <Link href="/doctors" className="es-search-pill w-[280px]">{search}</Link>}
-    <NotificationsBell role={role} />
+    <NotificationsBell variant="bar" />
     <Link href={isAdmin ? "/plans" : "/visits/new"} className="es-btn-accent">{isAdmin ? "خطط الفريق" : "تسجيل زيارة"}<Icon name={isAdmin ? "plans" : "new-visit"} size={18} /></Link>
     <div ref={box} className="relative">
       <button ref={btn} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true" aria-label={`الحساب: ${name}`} title={name} className="es-avatar">{initials || "ES"}</button>

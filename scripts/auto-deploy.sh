@@ -18,7 +18,7 @@ log() { echo "$(date -uIs) $*"; }
 
 # Puts a failure message in every active admin's notification bell inside the app (best effort).
 notify_admins() {
-  printf '%s\n' "INSERT INTO task_notifications(user_id, task_id, kind, message, action_url) SELECT id, NULL, 'deploy_failed', :'msg', '/' FROM users WHERE role::text='admin' AND active=true;" \
+  printf '%s\n' "INSERT INTO task_notifications(user_id, task_id, kind, message, action_url) SELECT id, NULL, 'deploy_failed', :'msg', '/admin' FROM users WHERE role::text='admin' AND active=true;" \
     | docker compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -v msg="$1" -U "$POSTGRES_USER" -d "$POSTGRES_DB"' _ "$1" >/dev/null 2>&1 || true
 }
 fail() { log "FAIL: $1"; notify_admins "⚠ فشل تحديث البرنامج على الخادم: $2"; exit 1; }

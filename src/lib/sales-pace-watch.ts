@@ -1,7 +1,7 @@
 import { query } from "@/lib/db";
 import { salesPace } from "@/lib/sales-pace";
-import { putDaily, type DailyKind } from "@/lib/daily-notify";
 import { PACE_BEHIND_PCT } from "@/lib/pace-rules";
+import { notify } from "@/lib/notifications/notify";
 
 /**
  * Daily morning nudge:
@@ -10,8 +10,6 @@ import { PACE_BEHIND_PCT } from "@/lib/pace-rules";
  * One row per person per day (unique index on kind + notification_date, migration 077). This is the only pace message a rep gets.
  */
 const sar = (n: number) => `${Math.round(n || 0).toLocaleString("en-US")} ر.س`;
-
-const put = (uid: string, kind: DailyKind, msg: string, url: string, day: string, force = false) => putDaily(uid, kind, msg, url, day, { force });
 
 export async function sendPaceNudge(today: string, force = false) {
   try {
@@ -24,7 +22,7 @@ export async function sendPaceNudge(today: string, force = false) {
       const msg = r.status === "bad" ? `⚠ متابعة اليوم: المطلوب ${sar(r.required_per_day)} في اليوم × ${r.days_left} يوم متبقٍ · حتى اليوم ${sar(r.actual)} من ${sar(r.target)} (${r.pct}%)`
         : r.status === "warn" ? `📊 متابعة اليوم: ${sar(r.actual)} من ${sar(r.target)} (${r.pct}%) · ${sar(r.required_per_day)} في اليوم × ${r.days_left} يوم متبقٍ`
         : null;
-      if (msg) sent += await put(r.rep_id, "sales_pace", msg, "/sales", today, force);
+      if (msg) sent += (await notify({ kind: "sales_pace", to: r.rep_id, message: msg, url: "/sales", day: today, refresh: force })).written;
     }
     // admin summary on days 10, 20, 25, and the last 5 days of the month
     const isDanger = day === 10 || day === 20 || day === 25 || day >= p.days - 4;
@@ -33,8 +31,7 @@ export async function sendPaceNudge(today: string, force = false) {
       if (behind.length) {
         const list = behind.slice(0, 5).map(r => `${r.name} ${r.pct}%`).join(" · ");
         const msg = day >= p.days - 4 ? `⏰ آخر ${p.days - day + 1} أيام في الشهر — ${behind.length} مندوب متأخر: ${list}` : `📊 متابعة ${day}/${p.days}: ${behind.length} مندوب تحت ${PACE_BEHIND_PCT}% — ${list}`;
-        const admins = (await query<{ id: string }>("SELECT id FROM users WHERE role::text='admin' AND active")).rows;
-        for (const a of admins) sent += await put(a.id, "sales_pace", msg, "/sales", today, force);
+        sent += (await notify({ kind: "sales_pace", to: { group: "admins" }, message: msg, url: "/sales", day: today, refresh: force })).written;
       }
     }
     return { sent };

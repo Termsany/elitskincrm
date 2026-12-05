@@ -4,6 +4,7 @@ import { query } from "@/lib/db";
 import { badId, validIds } from "@/lib/ids";
 import { canAccessTask } from "@/lib/task-access";
 import { commentSchema } from "@/lib/validation";
+import { notify } from "@/lib/notifications/notify";
 export async function GET(_req: Request, { params }: { params: Promise<{id:string}> }){if(!validIds(await params))return badId();
   const user=await getCurrentUser(); if(!user) return NextResponse.json({error:"Unauthorized"},{status:401});
   const {id}=await params;
@@ -24,6 +25,6 @@ export async function POST(req: Request, { params }: { params: Promise<{id:strin
   const task=await query(`SELECT created_by, title FROM tasks WHERE id=$1`,[id]);
   const creator=String(task.rows[0]?.created_by||"");
   const toNotify=new Set([...assignees.rows.map((x:Record<string,unknown>)=> String(x.user_id)), creator].filter(x=> x && x!==user.id));
-  for(const uid of toNotify) await query(`INSERT INTO task_notifications(user_id, task_id, kind, message) VALUES($1,$2,'comment',$3)`,[uid,id,`${user.name} علّق على: ${task.rows[0]?.title}`]);
+  await notify({ kind: "comment", to: [...toNotify], taskId: id, message: `${user.name} علّق على: ${task.rows[0]?.title}` });
   return NextResponse.json({id:r.rows[0].id},{status:201});
 }

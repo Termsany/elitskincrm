@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/session";
 import { query, pool } from "@/lib/db";
 import { isIsoDate } from "@/lib/validation";
 import { ENTRY_STATUSES, entryStatus } from "@/lib/visit-workflow";
+import { notify } from "@/lib/notifications/notify";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type Item = { productId: string; quantity: number; purpose?: string };
@@ -103,11 +104,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
     if (orders !== undefined) {
       await client.query("DELETE FROM visit_items WHERE visit_id=$1 AND kind='order' AND approval_status='pending'", [id]);
-      const admins = isAdmin ? { rows: [] as Array<{ id: string }> } : await client.query("SELECT id FROM users WHERE role IN ('admin','sales_manager') AND active=true");
       for (const it of orders) {
         const status = isAdmin ? "approved" : "pending";
         const order = await client.query("INSERT INTO visit_items(visit_id, product_id, kind, quantity, approval_status, approved_by, approved_at) VALUES($1,$2,'order',$3,$4,$5,$6) RETURNING id", [id, it.productId, it.quantity, status, isAdmin ? user.id : null, isAdmin ? new Date() : null]);
-        for (const admin of admins.rows) await client.query("INSERT INTO task_notifications(user_id,task_id,order_item_id,kind,message) VALUES($1,NULL,$2,'order_pending',$3)", [admin.id, order.rows[0].id, `${user.name} حدّث طلب أوردر ويحتاج موافقة`]);
+        if (!isAdmin) await notify({ kind: "order_pending", to: { group: "staff" }, orderItemId: order.rows[0].id, message: `${user.name} عدّل طلبية وتحتاج إلى اعتماد` }, client);
       }
     }
     await client.query("COMMIT");

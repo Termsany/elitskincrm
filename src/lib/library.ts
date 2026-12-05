@@ -31,7 +31,7 @@ const UNION = `
   WHERE ($2::boolean OR v.sales_rep_id=$1::uuid)
   UNION ALL
   SELECT 'task', a.id::text, a.file_name, a.mime_type, a.size_bytes::bigint, a.created_at, t.created_by::text, COALESCE(u.name,'—'),
-    'مرفقات المهام', '', 'private', false, 'task', t.id::text, 'مهمة · ' || t.title, '/tasks'
+    'مرفقات المهام', '', 'private', false, 'task', t.id::text, 'مهمة · ' || t.title, '/tasks?view=full&task=' || t.id::text
   FROM task_attachments a JOIN tasks t ON t.id=a.task_id LEFT JOIN users u ON u.id=t.created_by
   WHERE ($2::boolean OR t.created_by=$1::uuid OR t.assigned_to=$1::uuid OR EXISTS(SELECT 1 FROM task_assignees x WHERE x.task_id=t.id AND x.user_id=$1::uuid))
   UNION ALL

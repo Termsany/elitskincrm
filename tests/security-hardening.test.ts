@@ -146,8 +146,8 @@ describe('sales manager limits', () => {
     expect(sqls().some(s => s.includes('daftra_invoices'))).toBe(false);
   });
   it('gets no expenses, password-reset or HR counts in the live bell', async () => {
-    const live = await import('@/app/api/notifications/live/route');
-    expect((await live.GET()).status).toBe(200);
+    const { liveItems } = await import('@/lib/notifications/feed');
+    await liveItems(session.user as never);
     expect(sqls().some(s => /FROM expenses|password_reset_requests/.test(s))).toBe(false);
     const ac = db.query.mock.calls.find(c => String(c[0]).includes('service_requests'))!;
     expect(ac[1][2]).toEqual(['leave', 'exit_reentry', 'advance', 'salary_letter']);
@@ -155,8 +155,8 @@ describe('sales manager limits', () => {
   it('the owner still gets them', async () => {
     session.user = { id: 'u-own', role: 'admin', name: 'O' };
     db.query.mockResolvedValue({ rows: [{ n: 2 }], rowCount: 1 });
-    const live = await import('@/app/api/notifications/live/route');
-    const items = (await (await live.GET()).json()).items.map((i: { key: string }) => i.key);
+    const { liveItems } = await import('@/lib/notifications/feed');
+    const items = (await liveItems(session.user as never)).map(i => i.key);
     expect(items).toEqual(expect.arrayContaining(['pendingExpenses', 'passwordResets']));
   });
 });

@@ -1,16 +1,14 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { buildAutoPlans } from "@/lib/auto-plan";
 import { riyadhToday } from "@/lib/visit-intel";
 import { ADMIN_PLAN_EDIT_ERROR, DAY_RE } from "@/lib/agenda";
 import { addDays, weekday } from "@/lib/plan-week-core";
+import { cronAuthorized } from "@/lib/cron-auth";
 
-const cronOk = (req: Request) => { const s = process.env.CRON_SECRET?.trim(); if (!s) return false; const a = Buffer.from(req.headers.get("authorization") ?? ""), e = Buffer.from(`Bearer ${s}`); return a.length === e.length && timingSafeEqual(a, e); };
-
-/** Thursday job: draft next week's plan for every rep that has none. */
+/** Thursday 12:00 Riyadh (reminder worker): draft next week's plan for every rep that has none. */
 export async function GET(req: Request) {
-  if (!cronOk(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!cronAuthorized(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   return NextResponse.json(await buildAutoPlans(riyadhToday(), { notify: true }));
 }
 

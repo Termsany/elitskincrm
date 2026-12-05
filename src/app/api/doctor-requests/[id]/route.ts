@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { doctorUpdateFields, DOCTOR_REQUEST_FIELDS } from "@/lib/doctor-request-apply";
+import { notify } from "@/lib/notifications/notify";
 
 const DUPLICATE = "يوجد طبيب مسجَّل بالاسم والعيادة ورقم الهاتف نفسها — عدّل البيانات أو ارفض الطلب";
 
@@ -30,7 +31,7 @@ export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){
    }}
   const nextStatus=status||reqRow.status;
   await client.query(`UPDATE doctor_requests SET status=$1,payload=$2::jsonb,admin_note=$3,reviewed_by=$4,reviewed_at=CASE WHEN $1<>'pending' THEN now() ELSE reviewed_at END WHERE id=$5`,[nextStatus,JSON.stringify(payload),String(body?.admin_note||reqRow.admin_note||""),user.id,id]);
-  await client.query(`INSERT INTO task_notifications(user_id,task_id,kind,message) VALUES($1,NULL,$2,$3)`,[reqRow.requester_id,`doctor_request_${nextStatus}`,nextStatus==="approved"?"تمت الموافقة على طلب الطبيب وتطبيقه":nextStatus==="rejected"?`تم رفض طلب الطبيب: ${String(body?.admin_note||"")}`:"تم تعديل طلب الطبيب من الإدارة، وهو بانتظار الاعتماد"]);
+  await notify({kind:nextStatus==="approved"?"doctor_request_approved":nextStatus==="rejected"?"doctor_request_rejected":"doctor_request_pending",to:reqRow.requester_id,entity:{type:"doctor_request",id},message:nextStatus==="approved"?"تمت الموافقة على طلب الطبيب وتطبيقه":nextStatus==="rejected"?`تم رفض طلب الطبيب: ${String(body?.admin_note||"")}`:"تم تعديل طلب الطبيب من الإدارة، وهو بانتظار الاعتماد"},client);
   await client.query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,$2,'doctor_request',$3,$4)`,[user.id,status?status==="approved"?"approve":"reject":"update",id,JSON.stringify({payload,admin_note:body?.admin_note||""})]);
   await client.query("COMMIT"); return NextResponse.json({ok:true});
  }catch(e){await client.query("ROLLBACK");if((e as {code?:string})?.code==="23505")return NextResponse.json({error:DUPLICATE},{status:409});throw e;}finally{client.release();}

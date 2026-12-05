@@ -14,7 +14,7 @@ const statusLabel:Record<string,string>={pending:"قيد الانتظار", in_p
 const statusTone:Record<string,"success"|"warn"|"danger"|"neutral"|"info">={pending:"warn", in_progress:"info", completed:"success", failed:"danger", archived:"neutral"};
 const prioLabel:Record<string,string>={low:"منخفضة", medium:"متوسطة", high:"عالية", urgent:"عاجلة"};
 
-export default function TasksClient({ isAdmin, reps, currentUserId }: { isAdmin:boolean; reps:Rep[]; currentUserId:string }){const toast=useToast();
+export default function TasksClient({ isAdmin, reps, currentUserId, openTaskId }: { isAdmin:boolean; reps:Rep[]; currentUserId:string; openTaskId?:string }){const toast=useToast();
   const [tasks,setTasks]=useState<Task[]>([]);
   const [loading,setLoading]=useState(true),[loadError,setLoadError]=useState("");
   const {today,tomorrow}=taskReminderDateWindow();
@@ -65,10 +65,13 @@ export default function TasksClient({ isAdmin, reps, currentUserId }: { isAdmin:
     load();
   }
 
-  async function openDetail(task:Task){
-    const r=await fetch(`/api/tasks/${task.id}`).then(x=>x.json()).catch(()=>null);
+  async function openDetail(task:Pick<Task,"id">){
+    const r=await fetch(`/api/tasks/${task.id}`).then(x=>x.ok?x.json():null).catch(()=>null);
     if(r?.task) setDetail({...r,task:personalTask(r.task,currentUserId,isAdmin)});
+    else toast("تعذّر فتح المهمة","error");
   }
+  // a link to one task (notification, calendar) opens it straight away
+  useEffect(()=>{ if(openTaskId) void openDetail({id:openTaskId}); },[openTaskId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function addChecklist(){
     if(!clInput.trim()||!detail) return;

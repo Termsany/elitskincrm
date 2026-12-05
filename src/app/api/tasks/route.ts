@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
+import { notify } from "@/lib/notifications/notify";
 
 export async function GET(req: Request){
   const user = await getCurrentUser();
@@ -56,8 +57,8 @@ export async function POST(req: Request){
   const taskId=r.rows[0].id as string;
   for(const uid of assignedIds){
     await query(`INSERT INTO task_assignees(task_id, user_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, [taskId, uid]);
-    await query(`INSERT INTO task_notifications(user_id, task_id, kind, message) VALUES($1,$2,'assigned',$3)`, [uid, taskId, `مهمة جديدة: ${title}`]);
   }
+  await notify({ kind: "assigned", to: assignedIds, except: user.id, taskId, message: `مهمة جديدة: ${title}` });
   // Handle checklist if provided
   const checklist = body.checklist as string[]|undefined;
   if(Array.isArray(checklist)){

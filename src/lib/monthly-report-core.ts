@@ -82,8 +82,6 @@ export function salesSummary(month: string, actual: Record<string, number>, targ
   return { actual: cur, target: tgt, pct: pctOf(cur, tgt), prev: last, change: changePct(cur, last), ytd, ytdTarget, ytdOnTarget, ytdPct: pctOf(ytdOnTarget, ytdTarget), targetMonths: tMonths.length };
 }
 
-/** Notification kind of the monthly report (bell + dedupe index from migration 082). */
-export const MONTHLY_REPORT_KIND = "monthly_report";
 /**
  * Pure: the monthly-report notifications sent at the start of a month (`today`, Riyadh): each rep gets a link to his
  * report for the previous month, each admin / sales manager a link to the team's reps view for that month.
