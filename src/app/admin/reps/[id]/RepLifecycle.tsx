@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
-import { FIELD } from "../RepParts";
+import { FIELD } from "@/components/ui";
 
 type Counts = { visits: number; visitItems: number; visitAttachments: number; plans: number; planItems: number; serviceRequests: number; doctorRequests: number; productAssignments: number; taskAssignments: number; tasks: number; taskComments: number; taskAttachments: number; notifications: number; sessions: number; annualSalesTarget: number; targetYears: number; targetVersions: number; targetMonths: number; targetLines: number; targetOverrides: number; forecastLateExceptions: number };
 const labels: Record<keyof Counts, string> = { visits: "الزيارات", visitItems: "تفاصيل العينات/المنتجات", visitAttachments: "مرفقات الزيارات", plans: "الخطط", planItems: "عناصر الخطط", serviceRequests: "طلبات الخدمات", doctorRequests: "طلبات الأطباء", productAssignments: "تخصيصات المنتجات", taskAssignments: "إسنادات المهام", tasks: "المهام الخاصة غير المشتركة", taskComments: "تعليقات المندوب", taskAttachments: "مرفقات المهام الخاصة", notifications: "إشعاراته", sessions: "جلسات الدخول", annualSalesTarget: "الهدف السنوي (ريال)", targetYears: "الأهداف السنوية", targetVersions: "نسخ توزيع الأهداف", targetMonths: "التوزيع الشهري", targetLines: "تفاصيل الأهداف", targetOverrides: "تعديلات الأهداف الشهرية", forecastLateExceptions: "استثناءات التوقعات المتأخرة" };

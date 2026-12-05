@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { CHART, FIELD_SM, Head, SOFT_SM, TD, TH } from "@/components/office/kit";
+import { CHART, FIELD_SM, Section, SOFT_SM, TD, TH } from "@/components/ui";
 
 import { sar, num, short } from "@/lib/fmt";
 export { sar, num, short };
@@ -26,10 +26,7 @@ export function Kpi({ label, value, sub, icon }: { label: string; value: string;
 }
 
 export function Card({ title, hint, right, children, className = "" }: { title?: string; hint?: string; right?: React.ReactNode; children: React.ReactNode; className?: string }) {
-  return <section className={`es-card min-w-0 ${className}`}>
-    {(title || right) && <Head title={<>{title}{hint && <Hint text={hint} />}</>} as="h3" className="mb-4">{right}</Head>}
-    {children}
-  </section>;
+  return <Section as="h3" title={title ? <>{title}{hint && <Hint text={hint} />}</> : undefined} actions={right} className={className}>{children}</Section>;
 }
 
 export function ExcelBtn({ href, label = "Excel" }: { href: string; label?: string }) {

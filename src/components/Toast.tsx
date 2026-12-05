@@ -8,9 +8,9 @@ type ToastItem = { id: number; message: string; tone: ToastTone };
 const ToastContext = createContext<ToastFn | null>(null);
 
 const toneClass: Record<ToastTone, string> = {
-  success: "bg-emerald-600",
-  error: "bg-red-600",
-  info: "bg-[var(--navy)]",
+  success: "bg-[var(--accent)] text-[var(--accent-ink)]",
+  error: "bg-[var(--danger)] text-white",
+  info: "bg-[var(--ink)] text-[var(--page)]",
 };
 
 /** Mounted once at the app root; shows brief, auto-dismissing messages instead of native alert(). */
@@ -28,7 +28,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     {children}
     <div aria-live="polite" role="status" className="es-toast-lift pointer-events-none fixed inset-x-0 bottom-4 z-[200] flex flex-col items-center gap-2 px-4 sm:bottom-6">
       {items.map((t) => (
-        <div key={t.id} className={`pointer-events-auto max-w-[92vw] whitespace-pre-line rounded-2xl px-4 py-2.5 text-center text-sm font-bold text-white shadow-lg sm:max-w-md ${toneClass[t.tone]}`}>
+        <div key={t.id} className={`pointer-events-auto max-w-[92vw] whitespace-pre-line rounded-2xl px-4 py-2.5 text-center text-sm font-medium shadow-lg sm:max-w-md ${toneClass[t.tone]}`}>
           {t.message}
         </div>
       ))}

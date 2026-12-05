@@ -43,26 +43,26 @@ export default function CommandPalette() {
   if (!open) return null;
   let last = "";
   return <div className="fixed inset-0 z-[90] flex items-start justify-center bg-slate-950/40 p-4 pt-[12vh] backdrop-blur-sm" onClick={() => setOpen(false)} dir="rtl">
-    <div onClick={e => e.stopPropagation()} className="w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-black/5" style={{ animation: "cp-in .16s cubic-bezier(.2,.8,.2,1)" }}>
+    <div onClick={e => e.stopPropagation()} className="w-full max-w-xl overflow-hidden rounded-3xl bg-[var(--surface)] shadow-2xl ring-1 ring-[var(--border)]" style={{ animation: "cp-in .16s cubic-bezier(.2,.8,.2,1)" }}>
       <style>{`@keyframes cp-in{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}`}</style>
       <div className="flex items-center gap-3 border-b border-[var(--border)] px-4">
-        <span className="text-[var(--navy)]"><Icon name="search" size={22} /></span>
+        <span className="text-[var(--muted)]"><Icon name="search" size={22} /></span>
         <input ref={input} value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === "ArrowDown") { e.preventDefault(); setI(x => Math.min(list.length - 1, x + 1)); } if (e.key === "ArrowUp") { e.preventDefault(); setI(x => Math.max(0, x - 1)); } if (e.key === "Enter") go(list[i]); }}
           placeholder="ابحث عن طبيب أو مندوب أو منتج أو ملف… أو اكتب ما تريد القيام به" className="h-14 flex-1 !border-0 bg-transparent text-base !shadow-none !outline-none !ring-0" />
-        {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--navy)] border-t-transparent" /> : <kbd className="rounded-md border border-[var(--border)] px-1.5 text-[10px] text-[var(--muted)]">Esc</kbd>}
+        {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--accent-strong)] border-t-transparent" /> : <kbd className="rounded-md border border-[var(--border)] px-1.5 text-[10px] text-[var(--muted)]">Esc</kbd>}
       </div>
       <div className="max-h-[56vh] overflow-auto p-2">
         {list.map((r, k) => { const head = GROUP[r.kind] !== last ? (last = GROUP[r.kind]) : null; return <div key={`${r.kind}${r.href}${k}`}>
-          {head && <div className="px-3 pb-1 pt-2 text-[11px] font-bold text-[var(--muted)]">{head}</div>}
-          <button onMouseEnter={() => setI(k)} onClick={() => go(r)} className={`relative flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-right transition ${i === k ? "bg-[var(--sky-soft)]" : ""}`}>
+          {head && <div className="px-3 pb-1 pt-2 text-[11px] font-medium text-[var(--muted)]">{head}</div>}
+          <button onMouseEnter={() => setI(k)} onClick={() => go(r)} className={`relative flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-right transition ${i === k ? "bg-[var(--accent-soft)]" : ""}`}>
             <GlyphIcon g={r.icon} chip size={19} box={38} className={i === k ? "es-chip-on" : ""} />
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-[var(--navy)]" dir="auto">{r.title}</span><span className="block truncate text-[11px] text-[var(--muted)]">{r.sub}</span></span>
-            {i === k && <><kbd className="rounded-md border border-[var(--border)] bg-white px-1.5 text-[10px] text-[var(--muted)]">Enter</kbd><span className="absolute inset-y-2.5 right-0 w-[3px] rounded-full bg-[var(--sky)]" /></>}
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[var(--ink)]" dir="auto">{r.title}</span><span className="block truncate text-[11px] text-[var(--muted)]">{r.sub}</span></span>
+            {i === k && <><kbd className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-1.5 text-[10px] text-[var(--muted)]">Enter</kbd><span className="absolute inset-y-2.5 right-0 w-[3px] rounded-full bg-[var(--accent)]" /></>}
           </button>
         </div>; })}
         {q.trim().length >= 2 && !busy && !res.length && <div className="px-3 py-2 text-xs text-[var(--muted)]">لا توجد نتائج لـ «{q}» — جرّب اسمًا آخر</div>}
       </div>
-      <div className="flex items-center justify-between border-t border-[var(--border)] bg-[var(--bg)] px-4 py-2 text-[10px] text-[var(--muted)]"><span>↑↓ للتنقل · ↵ للفتح</span><span>⌘K / Ctrl+K من أي صفحة</span></div>
+      <div className="flex items-center justify-between border-t border-[var(--border)] bg-[var(--surface-2)] px-4 py-2 text-[10px] text-[var(--muted)]"><span>↑↓ للتنقل · ↵ للفتح</span><span>⌘K / Ctrl+K من أي صفحة</span></div>
     </div>
   </div>;
 }

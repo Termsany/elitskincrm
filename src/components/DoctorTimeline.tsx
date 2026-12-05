@@ -1,4 +1,4 @@
-import { Badge, EmptyBox, TONE } from "@/components/ui";
+import { Empty, Pill, TONE, type Tone } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { PURPOSE_LABELS } from "@/lib/visit-entry";
 import { getVisitStatusMeta, visitStatusLabel } from "@/lib/visit-workflow";
@@ -43,7 +43,7 @@ function EventBody({ event, isAdmin }: { event: DoctorTimelineEvent; isAdmin: bo
   }
   if (event.type === "task") {
     const t = event.data;
-    return <Badge tone={["high", "urgent"].includes(t.priority) ? "warn" : "neutral"}>{priorities[t.priority] || t.priority}</Badge>;
+    return <Pill tone={["high", "urgent"].includes(t.priority) ? "warn" : "mute"}>{priorities[t.priority] || t.priority}</Pill>;
   }
   const p = event.data;
   return <>
@@ -59,6 +59,7 @@ function eventTitle(event: DoctorTimelineEvent): string {
   if (event.type === "task") return event.data.title;
   return "زيارة مخططة معتمدة";
 }
+const BADGE: Record<string, Tone> = { success: "ok", warn: "warn", danger: "bad", neutral: "mute", info: "ok" };
 function eventTone(event: DoctorTimelineEvent): "success" | "warn" | "danger" | "info" | "neutral" {
   if (event.type === "visit") return getVisitStatusMeta(event.data.status).tone;
   if (event.type === "followup") return event.data.status === "completed" ? "success" : event.data.status === "cancelled" ? "danger" : "warn";
@@ -72,7 +73,7 @@ function eventStatusLabel(event: DoctorTimelineEvent): string {
 }
 
 export default function DoctorTimeline({ events, isAdmin }: { events: DoctorTimelineEvent[]; isAdmin: boolean }) {
-  if (!events.length) return <EmptyBox>لا يوجد سجل تفاعل بعد</EmptyBox>;
+  if (!events.length) return <Empty title="لا يوجد سجل تفاعل بعد" />;
   return <ol className="space-y-2">
     {events.map((event, index) => {
       const meta = typeMeta[event.type];
@@ -83,7 +84,7 @@ export default function DoctorTimeline({ events, isAdmin }: { events: DoctorTime
             <span className="text-xs font-medium text-[var(--muted)]">{meta.label}</span>
             <time className="text-sm font-medium text-[var(--ink)]" dateTime={event.date}>{date(event.date)}</time>
           </div>
-          <Badge tone={eventTone(event)}>{eventStatusLabel(event)}</Badge>
+          <Pill tone={BADGE[eventTone(event)]}>{eventStatusLabel(event)}</Pill>
         </div>
         <div className="mt-1.5 font-semibold text-[var(--ink)]">{eventTitle(event)}</div>
         <div className="mt-1"><EventBody event={event} isAdmin={isAdmin} /></div>

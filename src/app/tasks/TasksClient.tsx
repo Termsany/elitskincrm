@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ACCENT_SM, AREA, DANGER_SM, Empty, FIELD, FIELD_SM, INK, LABEL, Note, OVERLAY, Pill, SHEET, SOFT_SM, Track, type Tone } from "@/components/office/kit";
+import { ACCENT_SM, AREA, DANGER_SM, Empty, FIELD, FIELD_SM, INK, LABEL, Note, OVERLAY, Pill, SHEET, SOFT_SM, Track, type Tone } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
 

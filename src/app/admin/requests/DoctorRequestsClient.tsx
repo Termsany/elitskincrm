@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { ACCENT_SM, DANGER_SM, FIELD, FIELD_SM, Head, LABEL, Note, OVERLAY, Pill as TonePill, SHEET, SOFT_SM, TONE, type Tone } from "@/components/office/kit";
+import { ACCENT_SM, DANGER_SM, FIELD, FIELD_SM, Head, LABEL, Note, OVERLAY, Pill as TonePill, SHEET, SOFT_SM, TONE, type Tone } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 
 type Form = { name: string; clinic_name: string; city: string; specialty: string; classification: string; phone: string; email: string };
@@ -76,7 +76,7 @@ export default function DoctorRequestsClient() {
             <Kind k={r.kind} /><b className="min-w-0 truncate font-medium text-[var(--ink)]" dir="auto">{p.name || r.doctor_name || "—"}</b>
             <span className="hidden min-w-0 flex-1 truncate text-[12px] text-[var(--muted)] sm:block">{[p.clinic_name, p.city].filter(Boolean).join(" · ")}</span>
             <span className="ms-auto shrink-0 text-[11px] text-[var(--muted)] sm:ms-0">{r.requester_name.split(" ")[0]} · {day(r.created_at)}</span>
-            <Pill s={r.status} /><span aria-hidden className={`shrink-0 text-[var(--muted)] transition ${isOpen ? "-rotate-90" : ""}`}>‹</span>
+            <Pill s={r.status} /><span aria-hidden className={`shrink-0 text-[var(--muted)] transition ${isOpen ? "-rotate-90" : ""}`}><Icon name="chevron-left" size={16} /></span>
           </button>
           {isOpen && <div className="grid grid-cols-2 gap-x-4 gap-y-1 bg-[var(--surface-2)] px-4 py-3 text-[12px] text-[var(--ink)] sm:grid-cols-4">{([["العيادة", p.clinic_name], ["المدينة", p.city], ["التخصص", p.specialty], ["Class", p.classification], ["الجوال", p.phone], ["البريد", p.email]] as Array<[string, string]>).map(([l, v]) =>
             <div key={l} className="min-w-0"><span className="text-[var(--muted)]">{l}: </span><b className="break-words font-medium" dir="auto">{v || "—"}</b></div>)}

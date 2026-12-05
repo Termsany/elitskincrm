@@ -13,7 +13,7 @@ import type { ClinicBalance } from "@/lib/clinic-balances";
 import type { Account } from "@/lib/clinic-account";
 import { addDays, sar, riyadhToday, L, riyadhNow } from "@/lib/fmt";
 import { visitStatusLabel } from "@/lib/visit-workflow";
-import { FIELD, TONE, Pill, EmptyBox, CardHead } from "@/components/ui";
+import { FIELD, TONE, Pill, Empty, Head, ClassMark } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 
 type Opt = { id: string; name: string };
@@ -228,9 +228,9 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
             <div className="min-w-0 space-y-3">
               {mode !== "desktop" && !isAdmin && <PlanWeekCard list={all} prio={prio} />}
               {list.length > 0 && <div className="flex items-baseline gap-2 px-1"><h2 className="es-card-title">{sort.k === "priority" ? "الأولوية للزيارة" : "الأطباء"}</h2><Pill>{list.length} من {all.length}</Pill></div>}
-              {list.slice(0, limit).map((d, i) => <div key={d.id} className="es-card-in" style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}><SmartCard d={d} p={prio.get(d.id)!} b={balOf(d)} months={months} today={todayStr} fav={fav.includes(d.id)} toggleFav={() => toggleFav(d.id)}
+              <div className={mode === "desktop" ? "grid items-start gap-3 min-[1360px]:grid-cols-2" : "space-y-3"}>{list.slice(0, limit).map((d, i) => <div key={d.id} className="es-card-in" style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}><SmartCard d={d} p={prio.get(d.id)!} b={balOf(d)} months={months} today={todayStr} fav={fav.includes(d.id)} toggleFav={() => toggleFav(d.id)}
                 onOpen={() => setSel(d)} selected={mode === "desktop" && sel?.id === d.id} isAdmin={isAdmin} checked={checked.includes(d.id)} onCheck={() => setChecked(x => x.includes(d.id) ? x.filter(y => y !== d.id) : [...x, d.id])}
-                onTomorrow={isAdmin ? undefined : day => void tomorrow(d, day)} added={added.includes(d.id)} onPause={canPause ? (p => void setPaused([d.id], p)) : undefined} onEdit={() => openForm(d)} monthName={monthName} /></div>)}
+                onTomorrow={isAdmin ? undefined : day => void tomorrow(d, day)} added={added.includes(d.id)} onPause={canPause ? (p => void setPaused([d.id], p)) : undefined} onEdit={() => openForm(d)} monthName={monthName} /></div>)}</div>
             </div>
             {mode === "desktop" && <aside className="sticky top-[9.5rem] space-y-3">
               {sel ? <QuickView key={sel.id} inline d={sel} isAdmin={isAdmin} accounts={accounts} onClose={() => setSel(null)} onPlan={isAdmin ? undefined : date => { void addToPlan([sel.id], date); }} onEdit={() => openForm(sel)} fav={fav.includes(sel.id)} toggleFav={() => toggleFav(sel.id)} sheet={false} onPause={canPause ? (p => { void setPaused([sel.id], p); setSel({ ...sel, paused: p }); }) : undefined} monthName={monthName} />
@@ -240,7 +240,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
             </aside>}
           </div>}
         {effView !== "table" && list.length > limit && <div ref={more} className="flex justify-center"><button type="button" onClick={() => setLimit(l => l + PAGE)} className="es-btn-soft">عرض المزيد ({list.length - limit} متبقٍ)</button></div>}
-        {!list.length && <div className="es-card"><EmptyBox>لا يوجد أطباء مطابقون</EmptyBox></div>}
+        {!list.length && <div className="es-card"><Empty title="لا يوجد أطباء مطابقون" /></div>}
       </>}
       {rows && tab === "clinics" && <Clinics rows={all.filter(d => (!city || d.city === city) && (!cls || d.classification === cls) && (!q.trim() || `${d.clinic_name} ${d.city}`.toLowerCase().includes(q.trim().toLowerCase())))} bal={bal} onOpen={setOpenClinic} />}
       {rows && tab === "insights" && <Insights rows={all} days={days} onPick={(t, c) => { setPick(t); setCls(c); setTab("doctors"); }} onOpen={setSel} />}
@@ -262,7 +262,6 @@ function HealthPill({ d }: { d: HubDoctor }) {
   const h = health(d); const m = H[h];
   return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${m.pill}`}><span className={`h-1.5 w-1.5 rounded-full ${m.dot}`} />{m.label}{d.days_since !== null ? ` · ${d.days_since} يوم` : ""}</span>;
 }
-const ClassBadge = ({ c }: { c: string | null }) => <span className={`h-9 w-9 shrink-0 rounded-xl grid place-items-center text-sm font-semibold ${c === "A" ? "bg-[var(--accent)] text-[var(--accent-ink)]" : c === "B" ? "bg-[var(--accent-soft)] text-[var(--ink)]" : "bg-[var(--surface-2)] text-[var(--muted)]"}`}>{c || "—"}</span>;
 
 const Stat = ({ l, v, c = "" }: { l: string; v: string | number; c?: string }) => <div className="rounded-2xl bg-[var(--surface-2)] py-2.5"><div className={`es-num text-lg text-[var(--ink)] ${c}`}>{v}</div><div className="text-[10px] text-[var(--muted)]">{l}</div></div>;
 
@@ -280,7 +279,7 @@ function Table({ list, checked, setChecked, fav, toggleFav, onOpen, sort, setSor
           <tbody>{list.map(d => { const ip = interestPct(d); return (
             <tr key={d.id} onClick={() => onOpen(d)} className={`border-t border-[var(--border)] cursor-pointer transition-colors hover:bg-[var(--surface-3)] ${checked.includes(d.id) ? "bg-[var(--accent-soft)]" : ""} ${d.paused ? "opacity-60" : ""}`}>
               <td className="p-3" onClick={e => e.stopPropagation()}><input type="checkbox" checked={checked.includes(d.id)} onChange={() => setChecked(x => x.includes(d.id) ? x.filter(y => y !== d.id) : [...x, d.id])} /></td>
-              <td className="p-3"><div className="flex items-center gap-2"><ClassBadge c={d.classification} /><div className="min-w-0"><div className="font-semibold text-[var(--ink)]">{d.name}</div><div className="text-[11px] text-[var(--muted)]">{d.specialty || ""}</div>{d.email && <a href={`mailto:${d.email}`} onClick={e => e.stopPropagation()} dir="ltr" className="block truncate max-w-[14rem] text-[11px] text-[var(--accent-text)] hover:underline">{d.email}</a>}</div></div></td>
+              <td className="p-3"><div className="flex items-center gap-2"><ClassMark cls={d.classification} /><div className="min-w-0"><div className="font-semibold text-[var(--ink)]">{d.name}</div><div className="text-[11px] text-[var(--muted)]">{d.specialty || ""}</div>{d.email && <a href={`mailto:${d.email}`} onClick={e => e.stopPropagation()} dir="ltr" className="block truncate max-w-[14rem] text-[11px] text-[var(--accent-text)] hover:underline">{d.email}</a>}</div></div></td>
               <td className="p-3 text-xs"><div>{d.clinic_name || "—"}</div><div className="text-[var(--muted)]">{d.city}</div></td>
               <td className="p-3"><div className="flex flex-wrap gap-1">{d.paused && <PausedPill />}<HealthPill d={d} /></div></td>
               <td className="p-3 font-semibold">{d.visits}<span className="text-[10px] text-[var(--muted)] font-normal"> / {d.total_visits}</span></td>
@@ -330,7 +329,7 @@ function QuickView({ d, isAdmin, accounts, onClose, onPlan, onEdit, fav, toggleF
       <div dir="rtl" onClick={e => e.stopPropagation()} className={inline ? "es-card-in max-h-[calc(100vh-11rem)] space-y-4 overflow-y-auto rounded-[26px] bg-[var(--surface)] p-5 " : sheet ? "absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-3xl bg-[var(--surface)] p-4 space-y-3" : "absolute top-0 bottom-0 right-0 w-[min(440px,95vw)] overflow-y-auto bg-[var(--surface)] p-5 space-y-4 "}>
         {sheet && <div className="mx-auto h-1.5 w-12 rounded-full bg-[var(--surface-3)]" />}
         <div className="flex items-start gap-3">
-          <ClassBadge c={d.classification} />
+          <ClassMark cls={d.classification} />
           <div className="min-w-0 flex-1"><div className="es-card-title !text-lg">{d.name}</div><div className="text-sm text-[var(--muted)]">{[d.specialty, d.clinic_name, d.city].filter(Boolean).join(" · ")}</div><div className="mt-1.5"><HealthPill d={d} /></div></div>
           <button onClick={toggleFav} aria-label="المفضلة" aria-pressed={fav} className={`es-iconbtn ${fav ? "!text-[var(--warn)]" : ""}`}><Icon name="star" size={20} /></button>
           <button onClick={onClose} aria-label="إغلاق" className="es-iconbtn"><Icon name="x" size={18} /></button>
@@ -398,7 +397,7 @@ function Clinics({ rows, bal, onOpen }: { rows: HubDoctor[]; bal: ClinicBalance[
           <div className="flex items-start gap-3">
             <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-text)]"><Icon name="clinic" size={20} /></div>
             <div className="min-w-0 flex-1"><div className="truncate font-semibold text-[var(--ink)]" dir="auto">{g.name}</div><div className="text-xs text-[var(--muted)]">{g.city || "—"} · {g.ds.length} طبيب{g.a ? ` · ${g.a} فئة A` : ""}</div></div>
-            <span className="mt-1 text-[var(--muted)] transition group-hover:-translate-x-1">‹</span>
+            <span className="mt-1 text-[var(--muted)] transition group-hover:-translate-x-1"><Icon name="chevron-left" size={16} /></span>
           </div>
           <div className="mt-3"><div className="mb-1 flex justify-between text-xs"><span className="text-[var(--muted)]">التغطية في الفترة</span><b>{g.covered}/{g.ds.length}</b></div><div className="h-2 overflow-hidden rounded-full bg-[var(--surface-2)]"><div className={`h-full rounded-full transition-all duration-700 ${cov >= 70 ? "bg-[var(--accent-strong)]" : cov >= 40 ? "bg-[var(--warn)]" : "bg-[var(--danger)]"}`} style={{ width: `${cov}%` }} /></div></div>
           <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-medium">
@@ -484,9 +483,9 @@ function ClinicPanel({ g, canLink, accounts, sheet, onClose, onDoctor, onFilter 
           <div>
             <div className="mb-2 text-sm font-semibold text-[var(--ink)]">أطباء العيادة <span className="text-[11px] font-normal text-[var(--muted)]">({g.ds.length})</span></div>
             <div className="space-y-1.5">{docs.map(d => <button key={d.id} type="button" onClick={() => onDoctor(d)} className="flex w-full items-center gap-3 rounded-2xl bg-[var(--surface)] p-2.5 text-right transition hover:bg-[var(--surface-3)]">
-              <ClassBadge c={d.classification} />
+              <ClassMark cls={d.classification} />
               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[var(--ink)]" dir="auto">{d.name}</span><span className="mt-0.5 block"><HealthPill d={d} /></span></span>
-              <span className="text-[var(--muted)]">‹</span></button>)}</div>
+              <span className="text-[var(--muted)]"><Icon name="chevron-left" size={16} /></span></button>)}</div>
           </div>
         </div>
 
@@ -503,8 +502,8 @@ function AccTile({ l, v, s, tone }: { l: string; v: string; s?: string; tone?: "
 
 const InsightKpi = ({ l, v, s, c = "" }: { l: string; v: string | number; s?: string; c?: string }) => <div className="es-card"><div className="es-card-sub">{l}</div><div className={`es-num es-num-md mt-1 text-[var(--ink)] ${c}`}>{v}</div>{s && <div className="text-[11px] text-[var(--muted)]">{s}</div>}</div>;
 const InsightList = ({ title, list, metric, empty, onOpen }: { title: string; list: HubDoctor[]; metric: (d: HubDoctor) => string; empty: string; onOpen: (d: HubDoctor) => void }) => (
-    <div className="es-card"><CardHead title={title} />
-      {list.length ? <div className="divide-y divide-[var(--border)]">{list.map((d, i) => <button key={d.id} onClick={() => onOpen(d)} className="w-full flex items-center gap-2 py-2 text-right hover:bg-[var(--surface-2)] rounded-xl px-1.5"><span className="w-5 text-xs text-[var(--muted)]">{i + 1}</span><ClassBadge c={d.classification} /><div className="min-w-0 flex-1"><div className="text-sm font-semibold truncate">{d.name}</div><div className="text-[11px] text-[var(--muted)] truncate">{d.clinic_name}</div></div><span className="text-sm font-semibold whitespace-nowrap">{metric(d)}</span></button>)}</div> : <div className="text-sm text-[var(--muted)] py-4 text-center">{empty}</div>}
+    <div className="es-card"><Head className="mb-3" title={title} />
+      {list.length ? <div className="divide-y divide-[var(--border)]">{list.map((d, i) => <button key={d.id} onClick={() => onOpen(d)} className="w-full flex items-center gap-2 py-2 text-right hover:bg-[var(--surface-2)] rounded-xl px-1.5"><span className="w-5 text-xs text-[var(--muted)]">{i + 1}</span><ClassMark cls={d.classification} /><div className="min-w-0 flex-1"><div className="text-sm font-semibold truncate">{d.name}</div><div className="text-[11px] text-[var(--muted)] truncate">{d.clinic_name}</div></div><span className="text-sm font-semibold whitespace-nowrap">{metric(d)}</span></button>)}</div> : <div className="text-sm text-[var(--muted)] py-4 text-center">{empty}</div>}
     </div>);
 
 function Insights({ rows, days, onPick, onOpen }: { rows: HubDoctor[]; days: number; onPick: (t: Tag, cls: string) => void; onOpen: (d: HubDoctor) => void }) {
@@ -523,13 +522,13 @@ function Insights({ rows, days, onPick, onOpen }: { rows: HubDoctor[]; days: num
         <InsightKpi l="نسبة الاهتمام" v={pres ? `${Math.round((intr / pres) * 100)}%` : "—"} s={`${pres} مرة شرح`} />
       </div>
       <div className="grid lg:grid-cols-2 gap-3">
-        <div className="es-card"><CardHead title="التغطية حسب الفئة" />
+        <div className="es-card"><Head className="mb-3" title="التغطية حسب الفئة" />
           <div className="space-y-3">{byClass.map(x => <button key={x.c} onClick={() => onPick("late", x.c)} title="عرض المتأخرين غير المدرجين في خطة" className="w-full text-right group">
             <div className="flex items-center justify-between text-sm mb-1"><span className="font-semibold">فئة {x.c} <span className="text-[var(--muted)] font-normal">({x.total})</span></span><span className="text-xs"><span className="text-[var(--accent-text)] font-semibold">{x.onTime} في الموعد</span> · <span className="text-[var(--danger)] font-semibold group-hover:underline">{x.overdue} يحتاجون إلى زيارة</span></span></div>
             <div className="flex h-3 rounded-full overflow-hidden bg-[var(--surface-2)]"><i className="bg-[var(--accent-strong)]" style={{ width: `${x.total ? (x.onTime / x.total) * 100 : 0}%` }} /><i className="bg-[var(--danger)]" style={{ width: `${x.total ? (x.overdue / x.total) * 100 : 0}%` }} /></div>
           </button>)}</div>
         </div>
-        <div className="es-card overflow-x-auto"><CardHead title="حسب المدينة" />
+        <div className="es-card overflow-x-auto"><Head className="mb-3" title="حسب المدينة" />
           <table className="w-full text-sm"><thead className="text-xs text-[var(--muted)]"><tr><th className="text-right pb-2">المدينة</th><th className="pb-2">أطباء</th><th className="pb-2">تمت زيارتهم</th><th className="pb-2">زيارات</th><th className="pb-2 w-28">تغطية</th></tr></thead>
             <tbody>{byCity.map(x => { const p = x.total ? Math.round((x.covered / x.total) * 100) : 0; return <tr key={x.c} className="border-t border-[var(--border)]"><td className="py-2 font-semibold">{x.c}</td><td className="text-center">{x.total}</td><td className="text-center">{x.covered}</td><td className="text-center">{x.visits}</td><td><div className="h-2 rounded-full bg-[var(--surface-2)]"><div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${p}%` }} /></div></td></tr>; })}</tbody></table>
         </div>
@@ -548,7 +547,7 @@ function MyRequests() {
   useEffect(() => { fetch("/api/doctor-requests", { cache: "no-store" }).then(r => r.json()).then(j => setRows(j.requests || [])).catch(() => setRows([])); }, []);
   const S: Record<string, [string, string]> = { pending: ["معلّق لدى المدير", TONE.warn], approved: ["تمت الموافقة", TONE.ok], rejected: ["مرفوض", TONE.bad] };
   if (!rows) return <div className="es-shimmer h-24 rounded-[24px]" />;
-  if (!rows.length) return <div className="es-card"><EmptyBox>لا توجد طلبات</EmptyBox></div>;
+  if (!rows.length) return <div className="es-card"><Empty title="لا توجد طلبات" /></div>;
   return <div className="space-y-2">{rows.map(r => <div key={r.id} className="es-card !p-3.5 flex items-center gap-3"><div className="flex-1"><div className="font-semibold">{r.kind === "create" ? "إضافة" : "تعديل"}: {r.payload?.name}</div><div className="text-xs text-[var(--muted)]">{fmtD(r.created_at)}{r.admin_note ? ` — ${r.admin_note}` : ""}</div></div><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${S[r.status]?.[1] || ""}`}>{S[r.status]?.[0] || r.status}</span></div>)}</div>;
 }
 

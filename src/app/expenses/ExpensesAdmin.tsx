@@ -5,7 +5,7 @@ import { useToast } from "@/components/Toast";
 import { type Cat, type Exp, sar, StatusPill, CatIcon, Receipts, Flags } from "./shared";
 import { riyadhToday } from "@/lib/fmt";
 import { isCountedExpense } from "@/lib/expense-rules";
-import { ACCENT_SM, BTN_SM, DANGER_SM, Empty, FIELD_SM, INK, Shimmer, SOFT_SM, TH, TONE } from "@/components/office/kit";
+import { ACCENT_SM, BTN_SM, DANGER_SM, Empty, FIELD_SM, INK, Shimmer, SOFT_SM, TH, TONE } from "@/components/ui";
 
 type Tab = "review" | "all" | "settings";
 type Rep = { id: string; name: string };

@@ -6,7 +6,7 @@ import { useToast } from "@/components/Toast";
 import type { DiscountLine, Pace, ReorderDue } from "@/lib/smart";
 import { PACE_COLOR, paceStatus } from "@/lib/pace-rules";
 import { Icon } from "@/components/Icon";
-import { TONE, CardHead, EmptyBox } from "@/components/ui";
+import { TONE, Head } from "@/components/ui";
 
 type D = { today: string; reorder: ReorderDue[]; pace: Pace[]; discounts: { max: number; lines: DiscountLine[]; lost: number } | null; nextWeek: { start: string; withPlan: number } };
 type Tab = "pace" | "reorder" | "discounts";
@@ -31,7 +31,7 @@ export default function AdminSmartBoard() {
   ];
   const list = <T,>(rows: T[]) => all ? rows : rows.slice(0, 6);
   return <section className="es-card es-card-in" aria-labelledby="smart-h">
-    <div id="smart-h"><CardHead title={<span className="inline-flex items-center gap-2"><Icon name="sparkle" size={18} className="text-[var(--accent-text)]" />ذكاء المبيعات</span>} /></div>
+    <div id="smart-h"><Head className="mb-3" title={<span className="inline-flex items-center gap-2"><Icon name="sparkle" size={18} className="text-[var(--accent-text)]" />ذكاء المبيعات</span>} /></div>
     <div className="es-tabs mb-3 overflow-x-auto">{tabs.map(([t, l, n]) => <button key={t} type="button" onClick={() => { setTab(t); setAll(false); }} aria-pressed={tab === t}
       className={`es-tabpill shrink-0 !h-9 !px-3.5 !text-[13px] ${tab === t ? "" : "!bg-[var(--surface-2)]"}`}>
       {l}{n > 0 && <span className={`mr-1.5 rounded-full px-1.5 text-[10px] ${tab === t ? "bg-[var(--surface)]/40" : TONE.bad}`}>{n}</span>}</button>)}</div>

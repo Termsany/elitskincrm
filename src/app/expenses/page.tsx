@@ -5,7 +5,7 @@ import { AppShell } from "@/components/AppShell";
 import { query } from "@/lib/db";
 import ExpensesRep from "./ExpensesRep";
 import ExpensesAdmin from "./ExpensesAdmin";
-import { PageTitle } from "@/components/office/kit";
+import { PageTitle } from "@/components/ui";
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const user = await getCurrentUser();

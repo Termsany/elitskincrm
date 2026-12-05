@@ -1,8 +1,7 @@
 "use client";
-import { TONE } from "@/app/plans/PlanParts";
+import { TONE } from "@/components/ui";
 
-/** Pieces shared by the reps list, the rep profile and the account forms. */
-export { FIELD } from "@/components/ui";
+/** Pieces shared by the reps list and the rep profile. */
 
 /** Today's state of a rep (rep-board): a done visit today, idle on a work day, off (leave, office or weekend), or a stopped account. */
 const STATUS: Record<string, [string, string]> = {
@@ -37,11 +36,4 @@ export function Trend({ now, prev }: { now: number | null; prev: number | null }
   if (now === null || prev === null) return null;
   const d = now - prev;
   return <span className="es-delta" data-tone={d > 0 ? "up" : d < 0 ? "down" : "flat"}><b>{d > 0 ? `+${d}` : d}</b></span>;
-}
-
-/** A labelled number with its unit and a line under it. */
-export function Stat({ label, value, unit, sub }: { label: string; value: React.ReactNode; unit?: string; sub?: React.ReactNode }) {
-  return <div className="min-w-0"><div className="text-[12px] text-[var(--muted)]">{label}</div>
-    <div className="flex items-baseline"><span className="es-num es-num-md">{value}</span>{unit && <span className="es-unit">{unit}</span>}</div>
-    {sub && <div className="truncate text-[11.5px] tabular-nums text-[var(--muted)]">{sub}</div>}</div>;
 }

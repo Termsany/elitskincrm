@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { CardHead, FIELD, LABEL, Pill, TONE } from "@/components/ui";
+import { Head, FIELD, LABEL, Pill, TONE } from "@/components/ui";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 type PushState = "loading" | "unsupported" | "ios-install" | "denied" | "off" | "on";
@@ -85,7 +85,7 @@ function PushCard() {
   }
   return (
     <section className="es-card">
-      <CardHead title="إشعارات الجوال"><Pill tone={state === "on" ? "ok" : "mute"}>{PUSH_LABEL[state]}</Pill></CardHead>
+      <Head className="mb-3" title="إشعارات الجوال"><Pill tone={state === "on" ? "ok" : "mute"}>{PUSH_LABEL[state]}</Pill></Head>
       {state === "ios-install" && <div className="text-xs text-[var(--muted)]">على iPhone: أضف التطبيق إلى الشاشة الرئيسية أولًا من زر المشاركة</div>}
       {state === "denied" && <div className="text-xs text-[var(--muted)]">الإشعارات محظورة لهذا الموقع في إعدادات المتصفح</div>}
       {(state === "off" || state === "on") && (
@@ -132,7 +132,7 @@ export default function AccountClient({ email }: { email: string }) {
       </section>
       <PushCard />
       <section className="es-card">
-        <CardHead title="تغيير كلمة المرور" />
+        <Head className="mb-3" title="تغيير كلمة المرور" />
         <form onSubmit={submit} className="space-y-3">
           <label className="block"><span className={LABEL}>كلمة المرور الحالية</span><input className={FIELD} type={type} autoComplete="current-password" value={cur} onChange={e => setCur(e.target.value)} required /></label>
           <label className="block"><span className={LABEL}>كلمة المرور الجديدة</span><input className={FIELD} type={type} autoComplete="new-password" value={nw} onChange={e => setNw(e.target.value)} required minLength={8} placeholder="8 أحرف على الأقل" /></label>

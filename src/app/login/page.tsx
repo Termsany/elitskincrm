@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { FIELD, LABEL, Note } from "@/components/office/kit";
+import { FIELD, LABEL, Note } from "@/components/ui";
 import { Logo } from "@/components/Logo";
 
 export default function LoginPage() {

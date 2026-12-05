@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
-import { FIELD, CardHead, Pill } from "@/components/ui";
+import { FIELD, Head, Pill } from "@/components/ui";
 
 type Who = { name: string; clinic: string };
 type Imp = {
@@ -34,7 +34,7 @@ export function ImportHistory({ reload, onChanged }: { reload: number; onChanged
   if (!list?.length) return null;
   return (
     <div className="es-card space-y-2">
-      <CardHead as="h3" title="آخر عمليات الرفع" />
+      <Head className="mb-3" as="h3" title="آخر عمليات الرفع" />
       {list.map(i => {
         const s = i.summary || {}; const nm = s.names || {};
         return <div key={i.id} className="rounded-2xl bg-[var(--surface-2)] p-3 text-sm space-y-2">

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
-import { TONE, EmptyBox } from "@/components/ui";
+import { TONE, Empty } from "@/components/ui";
 
 type CSide = { id: string; name: string; city: string; doctors: number; visits: number; linked: boolean };
 type DSide = { id: string; name: string; clinic_name: string; city: string; phone: string; classification: string; visits: number; last_visit: string | null };
@@ -54,7 +54,7 @@ export default function MergeTab({ onChanged }: { onChanged: () => void }) {
         </div>
       </div>
 
-      {!list.length && <div className="es-card"><EmptyBox>لا يوجد {kind === "clinic" ? "عيادات مكررة" : "أطباء مكررون"}</EmptyBox></div>}
+      {!list.length && <div className="es-card"><Empty title={<>لا يوجد {kind === "clinic" ? "عيادات مكررة" : "أطباء مكررون"}</>} /></div>}
       <div className="grid gap-3 xl:grid-cols-2">
         {list.map((p, i) => { const k = kept(p); const id = key(p); const keepSide = p.sides.find(s => s.id === k)!; const dropSide = p.sides.find(s => s.id !== k)!; return (
           <article key={id} style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }} className="es-card es-card-in">

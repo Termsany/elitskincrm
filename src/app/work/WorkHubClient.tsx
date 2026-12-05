@@ -7,7 +7,7 @@ import { REQUEST_PRIORITY_LABEL as priorityLabel } from "@/lib/request-workflow"
 import { riyadhDay } from "@/lib/riyadh-day";
 import AdminActionCenter from "@/app/AdminActionCenter";
 import { Icon } from "@/components/Icon";
-import { Empty, FIELD, INK, Note, Pill, type Tone } from "@/components/office/kit";
+import { Empty, FIELD, INK, Note, Pill, type Tone } from "@/components/ui";
 
 type Payload = { items: WorkItem[]; summary: WorkSummary; generated_at: string };
 type Chip = "all" | "overdue" | "needs_action" | "due_today" | "waiting";

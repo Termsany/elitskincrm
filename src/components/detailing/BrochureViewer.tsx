@@ -97,8 +97,8 @@ export default function BrochureViewer({ url, mime, page, onPage, onPages, dark 
       {state === "loading" && <div className="absolute inset-0 grid place-items-center pointer-events-none"><div className={`h-10 w-10 rounded-full border-4 ${dark ? "border-[var(--on-stage)]/20 border-t-[var(--on-stage)]" : "border-[var(--surface-3)] border-t-[var(--accent-strong)]"} animate-spin`} /></div>}
       {state === "error" && <div className={`absolute inset-0 grid place-items-center text-sm ${dark ? "text-[var(--on-stage)]/80" : "text-[var(--danger)]"}`}>تعذر فتح البروشور. تأكد من الاتصال، أو جهّز المنتجات للعمل دون إنترنت.</div>}
       {pages > 1 && <>
-        <button aria-label="الصفحة السابقة" onClick={() => go(page - 1)} disabled={page <= 1} className={`${btn} left-2`}>‹</button>
-        <button aria-label="الصفحة التالية" onClick={() => go(page + 1)} disabled={page >= pages} className={`${btn} right-2`}>›</button>
+        <button aria-label="الصفحة السابقة" onClick={() => go(page - 1)} disabled={page <= 1} className={`${btn} left-2`}><Icon name="chevron-left" size={18} /></button>
+        <button aria-label="الصفحة التالية" onClick={() => go(page + 1)} disabled={page >= pages} className={`${btn} right-2`}><Icon name="chevron-right" size={18} /></button>
       </>}
       {zoom > 1 && <button onClick={() => setZoom(1)} className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 rounded-full bg-[var(--stage)]/70 text-[var(--on-stage)] text-xs px-3 py-1.5">العودة إلى الحجم الطبيعي</button>}
       <style>{`@keyframes slideL{from{opacity:.3;transform:translateX(40px)}to{opacity:1;transform:none}}@keyframes slideR{from{opacity:.3;transform:translateX(-40px)}to{opacity:1;transform:none}}@keyframes fadeIn{from{opacity:0}to{opacity:1}}`}</style>

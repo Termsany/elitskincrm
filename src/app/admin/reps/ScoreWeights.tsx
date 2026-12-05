@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { PART_AR, PARTS, type Weights } from "@/lib/rep-score-core";
-import { FIELD } from "./RepParts";
+import { FIELD } from "@/components/ui";
 
 /** The owner's weights behind the monthly rep score. The server refuses the sales manager. */
 export default function ScoreWeights() {

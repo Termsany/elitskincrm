@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import RequestsClient from "../../requests/RequestsClient";
 import DoctorRequestsClient from "./DoctorRequestsClient";
 import HrAdminBoard from "@/components/hr/HrAdminBoard";
-import { PageTitle } from "@/components/office/kit";
+import { PageTitle } from "@/components/ui";
 
 export default async function AdminRequestsPage({ searchParams }: { searchParams: Promise<{ hr?: string }> }) {
   const user = await getCurrentUser();

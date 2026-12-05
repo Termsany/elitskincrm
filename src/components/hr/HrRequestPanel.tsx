@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import type { Balance, HrRow, PayLine } from "@/lib/hr";
-import { ACCENT_SM, AREA, DANGER_SM, FIELD, LABEL, Note, Pill, ROW, SOFT_SM, type Tone } from "@/components/office/kit";
+import { ACCENT_SM, AREA, DANGER_SM, FIELD, LABEL, Note, Pill, ROW, SOFT_SM, type Tone } from "@/components/ui";
 import { BalanceRing, KINDS, StatusPill, daysBetween, dshort, facts, kindOf, kindTint, mlabel, rel, sar } from "./hr-ui";
 
 type Data = { today: string; month: string; requests: HrRow[]; balance: Balance | null; payroll: PayLine | null };
@@ -152,7 +152,7 @@ export default function HrRequestPanel({ focus }: { focus?: string }) {
           {r.response && !["pending"].includes(r.status) && <div className="mt-1.5 rounded-xl bg-[var(--surface)] px-2.5 py-1.5 text-[12px] text-[var(--ink-soft)]">رد الإدارة: {r.response}</div>}
         </div>
         <div className="flex shrink-0 flex-wrap gap-1.5">
-          {r.signed_file_name && <a href={`/api/requests/${r.id}?kind=signed`} className={ACCENT_SM}><Icon name="upload" size={14} className="rotate-180" />المستند</a>}
+          {r.signed_file_name && <a href={`/api/requests/${r.id}?kind=signed`} className={ACCENT_SM}><Icon name="download" size={14} />المستند</a>}
           {r.status === "needs_info" && <Link href={`/requests?request=${r.id}`} className={SOFT_SM}>رد</Link>}
           {["pending", "in_progress", "needs_info"].includes(r.status) && <button type="button" onClick={() => void cancel(r.id)} className={DANGER_SM}>إلغاء</button>}
         </div>

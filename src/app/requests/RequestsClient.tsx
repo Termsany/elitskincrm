@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { AREA, Empty, FIELD, INK, LABEL, Note, Pill, TONE, type Tone } from "@/components/office/kit";
+import { AREA, Empty, FIELD, INK, LABEL, Note, Pill, TONE, type Tone } from "@/components/ui";
 import { allowedRequestTransitions, isOpenRequest, REQUEST_CATEGORIES as categories, REQUEST_PRIORITY_LABEL as priorities, requestSlaState, requestStatusLabel, type RequestStatus } from "@/lib/request-workflow";
 import { requestDueToRiyadhInput, riyadhInputToIso } from "@/lib/request-dates";
 

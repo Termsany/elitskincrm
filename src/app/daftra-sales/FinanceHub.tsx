@@ -5,7 +5,7 @@ import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import type { salesHubView } from "@/lib/fin-link";
 import { ExcelBtn, sar, short } from "./kit";
-import { ACCENT_SM, FIELD_SM, INK, Note, Shimmer, Track } from "@/components/office/kit";
+import { ACCENT_SM, FIELD_SM, INK, Note, Shimmer, Track } from "@/components/ui";
 import { Sales } from "./tabs";
 import { ClientLinks } from "./guard";
 import { BranchLinks } from "./branches";

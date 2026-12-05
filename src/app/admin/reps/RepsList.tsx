@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/Toast";
 import type { RepRow } from "@/lib/rep-board";
-import { fdate, pct, rateTone, TONE } from "@/app/plans/PlanParts";
-import { FIELD, scoreTone, Stat, StatusDot, Trend } from "./RepParts";
+import { fdate, pct, rateTone } from "@/app/plans/PlanParts";
+import { TONE, FIELD, Stat } from "@/components/ui";
+import { scoreTone, StatusDot, Trend } from "./RepParts";
 
 type Product = { id: string; name: string };
 /** Needs a look: a low score, a plan or change waiting for a decision, or behind on A doctors. */

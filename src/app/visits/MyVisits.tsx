@@ -8,7 +8,7 @@ import { canEditVisit, isDoneStatus, visitStatusLabel } from "@/lib/visit-workfl
 import type { OpenFollowup } from "@/lib/followups";
 import { FollowupRow } from "@/components/FollowupRow";
 import { Icon } from "@/components/Icon";
-import { AREA, CardHead, EmptyBox, FIELD, Pill, type Tone } from "@/components/ui";
+import { AREA, Head, Empty, FIELD, Pill, type Tone, ClassMark } from "@/components/ui";
 
 type Item = { id: string; product_id: string; product_name: string; kind: "sample" | "order"; quantity: number; approval_status: string | null };
 type V = { id: string; visited_at: string; created_at?: string; day: string; notes: string; status: string; sales_rep_id: string; doctor_id: string; doctor_name: string; clinic_name: string | null; city: string | null; cls: string | null;
@@ -22,12 +22,6 @@ const dayTitle = (d: string, today: string) => d === today ? "اليوم" : d ==
 const time = (s: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" }).format(new Date(s));
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 const RX: Record<string, Tone> = { interested: "ok", neutral: "mute", not_interested: "bad" };
-
-/** Class badge: A solid accent, B soft accent, anything else muted. */
-export function ClsBadge({ cls, size = "h-9 w-9" }: { cls: string | null; size?: string }) {
-  const t = cls === "A" ? "bg-[var(--accent)] text-[var(--accent-ink)]" : cls === "B" ? "bg-[var(--accent-soft)] text-[var(--accent-text)]" : "bg-[var(--surface-3)] text-[var(--ink-soft)]";
-  return <span className={`grid ${size} shrink-0 place-items-center rounded-xl text-xs font-bold ${t}`}>{cls || "—"}</span>;
-}
 
 /** The rep's visits: open follow-ups first, then visits grouped by day with everything that happened and one-tap next steps. */
 export default function MyVisits() {
@@ -87,7 +81,7 @@ export default function MyVisits() {
     const noResult = isDoneStatus(v.status) && !v.presented.length && !v.items.length && !v.follow_up_at && v.notes.trim().length < 20;
     return <li key={v.id} className={`rounded-[20px] bg-[var(--surface)] p-3.5 transition ${v.status === "cancelled" ? "opacity-75" : ""}`}>
       <button type="button" onClick={() => setOpen(isOpen ? "" : v.id)} aria-expanded={isOpen} className="flex w-full items-start gap-3 text-right">
-        <ClsBadge cls={v.cls} />
+        <ClassMark cls={v.cls} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2"><b className="truncate text-[15px] font-medium text-[var(--ink)]" dir="auto">{v.doctor_name}</b><span className="mr-auto shrink-0 text-[11.5px] tabular-nums text-[var(--muted)]">{time(v.visited_at)}</span></span>
           <span className="block truncate text-[12px] text-[var(--muted)]" dir="auto">{[v.clinic_name, v.city].filter(Boolean).join(" · ")}</span>
@@ -120,7 +114,7 @@ export default function MyVisits() {
   const resultPct = stats && stats.visits ? Math.round(stats.result / stats.visits * 100) : null;
   return <div className="space-y-4">
     <section className="es-card es-card-in">
-      <CardHead title="زياراتي" as="h1"><Link href="/visits/new" className="es-btn-accent"><Icon name="new-visit" size={17} />تسجيل زيارة</Link></CardHead>
+      <Head className="mb-3" title="زياراتي" as="h1"><Link href="/visits/new" className="es-btn-accent"><Icon name="new-visit" size={17} />تسجيل زيارة</Link></Head>
       <div className="grid grid-cols-3 gap-3">
         <div className="min-w-0"><div className="text-[12px] text-[var(--muted)]">زيارات الشهر</div><div className="es-num es-num-md">{stats?.visits ?? "—"}</div>
           <div className="mt-1 truncate text-[11.5px] tabular-nums text-[var(--muted)]">اليوم {stats?.today ? (rows.filter(r => r.day === stats.today && isDoneStatus(r.status)).length) : "—"}</div></div>
@@ -133,7 +127,7 @@ export default function MyVisits() {
     </section>
 
     {(showFu || overdue > 0) && fu.length > 0 && <section className="es-card">
-      <CardHead title="متابعاتك" as="h2"><span className="text-[12px] tabular-nums text-[var(--muted)]">{fu.length}</span></CardHead>
+      <Head className="mb-3" title="متابعاتك" as="h2"><span className="text-[12px] tabular-nums text-[var(--muted)]">{fu.length}</span></Head>
       <ul className="space-y-2">{(showFu ? fu : fu.filter(f => f.due < today)).map(f => <FollowupRow key={f.source + f.id} f={f} today={today} onChanged={refresh} showDoctor />)}</ul>
     </section>}
 
@@ -148,7 +142,7 @@ export default function MyVisits() {
     </div>
 
     {loading && !rows.length ? <div className="space-y-2">{[0, 1, 2].map(i => <div key={i} className="es-shimmer h-24 rounded-[20px]" />)}</div>
-      : !rows.length ? <EmptyBox className="!bg-[var(--surface)] py-8" action={<Link href="/visits/new" className="es-btn-accent">تسجيل زيارة</Link>}>لا توجد زيارات</EmptyBox>
+      : !rows.length ? <div className="es-card"><Empty title="لا توجد زيارات"><Link href="/visits/new" className="es-btn-accent">تسجيل زيارة</Link></Empty></div>
       : groups.map(([day, vs]) => <section key={day}>
         <h3 className="mb-2 flex items-baseline gap-2 px-1 text-[13px] font-semibold text-[var(--ink)]">{dayTitle(day, today)}<span className="text-[11.5px] font-normal text-[var(--muted)]">{vs.filter(v => isDoneStatus(v.status)).length} زيارة</span></h3>
         <ul className="space-y-2">{vs.map(card)}</ul>

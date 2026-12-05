@@ -6,7 +6,7 @@ import { BrochureCover } from "@/components/detailing/BrochureViewer";
 import { brochureUrl } from "@/components/detailing/pdf";
 import { REACTIONS, imageUrl, type DetailProduct, type PresenterResult } from "@/components/detailing/types";
 import { Icon } from "@/components/Icon";
-import { Empty, FIELD, Note, OVERLAY, SHEET } from "@/components/office/kit";
+import { Empty, FIELD, Note, OVERLAY, SHEET } from "@/components/ui";
 
 type Doctor = { id: string; name: string; clinic_name: string | null; city: string | null };
 const CACHE = "elite-product-detailing-v1";
@@ -96,7 +96,7 @@ export default function ProductsShowroom({ doctors, canVisit }: { doctors: Docto
         <label className="relative block w-full sm:w-64"><Icon name="search" size={16} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)]" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="ابحث عن منتج" aria-label="ابحث عن منتج" className={`${FIELD} pr-10`} /></label>
         {cats.length > 0 && <div className="es-tabs min-w-0 max-w-full">{["", ...cats].map(c => <button key={c || "all"} onClick={() => setCat(c)} aria-pressed={cat === c} className="es-tabpill">{c || "الكل"}</button>)}</div>}
         <button onClick={prepareOffline} disabled={prep === "busy" || !products?.length} className={`es-btn-soft mr-auto !min-h-10 !text-[13px] disabled:opacity-60 ${prep === "done" ? "!bg-[var(--accent-soft)] !text-[var(--accent-text)]" : "!bg-[var(--surface)]"}`}>
-          <Icon name={prep === "done" ? "check" : "upload"} size={15} className={prep === "done" ? "" : "rotate-180"} />{prep === "busy" ? `جاري التجهيز… ${prepMsg}` : prep === "done" ? "جاهز بدون إنترنت، اضغط للتحديث" : "تجهيز للعمل بدون إنترنت"}
+          <Icon name={prep === "done" ? "check" : "download"} size={15} />{prep === "busy" ? `جاري التجهيز… ${prepMsg}` : prep === "done" ? "جاهز بدون إنترنت، اضغط للتحديث" : "تجهيز للعمل بدون إنترنت"}
         </button>
       </div>
       {(offline || (prep === "error" && prepMsg)) && <Note tone="warn">{offline || prepMsg}</Note>}
@@ -110,8 +110,8 @@ export default function ProductsShowroom({ doctors, canVisit }: { doctors: Docto
             <div key={p.id} className="es-card group relative min-w-0 overflow-hidden !p-0 transition hover:-translate-y-0.5">
               <button onClick={() => setPresent({ id: p.id })} className="block w-full text-right">
                 <div className="relative h-56" style={{ background: `linear-gradient(135deg, ${p.color}, ${p.color}cc)` }}>
-                  {b ? <BrochureCover url={brochureUrl(b.id)} mime={b.mime} className="absolute inset-3 rounded-2xl bg-[white]" />
-                    : p.image_available ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={imageUrl(p.id)} alt="" className="absolute inset-3 h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] rounded-2xl bg-[white] object-contain" />
+                  {b ? <BrochureCover url={brochureUrl(b.id)} mime={b.mime} className="absolute inset-3 rounded-2xl es-paper" />
+                    : p.image_available ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={imageUrl(p.id)} alt="" className="absolute inset-3 h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] rounded-2xl es-paper object-contain" />
                     : <div className="absolute inset-0 grid place-items-center px-4 text-center text-3xl font-semibold text-[white]">{p.name}</div>}
                   <div className="absolute inset-0 grid place-items-end p-4 opacity-0 transition group-hover:opacity-100"><span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--ink)]"><Icon name="expand" size={15} />ابدأ العرض</span></div>
                 </div>

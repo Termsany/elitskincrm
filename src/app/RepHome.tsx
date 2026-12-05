@@ -116,7 +116,7 @@ export default function RepHome() {
     </div>
     <div className="mt-auto flex gap-2 pt-5">
       {next ? <>
-        <Link href={`/visits/new?doctorId=${next.doctor_id}`} className="es-btn-accent min-h-12 flex-1">ابدأ الزيارة<span aria-hidden>‹</span></Link>
+        <Link href={`/visits/new?doctorId=${next.doctor_id}`} className="es-btn-accent min-h-12 flex-1">ابدأ الزيارة<span aria-hidden><Icon name="chevron-left" size={16} /></span></Link>
         {next.phone && <a href={`tel:${next.phone}`} aria-label={`اتصل بـ ${next.doctor_name}`} className="es-btn-soft min-h-12 w-12 !px-0"><Icon name="phone" size={19} /></a>}
       </> : <Link href="/visits/new" className="es-btn-accent min-h-12 flex-1">＋ تسجيل زيارة</Link>}
       <a href={total ? "#today-plan" : "/plans"} className="es-btn-soft min-h-12">{total ? "خطة اليوم" : "افتح الخطة"}</a>

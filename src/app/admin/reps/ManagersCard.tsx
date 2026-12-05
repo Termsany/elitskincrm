@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useToast } from "@/components/Toast";
-import { FIELD } from "./RepParts";
+import { FIELD } from "@/components/ui";
 
 type M = { id: string; name: string; email: string; active: boolean; last_login_at: string | null };
 

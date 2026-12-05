@@ -1,6 +1,6 @@
 "use client";
 import type { HrRow } from "@/lib/hr";
-import { Pill, type Tone } from "@/components/office/kit";
+import { Pill, type Tone } from "@/components/ui";
 
 /** Shared bits for the employee-request screens (rep panel, admin board, home cards). */
 export const KINDS = [

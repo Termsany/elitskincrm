@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { ArchivedDoctors, ImportHistory } from "./ImportExtras";
 import { Icon } from "@/components/Icon";
-import { TONE, CardHead } from "@/components/ui";
+import { TONE, Head } from "@/components/ui";
 
 type Change = Record<string, [string, string]>;
 type Result = {
@@ -51,9 +51,9 @@ export default function ImportTab({ onChanged }: { onChanged: () => void }) {
   return (
     <div className="space-y-3">
       <div className="es-card space-y-3">
-        <CardHead title="تحديث قاعدة الأطباء من إكسيل">
+        <Head className="mb-3" title="تحديث قاعدة الأطباء من إكسيل">
           <a href="/api/admin/doctor-import" className="es-btn-soft !min-h-9 !rounded-xl !px-3 !text-xs"><Icon name="file" size={15} />القائمة الحالية</a>
-        </CardHead>
+        </Head>
         <div className="flex flex-wrap items-center gap-2">
           <input ref={input} type="file" accept=".xlsx" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) { setFile(f); void send(f, false); } }} />
           <button type="button" onClick={() => input.current?.click()} disabled={!!busy} className="es-btn-accent !min-h-10 !rounded-xl !px-4 !text-sm disabled:opacity-50">

@@ -2,7 +2,7 @@ import { getCurrentUser } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import TasksClient from "./TasksClient";
-import { PageTitle } from "@/components/office/kit";
+import { PageTitle } from "@/components/ui";
 export default async function TasksPage({ searchParams }: { searchParams: Promise<{ view?: string; task?: string }> }){
   const user=await getCurrentUser();
   if(!user) redirect("/login");

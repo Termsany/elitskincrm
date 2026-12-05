@@ -1,9 +1,11 @@
 "use client";
+import { Icon } from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useToast } from "@/components/Toast";
 import { riyadhToday } from "@/lib/fmt";
-import { Cls, fdate, pct, rateTone, Shimmer, TONE, Track } from "./PlanParts";
+import { fdate, pct, rateTone } from "./PlanParts";
+import { ClassMark, Shimmer, TONE, Track } from "@/components/ui";
 
 type Cov = {
   month: string; end: string; freq: Record<string, number>;
@@ -41,7 +43,7 @@ export default function CoverageBoard() {
     toast("حُفظت الزيارات المطلوبة", "success"); load();
   }
 
-  if (!c) return <Shimmer />;
+  if (!c) return <Shimmer h="h-28" />;
   const nowM = riyadhToday().slice(0, 7);
   const none = c.doctors.filter(d => d.visits === 0).length, behind = c.doctors.filter(d => d.visits > 0 && d.behind > 0).length;
   const repName = new Map(c.reps.map(r => [r.id, r.name]));
@@ -51,9 +53,9 @@ export default function CoverageBoard() {
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1"><h1 className="es-card-title">التغطية</h1><div className="es-card-sub">حتى {fdate(c.end)}</div></div>
         <div className="flex items-center gap-1.5">
-          <button type="button" aria-label="الشهر السابق" onClick={() => setMonth(shiftM(c.month, -1))} className="es-iconbtn">›</button>
+          <button type="button" aria-label="الشهر السابق" onClick={() => setMonth(shiftM(c.month, -1))} className="es-iconbtn"><Icon name="chevron-right" size={18} /></button>
           <span className="min-w-[5.5rem] text-center text-[12.5px] text-[var(--ink-soft)]">{fdate(`${c.month}-15`, { month: "long", year: "numeric" })}</span>
-          <button type="button" aria-label="الشهر التالي" disabled={c.month >= nowM} onClick={() => setMonth(shiftM(c.month, 1))} className="es-iconbtn disabled:opacity-30">‹</button>
+          <button type="button" aria-label="الشهر التالي" disabled={c.month >= nowM} onClick={() => setMonth(shiftM(c.month, 1))} className="es-iconbtn disabled:opacity-30"><Icon name="chevron-left" size={18} /></button>
         </div>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--ink-soft)]">
@@ -87,7 +89,7 @@ export default function CoverageBoard() {
         <button type="button" aria-pressed={list === "behind"} onClick={() => setList("behind")} className="es-tabpill !bg-[var(--surface-2)] aria-pressed:!bg-[var(--surface-3)]">متأخرون عن المطلوب <span className="tabular-nums text-[var(--muted)]">{behind}</span></button>
       </div>
       {groups.length ? <div className="space-y-5">{groups.map(([k, rows]) => <div key={k}>
-        <div className="mb-2 flex items-center gap-2 text-[12.5px] text-[var(--muted)]"><Cls cls={k} /><span>{rows.length} طبيب</span><span className="h-px flex-1 bg-[var(--border)]" /></div>
+        <div className="mb-2 flex items-center gap-2 text-[12.5px] text-[var(--muted)]"><ClassMark cls={k} size="sm" fallback="C" /><span>{rows.length} طبيب</span><span className="h-px flex-1 bg-[var(--border)]" /></div>
         <ul className="grid gap-1.5 md:grid-cols-2">{rows.map(d => <li key={d.id}>
           <Link href={`/doctors/${d.id}`} className="flex items-center gap-2.5 rounded-2xl bg-[var(--surface-2)] px-3 py-2.5 transition hover:bg-[var(--surface-3)]">
             <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium text-[var(--ink)]" dir="auto">{d.name}</div>

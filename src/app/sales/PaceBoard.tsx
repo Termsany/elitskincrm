@@ -6,7 +6,7 @@ import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
 import type { PaceOut, PaceRep } from "@/lib/sales-pace";
 import { paceStatus } from "@/lib/pace-rules";
-import { ACCENT_SM, Head, INK, Note, Pill, SOFT_SM, Shimmer, Stat, type Tone } from "@/components/office/kit";
+import { ACCENT_SM, Head, INK, Note, Pill, SOFT_SM, Shimmer, Stat, type Tone } from "@/components/ui";
 
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 const mName = (m: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-15T12:00:00Z`));

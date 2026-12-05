@@ -1,47 +1,16 @@
 @import "tailwindcss";
 
-/* ─────────────────────────────────────────────
-   Elite Skin CRM — brand system
-   Clean teal SaaS (white + deep teal + mint)
-   token names kept; values rebranded so the whole
-   app re-skins from here.
-   ───────────────────────────────────────────── */
+/* Elite Skin CRM — the theme tokens live in the ":root" calm surface system below
+   (page → surface → surface-2 → surface-3, one accent) and are redefined for html[data-theme="dark"]. */
 :root {
-  /* deep teal — dark surfaces (sidebar, headers) + primary text on light */
-  --navy: #10484f;
-  --navy-3: #17636c;
-
-  /* bright mint — accents that sit on dark surfaces / highlights */
-  --sky: #33b3a6;
-  --sky-deep: #0f5a63;
-  --sky-soft: #e6f4f2;
-  --sky-light: #f3faf9;
-  --sky-border: #c9e8e4;
-
-  /* primary teal — CTAs (white text) + solid accents */
-  --gold: #17757f;
-  --gold-2: #0f5a63;
-  --gold-soft: #e6f2f1;
-
-  --bg: #f5f8f8;      /* soft cool white page background */
-  --card: #ffffff;
-  --ink: #16232b;     /* primary text */
-  --ink-soft: #3c4c54;
-  --muted: #5f7177;   /* muted slate-teal */
-  --border: #e3ecec;
-  --border-strong: #cddddd;
-
-  --danger: #b42318;
-  --warn: #b7791f;
-
   --font-display: "Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif;
 }
 
 * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 html { scroll-behavior: smooth; }
-body { background: var(--bg); color: var(--ink); }
+body { background: var(--page); color: var(--ink); }
 [dir="rtl"] { text-align: right; }
-:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
 
 .font-display { font-family: var(--font-display); }
 
@@ -83,7 +52,7 @@ body { background: var(--bg); color: var(--ink); }
 .es-search-pill { display: flex; height: 44px; align-items: center; gap: 10px; border-radius: 14px; background: var(--surface); padding: 0 14px; color: var(--muted); font-size: 13px; transition: background .2s; }
 .es-search-pill:hover { background: var(--surface-3); color: var(--ink); }
 .es-search-pill kbd { border-radius: 7px; background: var(--surface-2); padding: 1px 6px; font-size: 10.5px; font-family: inherit; color: var(--muted); }
-.es-avatar { display: flex; width: 44px; height: 44px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 14px; background: var(--hero-from); color: var(--navy); font-size: 13px; font-weight: 700; }
+.es-avatar { display: flex; width: 44px; height: 44px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 14px; background: var(--hero-from); color: var(--accent-text); font-size: 13px; font-weight: 700; }
 .es-menu { position: absolute; left: 0; top: calc(100% + 8px); z-index: 60; width: 260px; padding: 8px; border-radius: 20px; background: var(--surface);
   box-shadow: 0 24px 48px -16px rgba(16,40,44,.28), 0 0 0 1px var(--border); animation: es-fadein .16s ease; }
 .es-menu-item { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 42px; padding: 0 10px; border-radius: 12px; font-size: 13.5px; font-weight: 500; color: var(--ink); text-align: right; }
@@ -132,8 +101,7 @@ html[data-theme="dark"] .es-on-dark-only { display: revert-layer; }
 .es-tab { position: relative; display: flex; flex: 1; height: 52px; min-width: 0; align-items: center; justify-content: center; border-radius: 17px; background: var(--surface-2); color: var(--ink-soft);
   --ico-duo: .1; transition: background .2s, color .2s, transform .2s var(--es-spring); }
 .es-tab[aria-current="page"] { background: var(--accent); color: var(--accent-ink); --ico-duo: .3; }
-.es-tab-main { background: var(--navy); color: var(--surface); }
-html[data-theme="dark"] .es-tab-main { background: var(--ink); color: var(--page); }
+.es-tab-main { background: var(--ink); color: var(--page); }
 .es-tab:active { transform: scale(.93); }
 .es-tab .es-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .es-mhead { position: sticky; top: 0; z-index: 40; display: flex; min-height: 64px; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px;
@@ -160,10 +128,9 @@ html[data-theme="dark"] .es-tab-main { background: var(--ink); color: var(--page
 button, a, summary, [role="button"] { -webkit-tap-highlight-color: transparent; }
 button:not(:disabled), [role="button"], summary { transition: transform .18s var(--es-spring), box-shadow .22s var(--es-ease), background-color .2s, color .2s, border-color .2s, opacity .2s; }
 button:not(:disabled):active, [role="button"]:active, a.rounded-xl:active, a.rounded-lg:active, a.rounded-full:active, a.rounded-2xl:active { transform: scale(.96); }
-button.bg-\[var\(--navy\)\]:not(:disabled):hover, a.bg-\[var\(--navy\)\]:hover { box-shadow: 0 10px 22px -10px rgba(16,72,79,.6); transform: translateY(-1px); }
 button.bg-emerald-600:not(:disabled):hover, button.bg-red-600:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 10px 22px -12px currentColor; }
 a.rounded-xl, a.rounded-lg, a.rounded-full, a.rounded-2xl { transition: transform .18s var(--es-spring), box-shadow .22s var(--es-ease), background-color .2s, color .2s, border-color .2s; }
-input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--navy); }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--accent-strong); }
 input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[type="checkbox"]:active { transform: scale(.85); }
 .es-ripple-box { position: fixed; z-index: 9999; overflow: hidden; pointer-events: none; }
 .es-ripple { position: absolute; border-radius: 9999px; opacity: .22; transform: scale(0); animation: es-ripple .6s var(--es-ease) forwards; }
@@ -179,7 +146,7 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
 /* ── dashboard: calm motion ── */
 .dz-in { animation: es-up .6s var(--es-ease) backwards; animation-delay: var(--d, 0ms); }
 .dz-card { transition: transform .35s var(--es-spring), box-shadow .35s var(--es-ease), border-color .2s; }
-@media (hover: hover) { .dz-card:hover { transform: translateY(-3px); box-shadow: 0 18px 40px -20px rgba(16,72,79,.32); border-color: var(--sky-border); } }
+@media (hover: hover) { .dz-card:hover { transform: translateY(-3px); box-shadow: 0 18px 40px -20px rgba(16,72,79,.32); border-color: color-mix(in oklab, var(--accent) 35%, var(--border)); } }
 .dz-ico { position: relative; display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 14px; --ico-duo: .38; transition: transform .35s var(--es-spring); }
 .dz-ico .es-ico-line > * { stroke-dasharray: 100; stroke-dashoffset: 100; animation: dz-draw 1.2s var(--es-ease) forwards; animation-delay: calc(var(--d, 0ms) + 180ms); }
 .dz-ico .es-ico-duo { animation: dz-duo .9s ease both; animation-delay: calc(var(--d, 0ms) + 650ms); }
@@ -192,7 +159,7 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
 .dz-grow-x { transform-origin: right; animation: dz-growx 1s var(--es-ease) both; }
 .dz-reveal { transform-box: fill-box; transform-origin: right; animation: dz-growx 1.5s var(--es-ease) .25s both; }
 .dz-tile { transition: background .2s, transform .3s var(--es-spring); animation: es-up .5s var(--es-ease) backwards; animation-delay: var(--d, 0ms); }
-.dz-tile:hover { background: var(--sky-light); transform: translateY(-2px); }
+.dz-tile:hover { background: color-mix(in oklab, var(--accent-soft) 40%, var(--surface-2)); transform: translateY(-2px); }
 .dz-tile:hover .dz-ico { transform: scale(1.08); }
 .dz-tile:hover .dz-bob .es-ico { animation: es-bob .6s var(--es-spring); }
 @keyframes dz-draw { to { stroke-dashoffset: 0; } }
@@ -255,12 +222,7 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
   /* full-screen presentation stage: dark in both themes (like a projector) */
   --stage: #0b1d20; --on-stage: #ffffff;
 
-  /* legacy tokens → mapped onto the new surfaces (names kept: the whole app reads them) */
-  --navy: #10484f; --navy-3: #15646a;
-  --sky: var(--accent); --sky-deep: var(--accent-text); --sky-soft: var(--accent-soft);
-  --sky-light: color-mix(in oklab, var(--accent-soft) 40%, var(--surface-2)); --sky-border: color-mix(in oklab, var(--accent) 35%, var(--border));
-  --gold: #15646a; --gold-2: #10484f; --gold-soft: var(--sky-light);
-  --bg: var(--page); --card: var(--surface); --ink: #14262a; --ink-soft: #3d4c4f; --muted: #627274;
+  --ink: #14262a; --ink-soft: #3d4c4f; --muted: #627274;
   --border: #dce2e2; --border-strong: #c6cfcf;
   --danger: #c92f36; --warn: #845005;
 }
@@ -290,7 +252,7 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
 /* Reports pulse board: cards rise in one after another, skeleton shimmer, soft glow on hover */
 .es-card-in { animation: es-card-in .6s cubic-bezier(.2,.8,.2,1) backwards; }
 @keyframes es-card-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
-.es-shimmer { position: relative; overflow: hidden; background: var(--bg); }
+.es-shimmer { position: relative; overflow: hidden; background: var(--page); }
 .es-shimmer::after { content: ""; position: absolute; inset: 0; transform: translateX(100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent); animation: es-shimmer 1.3s infinite; }
 @keyframes es-shimmer { to { transform: translateX(-100%); } }
 @media (prefers-reduced-motion: reduce) {
@@ -328,11 +290,8 @@ html[data-theme="dark"] {
   --page: #111a1b; --surface: #192425; --surface-2: #213031; --surface-3: #2b3b3c; --field: #1d2a2b; --bar: #2e3e3f;
   --accent: #3cbfb1; --accent-strong: #4fcfc1; --accent-ink: #04231f; --accent-text: #74d8cc; --accent-soft: #1c3836;
   --hero-from: #1e4744; --hero-to: #1a2627;
-  --bg: var(--page); --card: var(--surface); --ink: #e4eeee; --ink-soft: #c1d0d2; --muted: #95a8aa;
+  --ink: #e4eeee; --ink-soft: #c1d0d2; --muted: #95a8aa;
   --border: #253536; --border-strong: #33494a;
-  --navy: #8adbd1; --navy-3: #5cc9bd;
-  --sky: var(--accent); --sky-deep: var(--accent-text); --sky-soft: var(--accent-soft); --sky-light: color-mix(in oklab, var(--accent-soft) 45%, var(--surface-2)); --sky-border: #2a4a4c;
-  --gold: #5cc9bd; --gold-2: #7fd6cc; --gold-soft: var(--sky-light);
   --danger: #f0716a; --warn: #e3b04b;
   --color-brand-50: #0b1d20; --color-brand-100: #0d3a40; --color-brand-200: #10484f; --color-brand-300: #15646a; --color-brand-400: #198181; --color-brand-500: #33b3a6; --color-brand-600: #53c5b8; --color-brand-700: #84dace; --color-brand-800: #b0eae2; --color-brand-900: #d4f5f0; --color-brand-950: #eafbf8;
   --color-teal-50: #0b1d20; --color-teal-100: #0d3a40; --color-teal-200: #10484f; --color-teal-300: #15646a; --color-teal-400: #198181; --color-teal-500: #33b3a6; --color-teal-600: #53c5b8; --color-teal-700: #84dace; --color-teal-800: #b0eae2; --color-teal-900: #d4f5f0; --color-teal-950: #eafbf8;
@@ -366,22 +325,24 @@ html[data-theme="dark"] { --color-red-50: #2e1b1b; --color-rose-50: #2e1b1b; --c
   --color-amber-50: #2c2618; --color-yellow-50: #2c2618; --color-warning-50: #2c2618; --color-orange-50: #2e2119;
   --color-emerald-50: #16302a; --color-green-50: #16302a; --color-success-50: #16302a;
   --color-sky-50: #172a3a; --color-blue-50: #172a3a; --color-info-50: #172a3a; --color-violet-50: #241f38; --color-purple-50: #241f38; --color-indigo-50: #241f38; --color-fuchsia-50: #241f38; }
-html[data-theme="dark"] .bg-white { background-color: var(--card); }
-html[data-theme="dark"] .bg-white\/70, html[data-theme="dark"] .bg-white\/80, html[data-theme="dark"] .bg-white\/90 { background-color: color-mix(in oklab, var(--card) 85%, transparent); }
-html[data-theme="dark"] .text-black { color: var(--ink); }
-/* solid brand buttons: light teal surface → dark text (the Figma "onNavy" token) */
-html[data-theme="dark"] .bg-\[var\(--navy\)\], html[data-theme="dark"] .bg-\[var\(--gold\)\] { color: #0f1a1c; }
-html[data-theme="dark"] .bg-\[var\(--navy\)\].text-white, html[data-theme="dark"] .bg-\[var\(--gold\)\].text-white,
-html[data-theme="dark"] .bg-\[var\(--navy\)\] .text-white, html[data-theme="dark"] .bg-\[var\(--gold\)\] .text-white { color: #0f1a1c; }
 html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea { background-color: var(--field); color: var(--ink); border-color: var(--border); }
 html[data-theme="dark"] ::selection { background: var(--accent-soft); color: var(--ink); }
 html[data-theme="dark"] img:not([src$=".svg"]) { filter: brightness(.92); }
 
+/* ═════════ Paper ═════════
+   A forced-light scope for things that are paper in real life (the signature pad, brochure pages, the A4 report):
+   white in both themes, and the tokens inside it are the light ones. Layered, so a utility or .es-hero still wins. */
+@layer components {
+.es-paper { color-scheme: light;
+  --page: #e6e9e9; --surface: #ffffff; --surface-2: #f1f3f3; --surface-3: #e4e8e8; --field: #ffffff; --bar: #d5dcdc;
+  --accent: #33b3a6; --accent-strong: #1f9488; --accent-ink: #07302c; --accent-text: #13756b; --accent-soft: #d4ece8;
+  --ink: #14262a; --ink-soft: #3d4c4f; --muted: #627274; --border: #dce2e2; --border-strong: #c6cfcf; --danger: #c92f36; --warn: #845005;
+  background-color: #ffffff; color: var(--ink); }
+}
+html[data-theme="dark"] .es-paper img { filter: none; }
+
 /* ═════════ Calm surfaces ═════════
-   Plain white areas follow the surface token so legacy screens sit on the grey page like the new cards;
-   form fields stay a touch lighter so they still read as fields. */
-.bg-white { background-color: var(--card); }
-.bg-white\/70, .bg-white\/80, .bg-white\/90, .bg-white\/95 { background-color: color-mix(in oklab, var(--card) 88%, transparent); }
+   Form fields stay a touch lighter than the card so they still read as fields. */
 html :is(select, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.bg-transparent)) { background-color: var(--field); }
 main :is(.shadow-sm, .shadow) { --tw-shadow: 0 0 #0000; }
 main .es-card-in.shadow-sm { --tw-shadow: 0 0 #0000; }

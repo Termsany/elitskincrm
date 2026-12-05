@@ -1,7 +1,7 @@
 "use client";
 import { Icon } from "@/components/Icon";
 import { sar as fmtSar } from "@/lib/fmt";
-import { Pill, TONE } from "@/components/office/kit";
+import { Pill, TONE } from "@/components/ui";
 
 export type Cat = { id: string; code: string; name: string; icon: string; monthly_cap: number | null; receipt_required_above: number; allows_doctor: boolean; active: boolean };
 export type Exp = {

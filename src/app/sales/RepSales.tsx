@@ -5,7 +5,7 @@ import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { fetchForecast, fetchTargetPlan, postForecastAction, riyadhMonth, targetRequest, type ForecastData } from "./forecast-client";
 import { riyadhToday, sar, short, pct as fmtPct, L } from "@/lib/fmt";
-import { Empty, FIELD, Head, INK, Note, Pill as TonePill, SOFT_SM, Shimmer, Track, type Tone } from "@/components/office/kit";
+import { Empty, FIELD, Head, INK, Note, Pill as TonePill, SOFT_SM, Shimmer, Track, type Tone } from "@/components/ui";
 import PaceBoard from "./PaceBoard";
 
 type HubMonth = { month: string; target: number; actual: number; actual_qty: number; forecast: number; allocated: boolean };
@@ -125,7 +125,7 @@ export default function RepSales() {
       </button>
       <div className="es-card es-card-in" style={{ animationDelay: "60ms" }}>
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5"><button type="button" aria-label="الشهر السابق" onClick={() => setMonth(m => shiftM(m, -1))} className="es-iconbtn es-iconbtn-sm">›</button><span className="min-w-[7rem] text-center text-[13.5px] font-medium text-[var(--ink)]">{mName(month)}</span><button type="button" aria-label="الشهر التالي" disabled={month >= nowM} onClick={() => setMonth(m => shiftM(m, 1))} className="es-iconbtn es-iconbtn-sm disabled:opacity-30">‹</button></div>
+          <div className="flex items-center gap-1.5"><button type="button" aria-label="الشهر السابق" onClick={() => setMonth(m => shiftM(m, -1))} className="es-iconbtn es-iconbtn-sm"><Icon name="chevron-right" size={16} /></button><span className="min-w-[7rem] text-center text-[13.5px] font-medium text-[var(--ink)]">{mName(month)}</span><button type="button" aria-label="الشهر التالي" disabled={month >= nowM} onClick={() => setMonth(m => shiftM(m, 1))} className="es-iconbtn es-iconbtn-sm disabled:opacity-30"><Icon name="chevron-left" size={16} /></button></div>
           {isNow && <span className="text-[11.5px] text-[var(--muted)]">متبقٍ {s.days_remaining ?? 0} يوم</span>}
         </div>
         <div className="mt-4 flex items-center gap-4 sm:gap-5">
@@ -148,7 +148,7 @@ export default function RepSales() {
         : <div className="grid gap-2 sm:grid-cols-2">{steps.slice(0, 6).map((x, k) => <button key={k} type="button" onClick={() => x.tab && go(x.tab)} className="group flex items-center gap-3 rounded-2xl bg-[var(--surface-2)] p-3 text-right transition hover:bg-[var(--surface-3)]">
           <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${STEP_TONE[x.level] === "mute" ? "bg-[var(--surface)] text-[var(--ink-soft)]" : `${INK[STEP_TONE[x.level]]} bg-[var(--surface)]`}`}><Icon name={x.icon} size={18} /></span>
           <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-medium text-[var(--ink)]">{x.title}</span>{x.text && <span className="block truncate text-[11.5px] text-[var(--muted)]">{x.text}</span>}</span>
-          {x.tab && <span className="text-[var(--muted)] transition group-hover:-translate-x-1" aria-hidden>‹</span>}
+          {x.tab && <span className="text-[var(--muted)] transition group-hover:-translate-x-1" aria-hidden><Icon name="chevron-left" size={16} /></span>}
         </button>)}</div>}
     </section>
 

@@ -4,7 +4,7 @@ import { useToast } from "@/components/Toast";
 import SignStudio, { AssetsManager } from "./SignStudio";
 import { Thumb, fileUrl, shortName, fmtDate, fmtSize, typeMeta, canSign, SRC_META, type LFile, type Asset } from "./ui";
 import { Icon } from "@/components/Icon";
-import { ACCENT_SM, AREA, DANGER_SM, Empty, FIELD, Head, LABEL, Note, OVERLAY, Pill, SEG, SEG_BTN, SHEET, SOFT_SM, TH, TONE, Track, type Tone } from "@/components/office/kit";
+import { ACCENT_SM, AREA, DANGER_SM, Empty, FIELD, Head, LABEL, Note, OVERLAY, Pill, SEG, SEG_BTN, SHEET, SOFT_SM, TH, TONE, Track, type Tone } from "@/components/ui";
 import { pdfjs } from "@/components/detailing/pdf";
 
 type Count = { src: string; n: number; signed: number; mine: number; bytes: string };
@@ -192,7 +192,7 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
       <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--muted)]"><span>{fmtSize(f.size)}</span><span>{fmtDate(f.created_at)}</span></div>
     </div>
     <div className={`absolute inset-x-2 top-24 flex justify-center gap-1.5 opacity-0 transition ${selecting ? "hidden" : "group-hover:opacity-100"}`} onClick={e => e.stopPropagation()}>
-      <a href={fileUrl(f, true)} className="inline-flex h-8 items-center gap-1 rounded-xl bg-[var(--surface)] px-2.5 text-[12px] font-medium text-[var(--ink)]"><Icon name="upload" size={14} className="rotate-180" />تنزيل</a>
+      <a href={fileUrl(f, true)} className="inline-flex h-8 items-center gap-1 rounded-xl bg-[var(--surface)] px-2.5 text-[12px] font-medium text-[var(--ink)]"><Icon name="download" size={14} />تنزيل</a>
       {canSign(f.mime) && <button type="button" onClick={() => setSigning(f)} className="inline-flex h-8 items-center gap-1 rounded-xl bg-[var(--accent)] px-2.5 text-[12px] font-semibold text-[var(--accent-ink)]"><Icon name="signature" size={14} />وقّع</button>}
       {canDelete(f) && <button type="button" onClick={() => setConfirmDel([f])} aria-label="حذف" title="حذف" className="grid h-8 w-8 place-items-center rounded-xl bg-[var(--surface)] text-[var(--danger)]"><Icon name="trash" size={14} /></button>}
     </div>
@@ -203,7 +203,7 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
     {device !== "phone" && <td className="p-3 text-xs text-[var(--muted)]">{f.owner_name || "—"}</td>}
     {device !== "phone" && <td className="p-3 text-xs text-[var(--muted)]">{fmtSize(f.size)}</td>}
     <td className="p-3 text-xs text-[var(--muted)]">{fmtDate(f.created_at)}</td>
-    <td className="p-3" onClick={e => e.stopPropagation()}><div className="flex justify-end gap-1"><a href={fileUrl(f, true)} aria-label="تنزيل" title="تنزيل" className="es-iconbtn es-iconbtn-sm"><Icon name="upload" size={15} className="rotate-180" /></a>{canSign(f.mime) && <button type="button" onClick={() => setSigning(f)} aria-label="توقيع" title="توقيع" className="es-iconbtn es-iconbtn-sm !bg-[var(--accent-soft)] !text-[var(--accent-text)]"><Icon name="signature" size={15} /></button>}{canDelete(f) && <button type="button" onClick={() => setConfirmDel([f])} aria-label="حذف" title="حذف" className="es-iconbtn es-iconbtn-sm hover:!text-[var(--danger)]"><Icon name="trash" size={15} /></button>}</div></td>
+    <td className="p-3" onClick={e => e.stopPropagation()}><div className="flex justify-end gap-1"><a href={fileUrl(f, true)} aria-label="تنزيل" title="تنزيل" className="es-iconbtn es-iconbtn-sm"><Icon name="download" size={15} /></a>{canSign(f.mime) && <button type="button" onClick={() => setSigning(f)} aria-label="توقيع" title="توقيع" className="es-iconbtn es-iconbtn-sm !bg-[var(--accent-soft)] !text-[var(--accent-text)]"><Icon name="signature" size={15} /></button>}{canDelete(f) && <button type="button" onClick={() => setConfirmDel([f])} aria-label="حذف" title="حذف" className="es-iconbtn es-iconbtn-sm hover:!text-[var(--danger)]"><Icon name="trash" size={15} /></button>}</div></td>
   </tr>; };
 
   const preview = sel && <div className="space-y-3">
@@ -211,7 +211,7 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
       <div className="min-w-0 flex-1"><div className="break-words text-[16px] font-semibold text-[var(--ink)]" dir="auto">{shortName(sel.name)}</div><div className="text-xs text-[var(--muted)]">{fmtSize(sel.size)} · {fmtDate(sel.created_at, true)}</div></div>
       <button type="button" onClick={() => setSel(null)} aria-label="إغلاق" className="es-iconbtn es-iconbtn-sm"><Icon name="x" size={17} /></button></div>
     {!isAdmin && canSign(sel.mime) && !sel.signed && <button type="button" onClick={() => { setReqFor(sel); setReqNote(""); setReqWant("signature"); }} className={`${ghost} w-full !h-10`}><Icon name="send" size={15} />اطلب توقيع المدير أو ختمه</button>}
-    <div className="grid grid-cols-2 gap-2"><a href={fileUrl(sel, true)} className={`${primary} !h-10`}><Icon name="upload" size={15} className="rotate-180" />تنزيل</a>{canSign(sel.mime) ? <button type="button" onClick={() => setSigning(sel)} className={`${ghost} !h-10`}><Icon name="signature" size={15} />توقيع أو ختم</button> : <a href={fileUrl(sel)} target="_blank" rel="noreferrer" className={`${ghost} !h-10`}>فتح</a>}</div>
+    <div className="grid grid-cols-2 gap-2"><a href={fileUrl(sel, true)} className={`${primary} !h-10`}><Icon name="download" size={15} />تنزيل</a>{canSign(sel.mime) ? <button type="button" onClick={() => setSigning(sel)} className={`${ghost} !h-10`}><Icon name="signature" size={15} />توقيع أو ختم</button> : <a href={fileUrl(sel)} target="_blank" rel="noreferrer" className={`${ghost} !h-10`}>فتح</a>}</div>
     {sel.signed && detail?.file?.sign_meta?.ref && <div className={`rounded-2xl p-3 text-xs ${TONE.ok}`}><div className="flex items-center gap-1.5 font-semibold"><Icon name="signature" size={15} />مستند موقّع</div><div className="mt-1 space-y-0.5 text-[var(--ink-soft)]"><div>بواسطة {detail.file.sign_meta.signer} · {fmtDate(detail.file.sign_meta.signed_at, true)}</div><div>الرقم المرجعي: <span className="font-mono font-medium">{detail.file.sign_meta.ref}</span></div><div>الأصل: <span dir="auto">{detail.file.sign_meta.source?.name}</span></div><div className="truncate font-mono text-[10px]" title={detail.file.sha256}>SHA-256: {detail.file.sha256}</div></div><a href={`/verify?ref=${detail.file.sign_meta.ref}`} target="_blank" rel="noreferrer" className="mt-2 inline-block font-medium underline">صفحة التحقق العامة</a></div>}
     <div className="overflow-hidden rounded-2xl bg-[var(--surface-2)] p-2">
       {sel.mime === "application/pdf" ? <PdfPages f={sel} /> : sel.mime.startsWith("image/") && sel.mime !== "image/heic" ? <img src={fileUrl(sel)} alt="" className="mx-auto max-h-[420px] rounded-xl object-contain" /> : <div className="p-8 text-center text-sm text-[var(--muted)]">المعاينة غير متاحة لهذا النوع، نزّل الملف لفتحه</div>}
@@ -262,7 +262,7 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
               <div className="flex gap-1.5">
                 {isAdmin && r.status === "pending" && <><button type="button" onClick={() => { setSignReq(r); setSigning(reqFile(r)); }} className={primary}><Icon name="signature" size={15} />وقّع الآن</button><button type="button" onClick={() => { setRejectFor(r); setRejectNote(""); }} className={danger}>رفض</button></>}
                 {!isAdmin && r.status === "pending" && <button type="button" onClick={() => void decideReq(r, "cancel")} className={ghost}>إلغاء الطلب</button>}
-                {r.status === "signed" && r.signed_file_id && <a href={fileUrl({ src: "lib", id: r.signed_file_id }, true)} className={primary}><Icon name="upload" size={15} className="rotate-180" />النسخة الموقعة</a>}
+                {r.status === "signed" && r.signed_file_id && <a href={fileUrl({ src: "lib", id: r.signed_file_id }, true)} className={primary}><Icon name="download" size={15} />النسخة الموقعة</a>}
               </div>
             </div>
             {r.note && <div className="mt-2 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--ink-soft)]">{r.note}</div>}

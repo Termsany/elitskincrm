@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import WorkHubClient from "./WorkHubClient";
 import HrRequestPanel from "@/components/hr/HrRequestPanel";
 import HrAdminBoard from "@/components/hr/HrAdminBoard";
-import { PageTitle } from "@/components/office/kit";
+import { PageTitle } from "@/components/ui";
 
 export default async function WorkPage({ searchParams }: { searchParams: Promise<{ hr?: string }> }) {
   const user = await getCurrentUser();

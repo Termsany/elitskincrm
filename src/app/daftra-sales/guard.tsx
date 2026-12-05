@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
-import { ACCENT_SM, FIELD_SM, INK, Note, Pill, Shimmer, TD, TH } from "@/components/office/kit";
+import { ACCENT_SM, FIELD_SM, INK, Note, Pill, Shimmer, TD, TH } from "@/components/ui";
 import { sar, Card } from "./kit";
 
 type Link = { client_id: number; name: string; unpaid: number; overdue: number; invoices: number; oldest: number | null; rep_id: string | null; clinic_id: string | null; linked: boolean;

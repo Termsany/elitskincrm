@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import type { Balance, HrRow, PayLine } from "@/lib/hr";
-import { Pill } from "@/components/office/kit";
+import { Pill } from "@/components/ui";
 import { BalanceRing, KINDS, StatusPill, dshort, kindOf, kindTint, mlabel, sar } from "./hr-ui";
 
 type Data = { today: string; month: string; requests: HrRow[]; balance: Balance | null; payroll: PayLine | null };

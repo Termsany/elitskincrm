@@ -6,7 +6,7 @@ import { riyadhDateTime, shiftCalendarEvent } from "@/lib/calendar-riyadh";
 import { PLAN_STATUS } from "@/lib/plan-week-core";
 import { L, riyadhToday } from "@/lib/fmt";
 import { Icon } from "@/components/Icon";
-import { FIELD, LABEL, TONE, EmptyBox } from "@/components/ui";
+import { FIELD, LABEL, TONE, Empty } from "@/components/ui";
 import { KIND_META, PLAN_STATE, WEEK, addDays, buildItems, fmtDay, fmtTime, monthGridStart, weekday, weekStartOf, type Agenda, type Item, type Kind } from "./planner-utils";
 
 type Opt = { id: string; name: string };
@@ -106,9 +106,9 @@ export default function WorkPlanner({ isAdmin, currentUserId, reps, doctors, ini
       {/* Header */}
       <div className="es-card !p-3 sm:!p-4 flex flex-wrap items-center gap-2 sm:gap-3 sticky top-0 z-20">
         <div className="flex items-center gap-1">
-          <button onClick={() => step(-1)} className="es-iconbtn text-lg" aria-label="السابق">›</button>
+          <button onClick={() => step(-1)} className="es-iconbtn text-lg" aria-label="السابق"><Icon name="chevron-right" size={18} /></button>
           <button onClick={() => setDate(today)} className="es-btn-soft !min-h-10 !rounded-xl !px-3 !text-sm">اليوم</button>
-          <button onClick={() => step(1)} className="es-iconbtn text-lg" aria-label="التالي">‹</button>
+          <button onClick={() => step(1)} className="es-iconbtn text-lg" aria-label="التالي"><Icon name="chevron-left" size={18} /></button>
         </div>
         <h1 className="es-card-title min-w-0 truncate">{title}</h1>
         <div className="es-tabs mr-auto">
@@ -252,7 +252,7 @@ function DayAgenda({ mode, isAdmin, date, setDate, items, loading, onSelect, tod
           </button>); })}
       </div>
       {loading && <div className="space-y-2">{[0, 1, 2].map(i => <div key={i} className="es-shimmer h-20 rounded-2xl" />)}</div>}
-      {!loading && !items.length && <div className="es-card"><EmptyBox action={date >= today ? <button onClick={() => setAdd({ kind: "event", date })} className="es-btn-accent !min-h-10 !px-4 !text-sm">+ أضف موعدًا</button> : undefined}>لا توجد عناصر في هذا اليوم</EmptyBox></div>}
+      {!loading && !items.length && <div className="es-card"><Empty title="لا توجد عناصر في هذا اليوم">{date >= today ? <button onClick={() => setAdd({ kind: "event", date })} className="es-btn-accent !min-h-10 !px-4 !text-sm">+ أضف موعدًا</button> : null}</Empty></div>}
       {groups.map(([k, list]) => (
         <div key={k}>
           <div className="flex items-center gap-2 mb-1.5 px-1"><span className={`h-2.5 w-2.5 rounded-full ${KIND_META[k].dot}`} /><span className="font-semibold text-sm text-[var(--ink)]">{KIND_META[k].label}</span><span className="text-xs text-[var(--muted)]">{list.length}</span></div>
@@ -318,9 +318,9 @@ function MiniMonth({ date, setDate, byDay }: { date: string; setDate: (d: string
   return (
     <div className="rounded-2xl bg-[var(--surface)] p-3">
       <div className="flex items-center justify-between mb-2">
-        <button onClick={() => setM(addDays(`${m}-01`, -1).slice(0, 7))} className="h-7 w-7 rounded-lg hover:bg-[var(--surface-2)]">›</button>
+        <button onClick={() => setM(addDays(`${m}-01`, -1).slice(0, 7))} className="h-7 w-7 rounded-lg hover:bg-[var(--surface-2)]"><Icon name="chevron-right" size={16} /></button>
         <div className="text-sm font-semibold">{new Intl.DateTimeFormat(L, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-15T12:00:00Z`))}</div>
-        <button onClick={() => setM(addDays(`${m}-28`, 7).slice(0, 7))} className="h-7 w-7 rounded-lg hover:bg-[var(--surface-2)]">‹</button>
+        <button onClick={() => setM(addDays(`${m}-28`, 7).slice(0, 7))} className="h-7 w-7 rounded-lg hover:bg-[var(--surface-2)]"><Icon name="chevron-left" size={16} /></button>
       </div>
       <div className="grid grid-cols-7 text-center text-[10px] text-[var(--muted)]">{WEEK.map(w => <div key={w}>{w.slice(0, 1)}</div>)}</div>
       <div className="grid grid-cols-7 gap-0.5 mt-1">{Array.from({ length: 42 }, (_, k) => addDays(start, k)).map(d => {

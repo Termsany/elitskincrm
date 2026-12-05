@@ -63,11 +63,8 @@ export function HealthHero({ h, className = "" }: { h: HealthIn; className?: str
   </section>;
 }
 
-const TONE = {
-  red: { bg: "from-white to-white", ring: "border-[var(--border)]", bar: "#c25550", chip: "bg-red-50 text-red-700", btn: "bg-[var(--navy)]", icon: "wallet" },
-  amber: { bg: "from-white to-white", ring: "border-[var(--border)]", bar: "#d39a3c", chip: "bg-amber-50 text-amber-800", btn: "bg-[var(--navy)]", icon: "plans" },
-  blue: { bg: "from-white to-white", ring: "border-[var(--border)]", bar: "#5b9bd5", chip: "bg-sky-50 text-sky-700", btn: "bg-[var(--navy)]", icon: "check" },
-} as const;
+/** Icon colour of an action card by its tone. */
+const ACTION_INK = { red: "var(--danger)", amber: "var(--warn)", blue: "var(--accent-text)" } as const;
 
 /** "ابدأ من هنا": the top actions (real data), each with one big colored button. */
 export function StartHere({ input, today, onDone }: { input: ActionIn; today: string; onDone: () => void }) {
@@ -89,9 +86,9 @@ export function StartHere({ input, today, onDone }: { input: ActionIn; today: st
   if (!list.length) return <div className="flex items-center gap-2 rounded-[20px] bg-[var(--surface)] px-4 py-3 text-sm font-medium text-[var(--ink-soft)]"><span className="es-delta" aria-hidden />{all.length ? "أجّلت جميع المقترحات اليوم" : "لا يوجد ما ينتظرك — كل شيء يسير جيدًا"}{all.length > 0 && <button type="button" className="mr-auto text-xs underline" onClick={() => save([])}>استعادتها</button>}</div>;
   return <section aria-label="ابدأ من هنا">
     <div className="mb-3 flex items-end justify-between px-1"><div><h2 className="text-[17px] font-semibold text-[var(--ink)]">ابدأ من هنا</h2><p className="text-[12px] text-[var(--muted)]">أهم {list.length === 1 ? "إجراء" : `${list.length} إجراءات`} لتحريك العمل الآن</p></div>{snoozed.length > 0 && <span className="rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted)]">{snoozed.length} مؤجلة</span>}</div>
-    <div className={`grid gap-3 ${list.length >= 3 ? "lg:grid-cols-3" : list.length === 2 ? "sm:grid-cols-2" : ""}`}>{list.map((a, i) => { const t = TONE[a.tone]; const body = <>{a.cta}<span aria-hidden>‹</span></>; const cls = `dp-cta flex-1 ${list.length === 1 ? "sm:flex-none sm:min-w-[220px]" : ""} ${i === 0 ? "es-btn-accent" : "es-btn-soft"}`;
+    <div className={`grid gap-3 ${list.length >= 3 ? "lg:grid-cols-3" : list.length === 2 ? "sm:grid-cols-2" : ""}`}>{list.map((a, i) => { const body = <>{a.cta}<Icon name="chevron-left" size={16} /></>; const cls = `dp-cta flex-1 ${list.length === 1 ? "sm:flex-none sm:min-w-[220px]" : ""} ${i === 0 ? "es-btn-accent" : "es-btn-soft"}`;
       return <div key={a.id} className={`es-card relative flex flex-col overflow-hidden ${i === 0 ? "es-hero" : ""}`}>
-        <div className="flex items-start gap-3"><span className="es-iconbtn" style={{ color: t.bar }}><Icon name={a.icon} size={20} /></span>
+        <div className="flex items-start gap-3"><span className="es-iconbtn" style={{ color: ACTION_INK[a.tone] }}><Icon name={a.icon} size={20} /></span>
           <div className="min-w-0 flex-1"><div className="text-[15px] font-semibold leading-6 text-[var(--ink)]">{a.title}</div><div className="mt-0.5 text-[12px] leading-5 text-[var(--muted)]">{a.sub}</div></div></div>
         <div className="mt-auto flex items-center gap-2 pt-4">
           {a.run ? <button type="button" disabled={busy === a.id} onClick={() => void run(a)} className={`${cls} disabled:opacity-60`}>{busy === a.id ? "جارٍ الإرسال…" : body}</button>
@@ -114,7 +111,7 @@ export function QuickFab({ mgr = false, rep = false }: { mgr?: boolean; rep?: bo
     ? [["/plans", "خطة", "#e9a23b", "plans"], ["/tasks?view=full", "مهمة", "#3b82f6", "check"], ["/admin/reports", "تقرير", "#1aa865", "reports"], ["/doctors", "الأطباء", "#8b5cf6", "doctors"]]
     : [["/plans", "خطة", "#e9a23b", "plans"], ["/tasks?view=full", "مهمة", "#3b82f6", "check"], ["/library?view=signreq", "توقيع", "#8b5cf6", "signature"], ["/admin/reports", "تقرير", "#1aa865", "reports"]];
   return createPortal(<div dir="rtl" className="es-quickfab fixed bottom-[96px] left-4 z-[55] flex flex-col-reverse items-start gap-2 lg:hidden">
-    <button type="button" aria-label="إجراءات سريعة" aria-expanded={open} onClick={() => setOpen(o => !o)} className="dp-cta flex h-14 w-14 items-center justify-center rounded-[18px] bg-[var(--navy)] text-3xl font-light leading-none text-white shadow-[0_14px_30px_-12px_rgba(16,40,44,.55)] lg:hidden"><span style={{ transform: open ? "rotate(45deg)" : "none", transition: "transform .25s" }}>＋</span></button>
+    <button type="button" aria-label="إجراءات سريعة" aria-expanded={open} onClick={() => setOpen(o => !o)} className="dp-cta flex h-14 w-14 items-center justify-center rounded-[18px] bg-[var(--ink)] text-3xl font-light leading-none text-[var(--page)] shadow-[0_14px_30px_-12px_rgba(16,40,44,.55)] lg:hidden"><span style={{ transform: open ? "rotate(45deg)" : "none", transition: "transform .25s" }}>＋</span></button>
     {open && items.map(([href, label, c, ic], i) => <Link key={href} href={href} onClick={() => setOpen(false)} className="dp-fab-item flex items-center gap-2 rounded-[16px] bg-[var(--surface)] py-1.5 pl-4 pr-1.5 text-sm font-semibold text-[var(--ink)] shadow-lg ring-1 ring-[var(--border)]" style={{ animationDelay: `${i * 50}ms` }}><span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[var(--surface-2)]" style={{ color: c }}><Icon name={ic} size={18} /></span>{label}</Link>)}
   </div>, document.body);
 }

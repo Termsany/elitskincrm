@@ -5,7 +5,7 @@ import { useToast } from "@/components/Toast";
 import type { Balance, PayLine } from "@/lib/hr";
 import { sar } from "@/lib/fmt";
 import { fdate } from "@/app/plans/PlanParts";
-import { FIELD, Stat } from "../RepParts";
+import { FIELD, Stat } from "@/components/ui";
 import RepLifecycle from "./RepLifecycle";
 
 export type Account = { name: string; email: string; job_title: string; assigned_product_id: string | null; product_ids: string[]; university: string; hire_date: string | null; iqama_expiry: string | null; salary: number };

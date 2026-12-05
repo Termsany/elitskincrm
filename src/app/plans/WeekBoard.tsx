@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/Icon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, type ApiResult } from "@/lib/api";
 import Link from "next/link";
@@ -6,7 +7,8 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/Toast";
 import type { RepWeek, WeekItem } from "@/lib/plan-week";
 import { addDays } from "@/lib/plan-week-core";
-import { Cls, dayName, dayShort, dm, pct, Shimmer, StatusPill, TONE, Track, weekRange } from "./PlanParts";
+import { dayName, dayShort, dm, pct, StatusPill, weekRange } from "./PlanParts";
+import { ClassMark, Shimmer, TONE, Track } from "@/components/ui";
 
 const REASONS = ["الطبيب مسافر", "العيادة مغلقة", "زرته في يوم آخر", "لا يحتاج زيارة الآن"];
 const STATE: Record<string, [string, string]> = { done: ["تمت", TONE.ok], missed: ["فائتة", TONE.bad], today: ["اليوم", TONE.warn], upcoming: ["مخططة", TONE.mute] };
@@ -37,7 +39,7 @@ export function VisitRow({ it, actions }: { it: WeekItem; actions?: React.ReactN
   const [label, tone] = it.excused ? ["وقت مكتبي", TONE.warn] : STATE[it.state];
   return <li className="rounded-2xl bg-[var(--surface-2)] p-3">
     <div className="flex items-start gap-2.5">
-      <Cls cls={it.cls} />
+      <ClassMark cls={it.cls} size="sm" fallback="C" />
       <div className="min-w-0 flex-1">
         <Link href={`/doctors/${it.doctor_id}`} className="block truncate text-sm font-medium text-[var(--ink)] hover:underline" dir="auto">{it.doctor}</Link>
         <div className="truncate text-[11.5px] text-[var(--muted)]" dir="auto">{[it.clinic, it.city].filter(Boolean).join(" · ")}</div>
@@ -106,7 +108,7 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
     return w.due.filter(d => (!cls || (d.cls || "C") === cls) && (!s || `${d.name} ${d.clinic} ${d.city}`.toLowerCase().includes(s)));
   }, [w, q, cls]);
 
-  if (!w) return <Shimmer />;
+  if (!w) return <Shimmer h="h-28" />;
   const status = weekStatus(w.plans), k = w.kpi;
   const draft = w.plans.find(p => p.status === "draft" || p.status === "needs_revision");
   const revision = w.plans.find(p => p.status === "needs_revision");
@@ -147,8 +149,8 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
         <div className="mt-1.5 flex flex-wrap items-center gap-2"><StatusPill status={status} />{w.requests.length > 0 && <span className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${TONE.warn}`}>{w.requests.length} طلب تعديل بانتظار المدير</span>}</div>
       </div>
       <div className="flex items-center gap-1.5">
-        <button type="button" aria-label="الأسبوع السابق" onClick={() => go(addDays(w.start, -7))} className="es-iconbtn">›</button>
-        <button type="button" aria-label="الأسبوع التالي" onClick={() => go(addDays(w.start, 7))} className="es-iconbtn">‹</button>
+        <button type="button" aria-label="الأسبوع السابق" onClick={() => go(addDays(w.start, -7))} className="es-iconbtn"><Icon name="chevron-right" size={18} /></button>
+        <button type="button" aria-label="الأسبوع التالي" onClick={() => go(addDays(w.start, 7))} className="es-iconbtn"><Icon name="chevron-left" size={18} /></button>
       </div>
     </div>
     {revision?.admin_note && <div className={`mt-4 rounded-2xl px-3.5 py-3 text-sm ${TONE.bad}`}><b className="font-semibold">ملاحظة المدير:</b> <span dir="auto">{revision.admin_note}</span></div>}
@@ -199,7 +201,7 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
       const isOpen = open?.kind === "add" && open.id === d.doctor_id;
       return <li key={d.doctor_id} draggable={live} onDragStart={e => e.dataTransfer.setData("text/doctor", d.doctor_id)} className="rounded-2xl bg-[var(--surface-2)] p-2.5">
         <div className="flex items-center gap-2.5">
-          <Cls cls={d.cls} />
+          <ClassMark cls={d.cls} size="sm" fallback="C" />
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium text-[var(--ink)]" dir="auto">{d.name}</div>
             <div className="truncate text-[11.5px] text-[var(--muted)]" dir="auto">{[d.clinic, d.city].filter(Boolean).join(" · ")}</div>

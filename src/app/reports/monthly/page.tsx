@@ -31,7 +31,7 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
   return <div dir="rtl" className="mr-wrap">
     <style>{CSS}</style>
     <ReportToolbar reps={reps} repId={repId || ""} month={month} maxMonth={today.slice(0, 7)} back={back} />
-    {!d ? <div className="mr-page"><p className="mr-empty">{reps && !reps.length ? "لا يوجد مناديب نشطون" : "المندوب غير موجود أو غير نشط"}</p></div> : <Report d={d} ai={!!ai.configured} />}
+    {!d ? <div className="mr-page es-paper"><p className="mr-empty">{reps && !reps.length ? "لا يوجد مناديب نشطون" : "المندوب غير موجود أو غير نشط"}</p></div> : <Report d={d} ai={!!ai.configured} />}
   </div>;
 }
 
@@ -45,7 +45,7 @@ function Report({ d, ai }: { d: MonthlyReport; ai: boolean }) {
     quality: r.completed ? `${n0(r.productive)} من ${n0(r.completed)} زيارة بنتيجة مسجلة` : "لا توجد زيارات منفذة",
     discipline: `${n0(r.cancelled)} زيارة ملغاة · ${n0(r.idleDays)} يوم عمل دون نشاط من ${n0(r.workDays)}`,
   } : {};
-  return <article className="mr-page">
+  return <article className="mr-page es-paper">
     <header className="mr-head">
       <div>
         <div className="mr-kicker">التقرير الشهري للمندوب</div>

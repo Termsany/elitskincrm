@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
 import { AppShell } from "@/components/AppShell";
 import LibraryClient from "./LibraryClient";
-import { PageTitle } from "@/components/office/kit";
+import { PageTitle } from "@/components/ui";
 
 export default async function LibraryPage({ searchParams }: { searchParams: Promise<{ file?: string; view?: string }> }) {
   const user = await getCurrentUser();

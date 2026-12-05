@@ -2,7 +2,7 @@ import { getCurrentUser } from "@/lib/session";
 import { AppShell } from "@/components/AppShell";
 import { redirect } from "next/navigation";
 import { daftraConfigured, syncIfStale } from "@/lib/daftra";
-import { Note, PageTitle } from "@/components/office/kit";
+import { Note, PageTitle } from "@/components/ui";
 import SalesHub from "./SalesHub";
 import FinanceHub from "../daftra-sales/FinanceHub";
 

@@ -7,7 +7,7 @@ import ItemProductMap from "./ItemProductMap";
 import { useToast } from "@/components/Toast";
 import { actionRequest, buildReportRows, canCloseMonth, postForecastAction, riyadhMonth, targetRequest } from "./forecast-client";
 import PaceBoard from "./PaceBoard";
-import { ACCENT_SM, DANGER_SM, Empty, FIELD, FIELD_SM, Head, INK, Note, Pill, SOFT_SM, Shimmer, Stat as KStat, Track } from "@/components/office/kit";
+import { ACCENT_SM, DANGER_SM, Empty, FIELD, FIELD_SM, Head, INK, Note, Pill, SOFT_SM, Shimmer, Stat as KStat, Track } from "@/components/ui";
 
 type Product = { id: string; name: string; unit_price: number | null };
 type Clinic = { id: string; name: string; city: string; daftra_client_id: number; rep_id: string | null; rep_name: string | null; unpaid?: number };
@@ -74,9 +74,9 @@ export default function AdminSales({ only }: { only?: Tab[] } = {}) {
     {/* header strip: period + 4 numbers (shown once) */}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       <div className="es-card es-card-in col-span-2 flex items-center justify-between gap-2 !p-3 lg:col-span-1">
-        <button type="button" aria-label="الشهر السابق" onClick={() => setMonth(m => shiftM(m, -1))} className="es-iconbtn">›</button>
+        <button type="button" aria-label="الشهر السابق" onClick={() => setMonth(m => shiftM(m, -1))} className="es-iconbtn"><Icon name="chevron-right" size={18} /></button>
         <div className="text-center"><div className="text-[11.5px] text-[var(--muted)]">الفترة</div><div className="text-[14px] font-medium text-[var(--ink)]">{mName(month)}</div></div>
-        <button type="button" aria-label="الشهر التالي" onClick={() => setMonth(m => shiftM(m, 1))} className="es-iconbtn">‹</button>
+        <button type="button" aria-label="الشهر التالي" onClick={() => setMonth(m => shiftM(m, 1))} className="es-iconbtn"><Icon name="chevron-left" size={18} /></button>
       </div>
       <Stat l={`هدف الفريق ${year}`} v={sar(annualTotal)} s={`محقق ${sar(ytd)} · ${pct(ytd, annualTotal)}%`} p={pct(ytd, annualTotal)} />
       <Stat l={`هدف ${mName(month, false)}`} v={mT ? sar(mT) : "لا يوجد هدف"} s={mT ? `محقق ${sar(mA)} · ${pct(mA, mT)}%` : `محقق ${sar(mA)}، ولم يُوزَّع الهدف على الأشهر`} p={mT ? pct(mA, mT) : 0} />

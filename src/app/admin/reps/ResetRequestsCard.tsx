@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
-import { TONE } from "@/app/plans/PlanParts";
+import { TONE } from "@/components/ui";
 
 type Req = { id: string; requested_at: string; name: string; email: string; role: string };
 

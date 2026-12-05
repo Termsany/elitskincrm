@@ -4,7 +4,7 @@ import { pdfjs, renderPage } from "@/components/detailing/pdf";
 import { useToast } from "@/components/Toast";
 import { SignaturePad, assetUrl, fileUrl, type Asset, type LFile } from "./ui";
 import { Icon } from "@/components/Icon";
-import { ACCENT_SM, Head, OVERLAY, Pill, SEG, SEG_BTN, SHEET, SOFT_SM, TONE } from "@/components/office/kit";
+import { ACCENT_SM, Head, OVERLAY, Pill, SEG, SEG_BTN, SHEET, SOFT_SM, TONE } from "@/components/ui";
 
 type Pl = { key: string; asset_id: string; page: number; x: number; y: number; w: number; h: number; allPages: boolean };
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -126,7 +126,7 @@ export default function SignStudio({ file, onClose, onDone, requestId, requestNo
 
   const assetBar = <div className={narrow ? "flex gap-2 overflow-x-auto pb-1" : "space-y-2"}>
     {assets.map(a => <button key={a.id} type="button" onClick={() => pickAsset(a.id)} aria-pressed={armed === a.id} className={`shrink-0 rounded-2xl bg-[var(--surface)] p-2 text-right transition ${armed === a.id ? "ring-2 ring-[var(--accent-strong)]" : "ring-1 ring-[var(--border)] hover:ring-[var(--accent-strong)]"} ${narrow ? "w-28" : "w-full"}`}>
-      <div className="flex h-12 items-center justify-center rounded-xl bg-[white]"><img src={assetUrl(a.id)} alt="" className="max-h-12 max-w-full object-contain" /></div>
+      <div className="flex h-12 items-center justify-center rounded-xl es-paper"><img src={assetUrl(a.id)} alt="" className="max-h-12 max-w-full object-contain" /></div>
       <div className="mt-1 flex items-center gap-1 text-[11.5px] font-medium text-[var(--ink)]"><Icon name={a.kind === "stamp" ? "circle" : "pen"} size={13} /><span className="truncate">{a.name}</span></div>
     </button>)}
     {!assets.length && <div className="w-full rounded-2xl bg-[var(--surface-2)] p-3 text-center text-xs text-[var(--muted)]">أضف توقيعًا أولًا من «توقيعاتي»</div>}
@@ -136,12 +136,12 @@ export default function SignStudio({ file, onClose, onDone, requestId, requestNo
     <div className="flex items-center gap-2 bg-[var(--surface)] px-3 py-2.5 text-[var(--ink)]">
       <button type="button" onClick={onClose} className="es-iconbtn es-iconbtn-sm" aria-label="إغلاق"><Icon name="x" size={17} /></button>
       <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold" dir="auto">{file.name}</div><div className="hidden text-[11.5px] text-[var(--muted)] sm:block">{requestId ? `طلب توقيع${requestNote ? `: «${requestNote.slice(0, 60)}»` : ""}` : "توقيع وختم"} · {pls.length} علامة</div></div>
-      {!isImg && pages > 1 && <div className="flex items-center gap-1 rounded-xl bg-[var(--surface-2)] p-1 text-sm"><button type="button" onClick={() => setN(x => Math.max(1, x - 1))} disabled={n <= 1} aria-label="الصفحة السابقة" className="h-8 w-8 rounded-lg disabled:opacity-30">›</button><span className="min-w-[64px] text-center font-medium tabular-nums">{n} / {pages}</span><button type="button" onClick={() => setN(x => Math.min(pages, x + 1))} disabled={n >= pages} aria-label="الصفحة التالية" className="h-8 w-8 rounded-lg disabled:opacity-30">‹</button></div>}
+      {!isImg && pages > 1 && <div className="flex items-center gap-1 rounded-xl bg-[var(--surface-2)] p-1 text-sm"><button type="button" onClick={() => setN(x => Math.max(1, x - 1))} disabled={n <= 1} aria-label="الصفحة السابقة" className="h-8 w-8 rounded-lg disabled:opacity-30"><Icon name="chevron-right" size={16} /></button><span className="min-w-[64px] text-center font-medium tabular-nums">{n} / {pages}</span><button type="button" onClick={() => setN(x => Math.min(pages, x + 1))} disabled={n >= pages} aria-label="الصفحة التالية" className="h-8 w-8 rounded-lg disabled:opacity-30"><Icon name="chevron-left" size={16} /></button></div>}
       {!done && <button type="button" onClick={() => void save()} disabled={saving || !pls.length} className={`${ACCENT_SM} !h-10 !px-4`}><Icon name="check" size={16} />{saving ? "جارٍ الحفظ…" : "حفظ النسخة الموقعة"}</button>}
     </div>
     <div className="flex min-h-0 flex-1">
       <div ref={stage} className={`relative min-w-0 flex-1 ${narrow ? "overflow-auto" : "overflow-hidden"} flex items-start justify-center p-4`} onClick={() => setSel(null)}>
-        {err ? <div className="m-auto rounded-2xl bg-[var(--surface)] p-6 text-center text-sm text-[var(--danger)]">{err}</div> : <div ref={sheet} onClick={e => { e.stopPropagation(); onSheetClick(e); }} className={`relative bg-[white] ring-1 ring-black/10 ${armed ? "cursor-copy" : ""}`} style={{ width: size.w || undefined, height: size.h || undefined }}>
+        {err ? <div className="m-auto rounded-2xl bg-[var(--surface)] p-6 text-center text-sm text-[var(--danger)]">{err}</div> : <div ref={sheet} onClick={e => { e.stopPropagation(); onSheetClick(e); }} className={`relative es-paper ring-1 ring-black/10 ${armed ? "cursor-copy" : ""}`} style={{ width: size.w || undefined, height: size.h || undefined }}>
           {isImg ? <img src={fileUrl(file)} alt="" className="h-full w-full select-none" draggable={false} /> : <canvas ref={canvas} className="block" />}
           {visible.map(p => { const a = assets.find(x => x.id === p.asset_id); const on = sel === p.key; return <div key={p.key} onPointerDown={e => drag(e, p, "move")} onClick={e => e.stopPropagation()} className={`absolute cursor-move touch-none select-none ${on ? "outline outline-2 outline-[var(--accent-strong)]" : "outline outline-1 outline-dashed outline-[color-mix(in_oklab,var(--accent-strong)_60%,transparent)]"}`} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${p.w * 100}%`, height: `${p.h * 100}%` }}>
             <img src={assetUrl(p.asset_id)} alt="" draggable={false} className="pointer-events-none h-full w-full object-contain" />
@@ -181,7 +181,7 @@ export default function SignStudio({ file, onClose, onDone, requestId, requestNo
       <div className="mt-1 text-sm text-[var(--muted)]" dir="auto">{done.name}</div>
       <div className="mt-2 inline-block rounded-full bg-[var(--surface-2)] px-3 py-1 font-mono text-xs text-[var(--ink)]">Ref {done.ref}</div>
       {requestId && <div className="mt-2 text-xs font-medium text-[var(--accent-text)]">أُرسلت النسخة الموقعة إلى المندوب صاحب الطلب</div>}
-      <div className="mt-5 grid grid-cols-2 gap-2"><a href={fileUrl({ src: "lib", id: done.id }, true)} className="es-btn-accent"><Icon name="upload" size={16} className="rotate-180" />تنزيل</a><button type="button" onClick={onClose} className="es-btn-soft">العودة إلى المكتبة</button></div>
+      <div className="mt-5 grid grid-cols-2 gap-2"><a href={fileUrl({ src: "lib", id: done.id }, true)} className="es-btn-accent"><Icon name="download" size={16} />تنزيل</a><button type="button" onClick={onClose} className="es-btn-soft">العودة إلى المكتبة</button></div>
     </div></div>}
   </div>;
 }

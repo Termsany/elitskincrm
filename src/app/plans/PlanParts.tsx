@@ -2,7 +2,7 @@
 import { L } from "@/lib/fmt";
 import type { PlanDiff as Diff, PlanItemLike } from "@/lib/plan-diff";
 import { DAY_AR, PLAN_STATUS, weekday } from "@/lib/plan-week-core";
-import { TONE } from "@/components/ui";
+import { Pill, TONE, type Tone } from "@/components/ui";
 
 /** Small pieces shared by the rep's plan, the team board, the coverage tab and the plan history. */
 export const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
@@ -13,24 +13,13 @@ export const fdate = (d: string, o: Intl.DateTimeFormatOptions = { day: "numeric
 export const weekRange = (a: string, b: string) => a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8, 10))}–${fdate(b)}` : `${fdate(a)} – ${fdate(b)}`;
 export { pct } from "@/lib/fmt";
 
-export { TONE };
-const STATUS_TONE: Record<string, string> = { approved: TONE.ok, pending: TONE.warn, needs_revision: TONE.bad, rejected: TONE.bad, draft: TONE.mute, none: TONE.mute };
+const STATUS_TONE: Record<string, Tone> = { approved: "ok", pending: "warn", needs_revision: "bad", rejected: "bad", draft: "mute", none: "mute" };
 export function StatusPill({ status }: { status: string }) {
-  return <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${STATUS_TONE[status] || TONE.mute}`}>{PLAN_STATUS[status] || status}</span>;
+  return <Pill tone={STATUS_TONE[status] || "mute"}>{PLAN_STATUS[status] || status}</Pill>;
 }
 /** Achievement tone: done share of planned (null = nothing planned). */
 export const rateTone = (p: number | null) => p === null ? TONE.mute : p >= 80 ? TONE.ok : p >= 50 ? TONE.warn : TONE.bad;
 
-export function Cls({ cls }: { cls: string | null }) {
-  const t = cls === "A" ? "bg-[var(--accent)] text-[var(--accent-ink)]" : cls === "B" ? "bg-[var(--accent-soft)] text-[var(--accent-text)]" : "bg-[var(--surface-3)] text-[var(--ink-soft)]";
-  return <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-[9px] text-[11px] font-bold ${t}`}>{cls || "C"}</span>;
-}
-
-export function Track({ value, max }: { value: number; max: number }) {
-  return <div className="es-track" role="img" aria-label={`${value} من ${max}`}><i style={{ width: `${max ? Math.min(100, value / max * 100) : 0}%` }} /></div>;
-}
-
-export const Shimmer = ({ n = 3 }: { n?: number }) => <div className="space-y-3">{Array.from({ length: n }, (_, i) => <div key={i} className="es-shimmer h-28 rounded-[24px]" />)}</div>;
 
 /** A change request as the plan would change: added, moved, changed and removed visits. */
 export function PlanDiff({ diff }: { diff: Diff<PlanItemLike> }) {
@@ -52,5 +41,5 @@ export function PlanDiff({ diff }: { diff: Diff<PlanItemLike> }) {
 
 /** The plan's checks for the reviewer (A doctors owed, empty days, repeats). */
 export function Checks({ checks }: { checks: Array<{ ok: boolean; text: string }> }) {
-  return <div className="flex flex-wrap gap-1.5">{checks.map(c => <span key={c.text} className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium ${c.ok ? TONE.ok : TONE.warn}`}>{c.text}</span>)}</div>;
+  return <div className="flex flex-wrap gap-1.5">{checks.map(c => <Pill key={c.text} tone={c.ok ? "ok" : "warn"} className="whitespace-normal">{c.text}</Pill>)}</div>;
 }

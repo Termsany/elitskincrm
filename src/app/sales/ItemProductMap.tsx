@@ -3,7 +3,7 @@ import { sar } from "@/lib/fmt";
 import { useCallback, useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
-import { FIELD_SM, Pill, TD, TH } from "@/components/office/kit";
+import { FIELD_SM, Pill, TD, TH } from "@/components/ui";
 
 type Item = { item: string; value: number; lines: number; product_id: string | null; mapped: boolean; reps: string | null };
 type P = { id: string; name: string; reps: string | null };

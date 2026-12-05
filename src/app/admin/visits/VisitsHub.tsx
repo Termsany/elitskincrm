@@ -6,7 +6,7 @@ import { BAND, REACT, Ring, DayStrip, Bars, fd, ago, secs, L } from "./viz";
 import { isDoneStatus } from "@/lib/visit-workflow";
 import { Icon } from "@/components/Icon";
 import ReportLink from "@/components/ReportLink";
-import { EmptyBox, FIELD, Pill, TONE } from "@/components/ui";
+import { Empty, FIELD, Pill, TONE } from "@/components/ui";
 
 type Tab = "today" | "visits" | "insights" | "reports";
 type Opt = { id: string; name: string };
@@ -140,7 +140,7 @@ export default function VisitsHub({ owner = false, reps, products, initialTab, i
   const dayView = (() => {
     if (!repId) return <div className={`${card} p-8 text-center`}><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[var(--surface-2)] text-[var(--ink-soft)]"><Icon name="reps" size={22} /></div><div className="mt-3 font-medium text-[var(--ink)]">اختر مندوبًا لعرض يومه</div><div className="mt-3 flex flex-wrap justify-center gap-2">{reps.map(r => <button key={r.id} onClick={() => setRepId(r.id)} className={ghost}>{r.name}</button>)}</div></div>;
     const days = [...new Set(dayVisits.map(v => v.day))];
-    if (!days.length) return <EmptyBox className="!bg-[var(--surface)] py-8">لا توجد زيارات في هذه الفترة</EmptyBox>;
+    if (!days.length) return <div className="es-card"><Empty title="لا توجد زيارات في هذه الفترة" /></div>;
     return <div className="space-y-4">{days.map(day => { const list = dayVisits.filter(v => v.day === day); return <div key={day} className={card}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="es-card-title">{fd(day, { weekday: "long", day: "numeric", month: "long" })}</h3><div className="flex gap-1.5"><Pill>{list.length} زيارة</Pill><Pill><span dir="ltr">{list[0].hm} – {list[list.length - 1].hm}</span></Pill></div></div>
       <div className="mb-4 px-1 pb-3"><DayStrip items={list.map(v => ({ id: v.id, hm: v.hm, doctor: v.doctor_name, band: v.band, red: v.flags.some(x => x.tone === "red"), planned: v.planned }))} onPick={setSel} /></div>
@@ -160,7 +160,7 @@ export default function VisitsHub({ owner = false, reps, products, initialTab, i
     <div className="flex items-center justify-between px-1"><div className="flex rounded-xl bg-[var(--surface-2)] p-1">{([["list", "قائمة"], ["day", "يوم المندوب"]] as const).map(([k2, l]) => <button key={k2} type="button" aria-pressed={view === k2} onClick={() => setView(k2)} className={seg(view === k2)}>{l}</button>)}</div><span className="text-xs text-[var(--muted)]">{loading ? "جارٍ التحميل…" : data ? `${data.visits.length} زيارة · ${fd(data.from, { day: "numeric", month: "short" })} – ${fd(data.to, { day: "numeric", month: "short" })}` : ""}</span></div>
     <div className={device === "desktop" && sel ? "grid grid-cols-[1fr_440px] items-start gap-3" : ""}>
       {data?.capped && <p role="status" className={`rounded-2xl px-3 py-2 text-xs ${TONE.warn}`}>تعرض اللوحة أحدث {data.capped.toLocaleString("en-US")} زيارة في هذه الفترة فقط. اختر فترة أقصر أو مندوبًا واحدًا لرؤية البقية.</p>}
-      <div className="min-w-0">{view === "day" ? dayView : !data ? <div className="space-y-2">{[0, 1, 2, 3].map(i => <div key={i} className="es-shimmer h-20 rounded-[20px]" />)}</div> : data.visits.length ? <div className="space-y-2">{data.visits.map(row)}</div> : <EmptyBox className="!bg-[var(--surface)] py-8">لا توجد زيارات مطابقة</EmptyBox>}</div>
+      <div className="min-w-0">{view === "day" ? dayView : !data ? <div className="space-y-2">{[0, 1, 2, 3].map(i => <div key={i} className="es-shimmer h-20 rounded-[20px]" />)}</div> : data.visits.length ? <div className="space-y-2">{data.visits.map(row)}</div> : <div className="es-card"><Empty title="لا توجد زيارات مطابقة" /></div>}</div>
       {device === "desktop" && sel && <aside className="sticky top-3 max-h-[calc(100vh-24px)] overflow-auto rounded-[24px]"><VisitPanel id={sel} canDelete={owner} onClose={() => setSel(null)} onOpen={setSel} onChanged={() => void load()} /></aside>}
     </div>
   </div>;
@@ -223,7 +223,7 @@ export default function VisitsHub({ owner = false, reps, products, initialTab, i
     <div className="space-y-3">
       <div className={`${card} es-hero`}><h3 className="es-card-title">التقرير الأسبوعي التلقائي</h3><div className="mt-1 text-sm leading-6 text-[var(--ink-soft)]">كل خميس الساعة 6 مساءً يُنشأ تقرير الأسبوع للفريق كله، ويُحفظ في المكتبة، ويصلك إشعار بملخصه.</div><button type="button" disabled={!!rBusy} onClick={() => void runReport("weekly")} className="es-btn-soft mt-4 disabled:opacity-50">{rBusy === "weekly" ? "جارٍ الإنشاء…" : "إنشاء تقرير هذا الأسبوع الآن"}</button></div>
       <div className={card}><div className="mb-3 flex items-center justify-between"><h3 className="es-card-title">آخر التقارير المحفوظة</h3><a href="/library" className="text-xs font-medium text-[var(--accent-text)]">المكتبة</a></div>
-        {saved.length ? <div className="space-y-1.5">{saved.map(x => <div key={x.id} className="flex items-center gap-2 rounded-xl bg-[var(--surface-2)] px-3 py-1.5 text-xs"><span className={`rounded-md px-1.5 text-[10px] font-semibold ${TONE.ok}`}>XLS</span><span className="min-w-0 flex-1 truncate font-medium text-[var(--ink)]" dir="auto">{x.name.replace(/\.xlsx$/, "")}</span><a href={`/api/library/file/lib/${x.id}?dl=1`} aria-label="تنزيل" className="es-iconbtn es-iconbtn-sm !h-8 !w-8 !bg-[var(--surface)]"><Icon name="upload" size={15} className="rotate-180" /></a></div>)}</div> : <div className="text-xs text-[var(--muted)]">لا توجد تقارير محفوظة بعد</div>}</div>
+        {saved.length ? <div className="space-y-1.5">{saved.map(x => <div key={x.id} className="flex items-center gap-2 rounded-xl bg-[var(--surface-2)] px-3 py-1.5 text-xs"><span className={`rounded-md px-1.5 text-[10px] font-semibold ${TONE.ok}`}>XLS</span><span className="min-w-0 flex-1 truncate font-medium text-[var(--ink)]" dir="auto">{x.name.replace(/\.xlsx$/, "")}</span><a href={`/api/library/file/lib/${x.id}?dl=1`} aria-label="تنزيل" className="es-iconbtn es-iconbtn-sm !h-8 !w-8 !bg-[var(--surface)]"><Icon name="download" size={15} /></a></div>)}</div> : <div className="text-xs text-[var(--muted)]">لا توجد تقارير محفوظة بعد</div>}</div>
     </div>
   </div>;
 

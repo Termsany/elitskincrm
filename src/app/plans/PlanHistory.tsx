@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useToast } from "@/components/Toast";
 import { riyadhToday } from "@/lib/fmt";
 import { PLAN_STATUS, planPeriodLabel, weekStartOf } from "@/lib/plan-week-core";
-import { dayName, dm, fdate, pct, Shimmer, StatusPill, TONE, weekRange } from "./PlanParts";
+import { dayName, dm, fdate, pct, StatusPill, weekRange } from "./PlanParts";
+import { Shimmer, TONE } from "@/components/ui";
 
 type Plan = { id: string; user_id: string; user_name: string; period: string; period_start: string; period_end: string; status: string; admin_note: string; items_count: number; done_count: number; pending_changes: number; created_at: string; approved_by_name: string | null };
 type Detail = {
@@ -43,7 +44,7 @@ export default function PlanHistory({ isAdmin, initialPlanId = "" }: { isAdmin: 
   }
 
   if (id) {
-    if (!d) return <Shimmer n={2} />;
+    if (!d) return <Shimmer n={2} h="h-28" />;
     const p = d.plan, done = d.items.filter(i => i.done).length;
     const days = [...new Set(d.items.map(i => i.planned_date))];
     const canDelete = isAdmin || p.status !== "approved", today = riyadhToday();
@@ -99,7 +100,7 @@ export default function PlanHistory({ isAdmin, initialPlanId = "" }: { isAdmin: 
     </div>;
   }
 
-  if (!plans) return <Shimmer />;
+  if (!plans) return <Shimmer h="h-28" />;
   return <section className="es-card es-card-in">
     <h1 className="es-card-title mb-3">سجل الخطط</h1>
     <div className="flex flex-col gap-2.5 sm:flex-row">

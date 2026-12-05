@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/Icon";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useRouter } from "next/navigation";
@@ -6,7 +7,8 @@ import { useToast } from "@/components/Toast";
 import type { RepWeek, TeamWeek } from "@/lib/plan-week";
 import type { PlanDiff as Diff, PlanItemLike } from "@/lib/plan-diff";
 import { addDays, weekStartOf } from "@/lib/plan-week-core";
-import { Checks, dayName, dayShort, dm, pct, PlanDiff, rateTone, Shimmer, StatusPill, TONE, weekRange } from "./PlanParts";
+import { Checks, dayName, dayShort, dm, pct, PlanDiff, rateTone, StatusPill, weekRange } from "./PlanParts";
+import { Shimmer, TONE } from "@/components/ui";
 import { VisitRow, weekStatus } from "./WeekBoard";
 
 type Row = TeamWeek["board"][number];
@@ -14,9 +16,9 @@ type Detail = { change_request: { id: string; note: string; requested_by_name: s
 
 function Nav({ start, end, go }: { start: string; end: string; go: (s: string) => void }) {
   return <div className="flex items-center gap-1.5">
-    <button type="button" aria-label="الأسبوع السابق" onClick={() => go(addDays(start, -7))} className="es-iconbtn">›</button>
+    <button type="button" aria-label="الأسبوع السابق" onClick={() => go(addDays(start, -7))} className="es-iconbtn"><Icon name="chevron-right" size={18} /></button>
     <span className="min-w-[6.5rem] text-center text-[12.5px] text-[var(--ink-soft)]">{weekRange(start, end)}</span>
-    <button type="button" aria-label="الأسبوع التالي" onClick={() => go(addDays(start, 7))} className="es-iconbtn">‹</button>
+    <button type="button" aria-label="الأسبوع التالي" onClick={() => go(addDays(start, 7))} className="es-iconbtn"><Icon name="chevron-left" size={18} /></button>
   </div>;
 }
 
@@ -77,7 +79,7 @@ function RepDetail({ rep, start, team, back, reload, goWeek }: { rep: Row; start
     </section>
 
     {elsewhere && <button type="button" onClick={() => goWeek(weekStartOf(elsewhere.ps))} className={`flex w-full items-center justify-between rounded-2xl px-4 py-3 text-sm ${TONE.warn}`}>
-      <span>خطة أسبوع {weekRange(elsewhere.ps, elsewhere.pe)} بانتظار الاعتماد</span><span aria-hidden>‹</span></button>}
+      <span>خطة أسبوع {weekRange(elsewhere.ps, elsewhere.pe)} بانتظار الاعتماد</span><span aria-hidden><Icon name="chevron-left" size={16} /></span></button>}
 
     {(pending || req) && <section className="es-card es-card-in" style={{ animationDelay: "40ms" }}>
       {pending && <>
@@ -103,7 +105,7 @@ function RepDetail({ rep, start, team, back, reload, goWeek }: { rep: Row; start
       </div>
     </section>}
 
-    {!w ? <Shimmer n={2} /> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    {!w ? <Shimmer n={2} h="h-28" /> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {days.map((d, i) => { const items = w.items.filter(x => x.date === d.date);
         return <section key={d.date} className="es-card es-card-in !p-4" style={{ animationDelay: `${60 + i * 30}ms` }}>
           <div className="mb-3 flex items-center gap-2"><h2 className="es-card-title flex-1">{dayName(d.date)} {dm(d.date)}</h2>
@@ -130,7 +132,7 @@ export default function TeamBoard({ initialStart = "", initialRep = "" }: { init
   const go = (s: string) => { setStart(s); url(s, repId); };
   const pick = (r: string) => { setRepId(r); url(start, r); window.scrollTo({ top: 0 }); };
 
-  if (!t) return <Shimmer />;
+  if (!t) return <Shimmer h="h-28" />;
   const rep = t.board.find(b => b.id === repId);
   if (rep) return <RepDetail rep={rep} start={t.start} team={t} back={() => pick("")} reload={load} goWeek={go} />;
   const k = t.kpi, todayPct = pct(k.todayDone, k.todayPlanned), weekPct = pct(k.done, k.planned);

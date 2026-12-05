@@ -1,7 +1,7 @@
 import { getCurrentUser } from "@/lib/session";
 import { AppShell } from "@/components/AppShell";
 import { redirect } from "next/navigation";
-import { PageTitle } from "@/components/office/kit";
+import { PageTitle } from "@/components/ui";
 import ProductsShowroom from "./ProductsShowroom";
 
 export default async function ProductsPage() {

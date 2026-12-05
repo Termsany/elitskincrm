@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
-import { ACCENT_SM, FIELD, FIELD_SM, Head, INK, Pill, Shimmer } from "@/components/office/kit";
+import { ACCENT_SM, FIELD, FIELD_SM, Head, INK, Pill, Shimmer } from "@/components/ui";
 import type { BranchClient } from "@/lib/clinic-groups";
 
 type D = { clients: BranchClient[]; clinics: Array<{ id: string; name: string; city: string; docs: number; client_id: number | null }> };

@@ -7,10 +7,11 @@ import type { Balance, PayLine } from "@/lib/hr";
 import { PART_AR, PARTS, type Part, type Raw } from "@/lib/rep-score-core";
 import { planPeriodLabel } from "@/lib/plan-week-core";
 import { riyadhToday, sar } from "@/lib/fmt";
-import { Cls, fdate, pct, rateTone, StatusPill, TONE, Track, weekRange } from "@/app/plans/PlanParts";
+import { fdate, pct, rateTone, StatusPill, weekRange } from "@/app/plans/PlanParts";
+import { ClassMark, TONE, Track, Stat } from "@/components/ui";
 import { getVisitStatusMeta, visitStatusLabel } from "@/lib/visit-workflow";
 import { DayStrip, VisitRow } from "@/app/plans/WeekBoard";
-import { ScoreRing, scoreTone, Stat, StatusDot, Trend } from "../RepParts";
+import { ScoreRing, scoreTone, StatusDot, Trend } from "../RepParts";
 import RepAccount, { type Account } from "./RepAccount";
 import { TABS } from "./tabs";
 
@@ -97,7 +98,7 @@ function Overview({ row, owner, week }: { row: RepRow; owner: boolean; week: Rep
       <section className="es-card es-card-in" style={{ animationDelay: "120ms" }}>
         <h2 className="es-card-title">الأطباء حسب الفئة هذا الشهر</h2>
         <div className="mt-3 space-y-3">{week.classes.map(c => { const p = pct(c.done, c.required); return <div key={c.cls} className="flex items-center gap-3">
-          <Cls cls={c.cls} /><div className="min-w-0 flex-1"><div className="flex items-baseline justify-between text-[12px] text-[var(--muted)]"><span>{c.doctors} طبيب</span><span className="tabular-nums">{c.done} من {c.required} زيارة</span></div>
+          <ClassMark cls={c.cls} size="sm" fallback="C" /><div className="min-w-0 flex-1"><div className="flex items-baseline justify-between text-[12px] text-[var(--muted)]"><span>{c.doctors} طبيب</span><span className="tabular-nums">{c.done} من {c.required} زيارة</span></div>
             <div className="mt-1"><Track value={c.done} max={c.required} /></div></div>
           <b className={`w-12 shrink-0 rounded-lg py-0.5 text-center text-[12.5px] font-semibold tabular-nums ${rateTone(p)}`}>{p === null ? "—" : `${p}%`}</b></div>; })}</div>
         <div className="mt-4 grid grid-cols-3 gap-3 border-t border-[var(--border)] pt-3">
@@ -118,7 +119,7 @@ function Visits({ row, page, pages, total, visits }: { row: RepRow; page: number
     {visits.length ? <ul className="mt-3 divide-y divide-[var(--border)]">{visits.map(v => { const [l, t] = visitPill(v.status); return <li key={v.id} className="flex items-start gap-3 py-3">
       <div className="w-12 shrink-0 text-center"><b className="block text-[17px] font-light leading-none tabular-nums text-[var(--ink)]">{Number(v.day.slice(8, 10))}</b><span className="text-[10.5px] text-[var(--muted)]">{fdate(v.day, { month: "short" })}</span></div>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2"><Cls cls={v.cls} /><Link href={`/doctors/${v.doctor_id}`} className="truncate text-sm font-medium text-[var(--ink)] hover:underline" dir="auto">{v.doctor}</Link></div>
+        <div className="flex items-center gap-2"><ClassMark cls={v.cls} size="sm" fallback="C" /><Link href={`/doctors/${v.doctor_id}`} className="truncate text-sm font-medium text-[var(--ink)] hover:underline" dir="auto">{v.doctor}</Link></div>
         <div className="mt-0.5 truncate text-[11.5px] text-[var(--muted)]" dir="auto">{[v.clinic, v.time, v.samples ? `${v.samples} عينة` : ""].filter(Boolean).join(" · ")}</div>
         {v.notes && <p className="mt-1 line-clamp-2 text-[12px] text-[var(--ink-soft)]" dir="auto">{v.notes}</p>}
       </div>
@@ -154,7 +155,7 @@ function Report({ row, month }: { row: RepRow; month: string }) {
     <div className="flex flex-wrap items-center gap-2"><h2 className="es-card-title flex-1">التقرير الشهري</h2>
       <a href={src} target="_blank" rel="noopener" className="es-btn-accent">فتح للطباعة</a></div>
     <div className="es-tabs mt-3">{months.map(m => <Link key={m} href={`/admin/reps/${row.id}?tab=report&month=${m}`} aria-current={m === month} className="es-tabpill">{fdate(`${m}-01`, { month: "long", year: "numeric" })}</Link>)}</div>
-    <iframe src={src} title="التقرير الشهري" className="mt-4 hidden h-[1200px] w-full rounded-2xl border border-[var(--border)] bg-white md:block" />
+    <iframe src={src} title="التقرير الشهري" className="mt-4 hidden h-[1200px] w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] md:block" />
     <p className="mt-4 text-[13px] text-[var(--muted)] md:hidden">افتح التقرير لعرضه كاملًا أو حفظه PDF</p>
   </section>;
 }

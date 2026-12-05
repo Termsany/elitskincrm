@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
-import { FIELD_SM, LABEL } from "@/components/office/kit";
+import { FIELD_SM, LABEL } from "@/components/ui";
 
 /** Screen-only bar of the monthly report: rep (admin) and month pickers, print / save as PDF. Hidden when printing. */
 export default function ReportToolbar({ reps, repId, month, maxMonth, back }: { reps: Array<{ id: string; name: string }> | null; repId: string; month: string; maxMonth: string; back: string }) {

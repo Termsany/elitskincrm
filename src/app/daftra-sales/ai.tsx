@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
 import { Card } from "./kit";
-import { FIELD, LABEL, SOFT_SM, TONE } from "@/components/office/kit";
+import { FIELD, LABEL, SOFT_SM, TONE } from "@/components/ui";
 
 type Msg = { role: "user" | "assistant"; content: string };
 

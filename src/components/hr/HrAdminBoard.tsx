@@ -6,7 +6,7 @@ import { useToast } from "@/components/Toast";
 import type { Balance, HrRow, PayLine } from "@/lib/hr";
 import { HR_OPEN_STATUSES as OPEN } from "@/lib/admin-pending";
 import { canRevokeHrApproval } from "@/lib/request-workflow";
-import { ACCENT_SM, AREA, DANGER_SM, Empty, FIELD_SM, INK, ROW, SOFT_SM, TH, TONE, type Tone } from "@/components/office/kit";
+import { ACCENT_SM, AREA, DANGER_SM, Empty, FIELD_SM, INK, ROW, SOFT_SM, TH, TONE, type Tone } from "@/components/ui";
 import { StatusPill, dshort, facts, kindOf, kindTint, mlabel, rel, sar } from "./hr-ui";
 
 type Rep = { id: string; name: string; hire_date: string | null; salary: number };
@@ -155,7 +155,7 @@ export default function HrAdminBoard({ focus }: { focus?: string }) {
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={kindTint(k)}><Icon name={k.icon} size={16} /></span>
         <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b className="text-sm font-semibold text-[var(--ink)]">{r.requester_name}</b><span className="text-[12px] text-[var(--muted)]">{k.label}</span><StatusPill s={r.status} /></div>
           <div className="text-[11.5px] text-[var(--muted)]">{[...facts(r), r.response ? `الرد: ${r.response}` : ""].filter(Boolean).join(" · ")}</div></div>
-        {r.signed_file_name && <a href={`/api/requests/${r.id}?kind=signed`} className={SOFT_SM}><Icon name="upload" size={14} className="rotate-180" />المستند</a>}
+        {r.signed_file_name && <a href={`/api/requests/${r.id}?kind=signed`} className={SOFT_SM}><Icon name="download" size={14} />المستند</a>}
         {canRevokeHrApproval(r, today) && !(act?.id === r.id && act.action === "revoke") && <button type="button" onClick={() => { setAct({ id: r.id, action: "revoke" }); setNote(""); }} className={DANGER_SM}>إلغاء الاعتماد</button>}
         {act?.id === r.id && act.action === "revoke" && <div className="w-full space-y-2">
           <textarea autoFocus rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder="سبب إلغاء الاعتماد (سيصل إلى المندوب)" className={AREA} />
@@ -183,7 +183,7 @@ function PayTab({ d, month, setMonth, reload }: { d: Data; month: string; setMon
   return <div className="space-y-4">
     <div className="es-card es-card-in overflow-hidden !p-0">
       <div className="flex flex-wrap items-center justify-between gap-2 p-5 pb-3"><div className="min-w-0"><h3 className="es-card-title">خصومات رواتب {mlabel(month)}</h3><p className="es-card-sub">إجازة بدون راتب = الراتب ÷ 30 × الأيام · أقساط السلف المعتمدة</p></div>
-        <div className="flex items-center gap-1"><button type="button" onClick={() => setMonth(addM(month, -1))} aria-label="الشهر السابق" className="es-iconbtn es-iconbtn-sm">‹</button><span className="min-w-28 text-center text-sm font-medium text-[var(--ink)]">{mlabel(month)}</span><button type="button" onClick={() => setMonth(addM(month, 1))} aria-label="الشهر التالي" className="es-iconbtn es-iconbtn-sm">›</button></div></div>
+        <div className="flex items-center gap-1"><button type="button" onClick={() => setMonth(addM(month, -1))} aria-label="الشهر السابق" className="es-iconbtn es-iconbtn-sm"><Icon name="chevron-left" size={16} /></button><span className="min-w-28 text-center text-sm font-medium text-[var(--ink)]">{mlabel(month)}</span><button type="button" onClick={() => setMonth(addM(month, 1))} aria-label="الشهر التالي" className="es-iconbtn es-iconbtn-sm"><Icon name="chevron-right" size={16} /></button></div></div>
       <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead className="bg-[var(--surface-2)]"><tr><th className={`${PTH} text-right`}>المندوب</th><th className={PTH}>الراتب</th><th className={PTH}>بدون راتب</th><th className={PTH}>خصم الإجازة</th><th className={PTH}>قسط سلفة</th><th className={PTH}>الصافي</th></tr></thead>
         <tbody className="divide-y divide-[var(--border)]">{d.payroll.map(p => <tr key={p.rep_id} className={p.unpaid || p.advance ? "bg-[color-mix(in_oklab,var(--danger)_6%,transparent)]" : ""}><td className="p-3 font-medium text-[var(--ink)]">{p.name}{p.items.length > 0 && <div className="text-[11px] font-normal text-[var(--muted)]">{p.items.map(i => `${i.label}: ${sar(i.amount, 2)}`).join(" · ")}</div>}</td>
           <td className="p-3 text-center tabular-nums">{p.salary ? sar(p.salary) : <span className="text-[11px] text-[var(--warn)]">غير مسجّل</span>}</td><td className="p-3 text-center tabular-nums">{p.unpaid_days || "—"}</td>

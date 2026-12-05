@@ -5,7 +5,7 @@ import { useToast } from "@/components/Toast";
 import { type Cat, type Exp, sar, StatusPill, CatIcon, Receipts, Flags, tone } from "./shared";
 import { riyadhToday } from "@/lib/fmt";
 import { countsTowardCap, isCountedExpense } from "@/lib/expense-rules";
-import { BTN_SM, DANGER_SM, Empty, FIELD, INK, Section, Shimmer, TONE } from "@/components/office/kit";
+import { BTN_SM, DANGER_SM, Empty, FIELD, INK, Section, Shimmer, TONE } from "@/components/ui";
 
 type Doc = { id: string; name: string; clinic_name: string | null; city: string | null };
 const today = () => riyadhToday();

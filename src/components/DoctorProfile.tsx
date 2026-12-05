@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CardHead, Pill, TONE as T } from '@/components/ui';
+import { Head, Pill, TONE as T } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 import { PRIO_ICON } from '@/lib/doctor-priority';
 import DoctorTimeline from '@/components/DoctorTimeline';
@@ -37,7 +37,7 @@ export default function DoctorProfile({ doctor, summary, timeline, isAdmin, next
 }) {
   const cls = (doctor.classification || '').toUpperCase();
   return <div className="mx-auto max-w-6xl space-y-4" dir="rtl">
-    <Link href="/doctors" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]"><span aria-hidden>›</span>الأطباء</Link>
+    <Link href="/doctors" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-[var(--ink-soft)] hover:text-[var(--ink)]"><span aria-hidden><Icon name="chevron-right" size={16} /></span>الأطباء</Link>
     <section className="es-card">
       <div className="flex items-start gap-4">
         <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-xl font-semibold ${cls === 'A' ? 'bg-[var(--accent)] text-[var(--accent-ink)]' : cls === 'B' ? 'bg-[var(--accent-soft)] text-[var(--ink)]' : 'bg-[var(--surface-2)] text-[var(--muted)]'}`}>{cls || '—'}</span>
@@ -63,12 +63,12 @@ export default function DoctorProfile({ doctor, summary, timeline, isAdmin, next
     <div className="grid items-start gap-4 lg:grid-cols-3">
       <div className="space-y-4 lg:col-span-2">
         <section className="es-card">
-          <CardHead title="السجل" />
+          <Head className="mb-3" title="السجل" />
           <DoctorTimeline events={timeline} isAdmin={isAdmin} />
         </section>
       </div>
       <div className="space-y-4">
-        <section className="es-card"><CardHead title="البيانات" />
+        <section className="es-card"><Head className="mb-3" title="البيانات" />
           <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-1">{[
             ['العيادة', doctor.clinic_name], ['المدينة', doctor.city], ['التخصص', doctor.specialty], ['التصنيف', doctor.classification], ['الهاتف', doctor.phone], ['البريد', doctor.email],
           ].map(([label, value]) => <div key={label}><dt className="text-[11px] text-[var(--muted)]">{label}</dt><dd className="mt-0.5 break-words font-medium text-[var(--ink)]" dir={label === 'الهاتف' || label === 'البريد' ? 'ltr' : 'auto'}>{value || '—'}</dd></div>)}</dl>

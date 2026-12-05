@@ -8,7 +8,7 @@ import { brochureUrl, loadPdf } from "@/components/detailing/pdf";
 import { lines, type Brochure, type DetailProduct } from "@/components/detailing/types";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
-import { ACCENT_SM, AREA, DANGER_SM, Empty, FIELD, LABEL, Note, Pill, SOFT_SM, Stat, Track } from "@/components/office/kit";
+import { ACCENT_SM, AREA, DANGER_SM, Empty, FIELD, LABEL, Note, Pill, SOFT_SM, Stat, Track } from "@/components/ui";
 const daysAgo = (n: number) => addDays(riyadhToday(), -n);
 
 type Stats = { presented: number; interested: number; neutral: number; not_interested: number; doctors: number; reps: number; last: string | null };
@@ -102,7 +102,7 @@ export default function ProductsStudio() {
                 onClick={() => setSel(x.id)} aria-current={sel === x.id ? "true" : undefined} className={`flex cursor-pointer items-center gap-3 rounded-2xl p-2 transition hover:bg-[var(--surface-2)] aria-[current=true]:bg-[var(--accent-soft)] ${drag === x.id ? "opacity-40" : ""}`}>
                 <span className="hidden cursor-grab select-none text-[var(--muted)] sm:block" aria-hidden><Icon name="dots" size={16} /></span>
                 <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl text-xs font-semibold text-[white]" style={{ background: x.color }}>
-                  {x.brochures[0] ? <BrochureCover url={brochureUrl(x.brochures[0].id)} mime={x.brochures[0].mime} className="h-full w-full bg-[white]" /> : x.name.slice(0, 2)}
+                  {x.brochures[0] ? <BrochureCover url={brochureUrl(x.brochures[0].id)} mime={x.brochures[0].mime} className="h-full w-full es-paper" /> : x.name.slice(0, 2)}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="truncate font-medium text-[var(--ink)]">{x.name}</div>
@@ -271,7 +271,7 @@ function BrochuresTab({ p, onChanged, onPreview }: { p: SP; onChanged: () => voi
         {p.brochures.map((b, i) => (
           <div key={b.id} className={`rounded-2xl bg-[var(--surface-2)] p-3 ${b.active ? "" : "opacity-70"}`}>
             <div className="flex gap-3">
-              <button onClick={() => onPreview(b.id)} className="h-28 w-20 shrink-0 overflow-hidden rounded-xl bg-[white]" title="معاينة"><BrochureCover url={brochureUrl(b.id)} mime={b.mime} className="h-full w-full" /></button>
+              <button onClick={() => onPreview(b.id)} className="h-28 w-20 shrink-0 overflow-hidden rounded-xl es-paper" title="معاينة"><BrochureCover url={brochureUrl(b.id)} mime={b.mime} className="h-full w-full" /></button>
               <div className="flex-1 min-w-0 space-y-1.5">
                 <input defaultValue={b.title} placeholder="عنوان البروشور" onBlur={e => e.target.value.trim() !== b.title && patch(b, { title: e.target.value })} className="w-full rounded-xl bg-transparent px-2 py-1 font-medium text-[var(--ink)] outline-none hover:bg-[var(--surface)] focus:bg-[var(--field)] focus:ring-2 focus:ring-[var(--accent-strong)]" />
                 <div className="text-xs text-[var(--muted)] px-2">{b.mime === "application/pdf" ? `${b.pages} صفحة` : b.mime === "text/html" ? <Pill tone="ok">عرض تفاعلي</Pill> : "صورة"} · {kb(b.size_bytes)} · {b.file_name} · {ago(b.updated_at)}</div>

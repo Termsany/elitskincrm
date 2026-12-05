@@ -5,7 +5,7 @@ import { useToast } from "@/components/Toast";
 import { OFFICE_KINDS } from "@/lib/office-kinds";
 import { riyadhToday, addDays, L } from "@/lib/fmt";
 import { Icon } from "@/components/Icon";
-import { CardHead, FIELD, TONE } from "@/components/ui";
+import { Head, FIELD, TONE } from "@/components/ui";
 import EntryTabs from "@/app/visits/new/EntryTabs";
 
 type Entry = { id: string; kind: string; minutes: number; from_time: string | null; to_time: string | null; note: string | null };
@@ -110,7 +110,7 @@ export default function OfficeTimeClient() {
     </div>
 
     {sum && sum.entries.length > 0 && <section className="es-card">
-      <CardHead title={`مسجّل ${dayLabel(sum.day)}`}><span className="text-xs font-medium text-[var(--muted)]">{hrs(sum.minutes)} · المتوقع {sum.expected} زيارات</span></CardHead>
+      <Head className="mb-3" title={`مسجّل ${dayLabel(sum.day)}`}><span className="text-xs font-medium text-[var(--muted)]">{hrs(sum.minutes)} · المتوقع {sum.expected} زيارات</span></Head>
       <ul className="space-y-1.5">{sum.entries.map(e => <li key={e.id} className="flex items-center gap-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-sm">
         <Icon name={OFFICE_KINDS[e.kind]?.icon || "work"} size={16} className="text-[var(--ink-soft)]" /><span className="min-w-0 flex-1 truncate font-medium text-[var(--ink)]">{OFFICE_KINDS[e.kind]?.label || e.kind}{e.note ? <span className="font-normal text-[var(--muted)]"> · {e.note}</span> : null}</span>
         <span className="shrink-0 text-xs font-medium text-[var(--ink)]">{e.from_time ? `${e.from_time}–${e.to_time}` : hrs(e.minutes)}</span>

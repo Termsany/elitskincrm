@@ -2,7 +2,7 @@
 import { L } from "@/lib/fmt";
 import { useEffect, useRef, useState } from "react";
 import { pdfjs } from "@/components/detailing/pdf";
-import { FIELD, SOFT_SM, TONE } from "@/components/office/kit";
+import { FIELD, SOFT_SM, TONE } from "@/components/ui";
 
 export type LFile = { src: string; id: string; name: string; mime: string; size: number | string | null; created_at: string; owner_id: string | null; owner_name: string | null; folder: string; description: string; visibility: string; signed: boolean; source_kind: string | null; source_id: string | null; ctx: string; ctx_url: string | null };
 export type Asset = { id: string; kind: "signature" | "stamp"; name: string; mime_type: string; is_default: boolean };
@@ -92,10 +92,10 @@ export function SignaturePad({ onSave, onCancel }: { onSave: (dataUrl: string, n
     return out.toDataURL("image/png");
   };
   return <div className="space-y-3">
-    <div className="relative overflow-hidden rounded-2xl bg-[white] ring-1 ring-[var(--border)]">
+    <div className="relative overflow-hidden es-paper rounded-2xl ring-1 ring-[var(--border)]">
       <canvas ref={c} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up} className="block h-[220px] w-full touch-none cursor-crosshair" />
       <div className="pointer-events-none absolute inset-x-6 bottom-12 border-b border-black/15" />
-      {empty && <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-black/45">ارسم توقيعك هنا بالماوس أو بإصبعك</div>}
+      {empty && <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-[var(--muted)]">ارسم توقيعك هنا بالماوس أو بإصبعك</div>}
     </div>
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-[12px] text-[var(--muted)]">لون الحبر</span>

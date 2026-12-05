@@ -74,7 +74,7 @@ export function SummaryView({ d, pick, print }: P<"summary">) {
           <span className="min-w-0 flex-1"><b className="block text-[14px] font-medium text-[var(--ink)]" dir="auto">{x.text}</b>{x.detail && <span className="text-[12px] text-[var(--muted)]" dir="auto">{x.detail}</span>}
             {(x.assignee || x.action) && <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px]">{x.assignee && <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent-text)]">{x.assignee}</span>}{x.action && <span className="text-[var(--muted)]">{x.action}</span>}</span>}
           </span>
-          {!print && <span className="shrink-0 self-center text-[var(--muted)] transition group-hover:-translate-x-1" aria-hidden>‹</span>}
+          {!print && <span className="shrink-0 self-center text-[var(--muted)] transition group-hover:-translate-x-1" aria-hidden><Icon name="chevron-left" size={16} /></span>}
         </Link></li>)}</ol>}
     </Section>
   </div>;

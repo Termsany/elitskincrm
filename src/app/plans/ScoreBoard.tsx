@@ -1,10 +1,11 @@
 "use client";
+import { Icon } from "@/components/Icon";
 import { useCallback, useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { PART_AR, PARTS, type Part } from "@/lib/rep-score-core";
 import type { RepScores } from "@/lib/rep-score";
 import { riyadhToday, sar } from "@/lib/fmt";
-import { Shimmer, TONE } from "./PlanParts";
+import { Shimmer, TONE } from "@/components/ui";
 
 type Row = RepScores["rows"][number];
 const shiftM = (m: string, n: number) => { const [y, mo] = m.split("-").map(Number); const d = new Date(Date.UTC(y, mo - 1 + n, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
@@ -45,15 +46,15 @@ export default function ScoreBoard() {
   }, [month, toast]);
   useEffect(() => { load(); }, [load]);
 
-  if (!s) return <Shimmer />;
+  if (!s) return <Shimmer h="h-28" />;
   const r = s.rows[0];
   return <section className="es-card es-card-in">
     <div className="flex flex-wrap items-center gap-2">
       <h1 className="es-card-title flex-1">تقييمي</h1>
       <div className="flex items-center gap-1.5">
-        <button type="button" aria-label="الشهر السابق" onClick={() => setMonth(shiftM(s.month, -1))} className="es-iconbtn">›</button>
+        <button type="button" aria-label="الشهر السابق" onClick={() => setMonth(shiftM(s.month, -1))} className="es-iconbtn"><Icon name="chevron-right" size={18} /></button>
         <span className="min-w-[5.5rem] text-center text-[12.5px] text-[var(--ink-soft)]">{mName(s.month)}</span>
-        <button type="button" aria-label="الشهر التالي" disabled={s.month >= riyadhToday().slice(0, 7)} onClick={() => setMonth(shiftM(s.month, 1))} className="es-iconbtn disabled:opacity-30">‹</button>
+        <button type="button" aria-label="الشهر التالي" disabled={s.month >= riyadhToday().slice(0, 7)} onClick={() => setMonth(shiftM(s.month, 1))} className="es-iconbtn disabled:opacity-30"><Icon name="chevron-left" size={18} /></button>
       </div>
       <a href={`/reports/monthly?month=${s.month}`} className="es-btn-soft !min-h-10">التقرير الشهري</a>
     </div>

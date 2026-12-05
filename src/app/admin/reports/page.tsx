@@ -3,7 +3,7 @@ import { activeReps } from "@/lib/reps";
 import { AppShell } from "@/components/AppShell";
 import { redirect } from "next/navigation";
 import ReportsHub from "./ReportsHub";
-import { PageTitle } from "@/components/office/kit";
+import { PageTitle } from "@/components/ui";
 import { aiStatus } from "@/lib/ai-provider";
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

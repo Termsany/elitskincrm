@@ -603,7 +603,7 @@ export default function NewVisitClient({ doctors, products, assignedProductId, r
         {header}
         <div>
           <div className="flex items-center gap-2">
-            <button type="button" aria-label="رجوع" disabled={wiz === 0 || locked} onClick={back} className="es-iconbtn !bg-[var(--surface)] disabled:opacity-30"><span aria-hidden className="text-lg leading-none">›</span></button>
+            <button type="button" aria-label="رجوع" disabled={wiz === 0 || locked} onClick={back} className="es-iconbtn !bg-[var(--surface)] disabled:opacity-30"><span aria-hidden className="text-lg leading-none"><Icon name="chevron-right" size={16} /></span></button>
             <div className="es-track flex-1"><i className="transition-all duration-500" style={{ width: `${(wiz + 1) / 6 * 100}%` }} /></div>
             <span className="shrink-0 text-xs font-medium tabular-nums text-[var(--muted)]">{wiz + 1}/6</span>
           </div>
