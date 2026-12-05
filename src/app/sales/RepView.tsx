@@ -44,9 +44,9 @@ export default function RepView({ rep, today, owner = false, onBack }: { rep?: {
 
   return <div className="mt-3 space-y-3">
     <SummaryBar d={d} period={period} setPeriod={setPeriod} today={today} rep={rep} onBack={onBack} />
-    <div className="es-tabs" role="tablist">
-      <button type="button" role="tab" aria-pressed={tab === "follow"} aria-selected={tab === "follow"} onClick={() => go("follow")} className="es-tabpill !h-10"><Icon name="sales" size={16} />المتابعة</button>
-      <button type="button" role="tab" aria-pressed={tab === "split"} aria-selected={tab === "split"} onClick={() => go("split")} className="es-tabpill !h-10"><Icon name="calendar" size={16} />توزيع الهدف</button>
+    <div className="es-tabs">
+      <button type="button" aria-pressed={tab === "follow"} onClick={() => go("follow")} className="es-tabpill !h-10"><Icon name="sales" size={16} />المتابعة</button>
+      <button type="button" aria-pressed={tab === "split"} onClick={() => go("split")} className="es-tabpill !h-10"><Icon name="calendar" size={16} />توزيع الهدف</button>
     </div>
     {err && <Note tone="bad">{err}</Note>}
     {tab === "follow" && (!d ? <Shimmer n={3} h="h-20" /> : <FollowTab d={d} repQ={q} period={period} />)}
@@ -66,7 +66,7 @@ function Fig({ label, v, tone, sub }: { label: string; v: Both; tone?: "ok" | "w
 function SummaryBar({ d, period, setPeriod, today, rep, onBack }: { d: Follow | null; period: Period; setPeriod: (p: Period) => void; today: string; rep?: { id: string; name: string }; onBack?: () => void }) {
   const s = d?.summary;
   const pos = (b: Both): Both => ({ amount: Math.max(0, b.amount ?? 0), units: b.units === null ? null : Math.max(0, b.units) });
-  return <section className="es-card sticky top-0 z-20 !p-3 shadow-[0_10px_24px_-18px_rgba(16,40,44,.5)]">
+  return <section className="es-card sticky top-[calc(env(safe-area-inset-top)+4.75rem)] z-20 !p-3 lg:top-3 shadow-[0_10px_24px_-18px_rgba(16,40,44,.5)]">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
         {onBack && <button type="button" onClick={onBack} aria-label="رجوع للفريق" className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--ink)]">→</button>}
@@ -80,7 +80,7 @@ function SummaryBar({ d, period, setPeriod, today, rep, onBack }: { d: Follow | 
         <Fig label="المبيعات" v={s.sales} tone={toneOf(s.pct)} />
         <div className="min-w-0"><div className="text-[11px] text-[var(--muted)]">الإنجاز</div><div className={`text-[20px] font-semibold tabular-nums ${s.pct === null ? "text-[var(--muted)]" : toneOf(s.pct) === "bad" ? "text-[var(--danger)]" : toneOf(s.pct) === "warn" ? "text-[var(--warn)]" : "text-[var(--accent-text)]"}`}>{s.pct === null ? "—" : `${s.pct}%`}</div></div>
         <Fig label="المتبقي" v={pos(s.remaining)} />
-        <Fig label={`المطلوب يوميًا (${s.days_left} يوم عمل)`} v={s.per_day} />
+        <Fig label={`يوميًا · ${s.days_left} يوم عمل`} v={s.per_day} />
       </div>
       <div className="mt-2.5"><Bar pct={s.pct} /></div>
       {s.projected && <div className="mt-2 text-[11.5px] text-[var(--muted)]">المتوقع آخر الشهر بالمعدل الحالي: <b className="font-semibold tabular-nums text-[var(--ink)]">{money(s.projected.amount)}</b>{s.projected_pct !== null && <> ({s.projected_pct}%)</>}</div>}

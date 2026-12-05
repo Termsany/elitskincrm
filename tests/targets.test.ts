@@ -118,8 +118,12 @@ describe.skipIf(!reachable)("targets against PostgreSQL (rolled back)", async ()
 
   it("distribution: over the target is refused, under it is allowed; past months are locked for the rep only", async () => {
     await T.setAnnual(owner(), { year, product_id: ids.product, basis: "amount", value: 12000 });
-    expect(await T.setMonths(repA(), { year, product_id: ids.product, months: [{ month: cur, basis: "amount", value: 2000 }] }, today)).toMatchObject({ remainder: 10000 });
-    await expect(T.setMonths(repA(), { year, product_id: ids.product, months: [{ month: cur, basis: "amount", value: 12001 }] }, today)).rejects.toMatchObject({ status: 409 });
+    // all 12 months automatic (1000 each); the rep's save writes his past months down at 1000 so they never move
+    const pastN = Number(cur.slice(5, 7)) - 1;
+    expect(await T.setMonths(repA(), { year, product_id: ids.product, months: [{ month: cur, basis: "amount", value: 1000 }] }, today)).toMatchObject({ remainder: 12000 - 1000 * (pastN + 1) });
+    const frozen = (await h.c!.query("SELECT count(*)::int n, COALESCE(sum(value),0)::float8 v FROM sales_target_months WHERE product_id=$1 AND month < $2::date", [ids.product, `${cur}-01`])).rows[0];
+    expect(frozen).toEqual({ n: pastN, v: 1000 * pastN });
+    await expect(T.setMonths(repA(), { year, product_id: ids.product, months: [{ month: cur, basis: "amount", value: 12000 - 1000 * pastN + 1 }] }, today)).rejects.toMatchObject({ status: 409 });
     if (past < cur) {
       await expect(T.setMonths(repA(), { year, product_id: ids.product, months: [{ month: past, basis: "amount", value: 100 }] }, today)).rejects.toMatchObject({ status: 403 });
       await expect(T.setClinics(repA(), { month: past, product_id: ids.product, rows: [] }, today)).rejects.toMatchObject({ status: 403 });
@@ -129,9 +133,9 @@ describe.skipIf(!reachable)("targets against PostgreSQL (rolled back)", async ()
     // not his product, or the sales manager: refused
     await expect(T.setMonths(repB(), { year, product_id: ids.product, months: [{ month: cur, basis: "amount", value: 1 }] }, today)).rejects.toMatchObject({ status: 403 });
     await expect(T.setMonths(manager(), { year, product_id: ids.product, months: [{ month: cur, basis: "amount", value: 1 }] }, today)).rejects.toMatchObject({ status: 403 });
-    // clinics: never more than the month (2000), less is fine
-    await expect(T.setClinics(repA(), { month: cur, product_id: ids.product, rows: [{ clinic_id: ids.c1, basis: "amount", value: 1500 }, { clinic_id: ids.c2, basis: "units", value: 6 }] }, today)).rejects.toMatchObject({ status: 409 });
-    expect(await T.setClinics(repA(), { month: cur, product_id: ids.product, rows: [{ clinic_id: ids.c1, basis: "amount", value: 1500 }] }, today)).toMatchObject({ remainder: 500 });
+    // clinics: never more than the month (1000), less is fine (units count at the Daftra price)
+    await expect(T.setClinics(repA(), { month: cur, product_id: ids.product, rows: [{ clinic_id: ids.c1, basis: "amount", value: 750 }, { clinic_id: ids.c2, basis: "units", value: 3 }] }, today)).rejects.toMatchObject({ status: 409 });
+    expect(await T.setClinics(repA(), { month: cur, product_id: ids.product, rows: [{ clinic_id: ids.c1, basis: "amount", value: 750 }] }, today)).toMatchObject({ remainder: 250 });
     // without a Daftra price the split must use the annual basis
     await h.c!.query("UPDATE products SET daftra_product_id=NULL WHERE id=$1", [ids.product]);
     await expect(T.setMonths(repA(), { year, product_id: ids.product, months: [{ month: cur, basis: "units", value: 5 }] }, today)).rejects.toMatchObject({ status: 400 });
@@ -164,14 +168,15 @@ describe.skipIf(!reachable)("targets against PostgreSQL (rolled back)", async ()
     expect((await post({ action: "annual", year, product_id: ids.product, basis: "amount", value: 5 })).status).toBe(403);
     expect((await post({ action: "clinics", month: cur, product_id: ids.product, rows: [] })).status).toBe(403);
     h.user = { id: ids.repA, role: "sales_rep", name: "A", email: "a" };
-    expect((await post({ action: "months", year, product_id: ids.product, months: [{ month: cur, basis: "amount", value: 2000 }] })).status).toBe(200);
+    expect((await post({ action: "months", year, product_id: ids.product, months: [{ month: cur, basis: "amount", value: 1000 }] })).status).toBe(200);
     h.user = { id: ids.owner, role: "admin", name: "O", email: "o" };
     expect((await post({ action: "annual", year, product_id: ids.product, basis: "amount", value: 12000 })).status).toBe(200);
     h.user = null;
   });
 
   it("every surface shows the same month target and sales for a rep", async () => {
-    await T.setAnnual(owner(), { year, product_id: ids.product, basis: "amount", value: 12000 });
+    // the owner raises the year and gives this month 2000 (the past months stay as written)
+    await T.setAnnual(owner(), { year, product_id: ids.product, basis: "amount", value: 13000 });
     await T.setMonths(owner(), { year, product_id: ids.product, months: [{ month: cur, basis: "amount", value: 2000 }] }, today);
     const { salesPace } = await import("@/lib/sales-pace");
     const [mt, follow, team, share, pace, annual] = await Promise.all([
@@ -184,14 +189,14 @@ describe.skipIf(!reachable)("targets against PostgreSQL (rolled back)", async ()
     expect(row.target.amount).toBe(2000);
     expect(share?.target).toBe(2000);
     expect(pace.reps[0].target).toBe(2000);
-    expect(annual.get(ids.repA)?.amount).toBe(12000);
+    expect(annual.get(ids.repA)?.amount).toBe(13000);
     // sales this month: invoices T-1 (300) and T-2 (100) — both go to the product's one rep
     expect(follow.summary.sales.amount).toBe(400);
     expect(row.sales.amount).toBe(400);
     expect(share?.actual).toBe(400);
     expect(Math.round(pace.reps[0].actual)).toBe(400);
     // the clinic split shows against sales; the clinic outside it is «خارج التوزيع»
-    expect(follow.clinics.find(c => c.clinic_id === ids.c1)).toMatchObject({ target: { amount: 1500 }, sales: { amount: 300 } });
+    expect(follow.clinics.find(c => c.clinic_id === ids.c1)).toMatchObject({ target: { amount: 750 }, sales: { amount: 300 } });
     expect(follow.out.amount).toBe(100);
   });
 });

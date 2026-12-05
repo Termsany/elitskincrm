@@ -25,7 +25,7 @@ export default function SalesApp({ role, owner, today }: { role: "rep" | "admin"
   if (role === "rep") return <RepView today={today} />;
   const go = (t: Tab) => { setTab(t); setRep(null); try { sessionStorage.setItem("sales-tab", t); } catch { /* ignore */ } };
   return <div className="mt-3 space-y-3">
-    <div className="es-tabs max-w-full" role="tablist">{TABS.map(([id, label, icon]) => <button key={id} type="button" role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => go(id)} className="es-tabpill !h-10"><Icon name={icon} size={16} />{label}</button>)}</div>
+    <div className="es-tabs max-w-full">{TABS.map(([id, label, icon]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => go(id)} className="es-tabpill !h-10"><Icon name={icon} size={16} />{label}</button>)}</div>
     {!owner && <div className="text-[11.5px] text-[var(--muted)]">عرض فقط — الأهداف والربط يحددها المالك.</div>}
     {tab === "team" && (rep ? <RepView rep={rep} today={today} owner={owner} onBack={() => setRep(null)} /> : <TeamTab today={today} owner={owner} onOpen={setRep} />)}
     {tab === "products" && <ProductsTab today={today} />}

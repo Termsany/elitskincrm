@@ -61,8 +61,10 @@ function ProductYear({ p, year, today, owner, canEdit, onSaved, onMonth }: { p: 
   const plan = useMemo(() => {
     const typed = new Map<string, Typed>();
     for (const [m, v] of Object.entries(vals)) if (v.trim() !== "" && Number.isFinite(Number(v))) typed.set(m, { basis, value: Number(v) });
+    // for the rep, a past automatic month keeps its current share (the server writes it down on save)
+    for (const c of p.months) if (!typed.has(c.month) && c.auto && monthLockedFor(owner, c.month, today)) { const x = basis === "amount" ? c.amount : c.units; if (x !== null) typed.set(c.month, { basis, value: x }); }
     return planYear(year, p.annual, typed, p.price);
-  }, [vals, basis, year, p.annual, p.price]);
+  }, [vals, basis, year, p, owner, today]);
   const dirty = Object.keys(vals).some(m => vals[m] !== init[m]);
 
   function equal() {

@@ -484,10 +484,20 @@ export async function setMonths(actor: Actor, b: { year: unknown; product_id: un
     for (const r of rows) if (r.t) needSameBasis(r.t, annual, p.price);
     const cur = await c.query<{ m: string; basis: Basis; value: string }>("SELECT to_char(month,'YYYY-MM') m, basis, value FROM sales_target_months WHERE product_id=$1 AND month >= $2::date AND month < $3::date", [pid, `${year}-01-01`, `${year + 1}-01-01`]);
     const next = new Map(cur.rows.map(x => [x.m, typed(x)]));
+    // the rep's past months are history: an automatic past month keeps today's share, written down, so his split of
+    // the months ahead never moves it
+    const frozen: Array<{ month: string; t: Typed }> = [];
+    if (!isOwner(actor)) {
+      const before = planYear(year, annual, next, p.price);
+      for (const cell of before.months) if (cell.auto && monthLockedFor(false, cell.month, today)) {
+        const v = annual.basis === "amount" ? cell.amount : cell.units;
+        if (v !== null) { const t = { basis: annual.basis, value: r2(v) }; frozen.push({ month: cell.month, t }); next.set(cell.month, t); }
+      }
+    }
     for (const r of rows) { if (r.t) next.set(r.month, r.t); else next.delete(r.month); }
     const plan = planYear(year, annual, next, p.price);
     if (plan.over) throw new TargetError(`مجموع الشهور يتجاوز الهدف السنوي بـ ${Math.round(-plan.remainder).toLocaleString("en-US")} ${annual.basis === "amount" ? "ر.س" : "وحدة"}`, 409);
-    for (const r of rows) {
+    for (const r of [...frozen, ...rows]) {
       if (r.t) await c.query(`INSERT INTO sales_target_months(month, product_id, basis, value, set_by) VALUES($1,$2,$3,$4,$5)
         ON CONFLICT (month, product_id) DO UPDATE SET basis=EXCLUDED.basis, value=EXCLUDED.value, set_by=EXCLUDED.set_by, updated_at=now()`, [`${r.month}-01`, pid, r.t.basis, r.t.value, actor.id]);
       else await c.query("DELETE FROM sales_target_months WHERE month=$1 AND product_id=$2", [`${r.month}-01`, pid]);
