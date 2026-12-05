@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icon";
 import { ACCENT_SM, Empty, FIELD_SM, SOFT_SM } from "@/components/ui";
 import type { HubData, View } from "@/lib/report-hub";
 import { MarketView, ProductsView, RepsView, SummaryView, type Pick } from "./HubViews";
-import { AiAdvisor } from "../../daftra-sales/ai";
+import { AiAdvisor } from "../../sales/ai";
 import { riyadhToday, addDays } from "@/lib/fmt";
 
 type Opt = { id: string; name: string };

@@ -199,7 +199,7 @@ async function doSync(): Promise<SyncResult> {
       entries.map(e => [e.id, e.kind, e.entry_date, e.amount, e.tax, e.account_id, e.vendor, e.note, e.modified]));
     const result = { invoices: sales.count, updated: sales.updated, failed: sales.failed, purchases: 0, products: products.length, payments: payments.length, entries: entries.length };
     // new Daftra customers become sales clinics (CRM only)
-    await import("@/lib/sales-admin").then(m => m.syncDaftraClinics()).catch(e => console.error("clinic sync", e));
+    await syncDaftraClinics().catch(e => console.error("clinic sync", e));
     await freezeSalesAttribution().catch(e => console.error("sales attribution freeze", e));
     await query("UPDATE daftra_sync SET finished_at=now(), ok=true, message=$1, invoices=$2 WHERE id=1", [syncMessage(sales, entries.length), sales.count]);
     return result;
@@ -217,3 +217,20 @@ export async function syncIfStale(maxAgeMin = 60) {
   if (Date.now() - last > maxAgeMin * 60000) void syncDaftra().catch(e => console.error("daftra sync", e));
 }
 export const syncRunning = () => !!running;
+
+/**
+ * Upsert one clinic per Daftra customer seen in synced invoices (CRM only). A clinic merged into another is never
+ * touched (nor reactivated), and a customer already linked to some other clinic (e.g. after a merge) is not re-created.
+ */
+export async function syncDaftraClinics() {
+  const r = await query(`INSERT INTO clinics(name, city, daftra_client_id, source_key)
+    SELECT DISTINCT ON (i.client_id) btrim(i.client_name), COALESCE(i.client_city, ''), i.client_id, 'daftra:' || i.client_id
+    FROM daftra_invoices i WHERE i.client_id IS NOT NULL AND length(btrim(i.client_name)) > 0
+      AND NOT EXISTS (SELECT 1 FROM clinics x WHERE x.daftra_client_id = i.client_id AND x.source_key IS DISTINCT FROM 'daftra:' || i.client_id)
+    ORDER BY i.client_id, i.invoice_date DESC
+    ON CONFLICT (source_key) DO UPDATE SET name = EXCLUDED.name, daftra_client_id = EXCLUDED.daftra_client_id, active = true
+      WHERE clinics.merged_into IS NULL RETURNING id`);
+  // keep the collections link pointing at the Daftra clinic
+  await query(`UPDATE daftra_client_links l SET clinic_id = c.id FROM clinics c WHERE c.daftra_client_id = l.client_id AND l.clinic_id IS DISTINCT FROM c.id`);
+  return r.rowCount ?? 0;
+}

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { riyadhToday } from "@/lib/fmt";
+import { convert, type Basis } from "@/lib/targets-core";
 
 export async function GET(req: Request) {
   const u = await getCurrentUser();
@@ -16,7 +17,7 @@ export async function GET(req: Request) {
   const to = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
 
   try {
-    const [salesRows, sampleRows, balanceRows] = await Promise.all([
+    const [salesRows, sampleRows, balanceRows, targetRows] = await Promise.all([
       query<{ clinic_id: string; clinic_name: string; rep_name: string; product_name: string; total_sales: string; total_units: string }>(
         `SELECT s.clinic_id::text as clinic_id, c.name as clinic_name,
                 u.name as rep_name, p.name as product_name,
@@ -63,11 +64,19 @@ export async function GET(req: Request) {
          GROUP BY c.id`,
         [riyadhToday()]
       ),
+
+      // the reps' split of this month's targets over clinics (lib/targets), priced at the Daftra list price
+      query<{ clinic_id: string; clinic_name: string; basis: Basis; value: string; price: number | null }>(
+        `SELECT t.clinic_id::text clinic_id, c.name clinic_name, t.basis, t.value, NULLIF(dp.list_price,0)::float8 price
+         FROM sales_target_clinics t JOIN clinics c ON c.id = t.clinic_id JOIN products p ON p.id = t.product_id
+         LEFT JOIN daftra_products dp ON dp.id = p.daftra_product_id WHERE t.month = $1::date`,
+        [from]
+      ),
     ]);
 
     type ClinicReport = {
       clinic_id: string; clinic_name: string;
-      total_sales: number; total_units_sold: number;
+      total_sales: number; total_units_sold: number; target: number;
       total_samples: number;
       unpaid: number; overdue: number;
       sales_by_rep: Array<{ rep: string; product: string; sales: number; units: number }>;
@@ -76,7 +85,7 @@ export async function GET(req: Request) {
 
     const map = new Map<string, ClinicReport>();
     const ensure = (id: string, name: string) => {
-      if (!map.has(id)) map.set(id, { clinic_id: id, clinic_name: name, total_sales: 0, total_units_sold: 0, total_samples: 0, unpaid: 0, overdue: 0, sales_by_rep: [], samples_by_rep: [] });
+      if (!map.has(id)) map.set(id, { clinic_id: id, clinic_name: name, target: 0, total_sales: 0, total_units_sold: 0, total_samples: 0, unpaid: 0, overdue: 0, sales_by_rep: [], samples_by_rep: [] });
       return map.get(id)!;
     };
 
@@ -98,17 +107,23 @@ export async function GET(req: Request) {
       c.samples_by_rep.push({ rep: r.rep_name || "—", product: r.product_name || "—", units });
     }
 
+    for (const r of targetRows.rows) {
+      const c = ensure(r.clinic_id, r.clinic_name);
+      c.target += convert({ basis: r.basis, value: Number(r.value) }, r.price === null ? null : Number(r.price)).amount ?? 0;
+    }
+
     for (const r of balanceRows.rows) {
       const c = map.get(r.clinic_id);
       if (c) { c.unpaid = Math.round(Number(r.unpaid)); c.overdue = Math.round(Number(r.overdue)); }
     }
 
     const clinics = [...map.values()]
-      .map(c => ({ ...c, total_sales: Math.round(c.total_sales), total_units_sold: Math.round(c.total_units_sold) }))
+      .map(c => ({ ...c, target: Math.round(c.target), total_sales: Math.round(c.total_sales), total_units_sold: Math.round(c.total_units_sold) }))
       .sort((a, b) => b.total_sales - a.total_sales);
 
     const totals = {
       sales: clinics.reduce((s, c) => s + c.total_sales, 0),
+      target: clinics.reduce((s, c) => s + c.target, 0),
       samples: clinics.reduce((s, c) => s + c.total_samples, 0),
       unpaid: clinics.reduce((s, c) => s + c.unpaid, 0),
       overdue: clinics.reduce((s, c) => s + c.overdue, 0),

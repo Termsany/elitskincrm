@@ -6,7 +6,6 @@
 const DENY_ALL = [
   "/accounts", "/daftra-sales", "/api/admin/finance", "/api/admin/daftra", "/api/admin/dashboard/daftra", // company accounts
   "/api/clinics/account", "/api/clinics/balances",                                          // clinic balances and receivables
-  "/api/admin/sales/spend",                                                                  // rep promo spend and product cost
   "/expenses", "/api/expenses", "/api/admin/expenses",                                       // company spending
   "/custody", "/api/custody", "/admin/custody", "/api/admin/custody",                        // rep custody (cash, samples, assets): owner and rep only
   "/library", "/api/library", "/requests", "/api/requests", // company documents & signatures
@@ -15,8 +14,8 @@ const DENY_ALL = [
 ];
 /** Per-record paths of the same kind: a doctor's clinic account (balance and open invoices). */
 const DENY_MATCH = [/^\/api\/doctors\/[^/?]+\/account(?:$|[/?])/];
-/** Reading is fine, changes are not: user accounts (create, roles, passwords) and the rep score weights. */
-const DENY_WRITE = ["/api/admin/users", "/api/plans/score"];
+/** Reading is fine, changes are not: user accounts (create, roles, passwords), the rep score weights, and sales targets, product owners and nudges. */
+const DENY_WRITE = ["/api/admin/users", "/api/plans/score", "/api/sales", "/api/admin/sales"];
 /** Deleting is the owner's alone: a visit (its samples and orders go with it). */
 const DENY_DELETE = ["/api/visits"];
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`) || path.startsWith(`${base}?`);

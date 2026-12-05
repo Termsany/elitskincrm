@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/guard";
+import { requireOwner } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { UUID_RE } from "@/lib/fmt";
 import { notify } from "@/lib/notifications/notify";
 
-/** Admin sends a pace plan to a rep's bell. */
+/** The owner sends a pace nudge to a rep's bell (the sales manager only reads the sales page). */
 export async function POST(req: Request) {
-  const { denied } = await requireAdmin();
+  const { denied } = await requireOwner();
   if (denied) return denied;
   const b = await req.json().catch(() => null) as { rep_id?: string; message?: string } | null;
   const id = String(b?.rep_id || ""); const msg = String(b?.message || "").trim();

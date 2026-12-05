@@ -126,6 +126,33 @@ export async function annualByRep(year: number, ids: string[] | null = null): Pr
   return out;
 }
 
+/** The whole company's month target in money: every active product's month, owned or not (admin home tile). */
+export async function companyMonthTarget(month: string): Promise<number> {
+  const products = await productList();
+  const plans = await yearPlans(Number(month.slice(0, 4)), products);
+  let t = 0;
+  for (const p of products) t += plans.get(p.id)!.months.find(c => c.month === month)?.amount ?? 0;
+  return Math.round(t);
+}
+/** The rep home card: his month target, what Daftra shows sold so far, and the units each product asks for (null without a target). */
+export async function repMonthShare(repId: string, month: string, today = riyadhToday()) {
+  const products = await productList(repId);
+  if (!products.length) return null;
+  const plans = await yearPlans(Number(month.slice(0, 4)), products);
+  const items: Array<{ item: string; qty: number; revenue: number }> = [];
+  let target = 0;
+  for (const p of products) {
+    const c = plans.get(p.id)!.months.find(x => x.month === month);
+    if (!c || !(c.amount ?? 0)) continue;
+    target += c.amount ?? 0;
+    items.push({ item: p.name, qty: Math.round(c.units ?? 0), revenue: Math.round(c.amount ?? 0) });
+  }
+  if (target <= 0) return null;
+  const to = monthEnd(month) < today ? monthEnd(month) : today;
+  const actual = (await salesRows(`${month}-01`, to, [repId])).reduce((s, r) => s + r.amount, 0);
+  return { target: Math.round(target), actual: Math.round(actual), items: items.sort((a, b) => b.revenue - a.revenue).slice(0, 6) };
+}
+
 /* ───────────────────────── sales ───────────────────────── */
 
 export type SaleRow = { rep_id: string | null; product_id: string | null; clinic_id: string | null; clinic: string; city: string; month: string; amount: number; units: number };

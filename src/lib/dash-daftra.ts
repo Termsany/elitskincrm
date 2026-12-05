@@ -2,7 +2,7 @@
 import { query } from "@/lib/db";
 import { daftraConfigured, syncIfStale, syncRunning } from "@/lib/daftra";
 import { computeFinance, loadInput, riyadhToday } from "@/lib/finance";
-import { cleanPlan, computePlan } from "@/lib/plan";
+import { companyMonthTarget } from "@/lib/targets";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const shift = (m: string, n: number) => { const [y, mo] = m.split("-").map(Number); return new Date(Date.UTC(y, mo - 1 + n, 1)).toISOString().slice(0, 7); };
@@ -13,11 +13,12 @@ export async function daftraPulse() {
   void syncIfStale(60); // background refresh only — the dashboard never waits on Daftra
   const today = riyadhToday(), m = today.slice(0, 7), day = Number(today.slice(8, 10));
   const pm = shift(m, -1), pmDay = `${pm}-${String(Math.min(day, Number(lastDay(pm).slice(8, 10)))).padStart(2, "0")}`;
-  const [inp, sync, plan] = await Promise.all([loadInput(today), query("SELECT finished_at, ok FROM daftra_sync WHERE id=1"), query("SELECT data FROM fin_plans WHERE month=$1", [m])]);
+  const [inp, sync, plan] = await Promise.all([loadInput(today), query("SELECT finished_at, ok FROM daftra_sync WHERE id=1"), companyMonthTarget(m).catch(() => 0)]);
   const Y = computeFinance(inp, `${shift(m, -11)}-01`, today);
   const M = computeFinance(inp, `${m}-01`, today);
   const P = computeFinance(inp, `${pm}-01`, pmDay);
-  const pl = plan.rows[0] ? computePlan(cleanPlan(plan.rows[0].data)).t : null;
+  // the team's month target comes from the targets set on /sales (not the finance month plan)
+  const pl = plan > 0 ? { target_revenue: plan } : null;
   const daysIn = Number(lastDay(m).slice(8, 10));
   // sales only: profit, costs and receivables live in «المالية»
   return {
