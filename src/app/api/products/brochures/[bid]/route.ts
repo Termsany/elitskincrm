@@ -28,7 +28,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ bid: str
     headers: {
       "content-type": b.mime, "content-length": String(b.data.length),
       "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(b.file_name)}`,
-      "cache-control": "private, max-age=600",
+      "cache-control": "private, max-age=600", "x-content-type-options": "nosniff",
       etag: `"${new Date(b.updated_at).getTime()}"`,
     },
   });

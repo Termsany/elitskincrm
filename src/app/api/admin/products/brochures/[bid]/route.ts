@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
-import { BROCHURE_MAX, BROCHURE_TYPES, UUID_RE, countPdfPages, isHtmlFile, touchProduct } from "@/lib/product-studio";
+import { BROCHURE_MAX, UUID_RE, countPdfPages, isHtmlFile, touchProduct, brochureMime } from "@/lib/product-studio";
 import { checkHtmlUpload } from "@/lib/product-html";
 
 async function guard(params: Promise<{ bid: string }>) {
@@ -23,9 +23,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ bid: s
     if (!(file instanceof File) || !file.size) return NextResponse.json({ error: "اختر الملف" }, { status: 400 });
     if (file.size > BROCHURE_MAX) return NextResponse.json({ error: "حجم الملف أكبر من 19 ميجابايت" }, { status: 400 });
     const html = isHtmlFile(file);
-    if (!html && !BROCHURE_TYPES.includes(file.type)) return NextResponse.json({ error: "الصيغ المسموحة: PDF أو صورة أو ملف HTML" }, { status: 400 });
     const buf = Buffer.from(await file.arrayBuffer());
-    let name = file.name.slice(0, 200), mime = file.type;
+    const sniffed = html ? "text/html" : brochureMime(buf);
+    if (!sniffed) return NextResponse.json({ error: "الصيغ المسموحة: PDF أو صورة أو ملف HTML" }, { status: 415 });
+    let name = file.name.slice(0, 200), mime = sniffed;
     if (html) {
       const c = checkHtmlUpload(file.name, buf, BROCHURE_MAX);
       if (!c.ok) return NextResponse.json({ error: c.error }, { status: 400 });

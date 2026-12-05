@@ -1,9 +1,12 @@
 import { query } from "@/lib/db";
 import { UUID_RE } from "@/lib/fmt";
+import { sniffUpload } from "@/lib/upload-sniff";
 
 export { UUID_RE };
 export const BROCHURE_MAX = 19 * 1024 * 1024;
-export const BROCHURE_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+const BROCHURE_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+/** The brochure type read from the bytes (PDF or JPG/PNG/WEBP), or null; the browser MIME is not trusted. */
+export const brochureMime = (buf: Buffer) => { const m = sniffUpload(buf)?.mime; return m && BROCHURE_TYPES.includes(m) ? m : null; };
 export const isHtmlFile = (f: File) => /\.html?$/i.test(f.name) || f.type === "text/html";
 export const COLOR_RE = /^#[0-9a-f]{6}$/i;
 
