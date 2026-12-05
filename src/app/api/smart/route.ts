@@ -39,6 +39,6 @@ export async function PUT(req: Request) {
   const b = await req.json().catch(() => null) as { max_discount_pct?: number } | null;
   const v = Number(b?.max_discount_pct);
   if (!(v >= 0 && v <= 90)) return NextResponse.json({ error: "النسبة من 0 إلى 90" }, { status: 400 });
-  await query("UPDATE fin_settings SET max_discount_pct=$1, updated_at=now()", [v]);
+  await query("INSERT INTO sales_settings(id, max_discount_pct, updated_at) VALUES(1, $1, now()) ON CONFLICT (id) DO UPDATE SET max_discount_pct=$1, updated_at=now()", [v]);
   return NextResponse.json({ ok: true });
 }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { UUID_RE } from "@/lib/ids";
-import { riyadhToday } from "@/lib/finance";
+import { riyadhToday } from "@/lib/riyadh-day";
 import { clientLinks } from "@/lib/collections";
 
 /** Admin: which rep (and clinic) owns each Daftra customer — drives the reps' collection lists. CRM only. */

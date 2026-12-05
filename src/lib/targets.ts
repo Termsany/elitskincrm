@@ -126,9 +126,9 @@ export async function annualByRep(year: number, ids: string[] | null = null): Pr
   return out;
 }
 
-/** The whole company's month target in money: every active product's month, owned or not (admin home tile). */
+/** The team's month target in money (admin home tile): the sum of the active reps' month targets, as on /sales. */
 export async function companyMonthTarget(month: string): Promise<number> {
-  const products = await productList();
+  const products = (await productList()).filter(p => p.rep_id && p.rep_active);
   const plans = await yearPlans(Number(month.slice(0, 4)), products);
   let t = 0;
   for (const p of products) t += plans.get(p.id)!.months.find(c => c.month === month)?.amount ?? 0;

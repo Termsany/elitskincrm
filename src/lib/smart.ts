@@ -64,9 +64,9 @@ export async function salesPace(today: string, repId?: string): Promise<Pace[]> 
 
 export type DiscountLine = { invoice_id: number; invoice_no: string; date: string; customer: string; item: string; quantity: number; unit_price: number; discount_pct: number; lost: number; reps: string | null };
 
-/** Daftra invoice lines sold above the allowed discount (fin_settings.max_discount_pct), most money lost first. */
+/** Daftra invoice lines sold above the allowed discount (sales_settings.max_discount_pct), most money lost first. */
 export async function discountAlerts(sinceDays = 60) {
-  const max = Number((await query<{ m: number }>("SELECT max_discount_pct::float8 m FROM fin_settings LIMIT 1").catch(() => ({ rows: [{ m: 15 }] }))).rows[0]?.m ?? 15);
+  const max = Number((await query<{ m: number }>("SELECT max_discount_pct::float8 m FROM sales_settings WHERE id=1").catch(() => ({ rows: [{ m: 15 }] }))).rows[0]?.m ?? 15);
   const rows = (await query<DiscountLine>(`SELECT * FROM (
       SELECT ii.invoice_id, i.no invoice_no, i.invoice_date::text date, i.client_name customer, ii.item, ii.quantity::float8 quantity, ii.unit_price::float8 unit_price,
         round(((1 - ii.net / NULLIF(ii.unit_price * ii.quantity, 0)) * 100)::numeric, 1)::float8 discount_pct,

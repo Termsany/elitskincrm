@@ -192,9 +192,7 @@ function Dash() {
     {!f ? <div className="mt-4 h-56 animate-pulse rounded-2xl bg-[var(--surface-2)]" /> : !f.configured ? <div className="mt-4 rounded-2xl bg-[var(--surface-2)] p-6 text-center text-sm text-[var(--muted)]">دفترة غير مربوطة على الخادم.</div> : <>
       <div className="mt-4"><Delta label={fh !== null ? mFull(f.series[fh].m) : "آخر 12 شهرًا"} value={planPct !== null ? `${planPct}%` : undefined} tone="up" />
         <div className="mt-2 flex items-baseline"><span className="es-num es-num-md">{(fh !== null ? f.series[fh].sales : f.series.reduce((s, x) => s + x.sales, 0)).toLocaleString("en-US", { maximumFractionDigits: 0 })}</span><span className="es-unit">ر.س</span></div></div>
-      {f.series.length >= 3 ? <Area data={f.series.map(x => x.sales)} labels={f.series.map(x => x.m)} color="var(--accent-strong)" hover={fh} setHover={setFh} />
-        : <div className="mt-3 rounded-2xl bg-[var(--surface-2)] p-4"><div className="text-[11px] text-[var(--muted)]">المبيعات</div><div className="text-base font-medium text-[var(--ink)]">{short(f.series.reduce((a, x) => a + x.sales, 0))}</div><div className="mt-1.5 flex h-16 items-end rounded-xl bg-[var(--surface)] p-1"><div className="dz-bar es-bar es-bar-on w-full" style={{ height: f.series.some(x => x.sales > 0) ? "100%" : "8%" }} /></div>
-          <p className="mt-3 text-[11px] text-[var(--muted)]">سيظهر الرسم الشهري عند اكتمال 3 أشهر من بداية الدفاتر ({f.series[0] ? mFull(f.series[0].m) : "هذا الشهر"}).</p></div>}
+      <Area data={f.series.map(x => x.sales)} labels={f.series.map(x => x.m)} color="var(--accent-strong)" hover={fh} setHover={setFh} />
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Link href="/sales?tab=plan" className="group rounded-2xl bg-[var(--surface-2)] p-3.5 transition hover:bg-[var(--surface-3)]">
           <div className="text-[12px] text-[var(--muted)]">هذا الشهر حتى اليوم</div>

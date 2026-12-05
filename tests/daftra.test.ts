@@ -41,8 +41,8 @@ describe("Daftra sync safety", () => {
     expect(paginationProblem({ ...ok, raw: 200 })).toMatch(/200 of 250 rows/);
   });
   it("records failed invoices and a skipped prune in the sync message", () => {
-    expect(syncMessage({ count: 10, failed: 0, pruneSkipped: null }, 4)).toBe("تمت المزامنة — 10 فاتورة بيع، 4 مصروف/إيراد");
-    const m = syncMessage({ count: 10, failed: 2, pruneSkipped: { listed: 0, stored: 60 } }, 4);
+    expect(syncMessage({ count: 10, failed: 0, pruneSkipped: null })).toBe("تمت المزامنة — 10 فاتورة بيع");
+    const m = syncMessage({ count: 10, failed: 2, pruneSkipped: { listed: 0, stored: 60 } });
     expect(m).toContain("تعذّر جلب 2 فاتورة"); expect(m).toContain("لم تُحذف");
   });
 });

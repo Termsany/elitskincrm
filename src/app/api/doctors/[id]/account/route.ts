@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/guard";
 import { UUID_RE } from "@/lib/ids";
-import { riyadhToday } from "@/lib/finance";
+import { riyadhToday } from "@/lib/riyadh-day";
 import { clinicAccount, doctorClinic } from "@/lib/clinic-account";
 
 /** Compact Daftra account of a doctor's clinic for the visit screen: balance + ordering status. No prices or suppliers. */

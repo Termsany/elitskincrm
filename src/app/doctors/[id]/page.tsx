@@ -11,7 +11,7 @@ import { rankedDoctors } from '@/lib/doctor-suggest';
 import { openFollowups } from '@/lib/followups';
 import ClinicAccountCard from '@/components/ClinicAccountCard';
 import { clinicAccount, doctorClinic } from '@/lib/clinic-account';
-import { riyadhToday } from '@/lib/finance';
+import { riyadhToday } from '@/lib/riyadh-day';
 
 export default async function DoctorProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
