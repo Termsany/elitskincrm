@@ -5,11 +5,11 @@ const updateRoute = readFileSync('src/app/api/requests/[id]/route.ts', 'utf8');
 const listRoute = readFileSync('src/app/api/requests/route.ts', 'utf8');
 
 describe('request route regression guards', () => {
-  it('validates manual signed PDFs as one complete upload', () => {
-    expect(updateRoute).toContain('signedFile.size <= 0');
-    expect(updateRoute).toContain('signedFile.type !== "application/pdf"');
-    expect(updateRoute).toContain('PDFDocument.load(fileData)');
-    expect(updateRoute).toContain('current.kind !== "document_signature" || target !== "completed"');
+  it('leaves document signing to the library: no new signature requests, no signed upload here', () => {
+    expect(listRoute).not.toContain('document_signature');
+    expect(listRoute).toContain("VALUES($1,'manual_request'");
+    expect(updateRoute).not.toContain('form.get("signed_file")');
+    expect(updateRoute).not.toContain('signed_file_data=');
   });
 
   it('leaves employee (HR) requests to the HR route', () => {

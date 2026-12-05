@@ -57,7 +57,6 @@ export async function POST(req: Request) {
   const form = await req.formData().catch(() => null);
   if (!form) return NextResponse.json({ error: "Invalid form" }, { status: 400 });
 
-  const kind = String(form.get("kind") || "manual_request");
   const title = String(form.get("title") || "").trim();
   const body = String(form.get("body") || "").trim();
   const priority = String(form.get("priority") || "normal");
@@ -74,7 +73,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "السجل المرتبط غير موجود أو غير متاح لك" }, { status: 400 });
   }
 
-  if (!["document_signature", "manual_request"].includes(kind) || title.length < 3 || title.length > 180) {
+  // Documents to sign go through the library (sign requests); a request here is always a manual request.
+  if (title.length < 3 || title.length > 180) {
     return NextResponse.json({ error: "اكتب عنوانًا واضحًا للطلب" }, { status: 400 });
   }
   if (body.length > 5000 || !priorities.has(priority) || !categories.has(category)) {
@@ -88,7 +88,6 @@ export async function POST(req: Request) {
   if (raw instanceof File && raw.size === 0 && raw.name) return NextResponse.json({ error: "الملف فارغ" }, { status: 400 });
   const file = raw instanceof File && raw.size > 0 ? raw : null;
   if (raw !== null && !(raw instanceof File) && String(raw) !== "") return NextResponse.json({ error: "ملف غير صالح" }, { status: 400 });
-  if (kind === "document_signature" && !file) return NextResponse.json({ error: "ارفع ملف PDF المطلوب" }, { status: 400 });
   if (file && file.size > 15 * 1024 * 1024) {
     return NextResponse.json({ error: "الحد الأقصى لحجم الملف 15 ميجابايت" }, { status: 400 });
   }
@@ -96,9 +95,6 @@ export async function POST(req: Request) {
   // the real type comes from the bytes, never from the browser's MIME or the file name
   const sniffed = data && file ? sniffDocUpload(data, file.name || "") : null;
   if (data && !sniffed) return NextResponse.json({ error: "نوع الملف غير مدعوم. المسموح: صور أو PDF أو ملفات Word وExcel وPowerPoint" }, { status: 415 });
-  if (kind === "document_signature" && sniffed?.mime !== "application/pdf") {
-    return NextResponse.json({ error: "ملف PDF غير صالح" }, { status: 400 });
-  }
   const fileName = file ? (file.name || "attachment").replace(/[\\/\0\r\n]/g, "_").slice(0, 150) : null;
   const dueAt = defaultRequestDueAt(priority);
 
@@ -109,8 +105,8 @@ export async function POST(req: Request) {
       `INSERT INTO service_requests(
         requester_id,kind,title,body,priority,category,due_at,urgent_reason,
         reference_type,reference_id,file_data,file_name,file_mime,last_action_at
-       ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now()) RETURNING id`,
-      [user.id, kind, title, body, priority, category, dueAt, urgentReason, referenceType, referenceId,
+       ) VALUES($1,'manual_request',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,now()) RETURNING id`,
+      [user.id, title, body, priority, category, dueAt, urgentReason, referenceType, referenceId,
         data, fileName, sniffed?.mime ?? null],
     );
     const id = created.rows[0].id;

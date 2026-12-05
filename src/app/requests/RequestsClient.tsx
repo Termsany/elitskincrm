@@ -114,7 +114,6 @@ export default function RequestsClient({ isAdmin }: { isAdmin: boolean }) {
   const [comment, setComment] = useState("");
   const [internal, setInternal] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-  const [kind, setKind] = useState("manual_request");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [category, setCategory] = useState("general");
@@ -212,11 +211,10 @@ export default function RequestsClient({ isAdmin }: { isAdmin: boolean }) {
   async function submitRequest() {
     if (title.trim().length < 3) { setNotice("اكتب عنوانًا واضحًا للطلب"); return; }
     if (priority === "urgent" && urgentReason.trim().length < 5) { setNotice("اكتب سبب أولوية الطلب العاجلة"); return; }
-    if (kind === "document_signature" && !file) { setNotice("أرفق المستند المطلوب"); return; }
     setBusy(true);
     try {
       const form = new FormData();
-      form.set("kind", kind); form.set("title", title); form.set("body", body);
+      form.set("title", title); form.set("body", body);
       form.set("category", category); form.set("priority", priority); form.set("urgent_reason", urgentReason);
       if (referenceType) form.set("reference_type", referenceType);
       if (referenceId) form.set("reference_id", referenceId);
@@ -306,13 +304,14 @@ export default function RequestsClient({ isAdmin }: { isAdmin: boolean }) {
       : <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{visible.map(row => <RequestCard key={row.id} row={row} isAdmin={isAdmin} onOpen={() => openRequest(row)} />)}{!visible.length && <Card className="p-10 text-center text-sm text-[var(--muted)] md:col-span-2 xl:col-span-3">لا توجد طلبات مطابقة للفلاتر الحالية</Card>}</div>}
 
     {createOpen && <div className="fixed inset-0 z-[80] grid place-items-center bg-black/55 p-3" role="dialog" aria-modal="true" aria-label="إنشاء طلب جديد"><div className="max-h-[94vh] w-full max-w-2xl overflow-auto rounded-3xl bg-white shadow-2xl"><div className="sticky top-0 z-10 flex items-center justify-between border-b bg-white p-5"><div><div className="text-xl font-extrabold text-[var(--navy)]">طلب جديد</div><div className="text-xs text-[var(--muted)]">سيظهر لك المسؤول والموعد وكل تحديث داخل سجل واحد.</div></div><button type="button" onClick={() => setCreateOpen(false)} className="h-11 w-11 rounded-full border text-xl">×</button></div><div className="space-y-4 p-5">
-      <div className="grid gap-3 sm:grid-cols-2"><div><Label>نوع الطلب</Label><Select value={kind} onChange={event => setKind(event.target.value)}><option value="manual_request">طلب إداري أو تشغيلي</option><option value="document_signature">طلب مستند</option></Select></div><div><Label>التصنيف</Label><Select value={category} onChange={event => setCategory(event.target.value)}>{Object.entries(categories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select></div></div>
+      <div className="rounded-xl border border-[var(--sky-border)] bg-[var(--sky-light)] p-3 text-sm text-[var(--navy)]">لتوقيع مستند أو ختمه: ارفعه إلى المكتبة ثم اطلب توقيعه من هناك. <a href="/library?view=signreq" className="font-bold underline">المكتبة ‹</a></div>
+      <div className="grid gap-3 sm:grid-cols-2"><div><Label>التصنيف</Label><Select value={category} onChange={event => setCategory(event.target.value)}>{Object.entries(categories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select></div></div>
       <div><Label required>عنوان واضح للطلب</Label><Input value={title} onChange={event => setTitle(event.target.value)} maxLength={180} placeholder="مثال: توفير عينات للزيارة القادمة" /></div>
       <div><Label>التفاصيل والنتيجة المطلوبة</Label><Textarea value={body} onChange={event => setBody(event.target.value)} rows={5} maxLength={5000} placeholder="اشرح المطلوب وما الذي تعتبره نتيجة مكتملة…" /></div>
       <div className="grid gap-3 sm:grid-cols-2"><div><Label>الأولوية</Label><Select value={priority} onChange={event => setPriority(event.target.value)}>{Object.entries(priorities).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select></div><div><Label>ربط بسجل موجود</Label><Select value={referenceType} onChange={event => setReferenceType(event.target.value)}><option value="">بدون ربط</option><option value="doctor">طبيب</option><option value="visit">زيارة</option><option value="plan">خطة</option><option value="product">منتج</option><option value="task">مهمة</option></Select></div></div>
       {referenceType && <div><Label>معرّف السجل المرتبط</Label><Input value={referenceId} onChange={event => setReferenceId(event.target.value)} placeholder="الصق معرّف السجل من النظام" /></div>}
       {priority === "urgent" && <div><Label required>سبب الاستعجال</Label><Textarea value={urgentReason} onChange={event => setUrgentReason(event.target.value)} rows={2} placeholder="لماذا يجب معالجة هذا الطلب خلال 24 ساعة؟" /></div>}
-      {kind === "document_signature" && <div><Label required>المستند</Label><input ref={fileRef} type="file" accept="application/pdf" onChange={event => setFile(event.target.files?.[0] || null)} className="mt-1 block w-full rounded-xl border p-3 text-sm" /><div className="mt-1 text-xs text-[var(--muted)]">الحد الأقصى 15 ميجابايت، والملف يبقى محميًا داخل النظام.</div></div>}
+      <div><Label>مرفق (اختياري)</Label><input ref={fileRef} type="file" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={event => setFile(event.target.files?.[0] || null)} className="mt-1 block w-full rounded-xl border p-3 text-sm" /><div className="mt-1 text-xs text-[var(--muted)]">الحد الأقصى 15 ميجابايت، والملف يبقى محميًا داخل النظام.</div></div>
       <div className="flex gap-2"><Button onClick={() => void submitRequest()} disabled={busy} className="min-h-12 flex-1">{busy ? "جارٍ الإرسال…" : "إرسال الطلب"}</Button><Button variant="outline" onClick={() => setCreateOpen(false)}>إلغاء</Button></div>
     </div></div></div>}
 
