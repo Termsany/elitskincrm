@@ -7,11 +7,12 @@ import {
   TargetError, clinicInvoices, followView, isOwner, monthView, parsePeriod, periodRange, productsView,
   setAnnual, setClinics, setMonths, teamView, yearView,
 } from "@/lib/targets";
+import { growthView, movementView } from "@/lib/growth";
 
 /**
  * The sales page's one API (lib/targets does the work).
  * GET ?view=follow|year|month|invoices[&rep=] — a rep sees only himself; the owner and the sales manager pick a rep.
- * GET ?view=team|products|targets — owner and sales manager.
+ * GET ?view=team|products|targets|growth|movement[&month=] — owner and sales manager.
  * POST {action:"annual"} owner only · {action:"months"|"clinics"} the rep on his own products (current month on) or the owner.
  * The sales manager reads everything here and writes nothing (403).
  */
@@ -24,6 +25,13 @@ export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams, today = riyadhToday(), view = sp.get("view") || "follow";
   const admin = u.role === "admin";
   try {
+    if (view === "growth" || view === "movement") {
+      if (!admin) return bad("غير مسموح", 403);
+      if (view === "growth") return NextResponse.json(await growthView(today));
+      const m = sp.get("month") || today.slice(0, 7);
+      if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(m) || m > today.slice(0, 7)) return bad("شهر غير صحيح");
+      return NextResponse.json(await movementView(m, today));
+    }
     if (view === "team" || view === "products" || view === "targets") {
       if (!admin) return bad("غير مسموح", 403);
       if (view === "team") return NextResponse.json(await teamView(parsePeriod(sp, today), today));

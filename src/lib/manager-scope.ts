@@ -10,6 +10,7 @@ const DENY_ALL = [
   "/custody", "/api/custody", "/admin/custody", "/api/admin/custody",                        // rep custody (cash, samples, assets): owner and rep only
   "/library", "/api/library", "/requests", "/api/requests", // company documents & signatures
   "/api/admin/visits/pdf", "/api/admin/visits/daily-report",                                // visit report PDFs: the owner's, kept in his library
+  "/api/admin/reports/executive",                                                            // the monthly executive report (PDF, library): owner only
   "/admin/products", "/api/admin/products",                                                  // products & prices master data
   "/api/admin/reps", "/api/hr-requests", "/api/admin/merge", "/api/admin/password-resets", // rep accounts, pay and lifecycle; leave and salary deductions
 ];

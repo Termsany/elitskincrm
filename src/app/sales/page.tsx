@@ -8,7 +8,7 @@ import SalesApp from "./SalesApp";
 
 /**
  * One sales page (lib/targets is the model). The rep: his summary, «المتابعة» and «توزيع الهدف». The owner: «الفريق»،
- * «الأصناف»، «الأهداف»، «الربط». The sales manager: the same four, read-only.
+ * «الأصناف»، «النمو»، «الأهداف»، «الربط». The sales manager: the same tabs, read-only.
  */
 export default async function SalesPage() {
   const user = await getCurrentUser();

@@ -6,13 +6,14 @@ import TeamTab from "./TeamTab";
 import ProductsTab from "./ProductsTab";
 import GoalsTab from "./GoalsTab";
 import LinksTab from "./LinksTab";
+import GrowthTab from "./GrowthTab";
 
-type Tab = "team" | "products" | "goals" | "links";
-const TABS: Array<[Tab, string, string]> = [["team", "الفريق", "reps"], ["products", "الأصناف", "products"], ["goals", "الأهداف", "trophy"], ["links", "الربط", "settings"]];
+type Tab = "team" | "products" | "growth" | "goals" | "links";
+const TABS: Array<[Tab, string, string]> = [["team", "الفريق", "reps"], ["products", "الأصناف", "products"], ["growth", "النمو", "sales"], ["goals", "الأهداف", "trophy"], ["links", "الربط", "settings"]];
 // old deep links (/sales?tab=settings, /daftra-sales?tab=targets…) land on the nearest tab
 const OLD: Record<string, Tab> = { settings: "links", items: "links", catalog: "links", targets: "goals", plan: "goals", sales: "team", overview: "team", workspace: "team", approvals: "team" };
 
-/** The sales page. A rep gets his own view; the owner and the sales manager (read-only) get the four team tabs. */
+/** The sales page. A rep gets his own view; the owner and the sales manager (read-only) get the team tabs. */
 export default function SalesApp({ role, owner, today }: { role: "rep" | "admin"; owner: boolean; today: string }) {
   const [tab, setTab] = useState<Tab>("team");
   const [rep, setRep] = useState<{ id: string; name: string } | null>(null);
@@ -29,6 +30,7 @@ export default function SalesApp({ role, owner, today }: { role: "rep" | "admin"
     {!owner && <div className="text-[11.5px] text-[var(--muted)]">عرض فقط — الأهداف والربط يحددها المالك.</div>}
     {tab === "team" && (rep ? <RepView rep={rep} today={today} owner={owner} onBack={() => setRep(null)} /> : <TeamTab today={today} owner={owner} onOpen={setRep} />)}
     {tab === "products" && <ProductsTab today={today} />}
+    {tab === "growth" && <GrowthTab today={today} />}
     {tab === "goals" && <GoalsTab today={today} />}
     {tab === "links" && <LinksTab today={today} owner={owner} />}
   </div>;

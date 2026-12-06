@@ -1,14 +1,15 @@
-import { createHash } from "node:crypto";
 import { query } from "@/lib/db";
+import { saveReportFile } from "@/lib/library";
 import { activeReps } from "@/lib/reps";
 import { notify } from "@/lib/notifications/notify";
 import { pdfAssets, renderPdfs } from "@/lib/pdf-render";
 import { repDayData, reportData, type RepDayReport } from "@/lib/visit-report";
-import { arDay, rangeFooter, rangeHtml, repDayFooter, repDayHtml } from "@/lib/visit-report-html";
+import { arDay } from "@/lib/report-html";
+import { rangeFooter, rangeHtml, repDayFooter, repDayHtml } from "@/lib/visit-report-html";
 
 /** The library folder («collection») of the daily rep reports. */
 export const DAILY_FOLDER = "التقارير اليومية";
-export const DAILY_SOURCE = "visit_daily_report";
+export const DAILY_SOURCE = "visit_daily_report" as const;
 /** Library link to one day's reports (the folder, searched by the day in the file names). */
 export const dailyLibraryUrl = (day: string) => `/library?folder=${encodeURIComponent(DAILY_FOLDER)}&q=${day}`;
 export const dailyFileName = (day: string, repName: string) => `تقرير يوم ${day} - ${repName}.pdf`;
@@ -40,14 +41,8 @@ export async function rangePdf(from: string, to: string, repId?: string, at = ne
 
 /** One file per rep and day: a new run replaces the bytes of the live file (unique index of migration 091). */
 export async function saveDailyFile(ownerId: string, day: string, rep: { id: string; name: string }, buf: Buffer) {
-  const r = await query<{ id: string; created: boolean }>(`INSERT INTO library_files(owner_id,name,folder,description,mime,size_bytes,data,sha256,visibility,source_kind,source_id)
-    VALUES($1,$2,$3,$4,'application/pdf',$5,$6,$7,'private',$8,$9)
-    ON CONFLICT (source_id) WHERE source_kind='${DAILY_SOURCE}' AND deleted_at IS NULL
-    DO UPDATE SET name=EXCLUDED.name, description=EXCLUDED.description, size_bytes=EXCLUDED.size_bytes, data=EXCLUDED.data, sha256=EXCLUDED.sha256, updated_at=now()
-    RETURNING id::text id, (xmax = 0) AS created`,
-    [ownerId, dailyFileName(day, rep.name), DAILY_FOLDER, `تقرير زيارات ${rep.name} ليوم ${day} — يُنشأ تلقائيًا الساعة 11:45 مساءً`, buf.length, buf,
-      createHash("sha256").update(buf).digest("hex"), DAILY_SOURCE, `${day}:${rep.id}`]);
-  return r.rows[0];
+  return saveReportFile(DAILY_SOURCE, `${day}:${rep.id}`, { ownerId, name: dailyFileName(day, rep.name), folder: DAILY_FOLDER,
+    description: `تقرير زيارات ${rep.name} ليوم ${day} — يُنشأ تلقائيًا الساعة 11:45 مساءً`, buf });
 }
 
 const visitsWord = (n: number) => n === 0 ? "بدون زيارات" : n === 1 ? "زيارة واحدة" : n === 2 ? "زيارتان" : n <= 10 ? `${n} زيارات` : `${n} زيارة`;

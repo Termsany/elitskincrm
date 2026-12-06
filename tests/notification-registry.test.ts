@@ -37,10 +37,10 @@ describe("notification registry", () => {
       expect(kindDef(k).push, k).toBe("title");
   });
 
-  it("the daily kinds are exactly the ones of the unique index (its latest definition, migration 091)", () => {
+  it("the daily kinds are exactly the ones of the unique index (its latest definition, migration 092)", () => {
     const latest = readdirSync(path.join(ROOT, "migrations")).filter(f => f.endsWith(".sql")).sort()
       .filter(f => /CREATE UNIQUE INDEX[^;]*task_notifications_daily_job_unique/.test(readFileSync(path.join(ROOT, "migrations", f), "utf8"))).pop()!;
-    expect(latest).toBe("091_visit_daily_report.sql");
+    expect(latest).toBe("092_exec_monthly_report.sql");
     const sql = readFileSync(path.join(ROOT, "migrations", latest), "utf8");
     const list = sql.match(/task_notifications_daily_job_unique[\s\S]*?kind IN \(([^)]*)\)/)![1].match(/'([a-z_]+)'/g)!.map(x => x.replace(/'/g, ""));
     expect([...DAILY_KINDS].sort()).toEqual(list.sort());

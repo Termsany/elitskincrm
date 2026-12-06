@@ -120,3 +120,16 @@ export function detectType(buf: Buffer, fileName: string): string | null {
 export const cleanName = (n: string) => (n || "file").replace(/[\\/\0\r\n<>:"|?*]/g, "_").trim().slice(0, 160) || "file";
 export const sha256 = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 export const cleanFolder = (f: unknown) => String(f || "").replace(/[\r\n\t]/g, " ").trim().slice(0, 60) || "عام";
+
+/** Generated PDF reports kept as one live library file per source id (each kind has its own partial unique index). */
+type ReportKind = "visit_daily_report" | "exec_monthly_report";
+/** Saves a generated report, or replaces the bytes of the live file with the same kind and source id. Private to the owner. */
+export async function saveReportFile(kind: ReportKind, sourceId: string, f: { ownerId: string; name: string; folder: string; description: string; buf: Buffer }) {
+  const r = await query<{ id: string; created: boolean }>(`INSERT INTO library_files(owner_id,name,folder,description,mime,size_bytes,data,sha256,visibility,source_kind,source_id)
+    VALUES($1,$2,$3,$4,'application/pdf',$5,$6,$7,'private',$8,$9)
+    ON CONFLICT (source_id) WHERE source_kind='${kind}' AND deleted_at IS NULL
+    DO UPDATE SET name=EXCLUDED.name, description=EXCLUDED.description, size_bytes=EXCLUDED.size_bytes, data=EXCLUDED.data, sha256=EXCLUDED.sha256, updated_at=now()
+    RETURNING id::text id, (xmax = 0) AS created`,
+    [f.ownerId, f.name, f.folder, f.description, f.buf.length, f.buf, sha256(f.buf), kind, sourceId]);
+  return r.rows[0];
+}

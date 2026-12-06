@@ -7,6 +7,7 @@ import { ACCENT_SM, Empty, FIELD_SM, SOFT_SM } from "@/components/ui";
 import type { HubData, View } from "@/lib/report-hub";
 import { MarketView, ProductsView, RepsView, SummaryView, type Pick } from "./HubViews";
 import { AiAdvisor } from "../../sales/ai";
+import ExecReportCard from "./ExecReportCard";
 import { riyadhToday, addDays } from "@/lib/fmt";
 
 type Opt = { id: string; name: string };
@@ -129,6 +130,8 @@ export default function ReportsHub({ reps, cities, manager, ai, aiSetup, search 
       : tab === "reps" ? <RepsView d={d as HubData["reps"]} />
       : tab === "products" ? <ProductsView d={d as HubData["products"]} />
       : <MarketView d={d as HubData["market"]} pick={pick} />}
+
+    {!manager && tab === "summary" && <ExecReportCard />}
 
     {aiOpen && typeof document !== "undefined" && createPortal(
       <div className="fixed inset-0 z-[60] bg-[color-mix(in_oklab,var(--ink)_28%,transparent)] backdrop-blur-[2px]" onClick={() => setAiOpen(false)}>

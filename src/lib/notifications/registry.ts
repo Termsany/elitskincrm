@@ -82,6 +82,8 @@ const KINDS = {
   visit_weekly_report: { title: "التقرير الأسبوعي للزيارات", icon: "reports", group: "update", push: "full", priority: "normal", link: (n) => n.entity_id ? `/library?file=${encodeURIComponent(n.entity_id)}` : "/library", daily: true },
   // the reps' daily PDF reports in the library (owner only; title-only push: rep names and numbers stay off the lock screen)
   visit_daily_report: { title: "تقارير زيارات اليوم", icon: "reports", group: "update", push: "title", priority: "normal", link: to("/library"), daily: true },
+  // the monthly executive report in the library (owner only; title-only push); one per month, keyed by the month's first day
+  exec_monthly_report: { title: "التقرير التنفيذي الشهري", icon: "reports", group: "update", push: "title", priority: "normal", link: (n) => n.entity_id ? `/library?file=${encodeURIComponent(n.entity_id)}` : "/library", daily: true },
   // summaries and reports
   morning_summary: { title: "ملخص الصباح", icon: "sparkle", group: "update", push: "title", priority: "normal", link: to("/admin"), daily: true },
   smart_daily: { title: "اقتراحات اليوم", icon: "sparkle", group: "update", push: "none", priority: "normal", link: to("/"), daily: true },
@@ -109,7 +111,7 @@ export function kindDef(kind: string): Def { return isNotificationKind(kind) ? K
 const kindsWhere = (pred: (d: Def) => boolean) => NOTIFICATION_KINDS.filter(k => pred(KINDS[k]));
 /** Kinds that need the reader («تحتاج إجراءك»); everything else is an update. */
 export const ACTION_KINDS = kindsWhere(d => d.group === "action");
-/** Kinds sent once per person per day (must equal the predicate of task_notifications_daily_job_unique, migration 091). */
+/** Kinds sent once per person per day (must equal the predicate of task_notifications_daily_job_unique, migration 092). */
 export const DAILY_KINDS = kindsWhere(d => "daily" in d);
 
 /** Pushes older than this (minutes since created, or since a snooze ended) are skipped: a long outage does not flood the phone. */

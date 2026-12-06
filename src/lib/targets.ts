@@ -126,13 +126,17 @@ export async function annualByRep(year: number, ids: string[] | null = null): Pr
   return out;
 }
 
-/** The team's month target in money (admin home tile): the sum of the active reps' month targets, as on /sales. */
-export async function companyMonthTarget(month: string): Promise<number> {
+/** The team's month targets of a year in money: month (YYYY-MM) → the sum of the active reps' month targets, as on /sales. */
+export async function companyMonthTargets(year: number): Promise<Map<string, number>> {
   const products = (await productList()).filter(p => p.rep_id && p.rep_active);
-  const plans = await yearPlans(Number(month.slice(0, 4)), products);
-  let t = 0;
-  for (const p of products) t += plans.get(p.id)!.months.find(c => c.month === month)?.amount ?? 0;
-  return Math.round(t);
+  const plans = await yearPlans(year, products);
+  const out = new Map(monthsOf(year).map(m => [m, 0]));
+  for (const p of products) for (const c of plans.get(p.id)!.months) out.set(c.month, out.get(c.month)! + (c.amount ?? 0));
+  return new Map([...out].map(([m, v]) => [m, Math.round(v)]));
+}
+/** The team's month target in money (admin home tile). */
+export async function companyMonthTarget(month: string): Promise<number> {
+  return (await companyMonthTargets(Number(month.slice(0, 4)))).get(month) ?? 0;
 }
 /** The rep home card: his month target, what Daftra shows sold so far, and the units each product asks for (null without a target). */
 export async function repMonthShare(repId: string, month: string, today = riyadhToday()) {
