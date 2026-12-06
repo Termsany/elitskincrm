@@ -7,9 +7,10 @@ import ProductsTab from "./ProductsTab";
 import GoalsTab from "./GoalsTab";
 import LinksTab from "./LinksTab";
 import GrowthTab from "./GrowthTab";
+import DoctorsTab from "./DoctorsTab";
 
-type Tab = "team" | "products" | "growth" | "goals" | "links";
-const TABS: Array<[Tab, string, string]> = [["team", "الفريق", "reps"], ["products", "الأصناف", "products"], ["growth", "النمو", "sales"], ["goals", "الأهداف", "trophy"], ["links", "الربط", "settings"]];
+type Tab = "team" | "products" | "growth" | "doctors" | "goals" | "links";
+const TABS: Array<[Tab, string, string]> = [["team", "الفريق", "reps"], ["products", "الأصناف", "products"], ["growth", "النمو", "sales"], ["doctors", "الأطباء", "doctors"], ["goals", "الأهداف", "trophy"], ["links", "الربط", "settings"]];
 // old deep links (/sales?tab=settings, /daftra-sales?tab=targets…) land on the nearest tab
 const OLD: Record<string, Tab> = { settings: "links", items: "links", catalog: "links", targets: "goals", plan: "goals", sales: "team", overview: "team", workspace: "team", approvals: "team" };
 
@@ -31,6 +32,7 @@ export default function SalesApp({ role, owner, today }: { role: "rep" | "admin"
     {tab === "team" && (rep ? <RepView rep={rep} today={today} owner={owner} onBack={() => setRep(null)} /> : <TeamTab today={today} owner={owner} onOpen={setRep} />)}
     {tab === "products" && <ProductsTab today={today} />}
     {tab === "growth" && <GrowthTab today={today} />}
+    {tab === "doctors" && <DoctorsTab today={today} />}
     {tab === "goals" && <GoalsTab today={today} />}
     {tab === "links" && <LinksTab today={today} owner={owner} />}
   </div>;

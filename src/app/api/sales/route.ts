@@ -8,11 +8,13 @@ import {
   setAnnual, setClinics, setMonths, teamView, yearView,
 } from "@/lib/targets";
 import { growthView, movementView } from "@/lib/growth";
+import { repFollowDoctors, teamSamples, teamStages } from "@/lib/doctor-stages";
+import { addDays } from "@/lib/fmt";
 
 /**
  * The sales page's one API (lib/targets does the work).
- * GET ?view=follow|year|month|invoices[&rep=] — a rep sees only himself; the owner and the sales manager pick a rep.
- * GET ?view=team|products|targets|growth|movement[&month=] — owner and sales manager.
+ * GET ?view=follow|year|month|invoices|doctors[&rep=] — a rep sees only himself; the owner and the sales manager pick a rep.
+ * GET ?view=team|products|targets|growth|movement|stages[&month=] · samples[&days=] — owner and sales manager.
  * POST {action:"annual"} owner only · {action:"months"|"clinics"} the rep on his own products (current month on) or the owner.
  * The sales manager reads everything here and writes nothing (403).
  */
@@ -32,6 +34,16 @@ export async function GET(req: Request) {
       if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(m) || m > today.slice(0, 7)) return bad("شهر غير صحيح");
       return NextResponse.json(await movementView(m, today));
     }
+    if (view === "stages" || view === "samples") {
+      if (!admin) return bad("غير مسموح", 403);
+      if (view === "samples") {
+        const days = [30, 90, 180, 365].includes(Number(sp.get("days"))) ? Number(sp.get("days")) : 90;
+        return NextResponse.json({ days, ...(await teamSamples(addDays(today, -(days - 1)), today, today)) });
+      }
+      const m = sp.get("month") || today.slice(0, 7);
+      if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(m) || m > today.slice(0, 7)) return bad("شهر غير صحيح");
+      return NextResponse.json(await teamStages(m, today));
+    }
     if (view === "team" || view === "products" || view === "targets") {
       if (!admin) return bad("غير مسموح", 403);
       if (view === "team") return NextResponse.json(await teamView(parsePeriod(sp, today), today));
@@ -47,6 +59,7 @@ export async function GET(req: Request) {
     if (!who) return bad("المندوب غير موجود", 404);
     const can_edit = admin ? isOwner(u) : true;
     if (view === "follow") return NextResponse.json({ ...(await followView(rep, parsePeriod(sp, today), today)), rep: { id: rep, name: who.name }, can_edit });
+    if (view === "doctors") return NextResponse.json(await repFollowDoctors(rep, today));
     if (view === "year") return NextResponse.json({ ...(await yearView(Number(sp.get("year")) || Number(today.slice(0, 4)), rep, today)), rep: { id: rep, name: who.name }, can_edit, owner: isOwner(u) });
     if (view === "month") {
       const m = sp.get("month") || today.slice(0, 7);

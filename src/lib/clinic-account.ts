@@ -1,5 +1,5 @@
 import { query } from "@/lib/db";
-import { clinicsOfClientSql } from "@/lib/clinic-groups";
+import { clientsOfClinicSql, clinicsOfClientSql } from "@/lib/clinic-groups";
 import { addDays } from "@/lib/fmt";
 
 /**
@@ -110,9 +110,8 @@ export async function doctorClinic(doctorId: string) {
 /** Account for one clinic (null when no Daftra customer is linked); for a rep (repId), sales and products count only that rep's assigned products. */
 export async function clinicAccount(clinicId: string, today: string, repId?: string | null) {
   // the clinic's Daftra customer(s): a branch mapping, a direct link, or the clinic created from Daftra
-  const ids = (await query<{ client_id: string; name: string }>(`SELECT k.client_id, (SELECT max(client_name) FROM daftra_invoices i WHERE i.client_id=k.client_id) name FROM (
-      SELECT b.client_id FROM daftra_client_branches b WHERE b.clinic_id=$1 UNION SELECT l.client_id FROM daftra_client_links l WHERE l.clinic_id=$1
-      UNION SELECT c.daftra_client_id FROM clinics c WHERE c.id=$1 AND c.daftra_client_id IS NOT NULL) k`, [clinicId])).rows;
+  const ids = (await query<{ client_id: string; name: string }>(`SELECT k.client_id, (SELECT max(client_name) FROM daftra_invoices i WHERE i.client_id=k.client_id) name
+    FROM ${clientsOfClinicSql("$1::uuid")} k(client_id)`, [clinicId])).rows;
   if (!ids.length) return null;
   const l = await load(ids.map(i => Number(i.client_id)), repId);
   // other branches sharing the same Daftra account (sales and balance are per customer, not per branch)

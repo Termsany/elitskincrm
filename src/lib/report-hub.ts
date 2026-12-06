@@ -8,6 +8,7 @@ import { reorderDue } from "@/lib/smart";
 import { addDays, pct, sar } from "@/lib/fmt";
 import { isDone, visitDay } from "@/lib/rep-metrics";
 import { pendingPlanSql } from "@/lib/admin-pending";
+import { sampleRates } from "@/lib/doctor-stages";
 
 /**
  * The decision reports: one loader per view (summary, sales, reps, market, money), all on the same filters.
@@ -134,12 +135,12 @@ export async function hubMarket(f: HubFilters, today: string) {
   };
 }
 
-export async function hubProducts(f: HubFilters) {
+export async function hubProducts(f: HubFilters, today: string) {
   const vals: unknown[] = [f.from, f.to]; const where: string[] = ["(v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $1::date AND $2::date"];
   const salesWhere: string[] = ["s.invoice_date BETWEEN $1::date AND $2::date"];
   if (f.repId) { vals.push(f.repId); where.push(`v.sales_rep_id = $${vals.length}::uuid`); salesWhere.push(`s.rep_id = $${vals.length}::uuid`); }
   if (f.city) { vals.push(f.city.trim().toLowerCase()); where.push(`lower(btrim(COALESCE(d.city, cl.city, ''))) = $${vals.length}`); salesWhere.push(`lower(btrim(COALESCE(c.city, ''))) = $${vals.length}`); }
-  const [presented, sampled, sold, objections] = await Promise.all([
+  const [presented, sampled, sold, objections, rates] = await Promise.all([
     query<{ product_id: string; product: string; presented: number; interested: number; neutral: number; not_interested: number; doctors: number; reps: number }>(`
       SELECT pp.product_id::text, p.name product, count(*)::int presented,
         count(*) FILTER (WHERE pp.reaction='interested')::int interested,
@@ -162,6 +163,7 @@ export async function hubProducts(f: HubFilters) {
       SELECT obj.key, count(*)::int FROM visits v, jsonb_array_elements_text(v.insights::jsonb->'objections') obj(key)
         LEFT JOIN doctors d ON d.id=v.doctor_id LEFT JOIN clinics cl ON cl.id=d.clinic_id
       WHERE v.insights IS NOT NULL AND ${where.join(" AND ")} GROUP BY 1 ORDER BY 2 DESC`, vals).catch(() => ({ rows: [] as Array<{ key: string; count: number }> })),
+    sampleRates(f.from, f.to, today, { repId: f.repId, city: f.city }),
   ]);
   const sMap = new Map(sampled.rows.map(x => [x.product_id, x]));
   const soldMap = new Map(sold.rows.map(x => [x.item.trim().toLowerCase(), x]));
@@ -174,7 +176,8 @@ export async function hubProducts(f: HubFilters) {
       doctors: p.doctors, reps: p.reps,
       sample_units: sm?.sample_units ?? 0, sample_visits: sm?.sample_visits ?? 0,
       sales: r0(sl?.sales ?? 0), sold_qty: r0(sl?.qty ?? 0),
-      conversion: sm?.sample_visits && sl?.qty ? Math.round(sl.qty / sm.sample_visits * 100) : null,
+      /** samples that turned into a clinic order (lib/sample-core), attempts started in the period */
+      conversion: rates.get(p.product_id) ?? null,
     };
   });
   const topSold = sold.rows.filter(x => !presented.rows.some(p => p.product.trim().toLowerCase() === x.item.trim().toLowerCase())).slice(0, 10).map(x => ({ item: x.item, sales: r0(x.sales), qty: r0(x.qty) }));
@@ -185,7 +188,7 @@ export async function reportHub(view: View, f: HubFilters, today: string, manage
   switch (view) {
     case "reps": return hubReps(f, today, manager);
     case "market": return hubMarket(f, today);
-    case "products": return hubProducts(f);
+    case "products": return hubProducts(f, today);
     default: return hubSummary(f, today, manager);
   }
 }

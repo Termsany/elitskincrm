@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { Empty, Note, Pill, Shimmer } from "@/components/ui";
 import { Bar, type Both, money, NO_PRICE, Pair, type Period, PeriodSwitch, periodQuery, toneOf, units } from "./sales-ui";
 import Distribute from "./Distribute";
+import DoctorsFollow from "./DoctorsFollow";
 
 type Summary = {
   target: Both; sales: Both; pct: number | null; remaining: Both; per_day: Both; days_left: number; days_passed: number; work_days: number;
@@ -21,7 +22,8 @@ type Follow = {
 type Invoice = { invoice_id: string; no: string; date: string; amount: number; units: number; items: string };
 
 /**
- * One rep's sales: the sticky summary bar, «المتابعة» (clinics by shortfall, products, «خارج التوزيع») and «توزيع الهدف».
+ * One rep's sales: the sticky summary bar, «المتابعة» (doctors' next steps and samples waiting for an order, products, clinics by
+ * shortfall, «خارج التوزيع») and «توزيع الهدف».
  * The rep sees himself; the owner and the sales manager open a rep from «الفريق» (`rep` set).
  */
 export default function RepView({ rep, today, owner = false, onBack }: { rep?: { id: string; name: string }; today: string; owner?: boolean; onBack?: () => void }) {
@@ -92,6 +94,7 @@ function SummaryBar({ d, period, setPeriod, today, rep, onBack }: { d: Follow | 
 function FollowTab({ d, repQ, period }: { d: Follow; repQ: string; period: Period }) {
   const [open, setOpen] = useState<string | null>(null);
   return <div className="space-y-3">
+    <DoctorsFollow repQ={repQ} />
     <section className="es-card !p-4">
       <h3 className="mb-2 text-[14px] font-semibold text-[var(--ink)]">المنتجات</h3>
       {!d.products.length ? <Empty icon="products" title="لا يوجد منتج مسؤول عنه بعد" /> : <div className="divide-y divide-[var(--border)]">{[...d.products].sort((a, b) => b.gap - a.gap).map(p => <div key={p.id} className="flex items-center gap-3 py-2.5">

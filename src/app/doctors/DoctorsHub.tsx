@@ -15,6 +15,7 @@ import { addDays, sar, riyadhToday, L, riyadhNow } from "@/lib/fmt";
 import { visitStatusLabel } from "@/lib/visit-workflow";
 import { FIELD, TONE, Pill, Empty, Head, ClassMark } from "@/components/ui";
 import { Icon } from "@/components/Icon";
+import { DoctorStagesBlock } from "@/components/ProductStages";
 
 type Opt = { id: string; name: string };
 type Tab = "doctors" | "clinics" | "insights" | "requests" | "merge" | "import";
@@ -354,6 +355,7 @@ function QuickView({ d, isAdmin, accounts, onClose, onPlan, onEdit, fav, toggleF
           {d.in_plan_next && <div className="text-[11px] text-[var(--ink)] mt-1">موجود في الخطة يوم {fmtD(d.in_plan_next)}</div>}
         </div> : d.in_plan_next && <div className="rounded-2xl bg-[var(--accent-soft)] p-3 text-[11px] text-[var(--ink)]">موجود في الخطة يوم {fmtD(d.in_plan_next)}</div>}
         {accounts && <ClinicMini clinicId={d.clinic_id} clinicName={d.clinic_name} />}
+        <DoctorStagesBlock doctorId={d.id} />
         {ctx?.followups?.length ? <div className={`rounded-2xl p-3 text-sm space-y-1 ${TONE.warn}`}>{ctx.followups.map((f, i) => <div key={i} className="flex items-center gap-1.5"><Icon name="repeat" size={14} /><b>{fmtD(f.due)}</b>{f.note ? ` — ${f.note}` : ""}</div>)}</div> : null}
         <div>
           <div className="es-card-title !text-sm mb-2">آخر الزيارات</div>

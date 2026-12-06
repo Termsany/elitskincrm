@@ -3,7 +3,8 @@ import { freqJoin, gapSql } from "@/lib/my-alerts";
 import { isDone } from "@/lib/rep-metrics";
 import { openFollowupsSql } from "@/lib/followups-sql";
 import { pausedSql } from "@/lib/doctor-pauses";
-import { clientOfClinicSql } from "@/lib/clinic-groups";
+import { hotProducts } from "@/lib/doctor-stages";
+import { riyadhToday } from "@/lib/riyadh-day";
 
 export type HubDoctor = {
   id: string; name: string; clinic_name: string | null; clinic_id: string | null; city: string | null; specialty: string | null; classification: string | null;
@@ -15,7 +16,7 @@ export type HubDoctor = {
   months6: string[];
   /** latest reaction per product (last 180 days), most recent first */
   reactions: Array<{ name: string; reaction: string }>;
-  /** a product the doctor was interested in (last 90 days) that the clinic hasn't bought since — only for clinics linked to Daftra; for a rep, his own products only */
+  /** «مهتمون لم يشتروا» (doctor-stage-core isHot): clinics linked to Daftra; with a rep in scope, his own products only */
   hot_product: string | null;
   follow_up_note: string | null;
   /** rep marked this doctor "inactive" for the current month (only when a single rep is in scope) */
@@ -28,9 +29,7 @@ export async function hubDoctors(u: { id: string; role: string }, days: number, 
   const vals: unknown[] = [days];
   let vRep = ""; if (scope) { vals.push(scope); vRep = ` AND v.sales_rep_id=$${vals.length}`; }
   const planRep = scope ? `AND p.user_id=$${vals.length}` : "";
-  // a rep sees Daftra purchases of his own products only
-  const ownProducts = u.role === "admin" ? "" : `AND pp.product_id IN (SELECT op.id FROM products op WHERE op.rep_id=$${vals.length})`;
-  const r = await query<HubDoctor>(`
+  const [r, hot] = await Promise.all([query<HubDoctor>(`
     WITH v AS (SELECT v.* FROM visits v WHERE true ${vRep}),
     agg AS (SELECT v.doctor_id,
         count(*) FILTER (WHERE v.visited_at > now() - make_interval(days => $1::int))::int visits,
@@ -51,25 +50,20 @@ export async function hubDoctors(u: { id: string; role: string }, days: number, 
         SELECT DISTINCT ON (v.doctor_id, pp.product_id) v.doctor_id, p.name, pp.reaction, v.visited_at at
         FROM v JOIN visit_presented_products pp ON pp.visit_id=v.id JOIN products p ON p.id=pp.product_id
         WHERE v.visited_at > now() - interval '180 days' ORDER BY v.doctor_id, pp.product_id, v.visited_at DESC) r GROUP BY doctor_id),
-    hot AS (SELECT DISTINCT ON (v.doctor_id) v.doctor_id, p.name hot_product FROM v JOIN visit_presented_products pp ON pp.visit_id=v.id AND pp.reaction='interested'
-        JOIN products p ON p.id=pp.product_id JOIN doctors dd ON dd.id=v.doctor_id
-        WHERE v.visited_at > now() - interval '90 days' AND ${clientOfClinicSql("dd.clinic_id")} IS NOT NULL ${ownProducts}
-          AND NOT EXISTS (SELECT 1 FROM daftra_sales_v s WHERE s.client_id = ${clientOfClinicSql("dd.clinic_id")} AND s.product_id=pp.product_id AND s.invoice_date >= (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date)
-        ORDER BY v.doctor_id, v.visited_at DESC),
     nextplan AS (SELECT pi.doctor_id, min(pi.planned_date)::text in_plan_next FROM plan_items pi JOIN plans p ON p.id=pi.plan_id
       WHERE p.status::text<>'rejected' AND pi.planned_date >= (now() AT TIME ZONE 'Asia/Riyadh')::date ${planRep} GROUP BY pi.doctor_id)
     SELECT d.id, d.name, d.clinic_name, d.clinic_id, d.city, d.specialty, d.classification, d.phone, d.email, d.status,
       ${gapSql()} gap_days,
       COALESCE(a.visits,0) visits, COALESCE(a.completed,0) completed, COALESCE(a.total_visits,0) total_visits, a.last_visit, l.last_rep, l.last_note,
       CASE WHEN a.last_visit IS NULL THEN NULL ELSE ((now() AT TIME ZONE 'Asia/Riyadh')::date - (a.last_visit AT TIME ZONE 'Asia/Riyadh')::date) END days_since,
-      fu.next_follow_up, fu.follow_up_note, COALESCE(m6.months6, '{}') months6, COALESCE(rx.reactions, '[]'::json) reactions, hot.hot_product, COALESCE(i.samples,0) samples, COALESCE(i.orders,0) orders, COALESCE(pr.presented,0) presented, COALESCE(pr.interested,0) interested,
+      fu.next_follow_up, fu.follow_up_note, COALESCE(m6.months6, '{}') months6, COALESCE(rx.reactions, '[]'::json) reactions, COALESCE(i.samples,0) samples, COALESCE(i.orders,0) orders, COALESCE(pr.presented,0) presented, COALESCE(pr.interested,0) interested,
       COALESCE(pr.not_interested,0) not_interested, a.reps, np.in_plan_next,
       ${scope ? pausedSql("$2", "d.id", "(now() AT TIME ZONE 'Asia/Riyadh')::date") : "false"} AS paused
     FROM doctors d ${freqJoin()}
       LEFT JOIN agg a ON a.doctor_id=d.id LEFT JOIN lastv l ON l.doctor_id=d.id LEFT JOIN items i ON i.doctor_id=d.id
       LEFT JOIN pres pr ON pr.doctor_id=d.id LEFT JOIN fu ON fu.doctor_id=d.id LEFT JOIN nextplan np ON np.doctor_id=d.id
-      LEFT JOIN m6 ON m6.doctor_id=d.id LEFT JOIN rx ON rx.doctor_id=d.id LEFT JOIN hot ON hot.doctor_id=d.id
+      LEFT JOIN m6 ON m6.doctor_id=d.id LEFT JOIN rx ON rx.doctor_id=d.id
     WHERE COALESCE(d.status,'active')='active'
-    ORDER BY d.name`, vals);
-  return r.rows;
+    ORDER BY d.name`, vals), hotProducts(scope, riyadhToday())]);
+  return r.rows.map(d => ({ ...d, hot_product: hot.get(d.id) ?? null }));
 }

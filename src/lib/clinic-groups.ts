@@ -14,6 +14,10 @@ export const clientOfClinicSql = (c: string) => `COALESCE((SELECT b.client_id FR
 export const clinicsOfClientSql = (k: string) => `(SELECT b.clinic_id FROM daftra_client_branches b WHERE b.client_id=${k}
   UNION SELECT l.clinic_id FROM daftra_client_links l WHERE l.client_id=${k} AND l.clinic_id IS NOT NULL
   UNION SELECT cc.id FROM clinics cc WHERE cc.daftra_client_id=${k})`;
+/** SQL: every Daftra customer of clinic expression `c` (branch mapping, customer links, the clinic created from Daftra); a subquery of client_id. */
+export const clientsOfClinicSql = (c: string) => `(SELECT b.client_id FROM daftra_client_branches b WHERE b.clinic_id=${c}
+  UNION SELECT l.client_id FROM daftra_client_links l WHERE l.clinic_id=${c}
+  UNION SELECT cc.daftra_client_id FROM clinics cc WHERE cc.id=${c} AND cc.daftra_client_id IS NOT NULL)`;
 
 const lev = (a: string, b: string) => {
   if (Math.abs(a.length - b.length) > 1) return 9;
