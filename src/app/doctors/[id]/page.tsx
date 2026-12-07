@@ -37,7 +37,7 @@ export default async function DoctorProfilePage({ params }: { params: Promise<{ 
     query<ProfileTask>(sql.tasks.text, sql.tasks.values),
     query<Followup>(sql.followups.text, sql.followups.values),
     doctorStages(id, riyadhToday(), user.role === 'admin' ? null : user.id).catch(() => null),
-    doctorCompetitors(id).catch(() => []),
+    doctorCompetitors(id, user.role === 'sales_rep' ? user.product_ids : null).catch(() => []),
   ]);
   // Daftra account of the doctor's clinic (balance + buying pattern), not for the sales manager. Never blocks the page.
   const clinic = user.manager ? null : await doctorClinic(id).catch(() => null);

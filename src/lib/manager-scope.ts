@@ -17,7 +17,7 @@ const DENY_ALL = [
 /** Per-record paths of the same kind: a doctor's clinic account (balance and open invoices). */
 const DENY_MATCH = [/^\/api\/doctors\/[^/?]+\/account(?:$|[/?])/];
 /** Reading is fine, changes are not: user accounts (create, roles, passwords), the rep score weights, and sales targets, product owners and nudges. */
-const DENY_WRITE = ["/api/admin/users", "/api/plans/score", "/api/sales", "/api/admin/sales"];
+const DENY_WRITE = ["/api/admin/users", "/api/plans/score", "/api/sales", "/api/admin/sales", "/api/competitors/profiles", "/api/competitors/proposals", "/api/competitors/research"];
 /** Deleting is the owner's alone: a visit (its samples and orders go with it). */
 const DENY_DELETE = ["/api/visits"];
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`) || path.startsWith(`${base}?`);

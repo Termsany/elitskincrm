@@ -86,6 +86,8 @@ const KINDS = {
   visit_daily_report: { title: "تقارير زيارات اليوم", icon: "reports", group: "update", push: "title", priority: "normal", link: to("/library"), daily: true },
   // the monthly executive report in the library (owner only; title-only push); one per month, keyed by the month's first day
   exec_monthly_report: { title: "التقرير التنفيذي الشهري", icon: "reports", group: "update", push: "title", priority: "normal", link: (n) => n.entity_id ? `/library?file=${encodeURIComponent(n.entity_id)}` : "/library", daily: true },
+  // the monthly competitor research found changes to review (owner only); one per run
+  competitor_research: { title: "تحديثات مقترحة للمنافسين", icon: "flag", group: "action", push: "full", priority: "normal", link: to("/sales?tab=competitors&view=proposals") },
   // summaries and reports
   morning_summary: { title: "ملخص الصباح", icon: "sparkle", group: "update", push: "title", priority: "normal", link: to("/admin"), daily: true },
   smart_daily: { title: "اقتراحات اليوم", icon: "sparkle", group: "update", push: "none", priority: "normal", link: to("/"), daily: true },

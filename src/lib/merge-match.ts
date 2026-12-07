@@ -26,7 +26,15 @@ function lev(a: string, b: string, max = 3) {
   }
   return prev[b.length];
 }
-const sameCity = (a: string, b: string) => !a.trim() || !b.trim() || clinicKey(a) === clinicKey(b) || arNorm(a).replace(/^al\s*/, "") === arNorm(b).replace(/^al\s*/, "");
+/** Two cities are the same place (either blank counts as the same). */
+export const sameCity = (a: string, b: string) => !a.trim() || !b.trim() || clinicKey(a) === clinicKey(b) || arNorm(a).replace(/^al\s*/, "") === arNorm(b).replace(/^al\s*/, "");
+
+/** How far apart two clinic keys are: 0 the same name, 1–2 a typo on a longer name, null a different clinic. */
+export function keyDistance(kx: string, ky: string): number | null {
+  if (!kx || !ky) return null;
+  const d = kx === ky ? 0 : Math.min(kx.length, ky.length) >= 7 ? lev(kx, ky, 2) : 9;
+  return d <= 2 ? d : null;
+}
 
 export type MClinic = { id: string; name: string; city: string; clients: number[]; doctors: number; visits: number };
 export type MDoctor = { id: string; name: string; clinic_id: string | null; clinic_name: string; phone: string; visits: number };
@@ -38,10 +46,10 @@ export function clinicPairs(cs: MClinic[]): Pair[] {
   const keys = cs.map(c => ({ c, k: clinicKey(c.name, c.city) }));
   for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
     const { c: x, k: kx } = keys[i], { c: y, k: ky } = keys[j];
-    if (!kx || !ky || !sameCity(x.city, y.city)) continue;
+    if (!sameCity(x.city, y.city)) continue;
     if (x.clients.length && y.clients.length && !x.clients.some(k => y.clients.includes(k))) continue;
-    const d = kx === ky ? 0 : Math.min(kx.length, ky.length) >= 7 ? lev(kx, ky, 2) : 9;
-    if (d <= 2) out.push({ a: x.id, b: y.id, strength: d === 0 ? "strong" : "possible", why: d === 0 ? "نفس الاسم بكتابة مختلفة" : "الاسم متشابه جدًا (خطأ إملائي)" });
+    const d = keyDistance(kx, ky);
+    if (d !== null) out.push({ a: x.id, b: y.id, strength: d === 0 ? "strong" : "possible", why: d === 0 ? "نفس الاسم بكتابة مختلفة" : "الاسم متشابه جدًا (خطأ إملائي)" });
   }
   return out;
 }

@@ -9,5 +9,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { user, denied } = await requireUser();
   if (denied) return denied;
   if (user.role !== "admin" && user.role !== "sales_rep") return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
-  return NextResponse.json({ items: await doctorCompetitors((await params).id) });
+  return NextResponse.json({ items: await doctorCompetitors((await params).id, user.role === "sales_rep" ? user.product_ids : null) });
 }

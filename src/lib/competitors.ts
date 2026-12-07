@@ -51,16 +51,22 @@ export async function visitCompetitors(visitIds: string[]) {
 }
 export type VisitCompetitor = { name: string; company: string | null; usage: Usage; price: number | null; offer: string; note: string };
 
-/** What the doctor and his clinic use or have tried: the latest report of each competitor product, current users first. */
-export async function doctorCompetitors(doctorId: string) {
-  const r = await query<{ name: string; company: string | null; usage: Usage; price: number | null; day: string; doctor: string | null }>(`
+/**
+ * What the doctor and his clinic use or have tried: the latest report of each competitor product, current users first.
+ * `card` is the competitor product whose battle card the viewer may open: it has a profile and, for a rep (`ownProducts`),
+ * competes with one of his products.
+ */
+export async function doctorCompetitors(doctorId: string, ownProducts: string[] | null = null) {
+  const r = await query<{ name: string; company: string | null; usage: Usage; price: number | null; day: string; doctor: string | null; card: string | null }>(`
     SELECT * FROM (SELECT DISTINCT ON (COALESCE(vc.competitor_product_id::text, vc.norm_name)) COALESCE(p.name, vc.raw_name) name, c.name company, vc.usage, vc.price::float8 price,
-        (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, CASE WHEN d.id<>$1 THEN d.name END doctor
+        (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, CASE WHEN d.id<>$1 THEN d.name END doctor,
+        CASE WHEN EXISTS (SELECT 1 FROM competitor_profiles cp WHERE cp.competitor_product_id=p.id)
+          AND ($2::uuid[] IS NULL OR EXISTS (SELECT 1 FROM competitor_product_targets t WHERE t.competitor_product_id=p.id AND t.product_id = ANY($2::uuid[]))) THEN p.id::text END card
       FROM visit_competitors vc JOIN visits v ON v.id=vc.visit_id JOIN doctors d ON d.id=v.doctor_id
       LEFT JOIN competitor_products p ON p.id=vc.competitor_product_id LEFT JOIN competitor_companies c ON c.id=p.company_id
       WHERE v.doctor_id=$1 OR d.clinic_id=(SELECT clinic_id FROM doctors WHERE id=$1)
       ORDER BY COALESCE(vc.competitor_product_id::text, vc.norm_name), v.visited_at DESC) x
-    ORDER BY (usage='current') DESC, day DESC LIMIT 12`, [doctorId]);
+    ORDER BY (usage='current') DESC, day DESC LIMIT 12`, [doctorId, ownProducts]);
   return r.rows;
 }
 export type DoctorCompetitor = Awaited<ReturnType<typeof doctorCompetitors>>[number];
@@ -126,14 +132,16 @@ export async function competitorReport(days: number, today: string) {
     offers: cur.filter(m => m.offer.trim()).slice(0, 8).map(m => ({ offer: m.offer, day: m.day, rep: m.rep, doctor: m.doctor, product: catalog.products.find(x => x.id === m.pid)?.name || "" })),
     cities: topCounts(cur.map(m => m.city), 6),
     total: cur.length, prevTotal: mentions.rows.length - cur.length,
-    unknown: catalog.unknown, companies: catalog.companies.filter(c => c.active), catalogProducts: catalog.products.filter(p => p.active).map(p => ({ id: p.id, name: p.name, company: p.company })),
+    unknown: catalog.unknown, companies: catalog.companies.filter(c => c.active), ours: catalog.ours,
+    catalogProducts: catalog.products.filter(p => p.active).map(p => ({ id: p.id, name: p.name, company: p.company, targets: p.targets })),
   };
 }
 export type CompetitorReport = Awaited<ReturnType<typeof competitorReport>>;
+export type CompetitorLive = CompetitorReport["products"][number];
 
 /* ───── catalog changes (the owner and the sales manager) ───── */
 
-const audit = (c: Pick<PoolClient, "query">, actor: string, action: string, entity: string, id: string, details: unknown) =>
+export const audit = (c: Pick<PoolClient, "query">, actor: string, action: string, entity: string, id: string, details: unknown) =>
   c.query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,$2,$3,$4,$5)`, [actor, action, entity, id, JSON.stringify(details)]);
 const unique = (e: unknown) => (e as { code?: string })?.code === "23505";
 

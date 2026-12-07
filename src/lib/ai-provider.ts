@@ -72,7 +72,7 @@ export async function listModels(cfg: Omit<AiConfig, "model">): Promise<string[]
   return (j?.data || []).map(m => String(m.id || "").replace(/^models\//, "")).filter(Boolean).sort().slice(0, 400);
 }
 
-function anthropicError(e: unknown) {
+export function anthropicError(e: unknown) {
   return new AiError(e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError ? "المفتاح غير صحيح أو لا يملك صلاحية"
     : e instanceof Anthropic.RateLimitError ? "خدمة Claude مشغولة أو نفد الحد — حاول بعد دقيقة"
     : e instanceof Anthropic.NotFoundError ? "النموذج غير متاح في حسابك"

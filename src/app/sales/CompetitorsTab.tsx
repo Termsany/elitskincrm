@@ -2,34 +2,37 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
-import { L, num, sar } from "@/lib/fmt";
+import { num, sar } from "@/lib/fmt";
 import type { CatalogView, CompetitorReport } from "@/lib/competitors";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
 import { ACCENT_SM, Empty, FIELD_SM, INK, Note, Pill, SEG, SEG_BTN, Shimmer, SOFT_SM, TD, TH, Track } from "@/components/ui";
+import { day, Fig, PERIOD_AR, PERIODS, PricesVsOurs, Trend } from "./competitor-ui";
+import CompetitorProfiles from "./CompetitorProfiles";
 
 type Product = CompetitorReport["products"][number];
 type Unknown = CatalogView["unknown"][number];
-const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(L, { day: "numeric", month: "short", timeZone: "UTC" });
-const PERIODS = [30, 90, 180, 365] as const;
-const PERIOD_AR: Record<number, string> = { 30: "30 يومًا", 90: "90 يومًا", 180: "6 أشهر", 365: "12 شهرًا" };
 
-/** «المنافسون»: what reps report from the field, and the catalog it is matched against. Owner and sales manager. */
-export default function CompetitorsTab() {
-  const [view, setView] = useState<"report" | "catalog">("report");
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("view") === "catalog") setView("catalog"); }, []);
+/**
+ * «المنافسون»: what reps report from the field, the catalog it is matched against, and the competitor profiles. Owner and
+ * sales manager (the profiles are the owner's to edit).
+ */
+export default function CompetitorsTab({ owner }: { owner: boolean }) {
+  const [view, setView] = useState<"report" | "catalog" | "profiles">("report");
+  const [proposals, setProposals] = useState(false);
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get("view");
+    if (v === "catalog" || v === "profiles") setView(v);
+    if (v === "proposals") { setView("profiles"); setProposals(true); }
+  }, []);
   return <div className="space-y-3">
     <div className={`${SEG} !h-10 w-fit`}>
       <button type="button" aria-pressed={view === "report"} onClick={() => setView("report")} className={`${SEG_BTN} px-4`}>السوق</button>
       <button type="button" aria-pressed={view === "catalog"} onClick={() => setView("catalog")} className={`${SEG_BTN} px-4`}>الكتالوج</button>
+      <button type="button" aria-pressed={view === "profiles"} onClick={() => setView("profiles")} className={`${SEG_BTN} px-4`}>الملفات</button>
     </div>
-    {view === "report" ? <ReportView /> : <CatalogEditor />}
+    {view === "report" ? <ReportView /> : view === "catalog" ? <CatalogEditor /> : <CompetitorProfiles owner={owner} proposals={proposals} setProposals={setProposals} />}
   </div>;
-}
-
-function Trend({ t }: { t: number | null }) {
-  if (t === null) return <span className={`text-[11px] ${INK.mute}`}>جديد</span>;
-  return <span className={`text-[11px] font-semibold tabular-nums ${t > 0 ? INK.bad : t < 0 ? INK.ok : INK.mute}`} dir="ltr">{t > 0 ? `+${t}%` : t < 0 ? `−${Math.abs(t)}%` : "0%"}</span>;
 }
 
 function ReportView() {
@@ -70,10 +73,6 @@ function ReportView() {
   </>;
 }
 
-function Fig({ label, v, sub, tone }: { label: string; v: string; sub?: React.ReactNode; tone?: string }) {
-  return <div className="min-w-0"><div className="truncate text-[12px] text-[var(--muted)]">{label}</div><div className={`truncate text-[22px] font-light tabular-nums ${tone || "text-[var(--ink)]"}`}>{v}</div>{sub && <div className="text-[11px] tabular-nums text-[var(--muted)]">{sub}</div>}</div>;
-}
-
 function ProductRow({ p, rank, max, open, toggle }: { p: Product; rank: number; max: number; open: boolean; toggle: () => void }) {
   const pr = p.prices;
   return <li>
@@ -91,14 +90,7 @@ function ProductRow({ p, rank, max, open, toggle }: { p: Product; rank: number; 
     </button>
     {open && <div className="es-fade mb-3 grid gap-3 rounded-2xl bg-[var(--surface-2)] p-3 lg:grid-cols-2">
       <div>
-        <div className="mb-1.5 text-[12px] font-medium text-[var(--muted)]">الأسعار المبلّغ عنها مقابل سعرنا (دون الضريبة)</div>
-        <div className="grid grid-cols-3 gap-2 text-center">{([["الأحدث", pr.latest], ["الأدنى", pr.min], ["الوسيط", pr.median]] as const).map(([l, v]) =>
-          <div key={l} className="rounded-xl bg-[var(--surface)] p-2"><div className="text-[10.5px] text-[var(--muted)]">{l}</div><div className="text-[13px] font-medium tabular-nums text-[var(--ink)]">{v !== null ? sar(v) : "—"}</div></div>)}</div>
-        <div className="mt-1 text-[10.5px] text-[var(--muted)]">{pr.n ? `${pr.n} سعر في الفترة` : "لا أسعار في الفترة"}</div>
-        {p.threatens.length > 0 ? <ul className="mt-2 space-y-1">{p.threatens.map(t => <li key={t.id} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface)] px-3 py-1.5 text-[12.5px]">
-          <span dir="auto">{t.name}</span><span className="tabular-nums">{t.price !== null ? sar(t.price) : <span className={INK.mute}>بلا سعر في دفترة</span>}
-            {t.price !== null && pr.median !== null && <span className={`ms-2 text-[11px] font-semibold ${pr.median < t.price ? INK.bad : INK.ok}`} dir="ltr">{(d => d > 0 ? `+${d}%` : `${d}%`)(Math.round((pr.median - t.price) / t.price * 100))}</span>}</span>
-        </li>)}</ul> : <p className="mt-2 text-[11.5px] text-[var(--muted)]">لم يُحدَّد المنتج الذي ينافسه في الكتالوج</p>}
+        <PricesVsOurs prices={pr} threatens={p.threatens} />
         {p.cities.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{p.cities.map(c => <Pill key={c.name}>{c.name} · {c.count}</Pill>)}</div>}
         {p.offers.length > 0 && <ul className="mt-2 space-y-1">{p.offers.map((o, i) => <li key={i} className="text-[12px] text-[var(--ink)]" dir="auto">{o.offer} <span className="text-[11px] text-[var(--muted)]">· {day(o.day)} · {o.rep}</span></li>)}</ul>}
       </div>

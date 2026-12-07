@@ -34,7 +34,7 @@ export default function SalesApp({ role, owner, today }: { role: "rep" | "admin"
     {tab === "products" && <ProductsTab today={today} />}
     {tab === "growth" && <GrowthTab today={today} />}
     {tab === "doctors" && <DoctorsTab today={today} />}
-    {tab === "competitors" && <CompetitorsTab />}
+    {tab === "competitors" && <CompetitorsTab owner={owner} />}
     {tab === "goals" && <GoalsTab today={today} />}
     {tab === "links" && <LinksTab today={today} owner={owner} />}
   </div>;

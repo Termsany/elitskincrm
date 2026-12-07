@@ -61,8 +61,8 @@ describe("reminder worker", () => {
     expect(due({}, "2026-12-02T09:30:00.000Z")).toEqual([]); // 12:30: a missed morning is not sent in the afternoon
   });
   it("drafts next week's plans on Thursday at noon and builds the weekly visits report on Thursday evening", () => {
-    expect(due({ smart_daily: "2026-12-03", morning_summary: "2026-12-03" }, "2026-12-03T09:00:00.000Z")).toEqual(["auto_plans@2026-12-03"]);
-    expect(due({ auto_plans: "2026-12-03" }, "2026-12-03T15:00:00.000Z")).toEqual(["visit_weekly_report@2026-12-03"]);
+    expect(due({ smart_daily: "2026-12-03", morning_summary: "2026-12-03", competitor_research: "2026-12" }, "2026-12-03T09:00:00.000Z")).toEqual(["auto_plans@2026-12-03"]);
+    expect(due({ auto_plans: "2026-12-03", competitor_research: "2026-12" }, "2026-12-03T15:00:00.000Z")).toEqual(["visit_weekly_report@2026-12-03"]);
     expect(due({}, "2026-12-02T15:00:00.000Z")).toEqual([]); // Wednesday evening
   });
   it("sends the monthly report notice on day 1 from 09:00 Riyadh, once per month", () => {

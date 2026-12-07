@@ -134,6 +134,8 @@ export const SCHEDULED_JOBS = [
   { job: "exec_monthly_report", path: "/api/admin/reports/executive", monthDay: 1, at: [8, 15], until: 24, timeoutMs: 600_000, retryMin: 30 },
   // last month's report notice to every rep and admin
   { job: "monthly_report_notify", path: "/api/reports/monthly/notify", monthDay: 1, at: [9, 0], until: 24, timeoutMs: 120_000 },
+  // the monthly competitor research (Claude with web search) into proposals for the owner; one run per month, retried hourly that day
+  { job: "competitor_research", path: "/api/competitors/research", monthDay: 3, at: [3, 20], until: 24, timeoutMs: 1_800_000, retryMin: 60 },
   // next week's draft plan for every rep without one (the week starts on Sunday)
   { job: "auto_plans", path: "/api/plans/auto", weekday: 4, at: [12, 0], until: 24, timeoutMs: 300_000 },
   // the weekly visits report (Sunday to Thursday) into the library

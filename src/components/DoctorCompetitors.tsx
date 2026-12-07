@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { L, sar } from "@/lib/fmt";
 import { USAGE, USAGE_TONE } from "@/lib/competitors-core";
 import type { DoctorCompetitor } from "@/lib/competitors";
-import { Pill } from "@/components/ui";
+import { Pill, SOFT_SM } from "@/components/ui";
 
 const day = (d: string) => new Intl.DateTimeFormat(L, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
 
-/** The competitor products the doctor (or a colleague in his clinic) uses or tried: the latest report of each. */
+/** The competitor products the doctor (or a colleague in his clinic) uses or tried: the latest report of each, with its battle card when there is one. */
 export function CompetitorList({ items }: { items: DoctorCompetitor[] }) {
   if (!items.length) return null;
   return <ul className="divide-y divide-[var(--border)]">{items.map((c, i) => <li key={i} className="flex items-center gap-2 py-2">
@@ -16,6 +17,7 @@ export function CompetitorList({ items }: { items: DoctorCompetitor[] }) {
       <div className="truncate text-[11px] tabular-nums text-[var(--muted)]" dir="auto">{[`آخر تقرير ${day(c.day)}`, c.price !== null ? sar(c.price) : "", c.doctor ? `عند ${c.doctor}` : ""].filter(Boolean).join(" · ")}</div>
     </div>
     <Pill tone={USAGE_TONE[c.usage]}>{USAGE[c.usage]}</Pill>
+    {c.card && <Link href={`/competitors?id=${c.card}`} className={`${SOFT_SM} !h-8 !px-2.5 !text-[12px]`}>كيف ترد</Link>}
   </li>)}</ul>;
 }
 

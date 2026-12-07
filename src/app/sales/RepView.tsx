@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { Empty, Note, Pill, Shimmer } from "@/components/ui";
@@ -51,6 +52,11 @@ export default function RepView({ rep, today, owner = false, onBack }: { rep?: {
       <button type="button" aria-pressed={tab === "split"} onClick={() => go("split")} className="es-tabpill !h-10"><Icon name="calendar" size={16} />توزيع الهدف</button>
     </div>
     {err && <Note tone="bad">{err}</Note>}
+    {!rep && tab === "follow" && <Link href="/competitors" className="es-card flex items-center gap-3 !p-3.5 transition hover:bg-[var(--surface-2)]">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--accent-text)]"><Icon name="flag" size={17} /></span>
+      <span className="min-w-0 flex-1"><b className="block text-[13.5px] font-semibold text-[var(--ink)]">كيف ترد على المنافسين</b><span className="block truncate text-[11.5px] text-[var(--muted)]">بطاقات المنتجات المنافسة لمنتجاتك ونقاط الرد الموثّقة</span></span>
+      <Icon name="chevron-left" size={16} className="shrink-0 text-[var(--muted)]" />
+    </Link>}
     {tab === "follow" && (!d ? <Shimmer n={3} h="h-20" /> : <FollowTab d={d} repQ={q} period={period} />)}
     {tab === "split" && <Distribute rep={rep?.id || null} year={year} today={today} owner={owner} readOnly={!!rep && !owner} onSaved={() => void load()} />}
   </div>;
