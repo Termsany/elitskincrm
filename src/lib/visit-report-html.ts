@@ -1,204 +1,257 @@
 import type { RangeReport, RepDayReport } from "@/lib/visit-report";
+import type { EVisit } from "@/lib/visit-intel";
 import { sar } from "@/lib/fmt";
-import { visitStatusLabel, VISIT_STATUS } from "@/lib/visit-workflow";
+import { isDoneStatus as isDone, visitStatusLabel, VISIT_STATUS } from "@/lib/visit-workflow";
 import { OFFICE_KINDS } from "@/lib/office-kinds";
-import { USAGE } from "@/lib/competitors-core";
-import { arDay, arStamp, BAD, dash, esc, header, kpi, NEUTRAL, OK, shell as page, WARN, type ReportAssets } from "@/lib/report-html";
+import { arDay, esc, header, shell as page, type ReportAssets } from "@/lib/report-html";
 
 /**
  * The visits report pages as static HTML (A4 portrait, RTL), rendered to PDF by lib/pdf-render.
- * The page, header, tiles and tables come from lib/report-html; this file adds the visit cards and the sign-off.
+ * Minimal by design: four numbers, one dense row per visit, a few exception lines; nothing empty is printed.
+ * The page and header come from lib/report-html.
  */
-const BAND: Record<string, string> = { excellent: "ممتازة", good: "جيدة", weak: "ضعيفة" };
-const REACT: Record<string, { label: string; tone: string }> = { interested: { label: "مهتم", tone: "ok" }, neutral: { label: "محايد", tone: "mute" }, not_interested: { label: "غير مهتم", tone: "bad" } };
+/** The reaction dot of a presented product (no reaction: a hollow dot). */
+const REACT: Record<string, string> = { interested: "ok", neutral: "mute", not_interested: "bad" };
+const USE: Record<string, { label: string; tone: string }> = { current: { label: "يستخدمه", tone: "bad" }, considering: { label: "يفكر فيه", tone: "warn" }, tried: { label: "جرّبه", tone: "" } };
 const TONE_OF: Record<string, string> = { success: "ok", warn: "warn", danger: "bad", info: "mute", neutral: "mute" };
-const statusPill = (s: string) => `<span class="pill ${TONE_OF[VISIT_STATUS[s]?.tone || "neutral"]}">${esc(visitStatusLabel(s))}</span>`;
-const bandTone = (b: string | null) => b === "excellent" ? "ok" : b === "good" ? "warn" : b === "weak" ? "bad" : "mute";
+const bandTone = (b: string | null) => b === "excellent" ? "ok" : b === "good" ? "warn" : "bad";
 const pct = (a: number, b: number) => b ? Math.round(a / b * 100) : 0;
 const meters = (m: number) => m >= 1000 ? `${(m / 1000).toFixed(1)} كم` : `${Math.round(m)} م`;
-const duration = (sec: number) => { const m = Math.floor(sec / 60), s = sec % 60; return m ? `${m} د${s ? ` ${s} ث` : ""}` : `${s} ث`; };
+const clip = (s: string, n: number) => { const t = s.replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
+const n = (x: number | string) => `<span class="num">${x}</span>`;
 const cls = (c: string | null | undefined) => c ? `<span class="cls cls-${esc(c.toUpperCase())}">${esc(c.toUpperCase())}</span>` : "";
+const tag = (tone: string, html: string) => `<span class="tag${tone ? ` ${tone}` : ""}">${html}</span>`;
+/** «Doctor 1، Doctor 2، Doctor 3 +4». */
+const names = (xs: string[], max = 3) => xs.slice(0, max).map(x => `<bdi>${esc(x)}</bdi>`).join("، ") + (xs.length > max ? ` <span class="more">+${xs.length - max}</span>` : "");
 
 const CSS = `
-.cpair{display:inline-flex;align-items:center;gap:3px;margin-inline-end:10px}.cpair .cls{margin:0}
-.cls{display:inline-block;min-width:17px;text-align:center;border-radius:5px;font-size:7.5pt;font-weight:700;line-height:1.6;padding:0 4px;margin-inline-start:5px;vertical-align:1px;background:var(--tint2);color:var(--soft)}
+body{font-size:8.8pt;line-height:1.55}
+.hd{padding-bottom:9px}
+h1{font-size:15pt;margin:0 0 2px}
+.hd-meta{font-size:9.6pt}
+.hd-side img{height:12mm}
+h2{font-size:9.4pt;margin:16px 0 6px}
+h2 .count{font-size:7.6pt}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);margin-top:14px;border:1px solid var(--line);border-radius:10px}
+.sum>div{padding:8px 13px 7px;border-inline-start:1px solid var(--line)}
+.sum>div:first-child{border-inline-start:0}
+.sum .l{font-size:7.6pt;color:var(--muted)}
+.sum .v{font-size:15pt;font-weight:600;color:var(--brand);line-height:1.3}
+.sum .v small{font-size:7.6pt;font-weight:500;color:var(--muted);margin-inline-start:3px}
+.sum .s{font-size:7.6pt;color:var(--soft)}
+.sub-line{font-size:7.6pt;color:var(--muted);margin-top:6px}
+.sub-line .sep{color:var(--line);margin:0 6px}
+.cls{display:inline-block;min-width:14px;text-align:center;border-radius:4px;font-size:6.6pt;font-weight:700;line-height:1.55;padding:0 3px;margin-inline-start:4px;vertical-align:1px;background:var(--tint2);color:var(--soft)}
 .cls-A{background:var(--brand);color:#fff}.cls-B{background:var(--brand-soft);color:var(--brand)}
-.visit{border:1px solid var(--line);border-radius:11px;margin-bottom:9px;break-inside:avoid;overflow:hidden}
-.v-head{display:flex;align-items:center;gap:12px;padding:9px 13px;background:var(--tint)}
-.v-time{width:16mm;flex-shrink:0;text-align:center;border-inline-end:1px solid var(--line);padding-inline-end:10px}
-.v-time b{display:block;font-size:13pt;font-weight:600;color:var(--brand);line-height:1.2}
-.v-time small{font-size:7.5pt;color:var(--muted)}
-.v-who{flex:1;min-width:0}
-.v-doc{font-size:10.8pt;font-weight:600;line-height:1.35}
-.v-clinic{font-size:8.4pt;color:var(--muted)}
-.v-tags{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:52mm}
-.v-score{width:15mm;flex-shrink:0;text-align:center;border-radius:8px;padding:3px 0 2px;background:#fff;border:1px solid var(--line)}
-.v-score b{display:block;font-size:13pt;font-weight:600;line-height:1.15}
-.v-score span{font-size:7.3pt;font-weight:600}
-.v-score.ok b,.v-score.ok span{color:#1b6b47}.v-score.warn b,.v-score.warn span{color:#7a5106}.v-score.bad b,.v-score.bad span{color:#a3262d}.v-score.mute b,.v-score.mute span{color:var(--faint)}
-.v-body{padding:7px 13px 9px}
-.fields{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:6px 16px}
-.f label{display:block;font-size:7.6pt;font-weight:500;color:var(--muted);margin-bottom:1px}
-.f .val{font-size:8.9pt}
-.f ul{list-style:none;margin:0;padding:0}
-.f li{display:flex;justify-content:space-between;gap:6px;align-items:baseline}
-.f li .pill{font-size:7.2pt}
-.f .q{color:var(--muted)}
-.notes{margin-top:7px;background:var(--tint);border-radius:8px;padding:6px 10px;font-size:8.9pt;color:var(--soft);white-space:pre-wrap}
-.notes b{font-weight:500;color:var(--muted);font-size:7.6pt;display:block}
-.comp{margin-top:7px;display:flex;gap:10px;align-items:baseline;font-size:8.6pt}
-.comp>b{font-size:7.6pt;font-weight:500;color:var(--muted);flex-shrink:0}
-.comp ul{list-style:none;margin:0;padding:0;flex:1}.comp li{margin-bottom:1px}.comp .q{color:var(--muted)}
-.flags{margin-top:6px;font-size:8.2pt;color:#a3262d}
-.flags.amber{color:#7a5106}
-.sign{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:18px;margin-top:26px;break-inside:avoid}
-.sign div{border-top:1px solid #b9c4c5;padding-top:5px;font-size:8.3pt;color:var(--muted)}
-.sign-box{margin-top:18px;break-inside:avoid}
-.sign-box .lines{border:1px solid var(--line);border-radius:10px;height:22mm;background:repeating-linear-gradient(#fff 0 7mm,var(--line) 7mm calc(7mm + 1px))}
+.tag{display:inline-block;border-radius:4px;padding:0 5px;font-size:6.9pt;font-weight:500;line-height:1.6;margin-inline-start:4px;white-space:nowrap;background:var(--tint2);color:var(--soft)}
+.tag.brand{background:var(--brand-soft);color:var(--brand)}.tag.warn{background:#f9efdb;color:#7a5106}.tag.bad{background:#f9e6e6;color:#a3262d}
+.tag.flag:before{content:"!";font-weight:700;margin-inline-end:3px}
+.vt{font-size:8.3pt;table-layout:fixed}
+.vt thead th{background:none;border-bottom:1px solid var(--line);font-size:7.2pt;font-weight:500;color:var(--muted);padding:3px 6px}
+.vt tbody{break-inside:avoid}
+.vt td{padding:6px 6px;vertical-align:top}
+.vt tr.has-note td{border-bottom:0;padding-bottom:1px}
+.vt td.note{padding:0 6px 6px;font-size:7.6pt;color:var(--muted)}
+.vt td.note>div{display:flex;align-items:baseline;gap:6px}
+.vt td.note .tags{flex:0 1 auto}
+.vt td.note .tag{margin:0 0 2px 5px}
+.vt td.note .txt{flex:1 1 0;min-width:35%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vt .doc{font-weight:600;color:var(--ink)}
+.vt .where{font-size:7.4pt;color:var(--muted);margin-inline-start:6px}
+.vt .time{font-weight:600;color:var(--brand)}
+.vt .when{font-size:7pt;color:var(--muted);margin-top:1px}
+.vt .q{font-weight:600}
+.vt .q.ok{color:#1b6b47}.vt .q.warn{color:#7a5106}.vt .q.bad{color:#a3262d}
+.vt .pend{display:block;font-size:6.6pt;color:#7a5106}
+.pill{font-size:7pt;padding:0 6px}
+.prod{display:inline-block;white-space:nowrap;margin-inline-end:9px;font-size:7.8pt}
+.prod i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-inline-end:4px;vertical-align:1px;background:#fff;box-shadow:inset 0 0 0 1px #b7c2c3}
+.prod i.ok{background:#3a9d72;box-shadow:none}.prod i.mute{background:#b7c2c3;box-shadow:none}.prod i.bad{background:#d65a5f;box-shadow:none}
+.alerts{list-style:none;margin:0;padding:8px 13px;background:var(--tint);border-radius:9px;font-size:8.1pt;color:var(--soft)}
+.alerts li{margin:1px 0}
+.alerts b{font-weight:600;color:var(--ink);margin-inline-end:4px}
+.alerts li:before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#e0a43a;margin-inline-end:7px;vertical-align:1px}
+.alerts li.red:before{background:#d65a5f}
+.more{color:var(--muted);font-size:7.4pt}
+.line{font-size:8.1pt;color:var(--soft);margin-top:14px}
+.line b{font-weight:600;color:var(--ink);margin-inline-end:6px}
+.line .dim{color:var(--muted)}
+.empty-day{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px}
+.empty-day .t{font-size:10.5pt;font-weight:600;color:var(--brand)}
+.empty-day .s{font-size:8pt;color:var(--muted)}
+.sign{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:18px;margin-top:30px;break-inside:avoid}
+.sign div{border-top:1px solid #c9d2d3;padding-top:4px;font-size:7.6pt;color:var(--muted)}
 `;
-
 const shell = (title: string, a: ReportAssets, body: string) => page(title, a, body, CSS);
-const signature = `<div class="sign-box"><h2>ملاحظات واعتماد مدير المبيعات</h2><div class="lines"></div></div>
-<div class="sign"><div>اسم المدير</div><div>التوقيع</div><div>التاريخ</div></div>`;
 
-/** Footer line of the rep-day report (pdf-render puts it in every page's footer with the page number). */
-export const repDayFooter = (generatedAt: Date) => `Elite Skin · تقرير يوم المندوب · تاريخ الإنشاء ${arStamp(generatedAt)}`;
-export const rangeFooter = (generatedAt: Date) => `Elite Skin · تقرير الزيارات · تاريخ الإنشاء ${arStamp(generatedAt)}`;
+const sumCell = (label: string, value: string, sub = "") => `<div><div class="l">${label}</div><div class="v">${value}</div>${sub ? `<div class="s">${sub}</div>` : ""}</div>`;
+const subLine = (parts: Array<string | number | false | null | undefined>) => { const xs = parts.filter(Boolean); return xs.length ? `<div class="sub-line">${xs.join(`<span class="sep">|</span>`)}</div>` : ""; };
+const bandsText = (b: { excellent: number; good: number; weak: number }) =>
+  [b.excellent && `ممتازة ${n(b.excellent)}`, b.good && `جيدة ${n(b.good)}`, b.weak && `ضعيفة ${n(b.weak)}`].filter(Boolean).join(" · ");
+const alertList = (xs: Array<{ red?: boolean; html: string }>) => xs.length
+  ? `<h2>تنبيهات</h2><ul class="alerts">${xs.slice(0, 5).map(x => `<li${x.red ? ` class="red"` : ""}>${x.html}</li>`).join("")}</ul>` : "";
+const alert = (label: string, items: string[], red = false) => items.length ? [{ red, html: `<b>${label} <span class="num">(${items.length})</span></b>${names([...new Set(items)])}` }] : [];
+const signature = `<div class="sign"><div>مدير المبيعات</div><div>التوقيع</div><div>التاريخ</div></div>`;
+
+/** A location problem worth a marker: far from the clinic, a burst or rapid sequence, no GPS or weak accuracy. Good fixes print nothing. */
+function gpsTags(v: EVisit) {
+  const out: string[] = [];
+  for (const f of v.flags) {
+    if (f.code === "far" && v.distance_m !== null) out.push(tag("bad flag", `بعيد عن العيادة ${esc(meters(v.distance_m))}`));
+    else if (f.code === "burst") out.push(tag("bad flag", `تسجيل جماعي (${n(v.burst_clinics)} عيادات)`));
+    else if (f.code === "rapid") out.push(tag("warn flag", "تسجيل متتابع سريع"));
+    else if (f.code === "no_gps") out.push(tag("warn flag", "بدون GPS"));
+    else if (f.code === "weak_gps" && v.accuracy_m !== null) out.push(tag("warn flag", `دقة GPS ${n(Math.round(v.accuracy_m))} م`));
+  }
+  return out.join("");
+}
+const products = (xs: EVisit["presented"]) => xs.map(p => `<span class="prod"><i class="${REACT[p.reaction] || ""}"></i><span dir="auto">${esc(clip(p.name, 22))}</span></span>`).join("");
 
 type DayVisit = RepDayReport["visits"][number];
-function visitCard(v: DayVisit, i: number) {
-  const scored = v.score !== null;
-  const tags = [statusPill(v.status), v.planned ? `<span class="pill brand">ضمن الخطة</span>` : `<span class="pill mute">خارج الخطة</span>`,
-    v.coach ? `<span class="pill brand">مرافقة: ${esc(v.coach)}</span>` : ""].join("");
-  const comp = v.competitors.length ? `<div class="comp"><b>المنافس</b><ul>${v.competitors.map(c => `<li><span dir="auto">${esc(c.name)}</span>${c.company ? `<span class="q"> · ${esc(c.company)}</span>` : ""}
-<span class="pill ${c.usage === "current" ? "bad" : c.usage === "considering" ? "warn" : "mute"}">${USAGE[c.usage]}</span>${c.price !== null ? ` <span class="num">${esc(sar(c.price))}</span>` : ""}${[c.offer, c.note].filter(Boolean).map(x => `<span class="q"> · ${esc(x)}</span>`).join("")}</li>`).join("")}</ul></div>` : "";
-  const products = v.presented.length
-    ? `<ul>${v.presented.map(p => { const r = REACT[p.reaction]; return `<li><span dir="auto">${esc(p.name)}</span>${r ? `<span class="pill ${r.tone}">${r.label}</span>` : `<span class="nil">بدون رد</span>`}</li>`; }).join("")}</ul>`
-    : dash;
-  const list = (xs: Array<{ name: string; quantity: number; status?: string }>) => xs.length
-    ? `<ul>${xs.map(x => `<li><span dir="auto">${esc(x.name)}</span><span class="q num">× ${x.quantity}${x.status === "pending" ? " · بانتظار الاعتماد" : x.status === "rejected" ? " · مرفوضة" : ""}</span></li>`).join("")}</ul>` : dash;
-  const loc: string[] = [];
-  if (v.lat === null || v.lng === null) loc.push("بدون موقع GPS");
-  else {
-    loc.push(v.accuracy_m === null ? "دقة GPS غير معروفة" : v.accuracy_m > 100 ? `<span style="color:#7a5106">دقة GPS ضعيفة (${Math.round(v.accuracy_m)} م)</span>` : `دقة GPS ${Math.round(v.accuracy_m)} م`);
-    loc.push(v.distance_m === null ? `<span class="nil">موقع العيادة غير محدد بعد</span>` : v.distance_m > 300 ? `<span style="color:#a3262d">على بعد ${esc(meters(v.distance_m))} من العيادة</span>` : `على بعد ${esc(meters(v.distance_m))} من العيادة`);
-  }
-  if (v.burst_clinics >= 3) loc.push(`<span style="color:#a3262d">تسجيل جماعي (${v.burst_clinics} عيادات)</span>`);
-  else if (v.burst_size) loc.push(`<span style="color:#7a5106">تسجيل متتابع سريع</span>`);
-  // the distance from the clinic is already in «جودة الموقع»
-  const red = v.flags.filter(f => f.tone === "red" && f.code !== "far"), amber = v.flags.filter(f => f.tone === "amber" && f.code !== "no_gps" && f.code !== "weak_gps");
-  const follow = v.follow_up_at ? `${esc(arDay(v.follow_up_at.slice(0, 10), { weekday: "long", day: "numeric", month: "long" }))}${v.follow_up_note ? `<div class="q">${esc(v.follow_up_note)}</div>` : ""}` : dash;
-  return `<article class="visit"><div class="v-head">
-<div class="v-time"><b class="num">${esc(v.hm)}</b><small>زيارة ${i + 1}</small></div>
-<div class="v-who"><div class="v-doc" dir="auto">${esc(v.doctor_name)}${cls(v.classification)}</div><div class="v-clinic">${esc([v.clinic_name, v.city].filter(Boolean).join(" · ") || "—")}${v.specialty ? ` · ${esc(v.specialty)}` : ""}</div></div>
-<div class="v-tags">${tags}</div>
-<div class="v-score ${bandTone(v.band)}"><b class="num">${scored ? v.score : "—"}</b><span>${scored ? BAND[v.band!] : "بدون تقييم"}</span></div>
-</div><div class="v-body"><div class="fields">
-<div class="f"><label>المنتجات المعروضة وردّ الطبيب</label><div class="val">${products}</div></div>
-<div class="f"><label>العينات</label><div class="val">${list(v.sampleItems)}</div></div>
-<div class="f"><label>الطلبات</label><div class="val">${list(v.orderItems)}</div></div>
-<div class="f"><label>عرض البروشور</label><div class="val">${v.detail_sec ? esc(duration(v.detail_sec)) : dash}</div></div>
-<div class="f"><label>المتابعة</label><div class="val">${follow}</div></div>
-<div class="f"><label>جودة الموقع</label><div class="val">${loc.join("<br>")}</div></div>
-</div>
-${comp}
-${v.notes.trim() ? `<div class="notes"><b>ملاحظات المندوب</b>${esc(v.notes.trim())}</div>` : ""}
-${red.length ? `<div class="flags">${red.map(f => esc(f.label)).join(" · ")}</div>` : ""}
-${amber.length ? `<div class="flags amber">${amber.map(f => esc(f.label)).join(" · ")}</div>` : ""}
-</div></article>`;
+function visitRow(v: DayVisit) {
+  const units = (xs: Array<{ quantity: number }>) => xs.reduce((s, x) => s + x.quantity, 0);
+  const samples = units(v.sampleItems), orders = units(v.orderItems), pending = v.orderItems.some(o => o.status === "pending");
+  const tags = [
+    !v.planned && isDone(v.status) ? tag("", "خارج الخطة") : "",
+    v.coach ? tag("brand", `مرافقة: ${esc(v.coach)}`) : "",
+    ...v.competitors.map(c => tag(USE[c.usage]?.tone || "", `منافس: <bdi>${esc(clip(c.name, 24))}</bdi> · ${USE[c.usage]?.label || ""}${c.price !== null ? ` · ${esc(sar(c.price))}` : ""}`)),
+    gpsTags(v),
+  ].join("");
+  const note = [v.notes.trim() && clip(v.notes, 140), v.follow_up_note?.trim() && `متابعة: ${clip(v.follow_up_note, 60)}`].filter(Boolean).join(" · ");
+  const status = `<span class="pill ${TONE_OF[VISIT_STATUS[v.status]?.tone || "neutral"]}">${esc(visitStatusLabel(v.status))}</span>`;
+  const follow = v.follow_up_at ? `<div class="when">متابعة ${esc(arDay(v.follow_up_at.slice(0, 10), { day: "numeric", month: "short" }))}</div>` : "";
+  const detail = v.detail_sec >= 60 ? `<div class="when">بروشور ${n(Math.round(v.detail_sec / 60))} د</div>` : "";
+  const meta = (tags ? `<span class="tags">${tags}</span>` : "") + (note ? `<span class="txt">${esc(note)}</span>` : "");
+  return `<tbody><tr${meta ? ` class="has-note"` : ""}>
+<td class="time num">${esc(v.hm)}</td>
+<td><span class="doc" dir="auto">${esc(v.doctor_name)}</span>${cls(v.classification)} <span class="where">${esc([v.clinic_name, v.city].filter(Boolean).join(" · "))}</span></td>
+<td>${status}${follow}${detail}</td>
+<td>${products(v.presented)}</td>
+<td class="c num">${samples || ""}</td>
+<td class="c">${orders ? `${n(orders)}${pending ? `<span class="pend">معلّق</span>` : ""}` : ""}</td>
+<td class="c">${v.score !== null ? `<span class="q num ${bandTone(v.band)}">${v.score}</span>` : ""}</td>
+</tr>${meta ? `<tr><td></td><td class="note" colspan="6"><div>${meta}</div></td></tr>` : ""}</tbody>`;
 }
 
-function plannedRows(xs: RepDayReport["planned"], withState: boolean) {
-  return `<div class="rows">${xs.map(p => `<div class="row"><div class="grow"><span dir="auto">${esc(p.doctor_name)}</span>${cls(p.classification)}<div class="sub">${esc([p.clinic_name, p.city].filter(Boolean).join(" · ") || "—")}</div></div>
-${withState ? (p.visited ? `<span class="pill ok">زاره اليوم</span>` : p.done_week ? `<span class="pill mute">زاره في يوم آخر من الأسبوع</span>` : `<span class="pill bad">لم يُزر</span>`) : ""}</div>`).join("")}</div>`;
+/** Planned doctors as one line: the ones still owed, then (dimmed) the ones visited on another day of the week. */
+function planLine(label: string, xs: RepDayReport["planned"]) {
+  if (!xs.length) return "";
+  const who = (ys: typeof xs) => ys.map(p => `<span dir="auto">${esc(p.doctor_name)}</span>${cls(p.classification)}`).join("، ");
+  const open = xs.filter(p => !p.done_week), week = xs.filter(p => p.done_week);
+  return `<div class="line"><b>${label} <span class="num">(${xs.length})</span></b>${who(open)}${week.length ? `${open.length ? " · " : ""}<span class="dim">زارهم في يوم آخر من الأسبوع: ${who(week)}</span>` : ""}</div>`;
 }
-function officeTable(rows: RepDayReport["office"]) {
-  return `<table><thead><tr><th>النوع</th><th>من — إلى</th><th class="c">المدة</th><th>ملاحظة</th></tr></thead><tbody>${rows.map(o => `<tr><td>${esc(OFFICE_KINDS[o.kind]?.label || o.kind)}</td>
-<td class="num">${o.from_time && o.to_time ? `${esc(o.from_time)} — ${esc(o.to_time)}` : "—"}</td><td class="c"><span class="num">${o.minutes}</span> د</td><td>${esc(o.note) || dash}</td></tr>`).join("")}</tbody></table>`;
+function officeLine(rows: RepDayReport["office"]) {
+  if (!rows.length) return "";
+  const total = rows.reduce((s, o) => s + o.minutes, 0);
+  return `<div class="line"><b>العمل المكتبي <span class="num">(${total} د)</span></b>${rows.map(o => [esc(OFFICE_KINDS[o.kind]?.label || o.kind),
+    o.from_time && o.to_time ? n(`${esc(o.from_time)}–${esc(o.to_time)}`) : `${n(o.minutes)} د`, o.note.trim() ? `<span class="dim">${esc(clip(o.note, 60))}</span>` : ""].filter(Boolean).join(" ")).join(" · ")}</div>`;
 }
 
-/** One rep, one day: summary, a card per visit, planned doctors not visited, office time, the manager's sign-off. */
+/** The day's exceptions, most serious first, at most five lines. */
+function dayAlerts(d: RepDayReport) {
+  const done = d.visits.filter(v => isDone(v.status));
+  const who = (v: DayVisit) => v.doctor_name;
+  return [
+    ...alert("موقع غير مطابق", done.filter(v => v.flags.some(f => f.code === "far" || f.code === "burst")).map(who), true),
+    ...alert("جودة ضعيفة", done.filter(v => v.band === "weak").map(who)),
+    ...alert("يستخدم منافسًا حاليًا", done.flatMap(v => v.competitors.filter(c => c.usage === "current").map(c => `${v.doctor_name} (${c.name})`))),
+    ...alert("غير مهتم", done.flatMap(v => v.presented.filter(p => p.reaction === "not_interested").map(p => `${v.doctor_name} (${p.name})`))),
+    ...alert("بدون ملاحظات", done.filter(v => v.flags.some(f => f.code === "no_notes")).map(who)),
+    ...alert("خارج الخطة", done.filter(v => !v.planned).map(who)),
+    ...alert("موقع ضعيف أو غير مسجّل", done.filter(v => v.flags.some(f => f.code === "no_gps" || f.code === "weak_gps")).map(who)),
+  ];
+}
+
+/** One rep, one day: four numbers, the exceptions, a row per visit, the plan he still owes, office time, the manager's sign-off. */
 export function repDayHtml(d: RepDayReport, a: ReportAssets, generatedAt = new Date()) {
   const k = d.kpi, adh = d.adherence;
   const head = header(a, "تقرير الزيارات اليومي", [`<b>${esc(d.rep.name)}</b>`, esc(arDay(d.day))], generatedAt);
-  const officeMin = d.office.reduce((s, o) => s + o.minutes, 0);
-  const office = d.office.length ? `<h2>العمل المكتبي <span class="count">${officeMin} دقيقة</span></h2>${officeTable(d.office)}` : "";
+  const title = `تقرير يوم ${d.day} - ${d.rep.name}`;
   if (!d.visits.length) {
-    const why = d.leave ? "المندوب في إجازة معتمدة في هذا اليوم." : d.planned.length ? `كان في خطة اليوم ${d.planned.length} ${d.planned.length === 1 ? "طبيب" : "أطباء"}.` : "لا توجد خطة لهذا اليوم.";
-    return shell(`تقرير يوم ${d.day} - ${d.rep.name}`, a, `${head}
-<h2>ملخص اليوم</h2><div class="empty"><div class="t">لم تُسجَّل أي زيارة في هذا اليوم</div><div class="s">${esc(why)}</div></div>
-${d.planned.length ? `<h2>الأطباء في خطة اليوم <span class="count">${d.planned.length}</span></h2>${plannedRows(d.planned, true)}` : ""}
-${office}${signature}`);
+    const why = d.leave ? "المندوب في إجازة معتمدة في هذا اليوم" : d.planned.length ? "" : "لا توجد خطة لهذا اليوم";
+    return shell(title, a, `${head}
+<div class="empty-day"><div class="t">لم تُسجَّل أي زيارة في هذا اليوم</div>${why ? `<div class="s">${why}</div>` : ""}</div>
+${planLine("في خطة اليوم", d.planned)}
+${officeLine(d.office)}
+${signature}`);
   }
-  const done = k.visits, scored = d.bands.excellent + d.bands.good + d.bands.weak;
-  const kpis = `<div class="kpis">
-${kpi(`<span class="num">${done}</span><small>زيارة</small>`, "الزيارات المنجزة", adh.planned ? `من الخطة ${adh.done} من ${adh.planned} · التزام ${pct(adh.done, adh.planned)}%` : "لا توجد خطة لهذا اليوم", adh.planned ? pct(adh.done, adh.planned) : undefined)}
-${kpi(d.first ? `<span class="num">${esc(d.first)}</span><small>—</small><span class="num">${esc(d.last!)}</span>` : "—", "أول وآخر زيارة", d.first && d.last ? (() => { const [h1, m1] = d.first.split(":").map(Number), [h2, m2] = d.last.split(":").map(Number); const m = h2 * 60 + m2 - h1 * 60 - m1; return m > 0 ? `مدة الميدان ${Math.floor(m / 60)} س ${m % 60} د` : "زيارة واحدة"; })() : "")}
-${kpi(scored ? `<span class="num">${k.avgQuality}<small>/100</small></span>` : "—", "متوسط جودة الزيارة", scored ? `ممتازة ${d.bands.excellent} · جيدة ${d.bands.good} · ضعيفة ${d.bands.weak}` : "", scored ? k.avgQuality : undefined)}
-${kpi((["A", "B", "C"] as const).map(c => `<span class="cpair">${cls(c)}<span class="num">${d.classes[c]}</span></span>`).join(""), "الأطباء حسب التصنيف", `${k.doctors} طبيب في ${k.clinics} عيادة${d.classes.other ? ` · ${d.classes.other} بدون تصنيف` : ""}`)}
-${kpi(`<span class="num">${d.sampleUnits}</span><small>عينة</small>`, "العينات المسلّمة", d.sampleUnits ? `في ${d.visits.filter(v => v.sampleItems.length).length} زيارة` : "")}
-${kpi(`<span class="num">${k.orders}</span><small>طلب</small>`, "الطلبات", k.orders ? `${d.visits.reduce((s, v) => s + v.orderItems.reduce((x, o) => x + o.quantity, 0), 0)} وحدة` : "")}
-${kpi(`<span class="num">${k.followups}</span><small>متابعة</small>`, "متابعات محددة", k.presented ? `${k.presented} عرض منتج · اهتمام ${k.positivePct}%` : "")}
-${kpi(`<span class="num">${k.postponed}</span><small>مؤجلة</small> <span class="num">${k.cancelled}</span><small>ملغاة</small>`, "زيارات لم تكتمل", k.redFlags ? `<span style="color:#a3262d">${k.redFlags} زيارة تحتاج إلى مراجعة</span>` : "لا توجد تنبيهات مهمة")}
-</div>`;
-  const missed = d.missed.length ? `<h2>أطباء في الخطة لم تتم زيارتهم اليوم <span class="count">${d.missed.length}</span></h2>${plannedRows(d.missed, true)}` : "";
-  return shell(`تقرير يوم ${d.day} - ${d.rep.name}`, a, `${head}
-<h2>ملخص اليوم</h2>${kpis}
-${missed}
-<h2>تفاصيل الزيارات <span class="count">${d.visits.length}</span></h2>
-${d.visits.map(visitCard).join("\n")}
-${office}
-<div class="note">جودة الزيارة من 100: الموقع 25 · المحتوى 45 (منتجات، ملاحظات، عرض البروشور) · النتيجة 15 (عينات، متابعة) · الخطة 15. ممتازة من 75، جيدة من 50.</div>
+  const scored = d.bands.excellent + d.bands.good + d.bands.weak;
+  const span = (() => {
+    if (!d.first || !d.last || d.first === d.last) return d.first ? n(d.first) : "";
+    const [h1, m1] = d.first.split(":").map(Number), [h2, m2] = d.last.split(":").map(Number), m = h2 * 60 + m2 - h1 * 60 - m1;
+    return `${n(d.first)} – ${n(d.last)}${m >= 60 ? ` (${n(Math.floor(m / 60))} س ${n(m % 60)} د)` : m > 0 ? ` (${n(m)} د)` : ""}`;
+  })();
+  const ordersUnits = d.visits.reduce((s, v) => s + v.orderItems.reduce((x, o) => x + o.quantity, 0), 0);
+  const summary = `<div class="sum">
+${sumCell("الزيارات", `${n(k.visits)}<small>زيارة</small>`, adh.planned ? `من الخطة ${n(`${adh.done}/${adh.planned}`)} · التزام ${n(`${pct(adh.done, adh.planned)}%`)}` : "بدون خطة لليوم")}
+${scored ? sumCell("متوسط الجودة", n(`${k.avgQuality}<small>/100</small>`), bandsText(d.bands)) : ""}
+${sumCell("العينات", n(d.sampleUnits), d.sampleUnits ? `في ${n(d.visits.filter(v => v.sampleItems.length).length)} زيارة` : "")}
+${sumCell("الطلبات", n(k.orders), ordersUnits ? `${n(ordersUnits)} وحدة` : "")}
+</div>
+${subLine([span, `${n(k.doctors)} طبيب في ${n(k.clinics)} عيادة`,
+    (["A", "B", "C"] as const).filter(c => d.classes[c]).map(c => `${cls(c)} ${n(d.classes[c])}`).join(" ") || null,
+    k.followups && `متابعات ${n(k.followups)}`, k.presented && `اهتمام بالمنتجات ${n(`${k.positivePct}%`)} من ${n(k.presented)} عرض`,
+    k.postponed && `مؤجلة ${n(k.postponed)}`, k.cancelled && `ملغاة ${n(k.cancelled)}`, d.leave && "إجازة معتمدة"])}`;
+  return shell(title, a, `${head}
+${summary}
+${alertList(dayAlerts(d))}
+<h2>الزيارات <span class="count num">${d.visits.length}</span></h2>
+<table class="vt"><thead><tr><th style="width:11mm">الوقت</th><th>الطبيب</th><th style="width:21mm">النتيجة</th><th style="width:38%">المنتجات</th><th class="c" style="width:11mm">عينات</th><th class="c" style="width:11mm">طلبات</th><th class="c" style="width:11mm">الجودة</th></tr></thead>
+${d.visits.map(visitRow).join("\n")}
+</table>
+${planLine("لم يُزر من الخطة", d.missed)}
+${officeLine(d.office)}
 ${signature}`);
 }
 
-/** Several days or the whole team: the summary report, with every visit listed. */
+/** Several days or the whole team: four numbers, a row per rep (or per day for one rep), the top exceptions. */
 export function rangeHtml(d: RangeReport, a: ReportAssets, generatedAt = new Date()) {
   const k = d.kpi, planned = d.adherence.reduce((s, x) => s + x.planned, 0), done = d.adherence.reduce((s, x) => s + x.done, 0);
   const period = d.from === d.to ? arDay(d.from) : `${arDay(d.from, { day: "numeric", month: "long" })} — ${arDay(d.to, { day: "numeric", month: "long", year: "numeric" })}`;
   const head = header(a, "تقرير الزيارات", [`<b>${esc(d.repName || "كل الفريق")}</b>`, esc(period)], generatedAt);
-  const flagged = d.visits.filter(v => v.flags.some(f => f.tone === "red"));
+  const title = `تقرير الزيارات ${d.from} - ${d.to}`;
+  if (!k.visits) return shell(title, a, `${head}<div class="empty-day"><div class="t">لا توجد زيارات في هذه الفترة</div>${planned ? `<div class="s">كان في الخطة ${n(planned)} زيارة</div>` : ""}</div>`);
+  const act = d.visits.filter(v => isDone(v.status));
   const scored = d.bands.excellent + d.bands.good + d.bands.weak;
-  const insights: string[] = [];
-  if (k.bursts) insights.push(`${k.bursts} زيارة سُجّلت بشكل جماعي من المكان نفسه لعيادات مختلفة — تحتاج إلى مراجعة.`);
-  if (planned && done / planned < 0.7) insights.push(`الالتزام بالخطة ${pct(done, planned)}% فقط — أقل من المستهدف 70%.`);
-  if (d.products[0]) insights.push(`أكثر منتج عُرض: ${d.products[0].name} (${d.products[0].total} مرة · اهتمام ${d.products[0].positivePct}%).`);
-  const best = d.reps[0]; if (best && d.reps.length > 1) insights.push(`أعلى جودة زيارات: ${best.rep_name} (${best.avgQuality}/100).`);
-  if (k.detailMin === 0 && k.visits) insights.push("لم يُسجَّل عرض بروشورات من صفحة المنتجات في هذه الفترة.");
-  const maxDay = Math.max(1, ...d.days.map(x => x.visits)), n = d.days.length, W = Math.max(18, 640 / Math.max(n, 1)), VW = n * W, bw = Math.min(26, W * 0.58);
-  const chart = n > 1 ? `<h2>الزيارات يوم بيوم</h2><div class="panel"><svg viewBox="0 -16 ${VW} 150" style="width:100%;height:auto;display:block">${d.days.map((x, i) => {
-    const h = x.visits / maxDay * 92, cx = VW - i * W - W / 2; // RTL: the first day on the right
-    return `<rect x="${cx - bw / 2}" y="${100 - h}" width="${bw}" height="${Math.max(h, 1)}" rx="3" fill="${x.avgQuality >= 75 ? "#10484f" : x.avgQuality >= 50 ? "#4f8f95" : "#9fb9bb"}"/><text x="${cx}" y="${94 - h}" text-anchor="middle" font-size="10" font-weight="600" fill="#10484f">${x.visits}</text><text x="${cx}" y="116" text-anchor="middle" font-size="${W < 40 ? 8 : 9}" fill="#6b7a7c">${esc(arDay(x.day, W < 40 ? { day: "numeric" } : { day: "numeric", month: "short" }))}</text><text x="${cx}" y="129" text-anchor="middle" font-size="8" fill="#97a4a6">${x.avgQuality}</text>`;
-  }).join("")}</svg><div class="legend">لون العمود = متوسط جودة اليوم (الرقم الصغير تحت التاريخ)</div></div>` : "";
-  const sorted = [...d.visits].sort((x, y) => x.visited_at < y.visited_at ? -1 : 1);
-  return shell(`تقرير الزيارات ${d.from} - ${d.to}`, a, `${head}
-<h2>الصورة العامة</h2><div class="kpis">
-${kpi(`<span class="num">${k.visits}</span>`, "الزيارات المنجزة", `${k.doctors} طبيب · ${k.clinics} عيادة`)}
-${kpi(scored ? `<span class="num">${k.avgQuality}<small>/100</small></span>` : "—", "متوسط جودة الزيارة", `ممتازة ${d.bands.excellent} · جيدة ${d.bands.good} · ضعيفة ${d.bands.weak}`, scored ? k.avgQuality : undefined)}
-${kpi(planned ? `<span class="num">${pct(done, planned)}<small>%</small></span>` : "—", "الالتزام بالخطة", planned ? `<span class="num">${done}/${planned}</span> زيارة مخططة` : "لا توجد خطط", planned ? pct(done, planned) : undefined)}
-${kpi(`<span class="num">${k.redFlags}</span>`, "تنبيهات مهمة", k.redFlags ? "زيارات تحتاج إلى مراجعة" : "لا توجد تنبيهات")}
-${kpi(`<span class="num">${k.positivePct}<small>%</small></span>`, "اهتمام بالمنتجات", `${k.presented} عرض منتج`)}
-${kpi(`<span class="num">${k.detailMin}</span><small>د</small>`, "عرض البروشورات")}
-${kpi(`<span class="num">${k.samples}</span>`, "عينات", `${k.orders} طلب · ${k.followups} متابعة`)}
-${kpi(`<span class="num">${k.postponed}</span><small>مؤجلة</small> <span class="num">${k.cancelled}</span><small>ملغاة</small>`, "زيارات لم تكتمل", `${k.plannedPct}% من الزيارات ضمن الخطة`)}
+  const summary = `<div class="sum">
+${sumCell("الزيارات", `${n(k.visits)}<small>زيارة</small>`, planned ? `من الخطة ${n(`${done}/${planned}`)} · التزام ${n(`${pct(done, planned)}%`)}` : "بدون خطط")}
+${scored ? sumCell("متوسط الجودة", n(`${k.avgQuality}<small>/100</small>`), bandsText(d.bands)) : ""}
+${sumCell("العينات", n(k.samples))}
+${sumCell("الطلبات", n(k.orders))}
 </div>
-${insights.length ? `<h2>أهم الملاحظات</h2><div class="panel"><ul class="insights">${insights.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
-${scored ? `<h2>جودة الزيارات</h2><div class="stack"><i style="width:${pct(d.bands.excellent, scored)}%;background:${OK}"></i><i style="width:${pct(d.bands.good, scored)}%;background:${WARN}"></i><i style="width:${pct(d.bands.weak, scored)}%;background:${BAD}"></i></div>
-<div class="legend"><span><i style="background:${OK}"></i>ممتازة ${d.bands.excellent}</span><span><i style="background:${WARN}"></i>جيدة ${d.bands.good}</span><span><i style="background:${BAD}"></i>ضعيفة ${d.bands.weak}</span></div>` : ""}
-${chart}
-${d.reps.length ? `<h2>أداء المناديب</h2><table><thead><tr><th>المندوب</th><th class="c">زيارات</th><th class="c">أطباء</th><th class="c">الجودة</th><th class="c">الالتزام بالخطة</th><th class="c">اهتمام بالمنتجات</th><th class="c">عرض</th><th class="c">تنبيهات</th></tr></thead><tbody>
-${d.reps.map(r => { const x = d.adherence.find(y => y.rep_id === r.rep_id); return `<tr><td><b style="font-weight:600">${esc(r.rep_name)}</b></td><td class="c num">${r.visits}</td><td class="c num">${r.doctors}</td><td class="c"><span class="pill ${r.avgQuality >= 75 ? "ok" : r.avgQuality >= 50 ? "warn" : "bad"} num">${r.avgQuality}</span></td><td class="c">${x?.planned ? `<span class="num">${pct(x.done, x.planned)}%</span> <span class="sub num">(${x.done}/${x.planned})</span>` : dash}</td><td class="c num">${r.positivePct}%</td><td class="c">${r.detailMin} د</td><td class="c num" style="${r.redFlags ? "color:#a3262d;font-weight:600" : ""}">${r.redFlags || "—"}</td></tr>`; }).join("")}
-</tbody></table>` : ""}
-${d.products.length ? `<h2>المنتجات وردود فعل الأطباء</h2><table><thead><tr><th>المنتج</th><th class="c">مرات العرض</th><th style="width:42%">ردود الفعل</th><th class="c">اهتمام</th></tr></thead><tbody>
-${d.products.map(p => `<tr><td dir="auto" style="text-align:right">${esc(p.name)}</td><td class="c num">${p.total}</td><td style="vertical-align:middle"><div class="stack" style="height:7px"><i style="width:${p.interested / p.total * 100}%;background:${OK}"></i><i style="width:${p.neutral / p.total * 100}%;background:${NEUTRAL}"></i><i style="width:${p.other / p.total * 100}%;background:${BAD}"></i></div></td><td class="c num">${p.positivePct}%</td></tr>`).join("")}
-</tbody></table><div class="legend"><span><i style="background:${OK}"></i>مهتم</span><span><i style="background:${NEUTRAL}"></i>محايد</span><span><i style="background:${BAD}"></i>غير مهتم / بدون رد</span></div>` : ""}
-${flagged.length ? `<h2>زيارات تحتاج إلى مراجعة <span class="count">${flagged.length}</span></h2><table><thead><tr><th style="width:17%">التاريخ</th><th style="width:16%">المندوب</th><th>الطبيب / العيادة</th><th style="width:38%">السبب</th></tr></thead><tbody>
-${flagged.map(v => `<tr><td><span class="num">${esc(v.hm)}</span> · ${esc(arDay(v.day, { day: "numeric", month: "short" }))}</td><td>${esc(v.rep_name)}</td><td dir="auto" style="text-align:right">${esc(v.doctor_name)}<div class="sub">${esc(v.clinic_name)}</div></td><td style="color:#a3262d">${v.flags.filter(f => f.tone === "red").map(f => esc(f.label)).join(" · ")}</td></tr>`).join("")}
-</tbody></table>` : ""}
-<h2>تفاصيل الزيارات <span class="count">${d.visits.length}</span></h2>
-${sorted.length ? `<table><thead><tr><th style="width:15%">التاريخ</th>${d.repName ? "" : `<th style="width:13%">المندوب</th>`}<th>الطبيب / العيادة</th><th class="c" style="width:11%">الحالة</th><th style="width:28%">المنتجات وردّ الطبيب</th><th class="c" style="width:10%">الجودة</th></tr></thead><tbody>
-${sorted.map(v => `<tr><td><span class="num">${esc(v.hm)}</span> · ${esc(arDay(v.day, { day: "numeric", month: "short" }))}</td>${d.repName ? "" : `<td>${esc(v.rep_name)}</td>`}<td dir="auto" style="text-align:right">${esc(v.doctor_name)}${cls(v.classification)}<div class="sub">${esc([v.clinic_name, v.city].filter(Boolean).join(" · "))}</div></td><td class="c">${statusPill(v.status)}</td>
-<td>${v.presented.length ? v.presented.map(p => `<span dir="auto">${esc(p.name)}</span> <span class="sub">(${REACT[p.reaction]?.label || "بدون رد"})</span>`).join("، ") : dash}</td><td class="c">${v.score !== null ? `<span class="pill ${bandTone(v.band)}"><span class="num">${v.score}</span> · ${BAND[v.band!]}</span>` : dash}</td></tr>`).join("")}
-</tbody></table>` : `<div class="empty"><div class="t">لا توجد زيارات في هذه الفترة</div></div>`}
-<div class="note">جودة الزيارة من 100: الموقع 25 · المحتوى 45 (منتجات، ملاحظات، عرض البروشور) · النتيجة 15 (عينات، متابعة) · الخطة 15.</div>`);
+${subLine([`${n(k.doctors)} طبيب في ${n(k.clinics)} عيادة`, k.followups && `متابعات ${n(k.followups)}`,
+    k.presented && `اهتمام بالمنتجات ${n(`${k.positivePct}%`)} من ${n(k.presented)} عرض`, k.detailMin && `عرض البروشورات ${n(k.detailMin)} د`,
+    k.postponed && `مؤجلة ${n(k.postponed)}`, k.cancelled && `ملغاة ${n(k.cancelled)}`])}`;
+  // one rep over several days: a row per day; the team: a row per rep
+  const byDay = !!d.repName;
+  const groups = new Map<string, EVisit[]>();
+  if (!byDay) for (const x of d.adherence) if (x.planned) groups.set(x.rep_id, []);
+  for (const v of act) { const key = byDay ? v.day : v.rep_id; groups.set(key, [...(groups.get(key) || []), v]); }
+  const avg = (vs: EVisit[]) => { const s = vs.filter(v => v.score !== null); return s.length ? Math.round(s.reduce((x, v) => x + v.score!, 0) / s.length) : null; };
+  const rows = [...groups.entries()].map(([key, vs]) => {
+    const adh = byDay ? undefined : d.adherence.find(x => x.rep_id === key);
+    return { key, label: byDay ? arDay(key, { weekday: "long", day: "numeric", month: "short" }) : vs[0]?.rep_name || adh?.rep_name || "", vs, q: avg(vs), adh };
+  })
+    .sort((x, y) => byDay ? x.key.localeCompare(y.key) : (y.q ?? -1) - (x.q ?? -1) || y.vs.length - x.vs.length);
+  const table = `<h2>${byDay ? "الأيام" : "المناديب"}</h2><table class="vt"><thead><tr><th>${byDay ? "اليوم" : "المندوب"}</th><th class="c">الزيارات</th>${byDay ? "" : `<th class="c">الالتزام بالخطة</th>`}<th class="c">متوسط الجودة</th><th class="c">العينات</th><th class="c">الطلبات</th></tr></thead><tbody>
+${rows.map(r => `<tr><td class="doc">${esc(r.label)}</td><td class="c num">${r.vs.length}</td>${byDay ? "" : `<td class="c">${r.adh?.planned ? `${n(`${pct(r.adh.done, r.adh.planned)}%`)} <span class="more num">${r.adh.done}/${r.adh.planned}</span>` : ""}</td>`}
+<td class="c">${r.q !== null ? `<span class="q num ${r.q >= 75 ? "ok" : r.q >= 50 ? "warn" : "bad"}">${r.q}</span>` : ""}</td><td class="c num">${r.vs.reduce((s, v) => s + v.samples, 0) || ""}</td><td class="c num">${r.vs.reduce((s, v) => s + v.orders, 0) || ""}</td></tr>`).join("")}
+</tbody></table>`;
+  const who = (v: EVisit) => byDay ? v.doctor_name : `${v.doctor_name} (${v.rep_name})`;
+  const lowPlan = d.adherence.filter(x => x.planned && x.done / x.planned < 0.7).map(x => `${x.rep_name} ${pct(x.done, x.planned)}%`);
+  // the products doctors turned down, the most refused first
+  const refused = act.flatMap(v => v.presented.filter(p => p.reaction === "not_interested").map(p => p.name));
+  const times = (x: string) => refused.filter(y => y === x).length;
+  const alerts = [
+    ...alert("موقع غير مطابق", act.filter(v => !v.rating && v.flags.some(f => f.code === "far" || f.code === "burst")).map(who), true),
+    ...(byDay ? [] : alert("التزام بالخطة أقل من 70%", lowPlan)),
+    ...alert("جودة ضعيفة", act.filter(v => v.band === "weak").map(who)),
+    ...alert("غير مهتم", [...refused].sort((x, y) => times(y) - times(x))),
+    ...alert("بدون ملاحظات", act.filter(v => v.flags.some(f => f.code === "no_notes")).map(who)),
+    ...alert("خارج الخطة", act.filter(v => !v.planned).map(who)),
+  ];
+  return shell(title, a, `${head}
+${summary}
+${alertList(alerts)}
+${table}`);
 }

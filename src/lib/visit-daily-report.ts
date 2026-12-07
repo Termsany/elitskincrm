@@ -5,7 +5,7 @@ import { notify } from "@/lib/notifications/notify";
 import { pdfAssets, renderPdfs } from "@/lib/pdf-render";
 import { repDayData, reportData, type RepDayReport } from "@/lib/visit-report";
 import { arDay } from "@/lib/report-html";
-import { rangeFooter, rangeHtml, repDayFooter, repDayHtml } from "@/lib/visit-report-html";
+import { rangeHtml, repDayHtml } from "@/lib/visit-report-html";
 
 /** The library folder («collection») of the daily rep reports. */
 export const DAILY_FOLDER = "التقارير اليومية";
@@ -27,15 +27,18 @@ export function dailyReportWanted(x: { visits: number; planned: number; office: 
 }
 const isWeekend = (day: string) => [5, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay());
 
+/** The page footer of the visit reports: only «صفحة n من N» (the header already names the rep, the day and the build time). */
+const FOOTER = "";
+
 /** One rep's day as a PDF (the rep-day design). */
 export async function repDayPdf(d: RepDayReport, at = new Date()) {
-  const [buf] = await renderPdfs([{ html: repDayHtml(d, await pdfAssets(), at), footer: repDayFooter(at) }]);
+  const [buf] = await renderPdfs([{ html: repDayHtml(d, await pdfAssets(), at), footer: FOOTER }]);
   return buf;
 }
 /** Several days or the whole team as a PDF (the summary design). */
 export async function rangePdf(from: string, to: string, repId?: string, at = new Date()) {
   const d = await reportData(from, to, repId);
-  const [buf] = await renderPdfs([{ html: rangeHtml(d, await pdfAssets(), at), footer: rangeFooter(at) }]);
+  const [buf] = await renderPdfs([{ html: rangeHtml(d, await pdfAssets(), at), footer: FOOTER }]);
   return { buf, repName: d.repName };
 }
 
@@ -65,7 +68,7 @@ export async function runDailyReports(day: string, at = new Date()) {
     else skipped.push({ id: rep.id, name: rep.name, reason: d.leave ? "leave" : "weekend" });
   }
   const assets = picked.length ? await pdfAssets() : null;
-  const pdfs = await renderPdfs(picked.map(d => ({ html: repDayHtml(d, assets!, at), footer: repDayFooter(at) })));
+  const pdfs = await renderPdfs(picked.map(d => ({ html: repDayHtml(d, assets!, at), footer: FOOTER })));
   const files: Array<{ repId: string; repName: string; id: string; created: boolean; visits: number }> = [];
   for (let i = 0; i < picked.length; i++) {
     const d = picked[i], row = await saveDailyFile(owner.id, day, d.rep, pdfs[i]);

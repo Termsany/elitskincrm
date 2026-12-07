@@ -13,7 +13,7 @@ export const arDay = (d: string, o: Intl.DateTimeFormatOptions = { weekday: "lon
 /** A moment in Riyadh time, e.g. «5 ديسمبر 2026، 11:45 م». */
 export const arStamp = (t: Date) => t.toLocaleString(LOCALE, { timeZone: "Asia/Riyadh", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
 
-/** Page, header, section titles, KPI tiles, pills, panels, row lists, tables, legends and notes. */
+/** Page, header, section titles, KPI tiles, pills, panels, row lists, tables and notes. */
 export const BASE_CSS = `
 :root{--ink:#14262a;--soft:#3d4c4f;--muted:#6b7a7c;--faint:#97a4a6;--line:#e3e8e8;--tint:#f6f8f8;--tint2:#eef2f2;--brand:#10484f;--brand-soft:#e6f0ee;--accent:#1f9488}
 *{box-sizing:border-box}
@@ -60,16 +60,10 @@ tbody td{padding:5px 7px;border-bottom:1px solid var(--line);vertical-align:top}
 tbody tr{break-inside:avoid}
 td .sub{color:var(--muted);font-size:7.9pt}
 .c{text-align:center}
-.insights{margin:0;padding:0 16px 0 0;font-size:9pt;color:var(--soft)}
-.insights li{margin:2px 0}
 .stack{display:flex;height:9px;border-radius:5px;overflow:hidden;background:var(--tint2)}
 .stack i{display:block;height:100%}
-.legend{display:flex;gap:14px;font-size:8.2pt;color:var(--soft);margin-top:6px}
-.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-inline-end:4px;vertical-align:0}
 .note{font-size:7.8pt;color:var(--muted);margin-top:16px}
 `;
-/** Status colours for marks (bars, stacks); text keeps the ink colours. */
-export const OK = "#3a9d72", WARN = "#e0a43a", BAD = "#d65a5f", NEUTRAL = "#b7c2c3";
 export const dash = `<span class="nil">—</span>`;
 
 /** A whole page: the shared CSS, then the report's own rules. */

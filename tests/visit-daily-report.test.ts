@@ -15,7 +15,7 @@ const session = vi.hoisted(() => ({ user: null as null | Record<string, unknown>
 vi.mock("@/lib/session", () => ({ getCurrentUser: async () => session.user }));
 
 const { dailyReportWanted, runDailyReports, DAILY_FOLDER, dailyLibraryUrl } = await import("@/lib/visit-daily-report");
-const { repDayHtml, repDayFooter } = await import("@/lib/visit-report-html");
+const { rangeHtml, repDayHtml } = await import("@/lib/visit-report-html");
 const { kindDef, notificationHref, DAILY_KINDS } = await import("@/lib/notifications/registry");
 const { managerDenied } = await import("@/lib/manager-scope");
 
@@ -100,28 +100,67 @@ describe("rep-day page", () => {
     planned: [{ doctor_id: "d", doctor_name: "د. اختبار", classification: "A", clinic_name: "عيادة", city: "الرياض", done_week: false, visited: false }],
     missed: [],
   };
-  it("an empty day says so, lists the planned doctors, escapes names and has the manager's sign-off", () => {
+  const visit = {
+    id: "v", hm: "10:15", status: "completed", planned: true, coach: null as string | null, doctor_name: "د. سارة", classification: "A", clinic_name: "عيادة", city: "جدة", specialty: null,
+    score: 82, band: "excellent", presented: [] as Array<{ product_id: string; name: string; reaction: string }>, sampleItems: [], orderItems: [], detail_sec: 0, follow_up_at: null, follow_up_note: null, notes: "",
+    lat: 24.7, lng: 46.7, accuracy_m: 12, distance_m: 40, burst_clinics: 0, burst_size: 0, flags: [] as Array<{ code: string; label: string; tone: string }>, competitors: [] as unknown[],
+  };
+  const kpi = { visits: 1, postponed: 0, cancelled: 0, doctors: 1, clinics: 1, avgQuality: 82, orders: 0, followups: 0, presented: 0, positivePct: 0 };
+  const busy = (visits: unknown[]) => repDayHtml({ ...day, visits, kpi, bands: { excellent: 1, good: 0, weak: 0 }, first: "10:15", last: "10:15", adherence: { planned: 1, done: 1 } } as never, { fontCss: "", logo: "data:," });
+  const body = (html: string) => html.slice(html.indexOf("<body>"));
+
+  it("an empty day says so, lists the planned doctors on one line, escapes names and has the manager's sign-off", () => {
     const html = repDayHtml(day as never, { fontCss: "", logo: "data:," }, new Date("2026-12-03T20:45:00Z"));
     expect(html).toContain("لم تُسجَّل أي زيارة في هذا اليوم");
-    expect(html).toContain("د. اختبار");
+    expect(html).toMatch(/في خطة اليوم <span class="num">\(1\)<\/span><\/b><span dir="auto">د\. اختبار<\/span><span class="cls cls-A">A<\/span>/);
     expect(html).toContain("مندوب &lt;تجربة&gt;");
     expect(html).toContain("الخميس");
     expect(html).toContain("التوقيع");
-    expect(repDayFooter(new Date("2026-12-03T20:45:00Z"))).toMatch(/^Elite Skin · تقرير يوم المندوب · تاريخ الإنشاء 3 ديسمبر 2026/);
   });
-  it("a visit card shows the coach who attended it and the competitor entries, escaped", () => {
-    const visit = {
-      id: "v", hm: "10:15", status: "completed", planned: true, coach: "مدير المبيعات", doctor_name: "د. سارة", classification: "A", clinic_name: "عيادة", city: "جدة", specialty: null,
-      score: null, band: null, presented: [], sampleItems: [], orderItems: [], detail_sec: 0, follow_up_at: null, follow_up_note: null, notes: "",
-      lat: null, lng: null, accuracy_m: null, distance_m: null, burst_clinics: 0, burst_size: 0, flags: [],
-      competitors: [{ name: "Filler <X>", company: "شركة أ", usage: "current", price: 850, offer: "علبة مجانية مع كل 5", note: null }],
-    };
-    const html = repDayHtml({ ...day, visits: [visit] } as never, { fontCss: "", logo: "data:," });
+  it("a visit row tags the coach and the competitor, escaped, instead of a block", () => {
+    const html = busy([{ ...visit, coach: "مدير المبيعات", competitors: [{ name: "Filler <X>", company: "شركة أ", usage: "current", price: 850, offer: "علبة مجانية مع كل 5", note: "" }] }]);
     expect(html).toContain("مرافقة: مدير المبيعات");
-    expect(html).toContain("Filler &lt;X&gt;");
-    expect(html).toContain("يستخدمه حاليًا");
-    expect(html).toContain("علبة مجانية مع كل 5");
-    expect(html).toMatch(/850/);
+    expect(html).toContain("منافس: <bdi>Filler &lt;X&gt;</bdi> · يستخدمه · 850 ر.س");
+    expect(html).toContain("يستخدم منافسًا حاليًا"); // and the exception line
+  });
+  it("prints nothing empty: no dashes, no empty labels, no location line for a good GPS fix", () => {
+    const html = body(busy([visit]));
+    for (const x of ["—", "لا يوجد", "دقة GPS", "بدون ملاحظات", "تنبيهات", "لم يُزر", "العمل المكتبي", "has-note"]) expect(html, x).not.toContain(x);
+    expect(html).toContain(`<span class="q num ok">82</span>`);
+  });
+  it("flags a far or weak GPS fix with a short reason, shows the note as one line cut at 140 characters", () => {
+    const far = { ...visit, notes: "ن".repeat(300), distance_m: 1250, flags: [{ code: "far", label: "far", tone: "red" }] };
+    const weak = { ...visit, id: "w", accuracy_m: 180, flags: [{ code: "weak_gps", label: "weak", tone: "amber" }] };
+    const html = busy([far, weak]);
+    expect(html).toContain("بعيد عن العيادة 1.3 كم");
+    expect(html).toContain(`دقة GPS <span class="num">180</span> م`);
+    expect(html).toContain(`${"ن".repeat(139)}…</span>`);
+    expect(html).not.toContain("ن".repeat(141));
+  });
+  it("products are short names with a reaction dot; the exceptions stop at five lines", () => {
+    const presented = [{ product_id: "p", name: "Profhilo Structura Extra Long Name", reaction: "not_interested" }, { product_id: "q", name: "Sunekos", reaction: "interested" }];
+    const rows = Array.from({ length: 3 }, (_, i) => ({ ...visit, id: `v${i}`, planned: false, score: 30, band: "weak", presented, notes: "",
+      competitors: [{ name: "Regenera", company: null, usage: "current", price: null, offer: "", note: "" }], flags: [{ code: "far", label: "", tone: "red" }, { code: "no_notes", label: "", tone: "amber" }, { code: "no_gps", label: "", tone: "amber" }] }));
+    const html = busy(rows);
+    expect(html).toContain(`<i class="bad"></i><span dir="auto">Profhilo Structura Ex…</span>`);
+    expect(html).toContain(`<i class="ok"></i><span dir="auto">Sunekos</span>`);
+    expect(html.match(/<li/g)).toHaveLength(5);
+  });
+});
+
+describe("period / team page", () => {
+  const v = (rep: string, score: number) => ({ id: rep + score, rep_id: rep, rep_name: rep === "a" ? "أحمد" : "سعيد", day: "2026-12-01", hm: "10:00", status: "completed", visited_at: "x",
+    doctor_name: "د. نور", planned: true, score, band: score >= 75 ? "excellent" : "weak", presented: [], samples: 2, orders: 1, flags: [], rating: null });
+  it("a row per rep (a planned rep without visits too) and the exceptions, no list of visits", () => {
+    const html = rangeHtml({ from: "2026-12-01", to: "2026-12-07", repId: "", repName: "", visits: [v("a", 80), v("a", 40)],
+      kpi: { visits: 2, doctors: 1, clinics: 1, avgQuality: 60, samples: 4, orders: 2, followups: 0, presented: 0, positivePct: 0, detailMin: 0, postponed: 0, cancelled: 0 },
+      bands: { excellent: 1, good: 0, weak: 1 }, adherence: [{ rep_id: "a", rep_name: "أحمد", planned: 2, done: 2 }, { rep_id: "b", rep_name: "سعيد", planned: 5, done: 0 }] } as never, { fontCss: "", logo: "data:," });
+    expect(html).toContain("أحمد");
+    expect(html).toContain("التزام بالخطة أقل من 70%");
+    expect(html).toContain("سعيد 0%");
+    expect(html).toContain("جودة ضعيفة");
+    expect(html).not.toContain("تفاصيل الزيارات");
+    expect(html.match(/<tr>/g)).toHaveLength(3); // header + two reps
   });
 });
 

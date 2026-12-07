@@ -13,7 +13,9 @@ export async function reportData(from: string, to: string, repId?: string) {
   const s = summarize(visits);
   const adh = await planAdherence(from, to, repId && UUID_RE.test(repId) ? [repId] : undefined);
   const repName = repId ? (await query(`SELECT name FROM users WHERE id=$1`, [repId])).rows[0]?.name || "" : "";
-  return { from, to, repId: repId || "", repName, visits, ...s, adherence: adh };
+  // a rep with a plan but no visit in the period still needs his name in the report
+  const names = adh.length ? new Map((await query<{ id: string; name: string }>(`SELECT id::text id, name FROM users WHERE id = ANY($1::uuid[])`, [adh.map(x => x.rep_id)])).rows.map(r => [r.id, r.name])) : new Map<string, string>();
+  return { from, to, repId: repId || "", repName, visits, ...s, adherence: adh.map(x => ({ ...x, rep_name: names.get(x.rep_id) || "" })) };
 }
 
 export type RangeReport = Awaited<ReturnType<typeof reportData>>;
