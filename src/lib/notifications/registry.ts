@@ -79,6 +79,8 @@ const KINDS = {
   comment: { title: "تعليق على مهمة", icon: "tasks", group: "update", push: "full", priority: "normal", link: task },
   // visits
   visit_review: { title: "تقييم زيارة", icon: "star", group: "update", push: "full", priority: "normal", link: to("/visits") },
+  // field coaching: the coach shared a ride report with the rep (the rep presses «اطّلعت» on it)
+  coaching_shared: { title: "تقرير مرافقة ميدانية", icon: "trophy", group: "action", push: "full", priority: "normal", link: (n) => n.entity_id ? `/coaching/${encodeURIComponent(n.entity_id)}` : "/coaching" },
   visit_weekly_report: { title: "التقرير الأسبوعي للزيارات", icon: "reports", group: "update", push: "full", priority: "normal", link: (n) => n.entity_id ? `/library?file=${encodeURIComponent(n.entity_id)}` : "/library", daily: true },
   // the reps' daily PDF reports in the library (owner only; title-only push: rep names and numbers stay off the lock screen)
   visit_daily_report: { title: "تقارير زيارات اليوم", icon: "reports", group: "update", push: "title", priority: "normal", link: to("/library"), daily: true },
@@ -120,7 +122,7 @@ export const PUSH_WINDOW_MIN = 12 * 60;
 /** Pages removed from the app: old stored links to them fall back to the kind's own destination. */
 const RETIRED = /^\/(?:visits\/log|admin\/(?:rep|doctor-stats|document-signing))(?:\/|$)/;
 /** Top-level sections of the app a stored link may point to ('' is the home page). */
-const APP_SECTIONS = new Set(["", "admin", "requests", "plans", "tasks", "calendar", "library", "visits", "expenses", "doctors", "daftra-sales", "work", "sales", "products", "account", "my", "reports", "custody"]);
+const APP_SECTIONS = new Set(["", "admin", "requests", "plans", "tasks", "calendar", "library", "visits", "expenses", "doctors", "daftra-sales", "work", "sales", "products", "account", "my", "reports", "custody", "coaching"]);
 
 /** Where a notification opens: its stored in-app link when safe and current, otherwise the kind's own destination. */
 export function notificationHref(n: LinkRow, role: string): string {

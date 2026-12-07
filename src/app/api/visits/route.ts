@@ -8,6 +8,7 @@ import { validateVisitProducts } from "@/lib/visit-entry";
 import { isDone } from "@/lib/rep-metrics";
 import { followupClosedSql } from "@/lib/followups-sql";
 import { notify } from "@/lib/notifications/notify";
+import { CompetitorError, saveVisitCompetitors } from "@/lib/competitors";
 
 export async function GET(req: Request) {
   const { user, denied } = await requireUser();
@@ -68,7 +69,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(()=>null);
   const parsed = visitSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
-  const { doctorId, notes, status, sampleItems, orderItems, visitedAt, presentedProducts, idempotencyKey } = parsed.data;
+  const { doctorId, notes, status, sampleItems, orderItems, visitedAt, presentedProducts, idempotencyKey, competitors } = parsed.data;
   if (visitedAt) { const err = visitedAtError(visitedAt); if (err) return NextResponse.json({ error: err }, { status: 400 }); }
 
   if (presentedProducts !== undefined) {
@@ -104,8 +105,13 @@ export async function POST(req: Request) {
       const order = await client.query("INSERT INTO visit_items(visit_id, product_id, kind, quantity, approval_status) VALUES($1,$2,'order',$3,'pending') RETURNING id", [visitId, it.productId, it.quantity]);
       await notify({ kind: "order_pending", to: { group: "staff" }, orderItemId: order.rows[0].id, message: `${user.name} أرسل طلبية جديدة تحتاج إلى اعتماد` }, client);
     }
+    await saveVisitCompetitors(client, visitId, competitors ?? []);
     await client.query("COMMIT");
-        analyzeVisit(visitId).catch(e => console.error("visit insights", e));
+    analyzeVisit(visitId).catch(e => console.error("visit insights", e));
     return NextResponse.json({ id: visitId }, { status: 201 });
-  } catch (e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
+  } catch (e) {
+    await client.query("ROLLBACK");
+    if (e instanceof CompetitorError) return NextResponse.json({ error: e.message }, { status: e.status });
+    throw e;
+  } finally { client.release(); }
 }

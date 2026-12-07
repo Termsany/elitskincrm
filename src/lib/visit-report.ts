@@ -3,6 +3,7 @@ import { query } from "@/lib/db";
 import { enrichedVisits, summarize, UUID_RE, type EVisit } from "@/lib/visit-intel";
 import { countedPlan, itemDone, planAdherence } from "@/lib/rep-metrics";
 import { isDoneStatus, visitStatusLabel } from "@/lib/visit-workflow";
+import { visitCompetitors } from "@/lib/competitors";
 
 const BAND: Record<string, string> = { excellent: "ممتازة", good: "جيدة", weak: "ضعيفة" };
 const REACT: Record<string, string> = { interested: "مهتم", neutral: "محايد", not_interested: "غير مهتم" };
@@ -33,7 +34,7 @@ export async function repDayData(day: string, repId: string) {
   if (!rep) return null;
   const visits = (await enrichedVisits({ from: day, to: day, repId })).sort((a, b) => a.visited_at < b.visited_at ? -1 : a.visited_at > b.visited_at ? 1 : 0);
   const ids = visits.map(v => v.id);
-  const [items, adh, plan, office, leave] = await Promise.all([
+  const [items, adh, plan, office, leave, competitors, rides] = await Promise.all([
     ids.length ? query<{ visit_id: string; kind: string; quantity: number; name: string; approval_status: string }>(`SELECT vi.visit_id::text visit_id, vi.kind::text kind, vi.quantity, p.name, vi.approval_status
       FROM visit_items vi JOIN products p ON p.id=vi.product_id WHERE vi.visit_id = ANY($1::uuid[]) ORDER BY p.name`, [ids]) : Promise.resolve({ rows: [] }),
     planAdherence(day, day, [repId]),
@@ -44,6 +45,10 @@ export async function repDayData(day: string, repId: string) {
     query<{ kind: string; minutes: number; from_time: string | null; to_time: string | null; note: string }>(`SELECT kind, minutes, to_char(from_time,'HH24:MI') from_time, to_char(to_time,'HH24:MI') to_time, COALESCE(note,'') note
       FROM office_time WHERE user_id=$1 AND day=$2::date ORDER BY from_time NULLS LAST, created_at`, [repId, day]),
     onLeave(repId, day),
+    visitCompetitors(ids),
+    // visits a coach attended on a field coaching ride
+    ids.length ? query<{ visit_id: string; coach: string }>(`SELECT cv.visit_id::text visit_id, u.name coach FROM coaching_ride_visits cv JOIN coaching_rides r ON r.id=cv.ride_id JOIN users u ON u.id=r.coach_id
+      WHERE cv.visit_id = ANY($1::uuid[])`, [ids]) : Promise.resolve({ rows: [] as Array<{ visit_id: string; coach: string }> }),
   ]);
   const byVisit = new Map<string, { samples: Array<{ name: string; quantity: number }>; orders: Array<{ name: string; quantity: number; status: string }> }>();
   for (const it of items.rows) {
@@ -60,7 +65,7 @@ export async function repDayData(day: string, repId: string) {
   for (const id of visitedToday) { const c = (done.find(v => v.doctor_id === id)?.classification || "").toUpperCase(); if (c === "A" || c === "B" || c === "C") classes[c]++; else classes.other++; }
   return {
     day, rep, leave,
-    visits: visits.map(v => ({ ...v, sampleItems: byVisit.get(v.id)?.samples || [], orderItems: byVisit.get(v.id)?.orders || [] })),
+    visits: visits.map(v => ({ ...v, sampleItems: byVisit.get(v.id)?.samples || [], orderItems: byVisit.get(v.id)?.orders || [], competitors: competitors.get(v.id) || [], coach: rides.rows.find(r => r.visit_id === v.id)?.coach || null })),
     kpi: summary.kpi, bands: summary.bands, classes,
     sampleUnits: items.rows.filter(i => i.kind === "sample").reduce((a, i) => a + i.quantity, 0),
     adherence: { planned: adh[0]?.planned ?? 0, done: adh[0]?.done ?? 0 },

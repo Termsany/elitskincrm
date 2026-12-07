@@ -1,5 +1,6 @@
 import { entryStatus } from "@/lib/visit-workflow";
 import { z } from 'zod';
+import { competitorEntrySchema } from '@/lib/competitors-core';
 /** A calendar date YYYY-MM-DD that exists (e.g. not 2026-02-30). */
 export const isIsoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 /** A rep may log a visit up to 7 days back, never in the future (5 minutes of clock skew). Returns the error or null. */
@@ -26,7 +27,8 @@ export const visitSchema = z.object({
   lng: z.coerce.number().min(-180).max(180).optional(),
   accuracy_m: z.coerce.number().min(0).max(100000).optional(),
   follow_up_at: z.string().refine(isIsoDate, 'تاريخ المتابعة غير صحيح').optional().or(z.literal("")),
-  follow_up_note: z.string().max(1000, 'ملاحظة المتابعة 1000 حرف كحد أقصى').optional()
+  follow_up_note: z.string().max(1000, 'ملاحظة المتابعة 1000 حرف كحد أقصى').optional(),
+  competitors: z.array(competitorEntrySchema).max(10).optional(),
 });
 export const loginSchema = z.object({ email: z.string().email().max(254), password: z.string().min(8).max(128) });
 export const userUpsertSchema = z.object({

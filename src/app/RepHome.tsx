@@ -8,6 +8,7 @@ import { useToast } from "@/components/Toast";
 import RepSmartCard from "@/components/smart/RepSmartCard";
 import HrHomeCard from "@/components/hr/HrHomeCard";
 import CustodyHomeCard from "@/components/CustodyHomeCard";
+import CoachingHomeCard from "@/components/coaching/CoachingHomeCard";
 import { Delta, KpiTile, QuickFab } from "./admin/DashParts";
 import type { RepWeek } from "@/lib/plan-week";
 import { RepStyles, SmartStrip, WeekStrip, TasksCard, RecentVisits, type TaskRow, type RecentRow } from "./RepParts";
@@ -224,6 +225,7 @@ export default function RepHome() {
       <aside className="min-w-0 space-y-4 lg:space-y-5">
         <HrHomeCard />
         <CustodyHomeCard />
+        <CoachingHomeCard />
         {nwCard}
         <TasksCard tasks={d.taskList} open={d.tasks.open} />
         <RecentVisits rows={d.recent} />

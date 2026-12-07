@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useToast } from "@/components/Toast";
+import { api } from "@/lib/api";
 import VisitPanel from "./VisitPanel";
 import { BAND, REACT, Ring, DayStrip, Bars, fd, ago, secs, L } from "./viz";
 import { isDoneStatus } from "@/lib/visit-workflow";
@@ -35,7 +37,7 @@ const tile = "rounded-2xl bg-[var(--surface-2)] p-4 text-right transition hover:
 const initials = (n: string) => n.split(/\s+/).map(x => x[0]).slice(0, 2).join("").toUpperCase();
 
 export default function VisitsHub({ owner = false, reps, products, initialTab, initialVisit, initialRepId, initialDay, initialFlag = "", initialPeriod = "" }: { owner?: boolean; initialFlag?: string; initialPeriod?: string; reps: Opt[]; products: Opt[]; initialTab?: string; initialVisit?: string; initialRepId?: string; initialDay?: string }) {
-  const toast = useToast(); const device = useDevice();
+  const toast = useToast(); const router = useRouter(); const device = useDevice();
   const [tab, setTab] = useState<Tab>((["today", "visits", "insights", "reports"].includes(initialTab || "") ? initialTab : initialRepId || initialVisit ? "visits" : "today") as Tab);
   const [sel, setSel] = useState<string | null>(initialVisit || null);
   // today
@@ -137,12 +139,18 @@ export default function VisitsHub({ owner = false, reps, products, initialTab, i
   </div>;
 
   /* ───── rep day timeline ───── */
+  // the coach opens his field coaching ride on this rep's day (the same day reopens the same ride)
+  const startRide = async (day: string) => {
+    const r = await api<{ id: string }>("/api/coaching", { body: { repId, day } });
+    if (r.ok) router.push(`/coaching/${r.data.id}`); else toast(r.error, "error");
+  };
   const dayView = (() => {
     if (!repId) return <div className={`${card} p-8 text-center`}><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[var(--surface-2)] text-[var(--ink-soft)]"><Icon name="reps" size={22} /></div><div className="mt-3 font-medium text-[var(--ink)]">اختر مندوبًا لعرض يومه</div><div className="mt-3 flex flex-wrap justify-center gap-2">{reps.map(r => <button key={r.id} onClick={() => setRepId(r.id)} className={ghost}>{r.name}</button>)}</div></div>;
     const days = [...new Set(dayVisits.map(v => v.day))];
     if (!days.length) return <div className="es-card"><Empty title="لا توجد زيارات في هذه الفترة" /></div>;
     return <div className="space-y-4">{days.map(day => { const list = dayVisits.filter(v => v.day === day); return <div key={day} className={card}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="es-card-title">{fd(day, { weekday: "long", day: "numeric", month: "long" })}</h3><div className="flex gap-1.5"><Pill>{list.length} زيارة</Pill><Pill><span dir="ltr">{list[0].hm} – {list[list.length - 1].hm}</span></Pill></div></div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="es-card-title">{fd(day, { weekday: "long", day: "numeric", month: "long" })}</h3><div className="flex flex-wrap items-center gap-1.5"><Pill>{list.length} زيارة</Pill><Pill><span dir="ltr">{list[0].hm} – {list[list.length - 1].hm}</span></Pill>
+        <button type="button" onClick={() => void startRide(day)} className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 text-[12px] font-medium text-[var(--accent-text)] hover:brightness-95"><Icon name="trophy" size={14} />مرافقة ميدانية</button></div></div>
       <div className="mb-4 px-1 pb-3"><DayStrip items={list.map(v => ({ id: v.id, hm: v.hm, doctor: v.doctor_name, band: v.band, red: v.flags.some(x => x.tone === "red"), planned: v.planned }))} onPick={setSel} /></div>
       <div className="relative space-y-0 pr-5 before:absolute before:right-[9px] before:top-3 before:bottom-3 before:w-0.5 before:bg-[var(--surface-3)]">
         {list.map((v, i) => { const prev = list[i - 1]; const gap = prev ? Math.round((new Date(v.visited_at).getTime() - new Date(prev.visited_at).getTime()) / 60000) : 0; const burstStart = v.burst_clinics >= 3 && !(prev && prev.burst_clinics >= 3);

@@ -30,6 +30,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
     { href: "/admin/products", label: "المنتجات", icon: "products", show: isAdmin && !manager, group: "more" },
     { href: "/library", label: "مكتبة المستندات", icon: "library", show: true, group: "more" },
     { href: "/work", label: "الطلبات والإجازات", icon: "work", show: !isAdmin, group: "more" },
+    { href: "/coaching", label: "تطويري", icon: "trophy", show: !isAdmin, group: "more" },
     { href: "/admin/requests", label: "الطلبات والإجازات", icon: "requests", show: isAdmin && !manager, group: "more" },
     { href: "/account", label: "الإعدادات", icon: "account", show: true, group: "more" },
   ];

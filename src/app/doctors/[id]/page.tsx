@@ -14,6 +14,8 @@ import { clinicAccount, doctorClinic } from '@/lib/clinic-account';
 import { riyadhToday } from '@/lib/riyadh-day';
 import { doctorStages } from '@/lib/doctor-stages';
 import { StageList } from '@/components/ProductStages';
+import { CompetitorList } from '@/components/DoctorCompetitors';
+import { doctorCompetitors } from '@/lib/competitors';
 import { Head } from '@/components/ui';
 
 export default async function DoctorProfilePage({ params }: { params: Promise<{ id: string }> }) {
@@ -28,13 +30,14 @@ export default async function DoctorProfilePage({ params }: { params: Promise<{ 
   const sql = doctorProfileQueries(user, id);
   const doctor = (await query<Doctor>(sql.doctor.text, sql.doctor.values)).rows[0];
   if (!doctor) notFound();
-  const [summary, visits, plans, tasks, followups, stages] = await Promise.all([
+  const [summary, visits, plans, tasks, followups, stages, competitors] = await Promise.all([
     query<ProfileSummary>(sql.summary.text, sql.summary.values),
     query<ProfileVisit>(sql.visits.text, sql.visits.values),
     query<ProfilePlan>(sql.plans.text, sql.plans.values),
     query<ProfileTask>(sql.tasks.text, sql.tasks.values),
     query<Followup>(sql.followups.text, sql.followups.values),
     doctorStages(id, riyadhToday(), user.role === 'admin' ? null : user.id).catch(() => null),
+    doctorCompetitors(id).catch(() => []),
   ]);
   // Daftra account of the doctor's clinic (balance + buying pattern), not for the sales manager. Never blocks the page.
   const clinic = user.manager ? null : await doctorClinic(id).catch(() => null);
@@ -60,7 +63,8 @@ export default async function DoctorProfilePage({ params }: { params: Promise<{ 
       next={r ? { reason: r.prio.reason, icon: r.prio.icon, tone: r.prio.tone, days: r.days_since, paused: r.paused } : null}
       actions={rep ? <DoctorActions doctorId={id} name={doctor.name} phone={doctor.phone || ''} clinic={doctor.clinic_name || ''} city={doctor.city || ''} productId={rep.prod} inPlan={r?.in_plan_next || null}
         paused={!!r?.paused} followups={JSON.parse(JSON.stringify(rep.fu))} today={today} active={doctor.status === 'active'} /> : null}
-      stages={stages?.products.length ? <section className="es-card"><Head className="mb-1" title="المراحل مع المنتجات" /><StageList data={stages} /></section> : null}
+      stages={<>{stages?.products.length ? <section className="es-card"><Head className="mb-1" title="المراحل مع المنتجات" /><StageList data={stages} /></section> : null}
+        {competitors.length ? <section className="es-card"><Head className="mb-1" title="المنافسون" /><CompetitorList items={competitors} /></section> : null}</>}
       account={user.manager ? null : <ClinicAccountCard clinic={clinic} account={account ? JSON.parse(JSON.stringify(account)) : null} isAdmin={isAdmin} />} />
   </AppShell>;
 }

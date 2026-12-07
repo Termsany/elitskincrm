@@ -12,6 +12,9 @@ import ClinicHint from "./ClinicHint";
 import { FollowupRow } from "@/components/FollowupRow";
 import VoiceNote from "./VoiceNote";
 import EntryTabs from "./EntryTabs";
+import CompetitorBox from "./CompetitorBox";
+import { collectCompetitors, emptyCompetitorRow, type CompetitorRow } from "@/lib/competitors-core";
+import type { CatalogOption } from "@/lib/competitors";
 import { OBJECTIONS, POSITIVES, ruleInsights } from "@/lib/visit-insights-rules";
 
 import { PURPOSE_LABELS, REACTION_LABELS, collectSampleItems, type Reaction, type SamplePurpose, type SampleRow } from "@/lib/visit-entry";
@@ -80,7 +83,7 @@ function uploadWithProgress(visitId: string, file: File, onProgress: (percent: n
   });
 }
 
-export default function NewVisitClient({ doctors, products, myProductIds, role, initialDoctorId="", initialProductId="", initialPresented=[] }: { doctors: Doctor[]; products: Product[]; myProductIds: string[]; role: string; initialDoctorId?:string; initialProductId?:string; initialPresented?: Presented[] }) {const toast=useToast();
+export default function NewVisitClient({ doctors, products, myProductIds, role, competitorCatalog, initialDoctorId="", initialProductId="", initialPresented=[] }: { doctors: Doctor[]; products: Product[]; myProductIds: string[]; role: string; competitorCatalog: CatalogOption[]; initialDoctorId?:string; initialProductId?:string; initialPresented?: Presented[] }) {const toast=useToast();
   const router = useRouter();
   const initialDoctor=doctors.find(d=>d.id===initialDoctorId);
   const [doctorId, setDoctorId] = useState(initialDoctor?.id||"");
@@ -104,6 +107,10 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
     });
   }
   const [sampleMode, setSampleMode] = useState<"yes"|"no">("no");
+  const [compRows, setCompRows] = useState<CompetitorRow[]>([]); const [compOpen, setCompOpen] = useState(false);
+  const compState = collectCompetitors(compRows);
+  /** The «منافس» objection (a result tap or the notes) opens the competitor section with an empty row. */
+  const openCompetitors = useCallback(() => { setCompOpen(true); setCompRows(r => r.length ? r : [emptyCompetitorRow()]); }, []);
   const [orderRows, setOrderRows] = useState<Record<string, number>>({});
   const [sampleRows, setSampleRows] = useState<SampleRow[]>([]);
   const [err, setErr] = useState<string|null>(null);
@@ -253,6 +260,7 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
     if (effNotes.trim().length < 10) { setErr("الملاحظات مطلوبة (10 أحرف على الأقل) — اكتب نتيجة الزيارة"); return; }
     const collected = collectSampleItems(sampleMode, sampleRows);
     if (collected.error) { setErr(collected.error); return; }
+    if (compState.error) { setCompOpen(true); setErr(compState.error); return; }
     setLoading(true);
     let payload: Record<string,unknown> = {
       doctorId, notes: effNotes, status,
@@ -264,6 +272,7 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
     if(gps){ payload.lat=gps.lat; payload.lng=gps.lng; payload.accuracy_m=gps.accuracy_m; }
     if(followUpAt) payload.follow_up_at=followUpAt;
     if(followUpNote) payload.follow_up_note=followUpNote;
+    if(compState.items.length) payload.competitors=compState.items;
     payload = ensureIdempotencyKey(payload, () => crypto.randomUUID());
     let responseReceived = false;
     let serverRejected = false;
@@ -363,7 +372,7 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
     { ok: notesOk, label: "الملاحظات" },
     { ok: !!gps, label: "الموقع", optional: true },
   ];
-  const canSave = !loading && (locked || (!!doctorId && notesOk && !sampleInvalid));
+  const canSave = !loading && (locked || (!!doctorId && notesOk && !sampleInvalid && !compState.error));
 
   const riyadhDay = riyadhToday();
   const planDone = todayPlan.filter(t => t.done).length;
@@ -374,6 +383,8 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
   useEffect(() => { const f = () => setOnline(navigator.onLine); f(); window.addEventListener("online", f); window.addEventListener("offline", f); return () => { window.removeEventListener("online", f); window.removeEventListener("offline", f); }; }, []);
   const detect = useMemo(() => notesLen >= 6 ? ruleInsights(notes, riyadhDay) : null, [notes, notesLen, riyadhDay]);
   const [detectOff, setDetectOff] = useState("");
+  const competitorNoted = !!detect?.objections.includes("competitor");
+  useEffect(() => { if (competitorNoted) openCompetitors(); }, [competitorNoted, openCompetitors]);
   const sampleTotal = sampleState.items.reduce((a, x) => a + x.quantity, 0);
 
   if (done) return <SuccessScreen doctor={selectedDoctor?.name || ""} doctorId={doctorId} next={nextPlan} onNew={() => { window.location.href = "/visits/new"; }} />;
@@ -470,6 +481,8 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
     </Card>
   </>);
 
+  const competitorSection = <CompetitorBox catalog={competitorCatalog} rows={compRows} set={setCompRows} open={compOpen} setOpen={setCompOpen} error={compState.error} />;
+
   // ───────────── 3 · result ─────────────
   const quick = status === "cancelled" ? ["الطبيب غير موجود", "العيادة مغلقة", "مشغول جدًا — تأجلت الزيارة", "لا يستقبل مناديب"] : ["الطبيب مهتم وطلب تفاصيل أكثر", "طلب عينات إضافية", "سيجرب المنتج مع المرضى", "لديه تحفظ على السعر", "طلب متابعة قريبة", "أكّد حضور الدعوة"];
   const found = detect ? [...detect.objections.map(k => `اعتراض: ${OBJECTIONS[k]}`), ...detect.positives.map(k => POSITIVES[k])] : [];
@@ -498,6 +511,7 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
           <span className="flex shrink-0 gap-1"><button type="button" onClick={() => setFollowUpAt(fuSuggest.date)} className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[var(--accent-ink)]">موافق</button><button type="button" onClick={() => setDetectOff(fuSuggest.date)} className="rounded-lg px-3 py-1.5 text-[var(--muted)] hover:text-[var(--ink)]">لا</button></span></div>}
       </div>}
     </Card>
+    {competitorSection}
     {status === "completed" && <Card><Title title="طلب" icon="receipt" />{doctorId && <ClinicHint doctorId={doctorId} order />}<OrderBox products={products} first={presented.map(x => x.productId)} rows={orderRows} set={setOrderRows} /></Card>}
     <Card>
       <Title title="المتابعة" icon="repeat" />
@@ -581,7 +595,7 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
     const adv = (n: number) => window.setTimeout(() => setWiz(n), 320);
     const oc = OUTCOMES.find(o => o.id === outcome);
     const sampleStepOn = status === "completed" && (presented.length > 0 || outcome === "order");
-    const afterOutcome = (o: Outcome) => { setOutcome(o.id); setStatus(o.status); if (o.status !== "completed") setSampleRows([]); if (o.id !== "order") setOrderRows({}); adv(o.status === "completed" && (presented.length || o.id === "order") ? 3 : 4); };
+    const afterOutcome = (o: Outcome) => { if (o.id === "competitor") openCompetitors(); setOutcome(o.id); setStatus(o.status); if (o.status !== "completed") setSampleRows([]); if (o.id !== "order") setOrderRows({}); adv(o.status === "completed" && (presented.length || o.id === "order") ? 3 : 4); };
     const react = (pid: string, r: Reaction) => { const cur = presented.find(x => x.productId === pid); if (cur && cur.reaction === r) togglePresented(pid); else if (cur) setReaction(pid, r); else setPresented(p => [...p, { productId: pid, reaction: r }]); };
     const pname = (id: string) => products.find(p => p.id === id)?.name || "";
     const fuText = fuLabel || (followUpAt ? followUpAt.slice(5).split("-").reverse().join("/") : "");
@@ -645,7 +659,7 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
           {wiz === 2 && <section>
             {q("الخطوة 3", "نتيجة الزيارة؟")}
             <div className="grid grid-cols-2 gap-2.5">{OUTCOMES.map((o, i) => <button key={o.id} type="button" onClick={() => afterOutcome(o)} aria-pressed={outcome === o.id}
-              className={`nv-tap nv-pop flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-[20px] px-2 text-[13.5px] font-medium transition ${outcome === o.id ? "bg-[var(--accent)] text-[var(--accent-ink)]" : o.tone}`} style={{ animationDelay: `${i * 30}ms` }}><Icon name={o.icon} size={20} />{o.label}</button>)}</div>
+              className={`nv-tap nv-pop flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-[20px] px-2 text-[13.5px] font-medium transition ${OUTCOMES.length % 2 && i === OUTCOMES.length - 1 ? "col-span-2" : ""} ${outcome === o.id ? "bg-[var(--accent)] text-[var(--accent-ink)]" : o.tone}`} style={{ animationDelay: `${i * 30}ms` }}><Icon name={o.icon} size={20} />{o.label}</button>)}</div>
           </section>}
 
           {wiz === 3 && <section>
@@ -686,6 +700,7 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
             <div className="overflow-hidden rounded-[24px] bg-[var(--surface)]">{review.map(([l, v, s]) => <div key={l} className="flex min-h-14 items-center gap-3 border-b border-[var(--border)] px-4 last:border-0">
               <span className="w-16 shrink-0 text-xs text-[var(--muted)]">{l}</span><span className="min-w-0 flex-1 text-sm font-medium text-[var(--ink)]" dir="auto">{v}</span>
               {!locked && <button type="button" aria-label={`تعديل ${l}`} onClick={() => setWiz(s)} className="es-iconbtn es-iconbtn-sm"><Icon name="pen" size={15} /></button>}</div>)}</div>
+            {!locked && competitorSection}
             <div className="es-card !p-4">
               <div className="mb-2 flex items-center justify-between gap-2"><b className="es-card-title">ملاحظات الزيارة</b>{!notesTouched && effNotes && <span className="flex items-center gap-1 text-[11.5px] text-[var(--accent-text)]"><Icon name="sparkle" size={13} />كُتبت تلقائيًا من إجاباتك</span>}</div>
               <div className="relative"><textarea value={effNotes} disabled={locked} onChange={e => { setNotesTouched(true); setNotes(e.target.value); }} rows={4} placeholder="اكتب أو اضغط الميكروفون وتحدّث…"
@@ -751,6 +766,7 @@ const OUTCOMES: Outcome[] = [
   { id: "trial", label: "سيجرب مع المرضى", icon: "products", status: "completed", note: "سيجرب المنتج مع المرضى", tone: NEU },
   { id: "followup", label: "يحتاج متابعة", icon: "repeat", status: "completed", note: "يحتاج متابعة قريبة", tone: NEU },
   { id: "price", label: "متحفظ على السعر", icon: "wallet", status: "completed", note: "لديه تحفظ على السعر", tone: NEG },
+  { id: "competitor", label: "يتعامل مع منافس", icon: "flag", status: "completed", note: "يتعامل مع منتج منافس", tone: NEG },
   { id: "no", label: "غير مهتم", icon: "x", status: "completed", note: "الطبيب غير مهتم حاليًا", tone: NEG },
   { id: "later", label: "تأجلت", icon: "time", status: "postponed", note: "تأجلت الزيارة", tone: LATER },
   { id: "absent", label: "الطبيب غير موجود", icon: "account", status: "cancelled", note: "الطبيب غير موجود", tone: LATER },

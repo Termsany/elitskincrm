@@ -109,6 +109,20 @@ describe("rep-day page", () => {
     expect(html).toContain("التوقيع");
     expect(repDayFooter(new Date("2026-12-03T20:45:00Z"))).toMatch(/^Elite Skin · تقرير يوم المندوب · تاريخ الإنشاء 3 ديسمبر 2026/);
   });
+  it("a visit card shows the coach who attended it and the competitor entries, escaped", () => {
+    const visit = {
+      id: "v", hm: "10:15", status: "completed", planned: true, coach: "مدير المبيعات", doctor_name: "د. سارة", classification: "A", clinic_name: "عيادة", city: "جدة", specialty: null,
+      score: null, band: null, presented: [], sampleItems: [], orderItems: [], detail_sec: 0, follow_up_at: null, follow_up_note: null, notes: "",
+      lat: null, lng: null, accuracy_m: null, distance_m: null, burst_clinics: 0, burst_size: 0, flags: [],
+      competitors: [{ name: "Filler <X>", company: "شركة أ", usage: "current", price: 850, offer: "علبة مجانية مع كل 5", note: null }],
+    };
+    const html = repDayHtml({ ...day, visits: [visit] } as never, { fontCss: "", logo: "data:," });
+    expect(html).toContain("مرافقة: مدير المبيعات");
+    expect(html).toContain("Filler &lt;X&gt;");
+    expect(html).toContain("يستخدمه حاليًا");
+    expect(html).toContain("علبة مجانية مع كل 5");
+    expect(html).toMatch(/850/);
+  });
 });
 
 const url = process.env.DATABASE_URL;

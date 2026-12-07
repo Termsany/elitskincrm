@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/guard";
 import { query, transaction } from "@/lib/db";
 import { UUID_RE } from "@/lib/fmt";
 import { notify } from "@/lib/notifications/notify";
+import { insertTask } from "@/lib/task-create";
 
 export async function GET(req: Request){
   const { user, denied } = await requireUser();
@@ -65,13 +66,7 @@ export async function POST(req: Request){
 
   // the task, its assignees, checklist, audit and notifications are written together or not at all
   const taskId = await transaction(async c => {
-    // tasks.assigned_to still mirrors the first assignee: the library and the calendar read it
-    const r = await c.query(
-      `INSERT INTO tasks(title, description, assigned_to, created_by, priority, due_date, doctor_id, repeat_interval) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-      [title, String(body.description||"").slice(0,5000), assignedIds[0], user.id, priority, due, doctorId, repeat]);
-    const id = r.rows[0].id as string;
-    await c.query(`INSERT INTO task_assignees(task_id, user_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING`, [id, assignedIds]);
-    if(checklist.length) await c.query(`INSERT INTO task_checklist(task_id, title) SELECT $1, unnest($2::text[])`, [id, checklist]);
+    const id = await insertTask(c, { title, description: String(body.description||"").slice(0,5000), assignees: assignedIds, createdBy: user.id, priority, due, doctorId, repeat, checklist });
     await c.query(`INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'create','task',$2,$3)`, [user.id, id, title]);
     await notify({ kind: "assigned", to: assignedIds, except: user.id, taskId: id, message: `مهمة جديدة: ${title}` }, c);
     return id;

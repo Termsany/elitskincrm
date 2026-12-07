@@ -5,7 +5,8 @@ const CLINIC_STOP = new Set(["clinic", "clinics", "center", "centre", "medical",
 const DR = /^(dr|doctor|د)\.?\s+|^د\./i;
 
 function arNorm(s: string) { let x = (s || "").toLowerCase().trim(); for (const [re, r] of AR) x = x.replace(re, r); return x; }
-const words = (s: string) => arNorm(s).replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter(Boolean);
+/** Spelling-normalised words (alef forms, ta marbuta, ya, diacritics, case, punctuation). */
+export const words = (s: string) => arNorm(s).replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter(Boolean);
 
 /** Compact clinic key: no punctuation/spaces, generic words dropped, and the clinic's own city dropped ("HOSN - Dammam" in Dammam → "hosn"). */
 export function clinicKey(name: string, city = "") {

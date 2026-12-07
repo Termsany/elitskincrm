@@ -1,6 +1,8 @@
 import type { RangeReport, RepDayReport } from "@/lib/visit-report";
+import { sar } from "@/lib/fmt";
 import { visitStatusLabel, VISIT_STATUS } from "@/lib/visit-workflow";
 import { OFFICE_KINDS } from "@/lib/office-kinds";
+import { USAGE } from "@/lib/competitors-core";
 import { arDay, arStamp, BAD, dash, esc, header, kpi, NEUTRAL, OK, shell as page, WARN, type ReportAssets } from "@/lib/report-html";
 
 /**
@@ -44,6 +46,9 @@ const CSS = `
 .f .q{color:var(--muted)}
 .notes{margin-top:7px;background:var(--tint);border-radius:8px;padding:6px 10px;font-size:8.9pt;color:var(--soft);white-space:pre-wrap}
 .notes b{font-weight:500;color:var(--muted);font-size:7.6pt;display:block}
+.comp{margin-top:7px;display:flex;gap:10px;align-items:baseline;font-size:8.6pt}
+.comp>b{font-size:7.6pt;font-weight:500;color:var(--muted);flex-shrink:0}
+.comp ul{list-style:none;margin:0;padding:0;flex:1}.comp li{margin-bottom:1px}.comp .q{color:var(--muted)}
 .flags{margin-top:6px;font-size:8.2pt;color:#a3262d}
 .flags.amber{color:#7a5106}
 .sign{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:18px;margin-top:26px;break-inside:avoid}
@@ -63,7 +68,10 @@ export const rangeFooter = (generatedAt: Date) => `Elite Skin · تقرير ال
 type DayVisit = RepDayReport["visits"][number];
 function visitCard(v: DayVisit, i: number) {
   const scored = v.score !== null;
-  const tags = [statusPill(v.status), v.planned ? `<span class="pill brand">ضمن الخطة</span>` : `<span class="pill mute">خارج الخطة</span>`].join("");
+  const tags = [statusPill(v.status), v.planned ? `<span class="pill brand">ضمن الخطة</span>` : `<span class="pill mute">خارج الخطة</span>`,
+    v.coach ? `<span class="pill brand">مرافقة: ${esc(v.coach)}</span>` : ""].join("");
+  const comp = v.competitors.length ? `<div class="comp"><b>المنافس</b><ul>${v.competitors.map(c => `<li><span dir="auto">${esc(c.name)}</span>${c.company ? `<span class="q"> · ${esc(c.company)}</span>` : ""}
+<span class="pill ${c.usage === "current" ? "bad" : c.usage === "considering" ? "warn" : "mute"}">${USAGE[c.usage]}</span>${c.price !== null ? ` <span class="num">${esc(sar(c.price))}</span>` : ""}${[c.offer, c.note].filter(Boolean).map(x => `<span class="q"> · ${esc(x)}</span>`).join("")}</li>`).join("")}</ul></div>` : "";
   const products = v.presented.length
     ? `<ul>${v.presented.map(p => { const r = REACT[p.reaction]; return `<li><span dir="auto">${esc(p.name)}</span>${r ? `<span class="pill ${r.tone}">${r.label}</span>` : `<span class="nil">بدون رد</span>`}</li>`; }).join("")}</ul>`
     : dash;
@@ -93,6 +101,7 @@ function visitCard(v: DayVisit, i: number) {
 <div class="f"><label>المتابعة</label><div class="val">${follow}</div></div>
 <div class="f"><label>جودة الموقع</label><div class="val">${loc.join("<br>")}</div></div>
 </div>
+${comp}
 ${v.notes.trim() ? `<div class="notes"><b>ملاحظات المندوب</b>${esc(v.notes.trim())}</div>` : ""}
 ${red.length ? `<div class="flags">${red.map(f => esc(f.label)).join(" · ")}</div>` : ""}
 ${amber.length ? `<div class="flags amber">${amber.map(f => esc(f.label)).join(" · ")}</div>` : ""}

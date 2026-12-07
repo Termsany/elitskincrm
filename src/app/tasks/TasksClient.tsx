@@ -212,6 +212,7 @@ export default function TasksClient({ isAdmin, reps, currentUserId, openTaskId }
               <div className="flex flex-wrap gap-1.5">
                 <Pill tone={statusTone[String(detail.task.status)]||"mute"}>{statusLabel[String(detail.task.status)]||String(detail.task.status)}</Pill>
                 {detail.task.doctor_name && <Pill>الطبيب: {String(detail.task.doctor_name)}{detail.task.clinic_name? ` · ${String(detail.task.clinic_name)}`:""}</Pill>}
+                {!!detail.task.coaching_ride_id && <a href={`/coaching/${String(detail.task.coaching_ride_id)}`} className="inline-flex"><Pill tone="ok"><Icon name="trophy" size={12} />من المرافقة الميدانية</Pill></a>}
                 {detail.task.due_date && <Pill tone="warn">الاستحقاق: {new Date(String(detail.task.due_date)).toLocaleDateString("ar-EG-u-nu-latn")}</Pill>}
                 {detail.task.repeat_interval && String(detail.task.repeat_interval)!=="none" && <Pill tone="ok">التكرار: {String(detail.task.repeat_interval)==="weekly"?"أسبوعي":"شهري"}</Pill>}
               </div>

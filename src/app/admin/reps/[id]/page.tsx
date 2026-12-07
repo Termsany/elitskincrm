@@ -11,11 +11,13 @@ import { leaveBalances, payrollMonth } from "@/lib/hr";
 import { custodyOf } from "@/lib/custody";
 import RepProfile from "./RepProfile";
 import { TABS, type Tab } from "./tabs";
+import { viewerOf } from "@/lib/coaching-core";
+import { repCoaching } from "@/lib/coaching";
 
 const PAGE = 25;
 type SP = { tab?: string; page?: string; month?: string };
 
-/** One rep: «نظرة», his visits (paged), his plans, the monthly report and, for the owner, the custody and the account and HR file. Each tab loads only its own data. */
+/** One rep: «نظرة», his visits (paged), his plans, the monthly report, «التطوير» (coaching rides) and, for the owner, the custody and the account and HR file. Each tab loads only its own data. */
 export default async function RepPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
@@ -50,6 +52,8 @@ export default async function RepPage({ params, searchParams }: { params: Promis
   } else if (tab === "report") {
     const month = /^20\d\d-(0[1-9]|1[0-2])$/.test(sp.month || "") && sp.month! <= today.slice(0, 7) ? sp.month! : today.slice(0, 7);
     body = { tab, month };
+  } else if (tab === "coaching") {
+    body = { tab, coaching: JSON.parse(JSON.stringify(await repCoaching(id, viewerOf(user)!))) };
   } else if (tab === "custody") {
     const [custody, products] = await Promise.all([custodyOf(id), query<{ id: string; name: string }>("SELECT id::text id, name FROM products WHERE active ORDER BY sort_order, name")]);
     body = { tab, custody, products: products.rows };
