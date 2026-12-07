@@ -257,3 +257,30 @@ export async function visitDetail(id: string) {
   const day = dayVisits.filter(x => isDoneStatus(x.status)).sort((a, b) => a.hm.localeCompare(b.hm)).map(x => ({ id: x.id, hm: x.hm, doctor_name: x.doctor_name, clinic_name: x.clinic_name, score: x.score, band: x.band, red: x.flags.some(f => f.tone === "red") }));
   return { visit: v, items: items.rows, views: views.rows, followups: fups.rows, followDone, previous: prev.rows, attachments: atts.rows, plan: plan.rows[0] || null, review, day };
 }
+
+/**
+ * One visit per rep, doctor and day: a repeated visit of the same doctor the same day is folded into the day's best completed
+ * one (highest score, then earliest), its notes, products, samples and orders kept there; a postponed or cancelled entry for a doctor
+ * completed that day is dropped, and repeated postponed/cancelled entries keep the first. `fold` merges extra per-visit fields.
+ */
+export function oneVisitPerDoctorDay<T extends EVisit>(vs: T[], fold: (keep: T, extra: T) => void = () => {}): T[] {
+  const groups = new Map<string, T[]>();
+  for (const v of vs) { const k = `${v.rep_id}|${v.doctor_id}|${v.day}`; groups.set(k, [...(groups.get(k) || []), v]); }
+  const keep = new Map<T, T>(); // the visit kept → what the report shows for it
+  for (const g of groups.values()) {
+    const done = g.filter(v => isDoneStatus(v.status));
+    if (!done.length) { keep.set(g[0], g[0]); continue; }
+    const [main, ...rest] = [...done].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || (a.visited_at < b.visited_at ? -1 : 1));
+    const k: T = { ...main, presented: [...main.presented], flags: [...main.flags] };
+    for (const x of rest) {
+      if (x.notes.trim() && !k.notes.includes(x.notes.trim())) k.notes = [k.notes.trim(), x.notes.trim()].filter(Boolean).join("\n");
+      for (const p of x.presented) if (!k.presented.some(q => q.product_id === p.product_id)) k.presented.push(p);
+      k.samples += x.samples; k.orders += x.orders; k.detail_sec += x.detail_sec; k.attachments += x.attachments;
+      if (!k.follow_up_at && x.follow_up_at) { k.follow_up_at = x.follow_up_at; k.follow_up_note = x.follow_up_note; k.followups = Math.max(k.followups, x.followups); }
+      fold(k, x);
+    }
+    k.flags = k.flags.filter(f => f.code !== "no_notes" || !k.notes.trim()).filter(f => f.code !== "no_products" || !k.presented.length);
+    keep.set(main, k);
+  }
+  return vs.filter(v => keep.has(v)).map(v => keep.get(v)!);
+}

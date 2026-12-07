@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { query } from "@/lib/db";
-import { enrichedVisits, summarize, UUID_RE, type EVisit } from "@/lib/visit-intel";
+import { enrichedVisits, oneVisitPerDoctorDay, summarize, UUID_RE, type EVisit } from "@/lib/visit-intel";
 import { countedPlan, itemDone, planAdherence } from "@/lib/rep-metrics";
 import { isDoneStatus, visitStatusLabel } from "@/lib/visit-workflow";
 import { visitCompetitors } from "@/lib/competitors";
@@ -9,7 +9,7 @@ const BAND: Record<string, string> = { excellent: "ممتازة", good: "جيد�
 const REACT: Record<string, string> = { interested: "مهتم", neutral: "محايد", not_interested: "غير مهتم" };
 
 export async function reportData(from: string, to: string, repId?: string) {
-  const visits = await enrichedVisits({ from, to, repId });
+  const visits = oneVisitPerDoctorDay(await enrichedVisits({ from, to, repId }));
   const s = summarize(visits);
   const adh = await planAdherence(from, to, repId && UUID_RE.test(repId) ? [repId] : undefined);
   const repName = repId ? (await query(`SELECT name FROM users WHERE id=$1`, [repId])).rows[0]?.name || "" : "";
@@ -26,7 +26,7 @@ async function onLeave(repId: string, day: string) {
 }
 
 /**
- * One rep's day for the daily report: every visit (any status, in time order) with its samples and orders, the day's plan
+ * One rep's day for the daily report: every visit (any status, in time order, one per doctor: see oneVisitPerDoctorDay) with its samples and orders, the day's plan
  * (adherence by rep-metrics: an item is done by a done visit in its Sun–Sat week), the planned doctors he did not visit that day,
  * office time and leave. Null when the rep does not exist.
  */
@@ -58,16 +58,21 @@ export async function repDayData(day: string, repId: string) {
     if (it.kind === "sample") x.samples.push({ name: it.name, quantity: it.quantity });
     else if (it.kind === "order") x.orders.push({ name: it.name, quantity: it.quantity, status: it.approval_status });
   }
-  const done = visits.filter(v => isDoneStatus(v.status));
+  const all = visits.map(v => ({ ...v, sampleItems: byVisit.get(v.id)?.samples || [], orderItems: byVisit.get(v.id)?.orders || [], competitors: competitors.get(v.id) || [], coach: rides.rows.find(r => r.visit_id === v.id)?.coach || null }));
+  const day1 = oneVisitPerDoctorDay(all, (k, x) => {
+    k.sampleItems = [...k.sampleItems, ...x.sampleItems]; k.orderItems = [...k.orderItems, ...x.orderItems];
+    k.competitors = [...k.competitors, ...x.competitors.filter(c => !k.competitors.some(y => y.name === c.name))]; k.coach ||= x.coach;
+  });
+  const done = day1.filter(v => isDoneStatus(v.status));
   const visitedToday = new Set(done.map(v => v.doctor_id));
   const clsOrder = (c: string | null) => ({ A: 0, B: 1, C: 2 } as Record<string, number>)[(c || "").toUpperCase()] ?? 3;
   const planned = plan.rows.map(p => ({ ...p, visited: visitedToday.has(p.doctor_id) })).sort((a, b) => clsOrder(a.classification) - clsOrder(b.classification) || a.doctor_name.localeCompare(b.doctor_name, "ar"));
-  const summary = summarize(visits);
+  const summary = summarize(day1);
   const classes = { A: 0, B: 0, C: 0, other: 0 };
   for (const id of visitedToday) { const c = (done.find(v => v.doctor_id === id)?.classification || "").toUpperCase(); if (c === "A" || c === "B" || c === "C") classes[c]++; else classes.other++; }
   return {
     day, rep, leave,
-    visits: visits.map(v => ({ ...v, sampleItems: byVisit.get(v.id)?.samples || [], orderItems: byVisit.get(v.id)?.orders || [], competitors: competitors.get(v.id) || [], coach: rides.rows.find(r => r.visit_id === v.id)?.coach || null })),
+    visits: day1,
     kpi: summary.kpi, bands: summary.bands, classes,
     sampleUnits: items.rows.filter(i => i.kind === "sample").reduce((a, i) => a + i.quantity, 0),
     adherence: { planned: adh[0]?.planned ?? 0, done: adh[0]?.done ?? 0 },

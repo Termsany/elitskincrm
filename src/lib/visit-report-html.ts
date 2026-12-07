@@ -1,7 +1,7 @@
 import type { RangeReport, RepDayReport } from "@/lib/visit-report";
 import type { EVisit } from "@/lib/visit-intel";
 import { sar } from "@/lib/fmt";
-import { isDoneStatus as isDone, visitStatusLabel, VISIT_STATUS } from "@/lib/visit-workflow";
+import { isDoneStatus as isDone } from "@/lib/visit-workflow";
 import { OFFICE_KINDS } from "@/lib/office-kinds";
 import { arDay, esc, header, shell as page, type ReportAssets } from "@/lib/report-html";
 
@@ -13,7 +13,6 @@ import { arDay, esc, header, shell as page, type ReportAssets } from "@/lib/repo
 /** The reaction dot of a presented product (no reaction: a hollow dot). */
 const REACT: Record<string, string> = { interested: "ok", neutral: "mute", not_interested: "bad" };
 const USE: Record<string, { label: string; tone: string }> = { current: { label: "يستخدمه", tone: "bad" }, considering: { label: "يفكر فيه", tone: "warn" }, tried: { label: "جرّبه", tone: "" } };
-const TONE_OF: Record<string, string> = { success: "ok", warn: "warn", danger: "bad", info: "mute", neutral: "mute" };
 const bandTone = (b: string | null) => b === "excellent" ? "ok" : b === "good" ? "warn" : "bad";
 const pct = (a: number, b: number) => b ? Math.round(a / b * 100) : 0;
 const meters = (m: number) => m >= 1000 ? `${(m / 1000).toFixed(1)} كم` : `${Math.round(m)} م`;
@@ -55,7 +54,12 @@ h2 .count{font-size:7.6pt}
 .vt td.note>div{display:flex;align-items:baseline;gap:6px}
 .vt td.note .tags{flex:0 1 auto}
 .vt td.note .tag{margin:0 0 2px 5px}
-.vt td.note .txt{flex:1 1 0;min-width:35%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vt td.note .txt{flex:1 1 0;min-width:45%;color:var(--soft);white-space:pre-line}
+.vt td.note .txt b{font-weight:600;color:var(--ink)}
+h3{font-size:8.4pt;font-weight:600;color:var(--soft);margin:10px 0 2px}
+h3 .num{color:var(--muted);font-weight:500}
+.end{margin-top:18px;padding-top:8px;border-top:1px dashed var(--line)}
+.end .line{margin-top:6px}
 .vt .doc{font-weight:600;color:var(--ink)}
 .vt .where{font-size:7.4pt;color:var(--muted);margin-inline-start:6px}
 .vt .time{font-weight:600;color:var(--brand)}
@@ -67,7 +71,7 @@ h2 .count{font-size:7.6pt}
 .prod{display:inline-block;white-space:nowrap;margin-inline-end:9px;font-size:7.8pt}
 .prod i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-inline-end:4px;vertical-align:1px;background:#fff;box-shadow:inset 0 0 0 1px #b7c2c3}
 .prod i.ok{background:#3a9d72;box-shadow:none}.prod i.mute{background:#b7c2c3;box-shadow:none}.prod i.bad{background:#d65a5f;box-shadow:none}
-.alerts{list-style:none;margin:0;padding:8px 13px;background:var(--tint);border-radius:9px;font-size:8.1pt;color:var(--soft)}
+.alerts{break-inside:avoid;list-style:none;margin:0;padding:8px 13px;background:var(--tint);border-radius:9px;font-size:8.1pt;color:var(--soft)}
 .alerts li{margin:1px 0}
 .alerts b{font-weight:600;color:var(--ink);margin-inline-end:4px}
 .alerts li:before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#e0a43a;margin-inline-end:7px;vertical-align:1px}
@@ -112,29 +116,27 @@ function visitRow(v: DayVisit) {
   const units = (xs: Array<{ quantity: number }>) => xs.reduce((s, x) => s + x.quantity, 0);
   const samples = units(v.sampleItems), orders = units(v.orderItems), pending = v.orderItems.some(o => o.status === "pending");
   const tags = [
-    !v.planned && isDone(v.status) ? tag("", "خارج الخطة") : "",
     v.coach ? tag("brand", `مرافقة: ${esc(v.coach)}`) : "",
     ...v.competitors.map(c => tag(USE[c.usage]?.tone || "", `منافس: <bdi>${esc(clip(c.name, 24))}</bdi> · ${USE[c.usage]?.label || ""}${c.price !== null ? ` · ${esc(sar(c.price))}` : ""}`)),
     gpsTags(v),
   ].join("");
-  const note = [v.notes.trim() && clip(v.notes, 140), v.follow_up_note?.trim() && `متابعة: ${clip(v.follow_up_note, 60)}`].filter(Boolean).join(" · ");
-  const status = `<span class="pill ${TONE_OF[VISIT_STATUS[v.status]?.tone || "neutral"]}">${esc(visitStatusLabel(v.status))}</span>`;
-  const follow = v.follow_up_at ? `<div class="when">متابعة ${esc(arDay(v.follow_up_at.slice(0, 10), { day: "numeric", month: "short" }))}</div>` : "";
-  const detail = v.detail_sec >= 60 ? `<div class="when">بروشور ${n(Math.round(v.detail_sec / 60))} د</div>` : "";
-  const meta = (tags ? `<span class="tags">${tags}</span>` : "") + (note ? `<span class="txt">${esc(note)}</span>` : "");
+  // the notes are what the manager reads: printed in full (bounded only against a runaway paste)
+  const note = [v.notes.trim() && esc(clip(v.notes, 600)), v.follow_up_note?.trim() && `<b>متابعة:</b> ${esc(clip(v.follow_up_note, 300))}`].filter(Boolean).join("\n");
+  const when = [v.follow_up_at && `متابعة ${esc(arDay(v.follow_up_at.slice(0, 10), { day: "numeric", month: "short" }))}`, v.detail_sec >= 60 && `بروشور ${n(Math.round(v.detail_sec / 60))} د`].filter(Boolean).join(" · ");
+  const meta = (tags ? `<span class="tags">${tags}</span>` : "") + (note ? `<span class="txt">${note}</span>` : "");
   return `<tbody><tr${meta ? ` class="has-note"` : ""}>
 <td class="time num">${esc(v.hm)}</td>
-<td><span class="doc" dir="auto">${esc(v.doctor_name)}</span>${cls(v.classification)} <span class="where">${esc([v.clinic_name, v.city].filter(Boolean).join(" · "))}</span></td>
-<td>${status}${follow}${detail}</td>
+<td><span class="doc" dir="auto">${esc(v.doctor_name)}</span>${cls(v.classification)} <span class="where">${esc([v.clinic_name, v.city].filter(Boolean).join(" · "))}</span>${when ? `<div class="when">${when}</div>` : ""}</td>
 <td>${products(v.presented)}</td>
 <td class="c num">${samples || ""}</td>
 <td class="c">${orders ? `${n(orders)}${pending ? `<span class="pend">معلّق</span>` : ""}` : ""}</td>
 <td class="c">${v.score !== null ? `<span class="q num ${bandTone(v.band)}">${v.score}</span>` : ""}</td>
-</tr>${meta ? `<tr><td></td><td class="note" colspan="6"><div>${meta}</div></td></tr>` : ""}</tbody>`;
+</tr>${meta ? `<tr><td></td><td class="note" colspan="5"><div>${meta}</div></td></tr>` : ""}</tbody>`;
 }
 
 /** Planned doctors as one line: the ones still owed, then (dimmed) the ones visited on another day of the week. */
-function planLine(label: string, xs: RepDayReport["planned"]) {
+function planLine(label: string, all: RepDayReport["planned"], skip = new Set<string>()) {
+  const xs = all.filter(p => !skip.has(p.doctor_id));
   if (!xs.length) return "";
   const who = (ys: typeof xs) => ys.map(p => `<span dir="auto">${esc(p.doctor_name)}</span>${cls(p.classification)}`).join("، ");
   const open = xs.filter(p => !p.done_week), week = xs.filter(p => p.done_week);
@@ -157,22 +159,40 @@ function dayAlerts(d: RepDayReport) {
     ...alert("يستخدم منافسًا حاليًا", done.flatMap(v => v.competitors.filter(c => c.usage === "current").map(c => `${v.doctor_name} (${c.name})`))),
     ...alert("غير مهتم", done.flatMap(v => v.presented.filter(p => p.reaction === "not_interested").map(p => `${v.doctor_name} (${p.name})`))),
     ...alert("بدون ملاحظات", done.filter(v => v.flags.some(f => f.code === "no_notes")).map(who)),
-    ...alert("خارج الخطة", done.filter(v => !v.planned).map(who)),
     ...alert("موقع ضعيف أو غير مسجّل", done.filter(v => v.flags.some(f => f.code === "no_gps" || f.code === "weak_gps")).map(who)),
   ];
 }
 
-/** One rep, one day: four numbers, the exceptions, a row per visit, the plan he still owes, office time, the manager's sign-off. */
+/** Postponed, then cancelled (only the planned ones: a cancelled visit is not a visit), each with the rep's reason; the report's last lines. */
+function notVisitedLines(d: RepDayReport) {
+  const postponed = d.visits.filter(v => v.status !== "cancelled" && !isDone(v.status));
+  const cancelled = d.visits.filter(v => v.status === "cancelled" && v.planned);
+  const line = (label: string, vs: DayVisit[]) => vs.length ? `<div class="line"><b>${label} <span class="num">(${vs.length})</span></b>${vs.map(v =>
+    `<span dir="auto">${esc(v.doctor_name)}</span>${cls(v.classification)}${v.notes.trim() ? ` <span class="dim">${esc(clip(v.notes, 120))}</span>` : ""}`).join(" · ")}</div>` : "";
+  return { html: line("مؤجلة", postponed) + line("ملغاة من الخطة", cancelled), doctors: new Set([...postponed, ...cancelled].map(v => v.doctor_id)) };
+}
+
+const VISIT_HEAD = `<thead><tr><th style="width:11mm">الوقت</th><th>الطبيب</th><th style="width:40%">المنتجات</th><th class="c" style="width:11mm">عينات</th><th class="c" style="width:11mm">طلبات</th><th class="c" style="width:11mm">الجودة</th></tr></thead>`;
+const visitTable = (vs: DayVisit[]) => `<table class="vt">${VISIT_HEAD}\n${vs.map(visitRow).join("\n")}\n</table>`;
+
+/**
+ * One rep, one day: four numbers, the completed visits (from the plan, then outside it) with their notes in full, what the plan
+ * still owes, the exceptions, office time; postponed then planned-and-cancelled visits close the report.
+ */
 export function repDayHtml(d: RepDayReport, a: ReportAssets, generatedAt = new Date()) {
   const k = d.kpi, adh = d.adherence;
   const head = header(a, "تقرير الزيارات اليومي", [`<b>${esc(d.rep.name)}</b>`, esc(arDay(d.day))], generatedAt);
   const title = `تقرير يوم ${d.day} - ${d.rep.name}`;
-  if (!d.visits.length) {
+  const done = d.visits.filter(v => isDone(v.status)), inPlan = done.filter(v => v.planned), outPlan = done.filter(v => !v.planned);
+  const rest = notVisitedLines(d);
+  const tail = rest.html ? `<div class="end">${rest.html}</div>` : "";
+  if (!done.length) {
     const why = d.leave ? "المندوب في إجازة معتمدة في هذا اليوم" : d.planned.length ? "" : "لا توجد خطة لهذا اليوم";
     return shell(title, a, `${head}
-<div class="empty-day"><div class="t">لم تُسجَّل أي زيارة في هذا اليوم</div>${why ? `<div class="s">${why}</div>` : ""}</div>
-${planLine("في خطة اليوم", d.planned)}
+<div class="empty-day"><div class="t">لم تُسجَّل أي زيارة مكتملة في هذا اليوم</div>${why ? `<div class="s">${why}</div>` : ""}</div>
+${planLine("في خطة اليوم", d.planned, rest.doctors)}
 ${officeLine(d.office)}
+${tail}
 ${signature}`);
   }
   const scored = d.bands.excellent + d.bands.good + d.bands.weak;
@@ -181,26 +201,25 @@ ${signature}`);
     const [h1, m1] = d.first.split(":").map(Number), [h2, m2] = d.last.split(":").map(Number), m = h2 * 60 + m2 - h1 * 60 - m1;
     return `${n(d.first)} – ${n(d.last)}${m >= 60 ? ` (${n(Math.floor(m / 60))} س ${n(m % 60)} د)` : m > 0 ? ` (${n(m)} د)` : ""}`;
   })();
-  const ordersUnits = d.visits.reduce((s, v) => s + v.orderItems.reduce((x, o) => x + o.quantity, 0), 0);
+  const ordersUnits = done.reduce((s, v) => s + v.orderItems.reduce((x, o) => x + o.quantity, 0), 0);
   const summary = `<div class="sum">
-${sumCell("الزيارات", `${n(k.visits)}<small>زيارة</small>`, adh.planned ? `من الخطة ${n(`${adh.done}/${adh.planned}`)} · التزام ${n(`${pct(adh.done, adh.planned)}%`)}` : "بدون خطة لليوم")}
+${sumCell("الزيارات المكتملة", `${n(k.visits)}<small>زيارة</small>`, [inPlan.length && `من الخطة ${n(inPlan.length)}`, outPlan.length && `خارجها ${n(outPlan.length)}`].filter(Boolean).join(" · "))}
+${adh.planned ? sumCell("تنفيذ الخطة", n(`${pct(adh.done, adh.planned)}%`), `${n(`${adh.done}/${adh.planned}`)} من خطة اليوم`) : ""}
 ${scored ? sumCell("متوسط الجودة", n(`${k.avgQuality}<small>/100</small>`), bandsText(d.bands)) : ""}
-${sumCell("العينات", n(d.sampleUnits), d.sampleUnits ? `في ${n(d.visits.filter(v => v.sampleItems.length).length)} زيارة` : "")}
-${sumCell("الطلبات", n(k.orders), ordersUnits ? `${n(ordersUnits)} وحدة` : "")}
+${sumCell("العينات · الطلبات", `${n(d.sampleUnits)} · ${n(k.orders)}`, ordersUnits ? `${n(ordersUnits)} وحدة مطلوبة` : "")}
 </div>
 ${subLine([span, `${n(k.doctors)} طبيب في ${n(k.clinics)} عيادة`,
     (["A", "B", "C"] as const).filter(c => d.classes[c]).map(c => `${cls(c)} ${n(d.classes[c])}`).join(" ") || null,
-    k.followups && `متابعات ${n(k.followups)}`, k.presented && `اهتمام بالمنتجات ${n(`${k.positivePct}%`)} من ${n(k.presented)} عرض`,
-    k.postponed && `مؤجلة ${n(k.postponed)}`, k.cancelled && `ملغاة ${n(k.cancelled)}`, d.leave && "إجازة معتمدة"])}`;
+    k.followups && `متابعات ${n(k.followups)}`, k.presented && `اهتمام بالمنتجات ${n(`${k.positivePct}%`)} من ${n(k.presented)} عرض`, d.leave && "إجازة معتمدة"])}`;
   return shell(title, a, `${head}
 ${summary}
+<h2>الزيارات المكتملة <span class="count num">${done.length}</span></h2>
+${inPlan.length ? `<h3>من الخطة <span class="num">(${inPlan.length})</span></h3>${visitTable(inPlan)}` : ""}
+${outPlan.length ? `<h3>خارج الخطة <span class="num">(${outPlan.length})</span></h3>${visitTable(outPlan)}` : ""}
+${planLine("لم يُزر من الخطة", d.missed, rest.doctors)}
 ${alertList(dayAlerts(d))}
-<h2>الزيارات <span class="count num">${d.visits.length}</span></h2>
-<table class="vt"><thead><tr><th style="width:11mm">الوقت</th><th>الطبيب</th><th style="width:21mm">النتيجة</th><th style="width:38%">المنتجات</th><th class="c" style="width:11mm">عينات</th><th class="c" style="width:11mm">طلبات</th><th class="c" style="width:11mm">الجودة</th></tr></thead>
-${d.visits.map(visitRow).join("\n")}
-</table>
-${planLine("لم يُزر من الخطة", d.missed)}
 ${officeLine(d.office)}
+${tail}
 ${signature}`);
 }
 
@@ -214,7 +233,7 @@ export function rangeHtml(d: RangeReport, a: ReportAssets, generatedAt = new Dat
   const act = d.visits.filter(v => isDone(v.status));
   const scored = d.bands.excellent + d.bands.good + d.bands.weak;
   const summary = `<div class="sum">
-${sumCell("الزيارات", `${n(k.visits)}<small>زيارة</small>`, planned ? `من الخطة ${n(`${done}/${planned}`)} · التزام ${n(`${pct(done, planned)}%`)}` : "بدون خطط")}
+${sumCell("الزيارات المكتملة", `${n(k.visits)}<small>زيارة</small>`, planned ? `من الخطة ${n(`${done}/${planned}`)} · التزام ${n(`${pct(done, planned)}%`)}` : "بدون خطط")}
 ${scored ? sumCell("متوسط الجودة", n(`${k.avgQuality}<small>/100</small>`), bandsText(d.bands)) : ""}
 ${sumCell("العينات", n(k.samples))}
 ${sumCell("الطلبات", n(k.orders))}
@@ -233,8 +252,8 @@ ${subLine([`${n(k.doctors)} طبيب في ${n(k.clinics)} عيادة`, k.followu
     return { key, label: byDay ? arDay(key, { weekday: "long", day: "numeric", month: "short" }) : vs[0]?.rep_name || adh?.rep_name || "", vs, q: avg(vs), adh };
   })
     .sort((x, y) => byDay ? x.key.localeCompare(y.key) : (y.q ?? -1) - (x.q ?? -1) || y.vs.length - x.vs.length);
-  const table = `<h2>${byDay ? "الأيام" : "المناديب"}</h2><table class="vt"><thead><tr><th>${byDay ? "اليوم" : "المندوب"}</th><th class="c">الزيارات</th>${byDay ? "" : `<th class="c">الالتزام بالخطة</th>`}<th class="c">متوسط الجودة</th><th class="c">العينات</th><th class="c">الطلبات</th></tr></thead><tbody>
-${rows.map(r => `<tr><td class="doc">${esc(r.label)}</td><td class="c num">${r.vs.length}</td>${byDay ? "" : `<td class="c">${r.adh?.planned ? `${n(`${pct(r.adh.done, r.adh.planned)}%`)} <span class="more num">${r.adh.done}/${r.adh.planned}</span>` : ""}</td>`}
+  const table = `<h2>${byDay ? "الأيام" : "المناديب"}</h2><table class="vt"><thead><tr><th>${byDay ? "اليوم" : "المندوب"}</th><th class="c">المكتملة</th><th class="c">من الخطة</th><th class="c">خارج الخطة</th>${byDay ? "" : `<th class="c">تنفيذ الخطة</th>`}<th class="c">متوسط الجودة</th><th class="c">العينات</th><th class="c">الطلبات</th></tr></thead><tbody>
+${rows.map(r => `<tr><td class="doc">${esc(r.label)}</td><td class="c num">${r.vs.length}</td><td class="c num">${r.vs.filter(v => v.planned).length || ""}</td><td class="c num">${r.vs.filter(v => !v.planned).length || ""}</td>${byDay ? "" : `<td class="c">${r.adh?.planned ? `${n(`${pct(r.adh.done, r.adh.planned)}%`)} <span class="more num">${r.adh.done}/${r.adh.planned}</span>` : ""}</td>`}
 <td class="c">${r.q !== null ? `<span class="q num ${r.q >= 75 ? "ok" : r.q >= 50 ? "warn" : "bad"}">${r.q}</span>` : ""}</td><td class="c num">${r.vs.reduce((s, v) => s + v.samples, 0) || ""}</td><td class="c num">${r.vs.reduce((s, v) => s + v.orders, 0) || ""}</td></tr>`).join("")}
 </tbody></table>`;
   const who = (v: EVisit) => byDay ? v.doctor_name : `${v.doctor_name} (${v.rep_name})`;
@@ -248,7 +267,6 @@ ${rows.map(r => `<tr><td class="doc">${esc(r.label)}</td><td class="c num">${r.v
     ...alert("جودة ضعيفة", act.filter(v => v.band === "weak").map(who)),
     ...alert("غير مهتم", [...refused].sort((x, y) => times(y) - times(x))),
     ...alert("بدون ملاحظات", act.filter(v => v.flags.some(f => f.code === "no_notes")).map(who)),
-    ...alert("خارج الخطة", act.filter(v => !v.planned).map(who)),
   ];
   return shell(title, a, `${head}
 ${summary}

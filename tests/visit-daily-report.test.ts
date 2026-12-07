@@ -111,7 +111,7 @@ describe("rep-day page", () => {
 
   it("an empty day says so, lists the planned doctors on one line, escapes names and has the manager's sign-off", () => {
     const html = repDayHtml(day as never, { fontCss: "", logo: "data:," }, new Date("2026-12-03T20:45:00Z"));
-    expect(html).toContain("لم تُسجَّل أي زيارة في هذا اليوم");
+    expect(html).toContain("لم تُسجَّل أي زيارة مكتملة في هذا اليوم");
     expect(html).toMatch(/في خطة اليوم <span class="num">\(1\)<\/span><\/b><span dir="auto">د\. اختبار<\/span><span class="cls cls-A">A<\/span>/);
     expect(html).toContain("مندوب &lt;تجربة&gt;");
     expect(html).toContain("الخميس");
@@ -128,14 +128,30 @@ describe("rep-day page", () => {
     for (const x of ["—", "لا يوجد", "دقة GPS", "بدون ملاحظات", "تنبيهات", "لم يُزر", "العمل المكتبي", "has-note"]) expect(html, x).not.toContain(x);
     expect(html).toContain(`<span class="q num ok">82</span>`);
   });
-  it("flags a far or weak GPS fix with a short reason, shows the note as one line cut at 140 characters", () => {
+  it("flags a far or weak GPS fix with a short reason and prints the whole note", () => {
     const far = { ...visit, notes: "ن".repeat(300), distance_m: 1250, flags: [{ code: "far", label: "far", tone: "red" }] };
     const weak = { ...visit, id: "w", accuracy_m: 180, flags: [{ code: "weak_gps", label: "weak", tone: "amber" }] };
     const html = busy([far, weak]);
     expect(html).toContain("بعيد عن العيادة 1.3 كم");
     expect(html).toContain(`دقة GPS <span class="num">180</span> م`);
-    expect(html).toContain(`${"ن".repeat(139)}…</span>`);
-    expect(html).not.toContain("ن".repeat(141));
+    expect(html).toContain(`${"ن".repeat(300)}</span>`);
+  });
+  it("completed visits come first, from the plan then outside it; postponed then planned-and-cancelled close the report", () => {
+    const html = body(busy([
+      { ...visit, id: "a", doctor_id: "d1", doctor_name: "طبيب الخطة" },
+      { ...visit, id: "b", doctor_id: "d2", doctor_name: "طبيب إضافي", planned: false },
+      { ...visit, id: "c", doctor_id: "d3", doctor_name: "طبيب ملغى", status: "cancelled", score: null, notes: "العيادة مغلقة" },
+      { ...visit, id: "e", doctor_id: "d4", doctor_name: "ملغى خارج الخطة", status: "cancelled", planned: false, score: null },
+      { ...visit, id: "f", doctor_id: "d5", doctor_name: "طبيب مؤجل", status: "postponed", score: null },
+    ]));
+    const at = (x: string) => html.indexOf(x);
+    for (const x of ["من الخطة <span", "خارج الخطة <span", "طبيب الخطة", "طبيب إضافي", "مؤجلة <span", "ملغاة من الخطة", "العيادة مغلقة"]) expect(at(x), x).toBeGreaterThan(-1);
+    expect(at("طبيب الخطة")).toBeLessThan(at("خارج الخطة <span"));
+    expect(at("خارج الخطة <span")).toBeLessThan(at("طبيب إضافي"));
+    expect(at("طبيب إضافي")).toBeLessThan(at("مؤجلة <span"));
+    expect(at("مؤجلة <span")).toBeLessThan(at("ملغاة من الخطة"));
+    expect(html).not.toContain("ملغى خارج الخطة");
+    expect(html).not.toContain(">مكتملة<");
   });
   it("products are short names with a reaction dot; the exceptions stop at five lines", () => {
     const presented = [{ product_id: "p", name: "Profhilo Structura Extra Long Name", reaction: "not_interested" }, { product_id: "q", name: "Sunekos", reaction: "interested" }];
@@ -195,6 +211,24 @@ describe.skipIf(!reachable)("daily job against PostgreSQL", () => {
     expect(notes.every(n => n.role === "admin")).toBe(true);
     expect(notes[0].message).toMatch(/^تقارير زيارات يوم الأحد، 5 يناير 2020: /);
     expect(notes[0].action_url).toBe(dailyLibraryUrl(DAY));
-    expect(rendered.some(h => h.includes("لم تُسجَّل أي زيارة في هذا اليوم"))).toBe(true);
+    expect(rendered.some(h => h.includes("لم تُسجَّل أي زيارة مكتملة في هذا اليوم"))).toBe(true);
+  });
+});
+
+describe("one visit per doctor and day", () => {
+  const v = (x: Record<string, unknown>) => ({ id: "x", rep_id: "r", doctor_id: "d", day: "2026-12-03", visited_at: "2026-12-03T08:00:00Z", status: "completed", score: 60, notes: "",
+    presented: [], samples: 0, orders: 0, detail_sec: 0, attachments: 0, followups: 0, follow_up_at: null, follow_up_note: null, flags: [], ...x }) as never;
+  it("folds a repeat into the best completed visit, keeps its notes and items, drops postponed or cancelled entries of that doctor", async () => {
+    const { oneVisitPerDoctorDay } = await import("@/lib/visit-intel");
+    const out = oneVisitPerDoctorDay([
+      v({ id: "1", notes: "أول", samples: 2, presented: [{ product_id: "p", name: "P", reaction: "interested" }] }),
+      v({ id: "2", visited_at: "2026-12-03T09:00:00Z", score: 80, notes: "ثانية", orders: 1, presented: [{ product_id: "q", name: "Q", reaction: "neutral" }] }),
+      v({ id: "3", status: "cancelled", score: null }),
+      v({ id: "4", doctor_id: "e", status: "postponed", score: null }), v({ id: "5", doctor_id: "e", status: "postponed", score: null }),
+      v({ id: "6", day: "2026-12-04" }),
+    ]) as unknown as Array<{ id: string; notes: string; samples: number; orders: number; presented: unknown[] }>;
+    expect(out.map(x => x.id)).toEqual(["2", "4", "6"]);
+    expect(out[0]).toMatchObject({ notes: "ثانية\nأول", samples: 2, orders: 1 });
+    expect(out[0].presented).toHaveLength(2);
   });
 });
