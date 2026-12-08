@@ -109,6 +109,28 @@ describe.skipIf(!reachable)("the morning screen against PostgreSQL (rolled back)
     expect(managerDenied("/accounts")).toBe(true);
   });
 
+  it("the decisions queue (/work): one list for the owner; the sales manager never gets expenses, signatures or HR", async () => {
+    const route = await import("@/app/api/admin/decisions/route");
+    await h.c!.query("SAVEPOINT q");
+    await h.c!.query("INSERT INTO service_requests(requester_id,kind,title,status) VALUES($1,'leave','إجازة اختبار القرارات','pending')", [ids.repA]);
+    try {
+      as("repA");
+      expect((await route.GET()).status).toBe(403);
+      as("owner");
+      const owner = (await (await route.GET()).json()).groups as Array<{ key: string; noun: string[]; items: Array<{ id: string; title: string }> }>;
+      expect(owner.find(g => g.key === "hr")?.items.some(i => i.title === "إجازة اختبار القرارات")).toBe(true);
+      expect(owner.find(g => g.key === "plans")?.items.some(i => i.id === ids.plan)).toBe(true);
+      expect(owner.every(g => g.noun.length === 2)).toBe(true);
+      as("manager");
+      const mgr = (await (await route.GET()).json()).groups as Array<{ key: string; items: Array<{ id: string }> }>;
+      expect(mgr.map(g => g.key).filter(k => MANAGER_HIDDEN_GROUPS.includes(k))).toEqual([]);
+      expect(mgr.find(g => g.key === "plans")?.items.some(i => i.id === ids.plan)).toBe(true);
+      // the home summary counts the same groups the queue lists
+      const home = await (await (await import("@/app/api/admin/dashboard/route")).GET()).json();
+      expect(home.inbox.map((g: { key: string }) => g.key)).toEqual(mgr.map(g => g.key));
+    } finally { await h.c!.query("ROLLBACK TO SAVEPOINT q"); }
+  });
+
   it("the rep home card is his own «المتابعة»: same target, sales and daily need; no target, no card; nobody else reads it", async () => {
     const route = await import("@/app/api/my/home/route");
     as("repA");

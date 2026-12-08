@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { WorkItem, WorkSummary, WorkTab } from "@/lib/work-items";
 import { REQUEST_PRIORITY_LABEL as priorityLabel } from "@/lib/request-workflow";
 import { riyadhDay } from "@/lib/riyadh-day";
-import AdminActionCenter from "@/app/AdminActionCenter";
 import { Icon } from "@/components/Icon";
 import { Empty, FIELD, INK, Note, Pill, type Tone } from "@/components/ui";
 
@@ -79,7 +78,6 @@ export default function WorkHubClient({ isAdmin }: { isAdmin: boolean }) {
   </Note>;
 
   return <div className="mt-5 space-y-4">
-    {isAdmin && <AdminActionCenter />}
     <div className="flex flex-wrap gap-2">
       {!isAdmin && <Link href="/requests?view=full" className="es-btn-accent"><Icon name="new-visit" size={18} />طلب عام آخر</Link>}
       {isAdmin && <Link href="/tasks?view=full" className="es-btn-accent"><Icon name="new-visit" size={18} />مهمة جديدة وإدارة المهام</Link>}

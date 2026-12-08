@@ -1,34 +1,6 @@
 import type { Morning } from "./morning-summary";
 import { counted, REPS } from "./fmt";
 
-/** Admin home "health": one 0-100 score from three real signals, plus the weakest area to look at first. */
-export type HealthIn = {
-  salesPct: number | null;      // month-to-date sales as % of the month target
-  expectedPct: number | null;   // where that should be today (day / days in month)
-  coverage: Array<{ total: number; visited: number }>;
-  quality: number | null;
-};
-type HealthKey = "sales" | "visits" | "quality";
-type Chip = { key: HealthKey; label: string; value: number; score: number };
-const NAME: Record<HealthKey, string> = { sales: "المبيعات", visits: "تغطية الأطباء", quality: "جودة الزيارات" };
-const W: Record<HealthKey, number> = { sales: 0.4, visits: 0.3, quality: 0.3 };
-const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
-
-export function healthScore(i: HealthIn) {
-  const chips: Chip[] = [];
-  if (i.salesPct !== null) chips.push({ key: "sales", label: NAME.sales, value: clamp(i.salesPct), score: clamp(i.expectedPct && i.expectedPct > 0 ? i.salesPct / i.expectedPct * 100 : i.salesPct) });
-  const tot = i.coverage.reduce((s, c) => s + c.total, 0);
-  if (tot > 0) { const v = clamp(i.coverage.reduce((s, c) => s + c.visited, 0) / tot * 100); chips.push({ key: "visits", label: NAME.visits, value: v, score: v }); }
-  if (i.quality !== null) chips.push({ key: "quality", label: NAME.quality, value: clamp(i.quality), score: clamp(i.quality) });
-  if (!chips.length) return { score: null as number | null, chips, weakest: null as Chip | null, headline: "لا توجد بيانات كافية بعد", note: "ابدأ بتسجيل الزيارات والفواتير لتظهر الصورة" };
-  const w = chips.reduce((s, c) => s + W[c.key], 0);
-  const score = clamp(chips.reduce((s, c) => s + c.score * W[c.key], 0) / w);
-  const weakest = [...chips].sort((a, b) => a.score - b.score)[0];
-  const headline = score >= 80 ? "الصورة العامة ممتازة" : score >= 60 ? "الصورة العامة جيدة" : score >= 40 ? "هناك بعض الجوانب تحتاج إلى عمل" : "هناك أمور مهمة تحتاج إلى تدخل";
-  const note = weakest.score < 70 ? `يحتاج إلى انتباه: ${weakest.label}` : "جميع المؤشرات تسير بشكل جيد";
-  return { score, chips, weakest, headline, note };
-}
-
 export type Action = { id: string; icon: string; tone: "red" | "amber" | "blue"; prio: number; title: string; sub: string; cta: string; href?: string; run?: "remind" };
 export type ActionIn = {
   manager: boolean;

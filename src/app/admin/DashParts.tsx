@@ -5,63 +5,16 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { useUndo } from "@/components/UndoToast";
-import { healthScore, startActions, type Action, type ActionIn, type HealthIn } from "@/lib/dash-health";
+import { startActions, type Action, type ActionIn } from "@/lib/dash-health";
 
-const STYLE = `
-@keyframes dp-draw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
-@keyframes dp-pulse{0%,100%{box-shadow:0 0 0 0 var(--c)}50%{box-shadow:0 0 0 8px transparent}}
+/** Motion of the start cards and the quick button (the home page puts it in its <style>). */
+export const DASH_STYLE = `
 @keyframes dp-pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
 @keyframes dp-spark{0%{transform:scale(0) translate(0,0);opacity:1}100%{transform:scale(1) translate(var(--x),var(--y));opacity:0}}
-.dp-spark-line{stroke-dasharray:100;animation:dp-draw 1.2s ease both}
 .dp-cta{transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}.dp-cta:hover{transform:translateY(-2px)}.dp-cta:active{transform:scale(.96)}
-.dp-first{animation:dp-pulse 2.2s ease-in-out infinite}
 .dp-fab-item{animation:dp-pop .35s cubic-bezier(.2,.8,.2,1) both}
-@media (prefers-reduced-motion:reduce){.dp-spark-line,.dp-first,.dp-fab-item{animation:none}.dp-cta{transition:none}}
+@media (prefers-reduced-motion:reduce){.dp-fab-item{animation:none}.dp-cta{transition:none}}
 `;
-
-/** Small sparkline (fixed size, thin line, dotted points). Newest value on the left (RTL reading order). */
-function Spark({ data, w = 96, h = 38, muted = false }: { data: number[]; w?: number; h?: number; muted?: boolean; color?: string }) {
-  if (data.length < 2) return null;
-  const d = data.slice(-10), max = Math.max(...d), min = Math.min(...d), span = max - min || 1, pad = 4;
-  const pts = d.map((v, i) => [w - pad - i / (d.length - 1) * (w - pad * 2), pad + (1 - (v - min) / span) * (h - pad * 2)] as const);
-  const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-  const c = muted ? "var(--border-strong)" : "var(--accent-strong)";
-  return <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="shrink-0 overflow-visible" aria-hidden>
-    <path d={line} fill="none" stroke={c} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    {pts.map(([x, y], i) => (i === 0 || i === pts.length - 1 || i % 3 === 0) && <circle key={i} cx={x} cy={y} r={i === pts.length - 1 ? 2.8 : 2.2} fill={i === pts.length - 1 ? c : "var(--surface)"} stroke={c} strokeWidth="1.4" />)}
-  </svg>;
-}
-
-/** "● label: +12%" line; the value keeps its sign on the correct side in RTL. */
-export function Delta({ label, value, tone = "up" }: { label: string; value?: string; tone?: "up" | "down" | "flat" }) {
-  return <span className="es-delta" data-tone={tone}>{label}{value !== undefined && <>: <b dir="ltr">{value}</b></>}</span>;
-}
-
-/** Thin arc gauge with the work-health score; three sub-scores below it, each jumping to its panel. */
-export function HealthHero({ h, className = "" }: { h: HealthIn; className?: string }) {
-  const r = healthScore(h); const pct = Math.max(0, Math.min(100, r.score ?? 0));
-  const anchor: Record<string, string> = { sales: "#dash-sales", visits: "#dash-visits", quality: "#dash-visits" };
-  const R = 92, arc = `M ${110 + R} 104 A ${R} ${R} 0 0 0 ${110 - R} 104`; // starts on the right (RTL)
-  return <section className={`es-card dz-in flex flex-col ${className}`} aria-label="صحة العمل" style={{ "--d": "120ms" } as React.CSSProperties}>
-    <style>{STYLE}</style>
-    <div className="flex items-start justify-between gap-2"><div><h2 className="es-card-title">صحة العمل</h2><div className="es-card-sub mt-0.5">{r.note}</div></div><a href="#dash-visits" className="es-iconbtn es-iconbtn-sm" aria-label="تفاصيل صحة العمل"><Icon name="dots" size={18} /></a></div>
-    <div className="relative mx-auto mt-3 w-full max-w-[260px]">
-      <svg viewBox="0 0 220 112" className="w-full overflow-visible" aria-hidden>
-        <defs><linearGradient id="dp-arc" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stopColor="var(--accent)" stopOpacity=".25" /><stop offset="1" stopColor="var(--accent-strong)" /></linearGradient></defs>
-        <path d={arc} fill="none" stroke="var(--surface-3)" strokeWidth="2" strokeLinecap="round" />
-        {pct > 0 && <path d={arc} pathLength={100} fill="none" stroke="url(#dp-arc)" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${pct} 200`} style={{ transition: "stroke-dasharray .6s cubic-bezier(.2,.8,.2,1)" }} />}
-      </svg>
-      <div className="absolute inset-x-0 bottom-0 flex flex-col items-center leading-none">
-        <Delta label={r.headline} />
-        <div className="mt-2 flex items-baseline" dir="ltr"><span className="es-num es-num-md">{r.score === null ? "—" : r.score}</span><span className="es-unit">/100</span></div>
-      </div>
-    </div>
-    {r.chips.length > 0 && <div className="mt-5 grid gap-2" style={{ gridTemplateColumns: `repeat(${r.chips.length}, minmax(0,1fr))` }}>{r.chips.map(c => <a key={c.key} href={anchor[c.key]} className="dp-cta rounded-2xl bg-[var(--surface-2)] px-3 py-2.5 transition hover:bg-[var(--surface-3)]">
-      <span className="es-delta" data-tone={c.score >= 70 ? "up" : c.score >= 45 ? "flat" : "down"}><span className="truncate">{c.label}</span></span>
-      <div className="mt-1 flex items-baseline" dir="ltr"><span className="text-[22px] font-light tabular-nums text-[var(--ink)]">{c.value}</span><span className="es-unit">%</span></div>
-    </a>)}</div>}
-  </section>;
-}
 
 /** Icon colour of an action card by its tone. */
 const ACTION_INK = { red: "var(--danger)", amber: "var(--warn)", blue: "var(--accent-text)" } as const;
@@ -88,10 +41,10 @@ export function StartHere({ input, today, onDone }: { input: ActionIn; today: st
   return <section aria-label="ابدأ من هنا">
     <div className="mb-3 flex items-end justify-between px-1"><div><h2 className="text-[17px] font-semibold text-[var(--ink)]">ابدأ من هنا</h2><p className="text-[12px] text-[var(--muted)]">أهم {list.length === 1 ? "إجراء" : `${list.length} إجراءات`} لتحريك العمل الآن</p></div>{snoozed.length > 0 && <span className="rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted)]">{snoozed.length} مؤجلة</span>}</div>
     <div className={`grid gap-3 ${list.length >= 3 ? "lg:grid-cols-3" : list.length === 2 ? "sm:grid-cols-2" : ""}`}>{list.map((a, i) => { const body = <>{a.cta}<Icon name="chevron-left" size={16} /></>; const cls = `dp-cta flex-1 ${list.length === 1 ? "sm:flex-none sm:min-w-[220px]" : ""} ${i === 0 ? "es-btn-accent" : "es-btn-soft"}`;
-      return <div key={a.id} className={`es-card relative flex flex-col overflow-hidden ${i === 0 ? "es-hero" : ""}`}>
+      return <div key={a.id} className={`es-card relative flex flex-col overflow-hidden max-sm:!p-4 ${i === 0 ? "es-hero" : ""}`}>
         <div className="flex items-start gap-3"><span className="es-iconbtn" style={{ color: ACTION_INK[a.tone] }}><Icon name={a.icon} size={20} /></span>
           <div className="min-w-0 flex-1"><div className="text-[15px] font-semibold leading-6 text-[var(--ink)]">{a.title}</div><div className="mt-0.5 text-[12px] leading-5 text-[var(--muted)]">{a.sub}</div></div></div>
-        <div className="mt-auto flex items-center gap-2 pt-4">
+        <div className="mt-auto flex items-center gap-2 pt-3">
           {a.run ? <button type="button" disabled={busy === a.id} onClick={() => void run(a)} className={`${cls} disabled:opacity-60`}>{busy === a.id ? "جارٍ الإرسال…" : body}</button>
             : <Link href={a.href || "/"} className={cls}>{body}</Link>}
           <button type="button" onClick={() => snooze(a.id)} className="es-btn-soft px-3 text-[13px] text-[var(--muted)]">لاحقًا</button>
@@ -113,25 +66,4 @@ export function QuickFab({ mgr = false }: { mgr?: boolean }) {
     <button type="button" aria-label="إجراءات سريعة" aria-expanded={open} onClick={() => setOpen(o => !o)} className="dp-cta flex h-14 w-14 items-center justify-center rounded-[18px] bg-[var(--ink)] text-3xl font-light leading-none text-[var(--page)] shadow-[0_14px_30px_-12px_rgba(16,40,44,.55)] lg:hidden"><span style={{ transform: open ? "rotate(45deg)" : "none", transition: "transform .25s" }}>＋</span></button>
     {open && items.map(([href, label, c, ic], i) => <Link key={href} href={href} onClick={() => setOpen(false)} className="dp-fab-item flex items-center gap-2 rounded-[16px] bg-[var(--surface)] py-1.5 pl-4 pr-1.5 text-sm font-semibold text-[var(--ink)] shadow-lg ring-1 ring-[var(--border)]" style={{ animationDelay: `${i * 50}ms` }}><span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[var(--surface-2)]" style={{ color: c }}><Icon name={ic} size={18} /></span>{label}</Link>)}
   </div>, document.body);
-}
-
-/** KPI tile: title + corner expand button, "● label: delta" line, big thin number with a small unit, sparkline beside it. The whole tile opens its page. */
-export function KpiTile({ href, label, value, unit, delta, spark, sparkMuted, foot, delay, live, onOpen, fit = false }: { href: string; label: string; value: React.ReactNode; unit?: string; fit?: boolean; delta?: { label: string; value?: string; tone?: "up" | "down" | "flat" }; spark?: number[]; sparkMuted?: boolean; foot?: React.ReactNode; delay: number; onOpen?: () => void; live?: boolean }) {
-  const cls = "es-card dz-in group flex min-h-[150px] flex-col text-right max-sm:!p-4 sm:min-h-[172px] transition-colors hover:bg-[color-mix(in_oklab,var(--surface)_70%,var(--surface-2))]";
-  const inner = <>
-    <div className="flex items-start justify-between gap-2">
-      <h3 className="es-card-title flex items-center gap-2">{label}{live && <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--accent)] opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--accent-strong)]" /></span>}</h3>
-      <span className="es-iconbtn es-iconbtn-sm hidden sm:inline-flex" aria-hidden><Icon name="expand" size={16} /></span>
-      {spark && <span className="sm:hidden"><Spark data={spark} muted={sparkMuted} w={56} h={28} /></span>}
-    </div>
-    <div className="mt-auto pt-5">
-      {delta && <Delta {...delta} />}
-      <div className="mt-2 flex items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-baseline"><span className={`es-num ${fit ? "es-num-fit" : ""}`}>{value}</span>{unit && <span className="es-unit">{unit}</span>}</div>
-        {spark && <span className="hidden sm:block"><Spark data={spark} muted={sparkMuted} /></span>}
-      </div>
-      {foot && <div className="mt-2 truncate text-[11.5px] text-[var(--muted)]">{foot}</div>}
-    </div></>;
-  return onOpen ? <button type="button" onClick={onOpen} className={cls} style={{ "--d": `${delay}ms` } as React.CSSProperties}>{inner}</button>
-    : <Link href={href} className={cls} style={{ "--d": `${delay}ms` } as React.CSSProperties}>{inner}</Link>;
 }

@@ -5,7 +5,7 @@ import { overdueFollowupsSql } from "@/lib/followups";
 import { enrichedVisits, summarize, todayBoard, riyadhToday } from "@/lib/visit-intel";
 import { coverageRows, frequencies, isDone, monthFrac, planAdherence } from "@/lib/rep-metrics";
 import { coverageSummary, PLAN_STATUS, planPeriodLabel } from "@/lib/plan-week-core";
-import { MANAGER_HIDDEN_GROUPS, overdueTaskSql, pendingDoctorRequestSql, pendingHrRequestSql, pendingPlanSql, pendingServiceRequestSql } from "@/lib/admin-pending";
+import { groupsFor, overdueTaskSql, pendingDoctorRequestSql, pendingHrRequestSql, pendingPlanSql, pendingServiceRequestSql } from "@/lib/admin-pending";
 import { dataGaps } from "@/lib/data-gaps";
 import { A_UNVISITED_DAYS } from "@/lib/owner-alerts-core";
 import { morningSummary } from "@/lib/morning-summary";
@@ -14,12 +14,16 @@ import { addDays } from "@/lib/fmt";
 const PLAN_CASE = Object.entries(PLAN_STATUS).filter(([k]) => k !== "none" && k !== "pending").map(([k, v]) => `WHEN '${k}' THEN 'خطة ${v}'`).join(" ");
 
 type Item = { id: string; title: string; owner: string | null; at: string; href: string; bulk?: boolean };
-type Group = { key: string; label: string; icon: string; href: string; count: number; items: Item[]; bulk?: boolean };
+/** One kind of pending item; `noun` names one and several of them for the home's count line («3 مصروفات · 1 طلبية»). */
+export type Group = { key: string; label: string; noun: [string, string]; icon: string; href: string; count: number; items: Item[]; bulk?: boolean };
 
-/** Everything waiting for the manager, from every module, as one inbox. What counts as waiting comes from lib/admin-pending (shared with the action center and the report hub). */
+/**
+ * Everything waiting for the owner, from every module: the one decisions queue (/work), which the home summarizes.
+ * What counts as waiting comes from lib/admin-pending (shared with the bell and the report hub).
+ */
 export async function inbox(): Promise<Group[]> {
   const q = async (sql: string, vals: unknown[] = []) => (await query(sql, vals)).rows as Array<Record<string, any>>;
-  const [plans, changes, signs, samples, doctorReqs, service, tasks] = await Promise.all([
+  const [plans, changes, signs, samples, doctorReqs, service, tasks, followups] = await Promise.all([
     q(`SELECT p.id::text id, p.period::text period, to_char(p.period_start,'DD/MM') start, u.name owner, p.created_at at,
         (SELECT count(*)::int FROM plan_items pi WHERE pi.plan_id=p.id) visits FROM plans p JOIN users u ON u.id=p.user_id WHERE ${pendingPlanSql("p")} ORDER BY p.created_at`)
       .then(rows => rows.map(r => ({ ...r, title: `خطة ${planPeriodLabel(r.period)} · ${r.start} · ${r.visits} زيارة` }))),
@@ -29,33 +33,39 @@ export async function inbox(): Promise<Group[]> {
     q(`SELECT d.id::text id, CASE WHEN d.kind='create' THEN 'إضافة طبيب: ' ELSE 'تعديل طبيب: ' END || COALESCE(NULLIF(d.payload->>'name',''),'طلب') title, u.name owner, d.created_at at FROM doctor_requests d JOIN users u ON u.id=d.requester_id WHERE ${pendingDoctorRequestSql("d")} ORDER BY d.created_at`),
     q(`SELECT r.id::text id, r.title, u.name owner, r.created_at at FROM service_requests r JOIN users u ON u.id=r.requester_id WHERE ${pendingServiceRequestSql("r")} ORDER BY r.created_at`),
     q(`SELECT t.id::text id, t.title || ' · موعدها ' || to_char(t.due_date,'DD/MM') title, NULL owner, t.created_at at FROM tasks t WHERE ${overdueTaskSql("$1::date", "t")} ORDER BY t.due_date`, [riyadhToday()]),
+    q(`SELECT o.source || '-' || o.id id, 'متابعة ' || o.doctor || COALESCE(' · ' || NULLIF(o.clinic,''),'') || ' · موعدها ' || to_char(o.due,'DD/MM') title, o.rep_name owner, o.created_at at, o.doctor_id::text doctor_id
+        FROM (${overdueFollowupsSql("$1::date")}) o ORDER BY o.due`, [riyadhToday()]),
   ]);
   const hr = await q(`SELECT r.id::text id, r.title, u.name owner, r.created_at at, (r.status IN ('pending','reopened','in_progress','deferred')) bulk FROM service_requests r JOIN users u ON u.id=r.requester_id
     WHERE ${pendingHrRequestSql("r")} ORDER BY r.created_at`).catch(() => []);
   const expenses = await q(`SELECT e.id::text id, c.name || ' · ' || to_char(e.amount, 'FM999,999,990.00') || ' ر.س' title, u.name owner, e.created_at at FROM expenses e JOIN users u ON u.id=e.rep_id JOIN expense_categories c ON c.id=e.category_id WHERE e.status='pending' ORDER BY e.created_at`).catch(() => []);
-  const BULK = ["hr", "samples", "expenses"];
-  const g = (key: string, label: string, icon: string, href: string, rows: Array<Record<string, any>>, link: (r: Record<string, any>) => string): Group =>
-    ({ key, label, icon, href, count: rows.length, bulk: BULK.includes(key), items: rows.slice(0, 30).map(r => ({ id: r.id, title: r.title, owner: r.owner, at: r.at, href: link(r), bulk: BULK.includes(key) && r.bulk !== false })) });
+  const BULK = ["plans", "hr", "samples", "expenses"];
+  const g = (key: string, label: string, noun: [string, string], icon: string, href: string, rows: Array<Record<string, any>>, link: (r: Record<string, any>) => string): Group =>
+    ({ key, label, noun, icon, href, count: rows.length, bulk: BULK.includes(key), items: rows.slice(0, 30).map(r => ({ id: r.id, title: r.title, owner: r.owner, at: r.at, href: link(r), bulk: BULK.includes(key) && r.bulk !== false })) });
   return [
-    g("hr", "طلبات الموظفين", "🌴", "/admin/requests#hr", hr, r => `/admin/requests?hr=${r.id}#hr`),
-    g("plans", "خطط للاعتماد", "🗓️", "/plans", plans, r => `/plans?planId=${r.id}`),
-    g("changes", "تعديلات على خطط", "✎", "/plans", changes, r => `/plans?planId=${r.id}`),
-    g("signs", "طلبات توقيع", "🖋️", "/library?view=signreq", signs, () => "/library?view=signreq"),
-    g("samples", "عينات وطلبات", "🧪", "/visits?tab=visits", samples, r => `/visits?visit=${r.vid}`),
-    g("expenses", "مصروفات للاعتماد", "💵", "/expenses?tab=review", expenses, () => "/expenses?tab=review"),
-    g("doctors", "طلبات أطباء", "🩺", "/admin/requests", doctorReqs, () => "/admin/requests"),
-    g("service", "طلبات خدمة", "📨", "/admin/requests", service, r => `/admin/requests?request=${r.id}`),
-    g("tasks", "مهام متأخرة", "⏰", "/tasks?view=full", tasks, r => `/tasks?view=full&task=${r.id}`),
+    g("hr", "طلبات الموظفين", ["طلب موظف", "طلبات موظفين"], "🌴", "/admin/requests#hr", hr, r => `/admin/requests?hr=${r.id}#hr`),
+    g("plans", "خطط للاعتماد", ["خطة", "خطط"], "🗓️", "/plans", plans, r => `/plans?planId=${r.id}`),
+    g("changes", "تعديلات على خطط", ["تعديل خطة", "تعديلات خطط"], "✎", "/plans", changes, r => `/plans?planId=${r.id}`),
+    g("signs", "طلبات توقيع", ["طلب توقيع", "طلبات توقيع"], "🖋️", "/library?view=signreq", signs, () => "/library?view=signreq"),
+    g("samples", "عينات وطلبيات", ["طلبية أو عينة", "طلبيات وعينات"], "🧪", "/visits?tab=visits", samples, r => `/visits?visit=${r.vid}`),
+    g("expenses", "مصروفات للاعتماد", ["مصروف", "مصروفات"], "💵", "/expenses?tab=review", expenses, () => "/expenses?tab=review"),
+    g("doctors", "طلبات أطباء", ["طلب طبيب", "طلبات أطباء"], "🩺", "/admin/requests#doctor-requests", doctorReqs, () => "/admin/requests#doctor-requests"),
+    g("service", "طلبات خدمة", ["طلب خدمة", "طلبات خدمة"], "📨", "/admin/requests", service, r => `/admin/requests?request=${r.id}`),
+    g("tasks", "مهام متأخرة", ["مهمة متأخرة", "مهام متأخرة"], "⏰", "/tasks?view=full", tasks, r => `/tasks?view=full&task=${r.id}`),
+    g("followups", "متابعات متأخرة", ["متابعة متأخرة", "متابعات متأخرة"], "🔁", "/doctors?tag=followup", followups, r => `/doctors/${r.doctor_id}`),
   ].filter(x => x.count > 0);
 }
 
+/** The decisions queue as this viewer may see it: the sales manager never gets the owner's groups (lib/admin-pending). */
+export const inboxFor = (manager: boolean) => inbox().then(gs => groupsFor(gs, manager));
+
 export async function adminDashboard(userName: string, opts: { manager?: boolean; userId?: string } = {}) {
   const today = riyadhToday();
-  const from14 = addDays(today, -13), weekStart = addDays(today, -6), prevStart = addDays(today, -13), prevEnd = addDays(today, -7);
+  const from14 = addDays(today, -13), weekStart = addDays(today, -6), prevEnd = addDays(today, -7);
   const year = Number(today.slice(0, 4)), month = today.slice(0, 7);
   const repIds = (await query<{ id: string }>("SELECT id FROM users WHERE role='sales_rep' AND active")).rows.map(r => r.id);
-  const [box, board, visits14, covRows, freq, activity, adhWeek, overdue, aGap] = await Promise.all([
-    inbox().then(gs => opts.manager ? gs.filter(g => !MANAGER_HIDDEN_GROUPS.includes(g.key)) : gs),
+  const [box, board, visits14, covRows, freq, activity, adhWeek, aGap] = await Promise.all([
+    inboxFor(!!opts.manager),
     todayBoard(),
     enrichedVisits({ from: from14, to: today }),
     coverageRows(repIds, month, today),
@@ -67,14 +77,12 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
         UNION ALL SELECT 'signreq', s.created_at, u.name, 'طلب توقيع على ' || s.file_name, '/library?view=signreq' FROM sign_requests s JOIN users u ON u.id=s.requested_by
       ) x ORDER BY at DESC LIMIT 30`),
     planAdherence(weekStart, today),
-    query(`SELECT count(*)::int n FROM (${overdueFollowupsSql("$1::date")}) o`, [today]),
     query(`SELECT count(*)::int n FROM doctors d WHERE d.status='active' AND upper(d.classification)='A'
         AND NOT ${pausedByTeamSql("d.id", "$1::date")}
         AND NOT EXISTS(SELECT 1 FROM visits v WHERE v.doctor_id=d.id AND ${isDone("v")} AND v.visited_at > now() - interval '${A_UNVISITED_DAYS} days')`, [today]),
   ]);
   const thisWeek = summarize(visits14.filter(v => v.day >= weekStart));
-  const lastWeek = summarize(visits14.filter(v => v.day >= prevStart && v.day <= prevEnd));
-  const daily = Array.from({ length: 14 }, (_, i) => { const d = addDays(from14, i); const s = summarize(visits14.filter(v => v.day === d)); return { day: d, visits: s.kpi.visits, quality: s.kpi.visits ? s.kpi.avgQuality : null, red: s.kpi.redFlags }; });
+  const lastWeek = summarize(visits14.filter(v => v.day <= prevEnd));
   // coverage: the plans coverage tab's numbers (rep-metrics.coverageRows + coverageSummary), summed over the active reps per class, in visits
   const cov = coverageSummary(covRows, freq, monthFrac(today, month));
   const coverage = ["A", "B", "C"].map(cls => {
@@ -92,7 +100,6 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
     insights.push({ tone: "red", icon: "🚩", title: `${r.rep_name}: ${r.redFlags} زيارة تحتاج إلى مراجعة`, text: "سُجّلت بشكل جماعي من المكان نفسه أو بعيدًا عن العيادة هذا الأسبوع", href: `/visits?tab=visits&repId=${r.rep_id}&flag=review&period=7d` });
   if (weekPlanned >= 5 && weekDone / weekPlanned < 0.6) insights.push({ tone: "amber", icon: "🗓️", title: `الالتزام بالخطط ${Math.round(weekDone / weekPlanned * 100)}% فقط`, text: `${weekDone} زيارة من ${weekPlanned} مخططة نُفّذت خلال آخر 7 أيام`, href: "/plans" });
   if (aGap.rows[0]?.n) insights.push({ tone: "amber", icon: "🩺", title: `أطباء فئة A دون زيارة منذ ${A_UNVISITED_DAYS} يومًا: ${aGap.rows[0].n}`, text: "هؤلاء أهم أطبائك — يُستحسن إدراجهم في خطة الأسبوع القادم", href: "/doctors?tab=insights" });
-  if (overdue.rows[0]?.n) insights.push({ tone: "blue", icon: "🔁", title: `متابعات تجاوزت موعدها: ${overdue.rows[0].n}`, text: "مواعيد متابعة حُدّدت في زيارات ولم يتواصل أحد مع الطبيب", href: "/visits?tab=visits" });
   const best = liveReps.find(r => r.visits >= 3 && r.redFlags === 0);
   if (best) insights.push({ tone: "green", icon: "🏆", title: `${best.rep_name} الأعلى جودة هذا الأسبوع`, text: `${best.visits} زيارة بمتوسط جودة ${best.avgQuality}/100 — يمكنك إرسال كلمة تشجيع له`, href: `/visits?tab=visits&repId=${best.rep_id}` });
 
@@ -113,11 +120,12 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
     inbox: box, pendingTotal, gaps, morning,
     pulse: {
       today: { active, reps: board.board.length },
-      quality: { week: thisWeek.kpi.avgQuality, lastWeek: lastWeek.kpi.avgQuality, visits: thisWeek.kpi.visits },
+      quality: { week: thisWeek.kpi.avgQuality, lastWeek: lastWeek.kpi.avgQuality },
+      visits: { week: thisWeek.kpi.visits, lastWeek: lastWeek.kpi.visits },
       coverage,
     },
     team: board.board.map(b => ({ rep_id: b.rep_id, rep_name: b.rep_name, state: b.state, visits: b.visits, planned: b.planned, done: b.done, startedAt: b.startedAt, lastAt: b.lastAt, openCheckins: b.openCheckins, redFlags: b.redFlags })),
-    daily, insights: insights.slice(0, 5),
+    insights: insights.slice(0, 5),
     activity: activity.rows.filter(a => activeNames.has(String((a as { who: string }).who))).slice(0, 12),
   };
 }

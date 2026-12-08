@@ -18,6 +18,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
   const NAV: NavItem[] = [
     // ── primary: the field work (always visible) ──
     { href: isAdmin ? "/admin" : "/", label: isAdmin ? "الرئيسية" : "يومي", icon: "dashboard", show: true, group: "primary" },
+    { href: "/work", label: "القرارات", icon: "work", show: isAdmin, group: "primary" }, // the one decisions queue
     { href: "/admin/reps", label: "المناديب", icon: "reps", show: isAdmin, group: "primary" },
     { href: "/visits", label: "الزيارات", icon: "visits", show: true, group: "primary" },
     { href: "/doctors", label: "الأطباء والعيادات", icon: "doctors", show: true, group: "primary" },

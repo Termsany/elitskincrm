@@ -1,6 +1,6 @@
 /**
  * The one definition of "waiting for the admin", as SQL conditions (no db import, so client code can use it).
- * The home inbox (lib/admin-dashboard), the action center on /work and the bell (lib/admin-action-center),
+ * The decisions queue on /work (lib/admin-dashboard `inbox`, summarized on the home), the bell (lib/admin-action-center)
  * and the report hub all count these, so the same item is counted the same way everywhere.
  */
 
@@ -25,3 +25,6 @@ export const overdueTaskSql = (today: string, t = "t") => `${t}.archived=false A
 
 /** Inbox groups that are the owner's alone: the sales manager does not get them (rep expenses, signatures, HR). */
 export const MANAGER_HIDDEN_GROUPS = ["expenses", "signs", "hr"];
+/** The decision groups this viewer may see: the sales manager loses the owner's groups. */
+export const groupsFor = <G extends { key: string }>(groups: G[], manager: boolean): G[] =>
+  manager ? groups.filter(g => !MANAGER_HIDDEN_GROUPS.includes(g.key)) : groups;
