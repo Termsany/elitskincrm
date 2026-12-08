@@ -7,6 +7,7 @@ import { coverageRows, frequencies, isDone, monthFrac, planAdherence } from "@/l
 import { coverageSummary, PLAN_STATUS, planPeriodLabel } from "@/lib/plan-week-core";
 import { MANAGER_HIDDEN_GROUPS, overdueTaskSql, pendingDoctorRequestSql, pendingHrRequestSql, pendingPlanSql, pendingServiceRequestSql } from "@/lib/admin-pending";
 import { dataGaps } from "@/lib/data-gaps";
+import { A_UNVISITED_DAYS } from "@/lib/owner-alerts-core";
 import { morningSummary } from "@/lib/morning-summary";
 import { addDays } from "@/lib/fmt";
 
@@ -69,7 +70,7 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
     query(`SELECT count(*)::int n FROM (${overdueFollowupsSql("$1::date")}) o`, [today]),
     query(`SELECT count(*)::int n FROM doctors d WHERE d.status='active' AND upper(d.classification)='A'
         AND NOT ${pausedByTeamSql("d.id", "$1::date")}
-        AND NOT EXISTS(SELECT 1 FROM visits v WHERE v.doctor_id=d.id AND ${isDone("v")} AND v.visited_at > now() - interval '30 days')`, [today]),
+        AND NOT EXISTS(SELECT 1 FROM visits v WHERE v.doctor_id=d.id AND ${isDone("v")} AND v.visited_at > now() - interval '${A_UNVISITED_DAYS} days')`, [today]),
   ]);
   const thisWeek = summarize(visits14.filter(v => v.day >= weekStart));
   const lastWeek = summarize(visits14.filter(v => v.day >= prevStart && v.day <= prevEnd));
@@ -90,7 +91,7 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
   for (const r of liveReps.filter(r => r.redFlags >= 3).slice(0, 2))
     insights.push({ tone: "red", icon: "🚩", title: `${r.rep_name}: ${r.redFlags} زيارة تحتاج إلى مراجعة`, text: "سُجّلت بشكل جماعي من المكان نفسه أو بعيدًا عن العيادة هذا الأسبوع", href: `/visits?tab=visits&repId=${r.rep_id}&flag=review&period=7d` });
   if (weekPlanned >= 5 && weekDone / weekPlanned < 0.6) insights.push({ tone: "amber", icon: "🗓️", title: `الالتزام بالخطط ${Math.round(weekDone / weekPlanned * 100)}% فقط`, text: `${weekDone} زيارة من ${weekPlanned} مخططة نُفّذت خلال آخر 7 أيام`, href: "/plans" });
-  if (aGap.rows[0]?.n) insights.push({ tone: "amber", icon: "🩺", title: `${aGap.rows[0].n} طبيب تصنيف A لم تتم زيارتهم منذ 30 يومًا`, text: "هؤلاء أهم أطبائك — يُستحسن إدراجهم في خطة الأسبوع القادم", href: "/doctors?tab=insights" });
+  if (aGap.rows[0]?.n) insights.push({ tone: "amber", icon: "🩺", title: `${aGap.rows[0].n} طبيب تصنيف A لم تتم زيارتهم منذ ${A_UNVISITED_DAYS} يومًا`, text: "هؤلاء أهم أطبائك — يُستحسن إدراجهم في خطة الأسبوع القادم", href: "/doctors?tab=insights" });
   if (overdue.rows[0]?.n) insights.push({ tone: "blue", icon: "🔁", title: `${overdue.rows[0].n} متابعة تجاوزت موعدها`, text: "مواعيد متابعة حُدّدت في زيارات ولم يتواصل أحد مع الطبيب", href: "/visits?tab=visits" });
   const best = liveReps.find(r => r.visits >= 3 && r.redFlags === 0);
   if (best) insights.push({ tone: "green", icon: "🏆", title: `${best.rep_name} الأعلى جودة هذا الأسبوع`, text: `${best.visits} زيارة بمتوسط جودة ${best.avgQuality}/100 — يمكنك إرسال كلمة تشجيع له`, href: `/visits?tab=visits&repId=${best.rep_id}` });

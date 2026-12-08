@@ -1,13 +1,15 @@
 import { query } from "@/lib/db";
 import { pausedSql, riyadhMonthStart } from "@/lib/doctor-pauses";
 import { isDone } from "@/lib/rep-metrics";
+import { A_UNVISITED_DAYS } from "@/lib/owner-alerts-core";
 
 /** Used when a doctor has no classification frequency. */
 const FALLBACK_GAP_DAYS = 10;
 /** THE overdue rule, used everywhere (rep alerts, admin alerts, doctors page, reports):
- *  a doctor is overdue when days since the last visit (completed or follow-up) exceed 30 ÷ visits-per-month of their class (A/B/C).
+ *  a doctor is overdue when days since the last visit (completed or follow-up) exceed 30 ÷ visits-per-month of their class (B/C);
+ *  class A is overdue from A_UNVISITED_DAYS days on (the owner's rule, the same as his alert; the gap is one less since the test is "exceeds").
  *  The rep badge and the doctors page "late" filter both leave out doctors paused this month or already in an upcoming plan. */
-export const gapSql = (pf = "pf") => `COALESCE(ceil(30.0 / NULLIF(${pf}.visits_per_month, 0)), ${FALLBACK_GAP_DAYS})::int`;
+export const gapSql = (pf = "pf") => `(CASE WHEN upper(${pf}.classification)='A' THEN ${A_UNVISITED_DAYS - 1} ELSE COALESCE(ceil(30.0 / NULLIF(${pf}.visits_per_month, 0)), ${FALLBACK_GAP_DAYS}) END)::int`;
 /** Joins a doctor to his class frequency, ignoring case; an unclassified doctor is class C (as in rep-metrics). */
 export const freqJoin = (d = "d", pf = "pf") => `LEFT JOIN plan_frequencies ${pf} ON upper(${pf}.classification)=upper(COALESCE(NULLIF(btrim(${d}.classification),''),'C'))`;
 

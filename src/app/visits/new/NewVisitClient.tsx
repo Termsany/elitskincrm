@@ -1,4 +1,5 @@
 "use client";
+import { A_UNVISITED_DAYS } from "@/lib/owner-alerts-core";
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -604,8 +605,10 @@ function ContextCard({ ctx, loading, products, onPresent, doctorId, onSame, alre
   if (loading && !ctx) return <div className="es-card space-y-2">{[0, 1, 2].map(i => <div key={i} className="es-shimmer h-5 rounded-lg" />)}</div>;
   if (!ctx) return null;
   const last = ctx.history[0];
-  const gap = ctx.doctor.visits_per_month ? Math.ceil(30 / ctx.doctor.visits_per_month) : null;
-  const late = gap !== null && ctx.daysSince !== null && ctx.daysSince > gap;
+  // the same overdue rule as lib/my-alerts: class A from A_UNVISITED_DAYS days on, the others after 30 ÷ visits a month
+  const isA = String(ctx.doctor.classification || "").trim().toUpperCase() === "A";
+  const gap = isA ? A_UNVISITED_DAYS : ctx.doctor.visits_per_month ? Math.ceil(30 / ctx.doctor.visits_per_month) : null;
+  const late = gap !== null && ctx.daysSince !== null && (isA ? ctx.daysSince >= gap : ctx.daysSince > gap);
   const name = (id: string) => products.find(p => p.id === id)?.name || "";
   return (
     <section className="es-card es-card-in space-y-3">
