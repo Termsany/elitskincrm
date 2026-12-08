@@ -41,17 +41,18 @@ export function PlanList({ plan, waiting, nextId, busy, onCheckIn }: { plan: Pla
 }
 
 /**
- * «هدفي»: % of the month target in a ring (coloured by pace, as on /sales), sold / target, the daily need; the products open on a tap.
+ * «هدفي» on the rep's home, «الهدف هذا الشهر» on his profile (`mine` false): % of the month target in a ring (coloured by pace,
+ * as on /sales), sold / target, the daily need; the products, each with its daily need, open on a tap.
  * The numbers are the rep's own «المتابعة» (lib/targets.repMonthShare).
  */
-export function GoalCard({ g }: { g: RepMonthShare }) {
+export function GoalCard({ g, mine = true }: { g: RepMonthShare; mine?: boolean }) {
   const t = targetRow(g.target, g.sales, g.target_to_date), color = PACE_COLOR[paceStatus(t.pace)];
   const left = Math.max(0, t.target - t.sold), pct = t.pct ?? 0, R = 42, C = 2 * Math.PI * R;
   return <section className={card} aria-labelledby="goal-h" style={{ animationDelay: "120ms" }}>
-    <div className="flex items-baseline justify-between gap-2"><h2 id="goal-h" className="es-card-title">هدفي</h2>
+    <div className="flex items-baseline justify-between gap-2"><h2 id="goal-h" className="es-card-title">{mine ? "هدفي" : "الهدف هذا الشهر"}</h2>
       <Link href="/sales" className="flex min-h-11 items-center text-[12.5px] font-medium text-[var(--accent-text)]">التفاصيل</Link></div>
     <div className="mt-1 flex items-center gap-5">
-      <div className="relative h-[104px] w-[104px] shrink-0" role="img" aria-label={`بلغت ${pct}% من هدف الشهر`}>
+      <div className="relative h-[104px] w-[104px] shrink-0" role="img" aria-label={`${mine ? "بلغت" : "بلغ"} ${pct}% من هدف الشهر`}>
         <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
           <circle cx="50" cy="50" r={R} fill="none" stroke="var(--surface-3)" strokeWidth="9" />
           <circle cx="50" cy="50" r={R} fill="none" stroke={color} strokeWidth="9" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(100, pct) / 100)} className="transition-[stroke-dashoffset] duration-700" />
@@ -63,14 +64,15 @@ export function GoalCard({ g }: { g: RepMonthShare }) {
           <div className="tabular-nums text-[var(--ink)]"><b className="text-[18px] font-semibold">{num(t.sold)}</b> <span className="text-[12.5px] text-[var(--muted)]">من {num(t.target)} ر.س</span></div></div>
         {left > 0 ? g.days_left > 0 && <div><div className="text-[12px] text-[var(--muted)]">المطلوب يوميًا</div>
           <div className="tabular-nums text-[var(--ink)]"><b className="text-[16px] font-semibold">{num(g.per_day.amount)}</b> <span className="text-[12.5px] text-[var(--muted)]">ر.س · {g.days_left} يوم عمل</span></div></div>
-          : <div className="text-[13px] font-semibold text-[var(--accent-text)]">بلغت هدف الشهر</div>}
+          : <div className="text-[13px] font-semibold text-[var(--accent-text)]">{mine ? "بلغت هدف الشهر" : "بلغ هدف الشهر"}</div>}
       </div>
     </div>
     {g.products.length > 1 && <details className="group mt-3 border-t border-[var(--border)]">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[13px] font-medium text-[var(--ink-soft)] [&::-webkit-details-marker]:hidden">حسب المنتج<Icon name="chevron" size={16} className="transition group-open:rotate-180" /></summary>
-      <ul className="pb-1">{g.products.map(p => <li key={p.id} className="flex min-h-10 items-center gap-2 text-[13px]">
-        <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} /><span className="min-w-0 flex-1 truncate text-[var(--ink)]" dir="auto">{p.name}</span>
-        <span dir="ltr" className="shrink-0 tabular-nums text-[var(--muted)]">{num(p.sales.amount)} / {num(p.target.amount)}</span><b className="w-11 shrink-0 text-left font-semibold tabular-nums text-[var(--ink)]">{p.pct === null ? "—" : `${p.pct}%`}</b>
+      <ul className="pb-1">{g.products.map(p => <li key={p.id} className="py-2 text-[13px]">
+        <div className="flex items-center gap-2"><i className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} /><span className="min-w-0 flex-1 truncate text-[var(--ink)]" dir="auto">{p.name}</span>
+          <span dir="ltr" className="shrink-0 tabular-nums text-[var(--muted)]">{num(p.sales.amount)} / {num(p.target.amount)}</span><b className="w-11 shrink-0 text-left font-semibold tabular-nums text-[var(--ink)]">{p.pct === null ? "—" : `${p.pct}%`}</b></div>
+        {g.days_left > 0 && (p.per_day.amount ?? 0) > 0 && <div className="mt-0.5 ps-4 text-[12px] text-[var(--muted)]">يوميًا <span className="tabular-nums">{num(p.per_day.amount)} ر.س</span>{(p.per_day.units ?? 0) > 0 && <span className="tabular-nums"> (≈ {num(Math.ceil(p.per_day.units!))} وحدة)</span>}</div>}
       </li>)}</ul>
     </details>}
   </section>;

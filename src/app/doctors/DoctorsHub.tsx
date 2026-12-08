@@ -61,14 +61,15 @@ function useMode() {
   return m;
 }
 
-/** `accounts`: show the clinics' Daftra accounts and balances (reps and the owner; never the sales manager). `initialIds`: only these doctors (a notification's list). */
-export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, initialQ = "", initialTab = "doctors", initialTag = "", initialIds = [] }: { isAdmin: boolean; canLink?: boolean; accounts: boolean; reps: Opt[]; initialQ?: string; initialTab?: Tab; initialTag?: string; initialIds?: string[] }) {
+/** `accounts`: show the clinics' Daftra accounts and balances (reps and the owner; never the sales manager). `initialIds`: only these doctors (a notification's list).
+ *  `initialRepId`: an admin opens one rep's doctors (the rep profile's «عرض الكل»). */
+export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, initialQ = "", initialTab = "doctors", initialTag = "", initialIds = [], initialRepId = "" }: { isAdmin: boolean; canLink?: boolean; accounts: boolean; reps: Opt[]; initialQ?: string; initialTab?: Tab; initialTag?: string; initialIds?: string[]; initialRepId?: string }) {
   const toast = useToast();
   const mode = useMode();
   const [tab, setTab] = useState<Tab>(initialTab);
   const [rows, setRows] = useState<HubDoctor[] | null>(null);
   const [days, setDays] = useState(90);
-  const [repId, setRepId] = useState("");
+  const [repId, setRepId] = useState(initialRepId);
   const [reload, setReload] = useState(0);
   const [q, setQ] = useState(initialQ);
   const [city, setCity] = useState(""); const [cls, setCls] = useState(""); const [clinic, setClinic] = useState("");

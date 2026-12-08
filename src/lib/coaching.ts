@@ -60,7 +60,7 @@ export type RideDetail = NonNullable<Awaited<ReturnType<typeof rideDetail>>>;
 /** A rep's rides the viewer may see (newest first), the competency trend over his shared rides, and the agreed actions. */
 export async function repCoaching(repId: string, v: Viewer) {
   const rides = (await query<RideRow & { visits: number }>(`SELECT ${RIDE_COLS}, (SELECT count(*)::int FROM coaching_ride_visits cv WHERE cv.ride_id=r.id) visits
-    FROM ${RIDE_FROM} WHERE r.rep_id=$1 AND ${seeRideSql(v, 2)} ORDER BY r.ride_date DESC, r.created_at DESC LIMIT 60`, [repId, v.id])).rows;
+    FROM ${RIDE_FROM} WHERE r.rep_id=$1 AND ${seeRideSql(v, 2)} ORDER BY r.ride_date DESC, r.created_at DESC LIMIT 60`, v.kind === "owner" ? [repId] : [repId, v.id])).rows; // the owner's rule takes no viewer parameter
   const ids = rides.map(r => r.id);
   const [scores, actions] = await Promise.all([scoresOf(ids), ids.length ? query<RideAction>(ACTIONS_SQL, [ids]).then(x => x.rows) : Promise.resolve([] as RideAction[])]);
   const shared = rides.filter(r => r.status === "shared");
