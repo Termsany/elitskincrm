@@ -1,4 +1,5 @@
 import type { Morning } from "./morning-summary";
+import { counted, REPS } from "./fmt";
 
 /** Admin home "health": one 0-100 score from three real signals, plus the weakest area to look at first. */
 export type HealthIn = {
@@ -40,9 +41,9 @@ export function startActions(i: ActionIn): Action[] {
   const out: Action[] = [];
   const red = i.insights.find(x => x.tone === "red");
   if (red) out.push({ id: "red", icon: "flag", tone: "red", prio: 95, title: red.title, sub: red.text, cta: "راجعها", href: red.href });
-  if (i.withPlan !== null && i.reps > 0 && i.withPlan < i.reps) { const m = i.reps - i.withPlan; out.push({ id: "plans", icon: "plans", tone: "amber", prio: 90, title: `${m} ${m === 1 ? "مندوب" : "مناديب"} بلا خطة للأسبوع القادم`, sub: "يُعدّ كل مندوب خطته ويرسلها إليك لاعتمادها", cta: "ذكّرهم", run: "remind" }); }
+  if (i.withPlan !== null && i.reps > 0 && i.withPlan < i.reps) { const m = i.reps - i.withPlan; out.push({ id: "plans", icon: "plans", tone: "amber", prio: 90, title: `${counted(m, REPS)} بلا خطة للأسبوع القادم`, sub: "يُعدّ كل مندوب خطته ويرسلها إليك لاعتمادها", cta: "ذكّرهم", run: "remind" }); }
   const m = i.morning;
-  if (m?.visits.idle.length) out.push({ id: "idle", icon: "reps", tone: "amber", prio: 60, title: `${m.visits.idle.length} بلا زيارات أمس`, sub: m.visits.idle.join("، "), cta: "المناديب", href: "/visits" });
+  if (m?.visits.idle.length) out.push({ id: "idle", icon: "reps", tone: "amber", prio: 60, title: `${counted(m.visits.idle.length, REPS)} بلا زيارات أمس`, sub: m.visits.idle.join("، "), cta: "المناديب", href: "/visits" });
   if (m && m.followupsToday > 0) out.push({ id: "fu", icon: "time", tone: "blue", prio: 50, title: `${m.followupsToday} متابعة مع أطباء اليوم`, sub: "مواعيد متابعة حُددت في الزيارات", cta: "فتح", href: "/visits?tab=visits" });
   return out.sort((a, b) => b.prio - a.prio).slice(0, 3);
 }

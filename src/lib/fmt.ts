@@ -24,3 +24,7 @@ export const short = (n: number) => { const a = Math.abs(n || 0); return a >= 1e
  * a caller that wants 0 there writes `pct(a, b) ?? 0`.
  */
 export const pct = (a: number, b: number): number | null => b ? Math.round((a / b) * 100) : null;
+
+/** «مندوب واحد»، «مندوبان»، «3 مناديب»، «12 مندوبًا»: an Arabic counted noun from its [one, two, plural, accusative] forms. */
+export const counted = (n: number, [one, two, few, many]: readonly [string, string, string, string]) => n === 1 ? `${one} واحد` : n === 2 ? two : `${n} ${n <= 10 ? few : many}`;
+export const REPS = ["مندوب", "مندوبان", "مناديب", "مندوبًا"] as const;

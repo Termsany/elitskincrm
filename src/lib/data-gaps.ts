@@ -1,13 +1,12 @@
 import { query } from "@/lib/db";
 import { clinicsOfClientSql } from "@/lib/clinic-groups";
 import { annualByRep } from "@/lib/targets";
+import { counted, REPS as REP } from "@/lib/fmt";
 
 /** Missing setup data the admin should fill (each item links to where it is fixed). Salary, hire-date (HR) and Daftra lines are hidden from the sales manager. */
 export type Gap = { key: string; tone: "red" | "amber" | "blue"; title: string; text: string; href: string; names?: string[]; deactivate?: Array<{ id: string; name: string; email: string }> };
 
-/** «3 مناديب»، «مندوبان»، «12 مندوبًا»: Arabic counted nouns for the gap titles. */
-const counted = (n: number, [one, two, few, many]: readonly [string, string, string, string]) => n === 1 ? `${one} واحد` : n === 2 ? two : `${n} ${n <= 10 ? few : many}`;
-const REP = ["مندوب", "مندوبان", "مناديب", "مندوبًا"] as const, CLIENT = ["عميل", "عميلان", "عملاء", "عميلًا"] as const, DOC = ["طبيب", "طبيبان", "أطباء", "طبيبًا"] as const;
+const CLIENT = ["عميل", "عميلان", "عملاء", "عميلًا"] as const, DOC = ["طبيب", "طبيبان", "أطباء", "طبيبًا"] as const;
 
 export async function dataGaps(meId: string, year: number, opts: { manager?: boolean } = {}): Promise<Gap[]> {
   const q = async <T extends Record<string, unknown>>(sql: string, v: unknown[] = []) => (await query<T>(sql, v)).rows;
