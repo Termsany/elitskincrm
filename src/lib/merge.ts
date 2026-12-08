@@ -9,7 +9,7 @@ import { isDone, lastVisitSql } from "@/lib/rep-metrics";
  */
 export class MergeError extends Error {}
 
-const DOCTOR_TABLES = ["visits", "tasks", "plan_items", "doctor_requests", "calendar_events", "doctor_followups", "detailing_sessions", "expenses"] as const;
+const DOCTOR_TABLES = ["visits", "tasks", "plan_items", "doctor_requests", "calendar_events", "doctor_followups", "detailing_sessions", "expenses", "visit_checkins"] as const;
 
 async function clientsOf(c: PoolClient, clinicId: string) {
   const r = await c.query<{ k: string }>(`SELECT b.client_id k FROM daftra_client_branches b WHERE b.clinic_id=$1

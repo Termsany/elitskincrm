@@ -79,6 +79,7 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
   await client.query(`UPDATE tasks t SET assigned_to=(SELECT ta.user_id FROM task_assignees ta WHERE ta.task_id=t.id AND ta.user_id<>$1 ORDER BY ta.user_id LIMIT 1) WHERE t.assigned_to=$1 AND NOT (t.created_by=$1 AND NOT EXISTS(SELECT 1 FROM task_assignees ta WHERE ta.task_id=t.id AND ta.user_id<>$1))`,[id]);
   await client.query("DELETE FROM task_assignees WHERE user_id=$1",[id]);
   if(taskIds.length)await client.query("DELETE FROM tasks WHERE id=ANY($1::uuid[])",[taskIds]);
+  await client.query("DELETE FROM visit_checkins WHERE rep_id=$1",[id]);
   await client.query("DELETE FROM visits WHERE sales_rep_id=$1",[id]);
   // his products lose their owner; their targets stay with the product for the next rep
   await client.query("UPDATE products SET rep_id=NULL WHERE rep_id=$1",[id]);

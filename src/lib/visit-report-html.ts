@@ -31,7 +31,7 @@ h1{font-size:15pt;margin:0 0 2px}
 .hd-side img{height:12mm}
 h2{font-size:9.4pt;margin:16px 0 6px}
 h2 .count{font-size:7.6pt}
-.sum{display:grid;grid-template-columns:repeat(4,1fr);margin-top:14px;border:1px solid var(--line);border-radius:10px}
+.sum{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:14px;border:1px solid var(--line);border-radius:10px}
 .sum>div{padding:8px 13px 7px;border-inline-start:1px solid var(--line)}
 .sum>div:first-child{border-inline-start:0}
 .sum .l{font-size:7.6pt;color:var(--muted)}
@@ -66,7 +66,6 @@ h3 .num{color:var(--muted);font-weight:500}
 .vt .when{font-size:7pt;color:var(--muted);margin-top:1px}
 .vt .q{font-weight:600}
 .vt .q.ok{color:#1b6b47}.vt .q.warn{color:#7a5106}.vt .q.bad{color:#a3262d}
-.vt .pend{display:block;font-size:6.6pt;color:#7a5106}
 .pill{font-size:7pt;padding:0 6px}
 .prod{display:inline-block;white-space:nowrap;margin-inline-end:9px;font-size:7.8pt}
 .prod i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-inline-end:4px;vertical-align:1px;background:#fff;box-shadow:inset 0 0 0 1px #b7c2c3}
@@ -114,7 +113,7 @@ const products = (xs: EVisit["presented"]) => xs.map(p => `<span class="prod"><i
 type DayVisit = RepDayReport["visits"][number];
 function visitRow(v: DayVisit) {
   const units = (xs: Array<{ quantity: number }>) => xs.reduce((s, x) => s + x.quantity, 0);
-  const samples = units(v.sampleItems), orders = units(v.orderItems), pending = v.orderItems.some(o => o.status === "pending");
+  const samples = units(v.sampleItems);
   const tags = [
     v.coach ? tag("brand", `مرافقة: ${esc(v.coach)}`) : "",
     ...v.competitors.map(c => tag(USE[c.usage]?.tone || "", `منافس: <bdi>${esc(clip(c.name, 24))}</bdi> · ${USE[c.usage]?.label || ""}${c.price !== null ? ` · ${esc(sar(c.price))}` : ""}`)),
@@ -129,9 +128,8 @@ function visitRow(v: DayVisit) {
 <td><span class="doc" dir="auto">${esc(v.doctor_name)}</span>${cls(v.classification)} <span class="where">${esc([v.clinic_name, v.city].filter(Boolean).join(" · "))}</span>${when ? `<div class="when">${when}</div>` : ""}</td>
 <td>${products(v.presented)}</td>
 <td class="c num">${samples || ""}</td>
-<td class="c">${orders ? `${n(orders)}${pending ? `<span class="pend">معلّق</span>` : ""}` : ""}</td>
 <td class="c">${v.score !== null ? `<span class="q num ${bandTone(v.band)}">${v.score}</span>` : ""}</td>
-</tr>${meta ? `<tr><td></td><td class="note" colspan="5"><div>${meta}</div></td></tr>` : ""}</tbody>`;
+</tr>${meta ? `<tr><td></td><td class="note" colspan="4"><div>${meta}</div></td></tr>` : ""}</tbody>`;
 }
 
 /** Planned doctors as one line: the ones still owed, then (dimmed) the ones visited on another day of the week. */
@@ -172,7 +170,7 @@ function notVisitedLines(d: RepDayReport) {
   return { html: line("مؤجلة", postponed) + line("ملغاة من الخطة", cancelled), doctors: new Set([...postponed, ...cancelled].map(v => v.doctor_id)) };
 }
 
-const VISIT_HEAD = `<thead><tr><th style="width:11mm">الوقت</th><th>الطبيب</th><th style="width:40%">المنتجات</th><th class="c" style="width:11mm">عينات</th><th class="c" style="width:11mm">طلبات</th><th class="c" style="width:11mm">الجودة</th></tr></thead>`;
+const VISIT_HEAD = `<thead><tr><th style="width:11mm">الوقت</th><th>الطبيب</th><th style="width:40%">المنتجات</th><th class="c" style="width:11mm">عينات</th><th class="c" style="width:11mm">الجودة</th></tr></thead>`;
 const visitTable = (vs: DayVisit[]) => `<table class="vt">${VISIT_HEAD}\n${vs.map(visitRow).join("\n")}\n</table>`;
 
 /**
@@ -201,12 +199,11 @@ ${signature}`);
     const [h1, m1] = d.first.split(":").map(Number), [h2, m2] = d.last.split(":").map(Number), m = h2 * 60 + m2 - h1 * 60 - m1;
     return `${n(d.first)} – ${n(d.last)}${m >= 60 ? ` (${n(Math.floor(m / 60))} س ${n(m % 60)} د)` : m > 0 ? ` (${n(m)} د)` : ""}`;
   })();
-  const ordersUnits = done.reduce((s, v) => s + v.orderItems.reduce((x, o) => x + o.quantity, 0), 0);
   const summary = `<div class="sum">
 ${sumCell("الزيارات المكتملة", `${n(k.visits)}<small>زيارة</small>`, [inPlan.length && `من الخطة ${n(inPlan.length)}`, outPlan.length && `خارجها ${n(outPlan.length)}`].filter(Boolean).join(" · "))}
 ${adh.planned ? sumCell("تنفيذ الخطة", n(`${pct(adh.done, adh.planned)}%`), `${n(`${adh.done}/${adh.planned}`)} من خطة اليوم`) : ""}
 ${scored ? sumCell("متوسط الجودة", n(`${k.avgQuality}<small>/100</small>`), bandsText(d.bands)) : ""}
-${sumCell("العينات · الطلبات", `${n(d.sampleUnits)} · ${n(k.orders)}`, ordersUnits ? `${n(ordersUnits)} وحدة مطلوبة` : "")}
+${sumCell("العينات", n(d.sampleUnits))}
 </div>
 ${subLine([span, `${n(k.doctors)} طبيب في ${n(k.clinics)} عيادة`,
     (["A", "B", "C"] as const).filter(c => d.classes[c]).map(c => `${cls(c)} ${n(d.classes[c])}`).join(" ") || null,
@@ -236,7 +233,6 @@ export function rangeHtml(d: RangeReport, a: ReportAssets, generatedAt = new Dat
 ${sumCell("الزيارات المكتملة", `${n(k.visits)}<small>زيارة</small>`, planned ? `من الخطة ${n(`${done}/${planned}`)} · التزام ${n(`${pct(done, planned)}%`)}` : "بدون خطط")}
 ${scored ? sumCell("متوسط الجودة", n(`${k.avgQuality}<small>/100</small>`), bandsText(d.bands)) : ""}
 ${sumCell("العينات", n(k.samples))}
-${sumCell("الطلبات", n(k.orders))}
 </div>
 ${subLine([`${n(k.doctors)} طبيب في ${n(k.clinics)} عيادة`, k.followups && `متابعات ${n(k.followups)}`,
     k.presented && `اهتمام بالمنتجات ${n(`${k.positivePct}%`)} من ${n(k.presented)} عرض`, k.detailMin && `عرض البروشورات ${n(k.detailMin)} د`,
@@ -252,9 +248,9 @@ ${subLine([`${n(k.doctors)} طبيب في ${n(k.clinics)} عيادة`, k.followu
     return { key, label: byDay ? arDay(key, { weekday: "long", day: "numeric", month: "short" }) : vs[0]?.rep_name || adh?.rep_name || "", vs, q: avg(vs), adh };
   })
     .sort((x, y) => byDay ? x.key.localeCompare(y.key) : (y.q ?? -1) - (x.q ?? -1) || y.vs.length - x.vs.length);
-  const table = `<h2>${byDay ? "الأيام" : "المناديب"}</h2><table class="vt"><thead><tr><th>${byDay ? "اليوم" : "المندوب"}</th><th class="c">المكتملة</th><th class="c">من الخطة</th><th class="c">خارج الخطة</th>${byDay ? "" : `<th class="c">تنفيذ الخطة</th>`}<th class="c">متوسط الجودة</th><th class="c">العينات</th><th class="c">الطلبات</th></tr></thead><tbody>
+  const table = `<h2>${byDay ? "الأيام" : "المناديب"}</h2><table class="vt"><thead><tr><th>${byDay ? "اليوم" : "المندوب"}</th><th class="c">المكتملة</th><th class="c">من الخطة</th><th class="c">خارج الخطة</th>${byDay ? "" : `<th class="c">تنفيذ الخطة</th>`}<th class="c">متوسط الجودة</th><th class="c">العينات</th></tr></thead><tbody>
 ${rows.map(r => `<tr><td class="doc">${esc(r.label)}</td><td class="c num">${r.vs.length}</td><td class="c num">${r.vs.filter(v => v.planned).length || ""}</td><td class="c num">${r.vs.filter(v => !v.planned).length || ""}</td>${byDay ? "" : `<td class="c">${r.adh?.planned ? `${n(`${pct(r.adh.done, r.adh.planned)}%`)} <span class="more num">${r.adh.done}/${r.adh.planned}</span>` : ""}</td>`}
-<td class="c">${r.q !== null ? `<span class="q num ${r.q >= 75 ? "ok" : r.q >= 50 ? "warn" : "bad"}">${r.q}</span>` : ""}</td><td class="c num">${r.vs.reduce((s, v) => s + v.samples, 0) || ""}</td><td class="c num">${r.vs.reduce((s, v) => s + v.orders, 0) || ""}</td></tr>`).join("")}
+<td class="c">${r.q !== null ? `<span class="q num ${r.q >= 75 ? "ok" : r.q >= 50 ? "warn" : "bad"}">${r.q}</span>` : ""}</td><td class="c num">${r.vs.reduce((s, v) => s + v.samples, 0) || ""}</td></tr>`).join("")}
 </tbody></table>`;
   const who = (v: EVisit) => byDay ? v.doctor_name : `${v.doctor_name} (${v.rep_name})`;
   const lowPlan = d.adherence.filter(x => x.planned && x.done / x.planned < 0.7).map(x => `${x.rep_name} ${pct(x.done, x.planned)}%`);

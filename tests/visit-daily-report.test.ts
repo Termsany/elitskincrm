@@ -102,7 +102,7 @@ describe("rep-day page", () => {
   };
   const visit = {
     id: "v", hm: "10:15", status: "completed", planned: true, coach: null as string | null, doctor_name: "د. سارة", classification: "A", clinic_name: "عيادة", city: "جدة", specialty: null,
-    score: 82, band: "excellent", presented: [] as Array<{ product_id: string; name: string; reaction: string }>, sampleItems: [], orderItems: [], detail_sec: 0, follow_up_at: null, follow_up_note: null, notes: "",
+    score: 82, band: "excellent", presented: [] as Array<{ product_id: string; name: string; reaction: string }>, sampleItems: [] as Array<{ name: string; quantity: number }>, detail_sec: 0, follow_up_at: null, follow_up_note: null, notes: "",
     lat: 24.7, lng: 46.7, accuracy_m: 12, distance_m: 40, burst_clinics: 0, burst_size: 0, flags: [] as Array<{ code: string; label: string; tone: string }>, competitors: [] as unknown[],
   };
   const kpi = { visits: 1, postponed: 0, cancelled: 0, doctors: 1, clinics: 1, avgQuality: 82, orders: 0, followups: 0, presented: 0, positivePct: 0 };
@@ -153,6 +153,12 @@ describe("rep-day page", () => {
     expect(html).not.toContain("ملغى خارج الخطة");
     expect(html).not.toContain(">مكتملة<");
   });
+  it("orders come from Daftra: the day counts samples only, with no orders cell or column", () => {
+    const html = body(repDayHtml({ ...day, visits: [{ ...visit, sampleItems: [{ name: "Q", quantity: 3 }] }], kpi: { ...kpi, orders: 4 }, sampleUnits: 3, bands: { excellent: 1, good: 0, weak: 0 }, first: "10:15", last: "10:15", adherence: { planned: 1, done: 1 } } as never, { fontCss: "", logo: "data:," }));
+    expect(html).toContain(`<div class="l">العينات</div><div class="v"><span class="num">3</span></div>`);
+    expect(html).not.toContain("طلب");
+    expect(html.match(/<th[ >]/g)).toHaveLength(5);
+  });
   it("products are short names with a reaction dot; the exceptions stop at five lines", () => {
     const presented = [{ product_id: "p", name: "Profhilo Structura Extra Long Name", reaction: "not_interested" }, { product_id: "q", name: "Sunekos", reaction: "interested" }];
     const rows = Array.from({ length: 3 }, (_, i) => ({ ...visit, id: `v${i}`, planned: false, score: 30, band: "weak", presented, notes: "",
@@ -177,6 +183,7 @@ describe("period / team page", () => {
     expect(html).toContain("جودة ضعيفة");
     expect(html).not.toContain("تفاصيل الزيارات");
     expect(html.match(/<tr>/g)).toHaveLength(3); // header + two reps
+    expect(html).not.toContain("الطلبات");
   });
 });
 

@@ -9,6 +9,7 @@ import { isDone } from "@/lib/rep-metrics";
 import { followupClosedSql } from "@/lib/followups-sql";
 import { notify } from "@/lib/notifications/notify";
 import { CompetitorError, saveVisitCompetitors } from "@/lib/competitors";
+import { linkCheckin } from "@/lib/visit-checkins";
 
 export async function GET(req: Request) {
   const { user, denied } = await requireUser();
@@ -81,9 +82,6 @@ export async function POST(req: Request) {
       if ((active.rows[0]?.n ?? 0) !== ids.length) return NextResponse.json({ error: "منتج غير متاح أو غير نشط" }, { status: 400 });
     }
   }
-  const filteredSamples = sampleItems;
-  const filteredOrders = orderItems;
-
   const client = await (await import("@/lib/db")).pool.connect();
   try {
     await client.query("BEGIN");
@@ -99,9 +97,12 @@ export async function POST(req: Request) {
     }
     const visitId = v.rows[0]?.id as string;
     if (!visitId) throw new Error("تعذر إنشاء الزيارة");
+    // a check-in at the clinic that day gives the visit its time and location
+    await linkCheckin(client, user.id, doctorId, visitId, visitedAt ?? new Date());
     for (const it of presentedProducts ?? []) await client.query("INSERT INTO visit_presented_products(visit_id, product_id, reaction) VALUES($1,$2,$3)", [visitId, it.productId, it.reaction]);
-    for (const it of filteredSamples) await client.query("INSERT INTO visit_items(visit_id, product_id, kind, quantity, sample_purpose) VALUES($1,$2,'sample',$3,$4)", [visitId, it.productId, it.quantity, it.purpose]);
-    for (const it of filteredOrders) {
+    for (const it of sampleItems) await client.query("INSERT INTO visit_items(visit_id, product_id, kind, quantity, sample_purpose) VALUES($1,$2,'sample',$3,$4)", [visitId, it.productId, it.quantity, it.purpose]);
+    // orders now come from Daftra; kept for visits queued offline by older app builds
+    for (const it of orderItems) {
       const order = await client.query("INSERT INTO visit_items(visit_id, product_id, kind, quantity, approval_status) VALUES($1,$2,'order',$3,'pending') RETURNING id", [visitId, it.productId, it.quantity]);
       await notify({ kind: "order_pending", to: { group: "staff" }, orderItemId: order.rows[0].id, message: `${user.name} أرسل طلبية جديدة تحتاج إلى اعتماد` }, client);
     }

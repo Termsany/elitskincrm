@@ -30,6 +30,15 @@ export const visitSchema = z.object({
   follow_up_note: z.string().max(1000, 'ملاحظة المتابعة 1000 حرف كحد أقصى').optional(),
   competitors: z.array(competitorEntrySchema).max(10).optional(),
 });
+/** «تسجيل حضور»: clientKey is the phone's key for the tap; checkedInAt is when it was captured (sent late when offline). */
+export const checkinSchema = z.object({
+  doctorId: z.string().uuid(),
+  clientKey: z.string().uuid(),
+  checkedInAt: z.string().max(40).optional(),
+  lat: z.coerce.number().min(-90).max(90).optional(),
+  lng: z.coerce.number().min(-180).max(180).optional(),
+  accuracy_m: z.coerce.number().min(0).max(100000).optional(),
+});
 export const loginSchema = z.object({ email: z.string().email().max(254), password: z.string().min(8).max(128) });
 export const userUpsertSchema = z.object({
   name: z.string().trim().min(2).max(80),

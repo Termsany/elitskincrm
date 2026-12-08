@@ -26,7 +26,7 @@ async function onLeave(repId: string, day: string) {
 }
 
 /**
- * One rep's day for the daily report: every visit (any status, in time order, one per doctor: see oneVisitPerDoctorDay) with its samples and orders, the day's plan
+ * One rep's day for the daily report: every visit (any status, in time order, one per doctor: see oneVisitPerDoctorDay) with its samples, the day's plan
  * (adherence by rep-metrics: an item is done by a done visit in its Sun–Sat week), the planned doctors he did not visit that day,
  * office time and leave. Null when the rep does not exist.
  */
@@ -37,8 +37,8 @@ export async function repDayData(day: string, repId: string) {
   const visits = (await enrichedVisits({ from: day, to: day, repId })).sort((a, b) => a.visited_at < b.visited_at ? -1 : a.visited_at > b.visited_at ? 1 : 0);
   const ids = visits.map(v => v.id);
   const [items, adh, plan, office, leave, competitors, rides] = await Promise.all([
-    ids.length ? query<{ visit_id: string; kind: string; quantity: number; name: string; approval_status: string }>(`SELECT vi.visit_id::text visit_id, vi.kind::text kind, vi.quantity, p.name, vi.approval_status
-      FROM visit_items vi JOIN products p ON p.id=vi.product_id WHERE vi.visit_id = ANY($1::uuid[]) ORDER BY p.name`, [ids]) : Promise.resolve({ rows: [] }),
+    ids.length ? query<{ visit_id: string; quantity: number; name: string }>(`SELECT vi.visit_id::text visit_id, vi.quantity, p.name
+      FROM visit_items vi JOIN products p ON p.id=vi.product_id WHERE vi.visit_id = ANY($1::uuid[]) AND vi.kind='sample' ORDER BY p.name`, [ids]) : Promise.resolve({ rows: [] }),
     planAdherence(day, day, [repId]),
     query<{ doctor_id: string; doctor_name: string; classification: string | null; clinic_name: string; city: string; done_week: boolean }>(`SELECT DISTINCT ON (d.id) d.id::text doctor_id, d.name doctor_name, d.classification,
         COALESCE(d.clinic_name,'') clinic_name, COALESCE(d.city,'') city, ${itemDone()} done_week
@@ -52,15 +52,11 @@ export async function repDayData(day: string, repId: string) {
     ids.length ? query<{ visit_id: string; coach: string }>(`SELECT cv.visit_id::text visit_id, u.name coach FROM coaching_ride_visits cv JOIN coaching_rides r ON r.id=cv.ride_id JOIN users u ON u.id=r.coach_id
       WHERE cv.visit_id = ANY($1::uuid[])`, [ids]) : Promise.resolve({ rows: [] as Array<{ visit_id: string; coach: string }> }),
   ]);
-  const byVisit = new Map<string, { samples: Array<{ name: string; quantity: number }>; orders: Array<{ name: string; quantity: number; status: string }> }>();
-  for (const it of items.rows) {
-    const x = byVisit.get(it.visit_id) || byVisit.set(it.visit_id, { samples: [], orders: [] }).get(it.visit_id)!;
-    if (it.kind === "sample") x.samples.push({ name: it.name, quantity: it.quantity });
-    else if (it.kind === "order") x.orders.push({ name: it.name, quantity: it.quantity, status: it.approval_status });
-  }
-  const all = visits.map(v => ({ ...v, sampleItems: byVisit.get(v.id)?.samples || [], orderItems: byVisit.get(v.id)?.orders || [], competitors: competitors.get(v.id) || [], coach: rides.rows.find(r => r.visit_id === v.id)?.coach || null }));
+  const samples = new Map<string, Array<{ name: string; quantity: number }>>();
+  for (const it of items.rows) (samples.get(it.visit_id) || samples.set(it.visit_id, []).get(it.visit_id)!).push({ name: it.name, quantity: it.quantity });
+  const all = visits.map(v => ({ ...v, sampleItems: samples.get(v.id) || [], competitors: competitors.get(v.id) || [], coach: rides.rows.find(r => r.visit_id === v.id)?.coach || null }));
   const day1 = oneVisitPerDoctorDay(all, (k, x) => {
-    k.sampleItems = [...k.sampleItems, ...x.sampleItems]; k.orderItems = [...k.orderItems, ...x.orderItems];
+    k.sampleItems = [...k.sampleItems, ...x.sampleItems];
     k.competitors = [...k.competitors, ...x.competitors.filter(c => !k.competitors.some(y => y.name === c.name))]; k.coach ||= x.coach;
   });
   const done = day1.filter(v => isDoneStatus(v.status));
@@ -74,7 +70,7 @@ export async function repDayData(day: string, repId: string) {
     day, rep, leave,
     visits: day1,
     kpi: summary.kpi, bands: summary.bands, classes,
-    sampleUnits: items.rows.filter(i => i.kind === "sample").reduce((a, i) => a + i.quantity, 0),
+    sampleUnits: items.rows.reduce((a, i) => a + i.quantity, 0),
     adherence: { planned: adh[0]?.planned ?? 0, done: adh[0]?.done ?? 0 },
     planned, missed: planned.filter(p => !p.visited),
     first: done[0]?.hm ?? null, last: done[done.length - 1]?.hm ?? null,

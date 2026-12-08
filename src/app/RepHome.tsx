@@ -13,6 +13,7 @@ import { Delta, KpiTile, QuickFab } from "./admin/DashParts";
 import type { RepWeek } from "@/lib/plan-week";
 import { RepStyles, SmartStrip, WeekStrip, TasksCard, RecentVisits, type TaskRow, type RecentRow } from "./RepParts";
 import { PACE_COLOR, paceStatus } from "@/lib/pace-rules";
+import CheckinCard from "./CheckinCard";
 
 type PlanItem = { id: string; doctor_id: string; doctor_name: string; clinic_name: string | null; city: string | null; phone: string | null; classification: string | null; note: string | null; done: boolean; done_at: string | null };
 type Home = {
@@ -212,6 +213,7 @@ export default function RepHome() {
     <div className="es-card-in flex items-end justify-between gap-3">
       <div><div className="text-[13px] text-[var(--muted)]">{dateLabel}</div><h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight text-[var(--ink)] sm:text-[30px]">{hello}، {d.name}</h1></div>
     </div>
+    <CheckinCard plan={d.plan} />
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:gap-5 xl:grid-cols-4">{hero}{tiles}</div>
     <div className="grid gap-4 lg:gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
       <div className="min-w-0 space-y-4 lg:space-y-5">
