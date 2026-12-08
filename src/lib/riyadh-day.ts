@@ -12,4 +12,4 @@ export function riyadhNow(at: Date = new Date()) {
 /** This month in Riyadh as YYYY-MM. */
 export const riyadhMonth = (at: Date = new Date()) => riyadhNow(at).month;
 /** Greeting for the Riyadh hour. */
-export const greeting = (hour: number = riyadhNow().hour) => hour < 12 ? "صباح الخير" : hour < 17 ? "مساء النور" : "مساء الخير";
+export const greeting = (hour: number = riyadhNow().hour) => hour < 12 ? "صباح الخير" : "مساء الخير";
