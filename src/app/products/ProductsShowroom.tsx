@@ -117,7 +117,7 @@ export default function ProductsShowroom({ doctors, canVisit }: { doctors: Docto
                 </div>
                 <div className="p-5">
                   <div className="flex min-w-0 items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: p.color }} /><div className="truncate text-[17px] font-semibold text-[var(--ink)]">{p.name}</div>{p.category && <span className="shrink-0 rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]">{p.category}</span>}</div>
-                  <div className="text-sm text-[var(--muted)] mt-1 line-clamp-2 min-h-[2.5rem]">{p.tagline || p.description || "—"}</div>
+                  {(p.tagline || p.description) && <div className="text-sm text-[var(--muted)] mt-1 line-clamp-2">{p.tagline || p.description}</div>}
                   <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--muted)]">
                     <span className="inline-flex items-center gap-1"><Icon name="file" size={13} />{p.brochures.length ? `${pages} صفحة` : "بدون بروشور"}</span>
                     {p.brochures.some(x => x.mime === "text/html") && <span>تفاعلي</span>}
