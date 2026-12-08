@@ -27,7 +27,7 @@ export function repDay(i: { visits: Stamp[]; checkins: Stamp[]; open: number; pl
 }
 
 /**
- * One row of «المبيعات مقابل التارجت» from a /sales row: sold and the month target in money, % of the month reached,
+ * One row of «المبيعات مقابل الهدف» from a /sales row: sold and the month target in money, % of the month reached,
  * where the month should be by today (% of the target, by working days), and the pace, sales ÷ target to date — the
  * scale «الفريق» on /sales colours by.
  */

@@ -96,7 +96,7 @@ function Dash() {
     </div>
   </section>;
 
-  // the sales chip of the health score reads the same team total as «المبيعات مقابل التارجت»
+  // the sales chip of the health score reads the same team total as «المبيعات مقابل الهدف»
   const tt = team?.total, tgt = tt?.target.amount ?? 0;
   const hIn: HealthIn = { salesPct: tgt > 0 ? Math.round((tt!.sales.amount ?? 0) / tgt * 100) : null, expectedPct: tgt > 0 ? (tt!.due.amount ?? 0) / tgt * 100 : null, coverage: p.coverage, quality: p.quality.visits ? p.quality.week : null };
   const aIn: ActionIn = { manager: mgr, reps: p.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: d.insights, morning: d.morning || null };

@@ -39,14 +39,14 @@ function Row({ name, dot, r }: { name: string; dot?: string; r: ReturnType<typeo
   </li>;
 }
 
-/** «المبيعات مقابل التارجت»: this month from the /sales views (lib/targets), so the numbers always match /sales. */
+/** «المبيعات مقابل الهدف»: this month from the /sales views (lib/targets), so the numbers always match /sales. */
 export function SalesTarget({ month, team, products, owner }: { month: string; team: TeamSales; products: ProductSales | null; owner: boolean }) {
   const t = teamLine(team.total, team.reps);
   const reps = team.reps.map(r => ({ id: r.rep_id, name: r.name, r: targetRow(r.target, r.sales, r.target_to_date) })).filter(x => x.r.target > 0 || x.r.sold > 0).sort((a, b) => b.r.sold - a.r.sold);
   const prods = (products?.products || []).map(p => ({ id: p.id, name: p.name, color: p.color, r: targetRow(p.target, p.sales, p.target_to_date) })).filter(x => x.r.target > 0 || x.r.sold > 0).sort((a, b) => b.r.target - a.r.target);
   return <section id="dash-sales" className={`${card} dz-in scroll-mt-24`} aria-labelledby="sales-h">
     <div className="flex items-start justify-between gap-2">
-      <div><h2 id="sales-h" className="es-card-title">المبيعات مقابل التارجت</h2><div className="es-card-sub mt-0.5">{MONTHS[Number(month.slice(5, 7)) - 1]} {month.slice(0, 4)}</div></div>
+      <div><h2 id="sales-h" className="es-card-title">المبيعات مقابل الهدف</h2><div className="es-card-sub mt-0.5">{MONTHS[Number(month.slice(5, 7)) - 1]} {month.slice(0, 4)}</div></div>
       <Link href="/sales" aria-label="تفاصيل المبيعات" className="es-iconbtn es-iconbtn-sm"><Icon name="expand" size={16} /></Link>
     </div>
     <div className="mt-4 flex flex-wrap items-baseline gap-x-2">
