@@ -156,11 +156,11 @@ export default function TeamBoard({ initialStart = "", initialRep = "" }: { init
           <button type="button" onClick={() => pick(r.id)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 rounded-2xl px-2.5 py-3 text-right transition hover:bg-[var(--surface-2)] lg:grid-cols-[minmax(0,1.2fr)_auto_minmax(0,2fr)]">
             <div className="min-w-0"><div className="flex items-center gap-2"><b className="truncate text-sm font-medium text-[var(--ink)]" dir="auto">{r.name}</b>{waiting.has(r.id) && <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--warn)]" aria-label="بانتظار قرارك" />}</div>
               <div className="mt-1"><StatusPill status={r.status} /></div></div>
-            <div className="flex gap-4 text-center">
+            {r.planned > 0 && <div className="flex gap-4 text-center">
               <div><div className="text-[11px] text-[var(--muted)]">اليوم</div><b className={`text-sm font-semibold tabular-nums ${tp === null ? "text-[var(--muted)]" : ""}`}>{r.today?.planned ? `${tp}%` : "—"}</b><div className="text-[10.5px] tabular-nums text-[var(--muted)]">{r.today?.planned ? `${r.today.done}/${r.today.planned}` : ""}</div></div>
-              <div><div className="text-[11px] text-[var(--muted)]">الأسبوع</div><b className="text-sm font-semibold tabular-nums">{wp === null ? "—" : `${wp}%`}</b><div className="text-[10.5px] tabular-nums text-[var(--muted)]">{r.planned ? `${r.done}/${r.planned}` : ""}</div></div>
-            </div>
-            <div className="col-span-2 grid gap-1 lg:col-span-1" style={{ gridTemplateColumns: `repeat(${Math.max(5, r.days.length)}, minmax(0, 1fr))` }}>{r.days.map(d => <Cell key={d.date} d={d} today={t.today} />)}</div>
+              <div><div className="text-[11px] text-[var(--muted)]">الأسبوع</div><b className="text-sm font-semibold tabular-nums">{wp === null ? "—" : `${wp}%`}</b><div className="text-[10.5px] tabular-nums text-[var(--muted)]">{r.done}/{r.planned}</div></div>
+            </div>}
+            {r.planned > 0 && <div className="col-span-2 grid gap-1 lg:col-span-1" style={{ gridTemplateColumns: `repeat(${Math.max(5, r.days.length)}, minmax(0, 1fr))` }}>{r.days.map(d => <Cell key={d.date} d={d} today={t.today} />)}</div>}
           </button>
         </li>; })}</ul>
       {!t.board.length && <p className="p-6 text-center text-sm text-[var(--muted)]">لا يوجد مناديب</p>}
