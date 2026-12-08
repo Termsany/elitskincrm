@@ -231,6 +231,12 @@ export async function sampleRates(from: string, to: string, today: string, opts:
   return new Map([...by].map(([id, xs]) => [id, tally(xs).rate]));
 }
 
+/** One rep's (product owner's) sample conversion for attempts started in [from, to]: the same tally as his row in «العينات». */
+export async function repSamples(repId: string, from: string, to: string, today: string) {
+  const { list } = await judgedSamples(from, to, today);
+  return tally(list.filter(a => a.rep_id === repId));
+}
+
 /** «العينات»: per rep (product owner), per product, and the doctors who take samples without ordering. */
 export async function teamSamples(from: string, to: string, today: string) {
   const [{ f, list, unlinked }, reps] = await Promise.all([judgedSamples(from, to, today), query<{ id: string; name: string }>("SELECT id::text id, name FROM users WHERE role='sales_rep' ORDER BY name")]);

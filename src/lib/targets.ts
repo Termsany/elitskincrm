@@ -139,16 +139,19 @@ export async function companyMonthTarget(month: string): Promise<number> {
   return (await companyMonthTargets(Number(month.slice(0, 4)))).get(month) ?? 0;
 }
 /**
- * The rep home card «هدفي هذا الشهر»: his «المتابعة» for the month (same target, sales, pace and daily need as /sales),
- * trimmed to the summary and the products with a target or a sale. Null when he has no target this month.
+ * «هدفي هذا الشهر» (the rep's home) and «الهدف هذا الشهر» (his profile): his «المتابعة» for the month (same target, sales, pace
+ * and daily need as /sales), trimmed to the summary and the products with a target or a sale; each product's daily need over the
+ * same remaining working days. Null when he has no target this month.
  */
 export async function repMonthShare(repId: string, month: string, today = riyadhToday()) {
   const f = await followView(repId, { kind: "month", month }, today);
   const s = f.summary;
   if (!((s.target.amount ?? 0) > 0)) return null;
+  const perDay = (t: number | null, v: number | null) => s.days_left ? r2(Math.max(0, (t ?? 0) - (v ?? 0)) / s.days_left) : 0;
   return {
     target: s.target, sales: s.sales, pct: s.pct, target_to_date: s.target_to_date, per_day: s.per_day, days_left: s.days_left, projected: s.projected,
-    products: f.products.filter(p => (p.target.amount ?? 0) > 0 || (p.sales.amount ?? 0) > 0).map(p => ({ id: p.id, name: p.name, color: p.color, target: p.target, sales: p.sales, pct: p.pct })),
+    products: f.products.filter(p => (p.target.amount ?? 0) > 0 || (p.sales.amount ?? 0) > 0).map(p => ({ id: p.id, name: p.name, color: p.color, target: p.target, sales: p.sales, pct: p.pct,
+      per_day: { amount: perDay(p.target.amount, p.sales.amount), units: perDay(p.target.units, p.sales.units) } })),
   };
 }
 export type RepMonthShare = NonNullable<Awaited<ReturnType<typeof repMonthShare>>>;

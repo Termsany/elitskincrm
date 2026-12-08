@@ -6,49 +6,49 @@ import { riyadhToday, UUID_RE } from "@/lib/fmt";
 import { repBoard } from "@/lib/rep-board";
 import { repWeek } from "@/lib/plan-week";
 import { weekStartOf } from "@/lib/plan-week-core";
-import { isDone, itemDone, visitDay } from "@/lib/rep-metrics";
+import { itemDone } from "@/lib/rep-metrics";
 import { leaveBalances, payrollMonth } from "@/lib/hr";
 import { custodyOf } from "@/lib/custody";
+import { repOverview, repVisits } from "@/lib/rep-profile";
+import { profileViewer } from "@/lib/rep-profile-core";
 import RepProfile from "./RepProfile";
-import { TABS, type Tab } from "./tabs";
+import { pickTab } from "./tabs";
 import { viewerOf } from "@/lib/coaching-core";
 import { repCoaching } from "@/lib/coaching";
 
 const PAGE = 25;
 type SP = { tab?: string; page?: string; month?: string };
 
-/** One rep: «نظرة», his visits (paged), his plans, the monthly report, «التطوير» (coaching rides) and, for the owner, the custody and the account and HR file. Each tab loads only its own data. */
+/**
+ * «ملف المندوب»: «الملف» (his day, target, plan compliance and visit quality, doctors to visit, rides and last visits), his visits
+ * (paged), his plans and this week, the monthly report, «التطوير» (coaching rides) and, under «إدارة» for the owner only, the custody
+ * and the account and HR file. Each tab loads only its own data. A rep never opens it; the sales manager never gets the owner's tabs.
+ */
 export default async function RepPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role !== "admin") redirect("/");
+  const viewer = profileViewer(user);
+  if (!viewer) redirect("/");
   const { id } = await params, sp = await searchParams;
   if (!UUID_RE.test(id)) notFound();
-  const owner = !user.manager, today = riyadhToday();
-  const tab: Tab = TABS.some(t => t.key === sp.tab && (owner || !("owner" in t))) ? sp.tab as Tab : "overview";
+  const owner = viewer === "owner", today = riyadhToday();
+  const tab = pickTab(sp.tab, owner);
   const row = (await repBoard(today, { manager: !owner, repId: id })).rows[0];
   if (!row) notFound();
 
   let body: Parameters<typeof RepProfile>[0]["data"];
-  if (tab === "overview") body = { tab, week: await repWeek(id, weekStartOf(today), today) };
+  if (tab === "overview") body = { tab, view: JSON.parse(JSON.stringify(await repOverview(id, today, viewerOf(user)!))) };
   else if (tab === "visits") {
     const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
-    const [list, total] = await Promise.all([
-      query<{ id: string; day: string; time: string; status: string; done: boolean; doctor_id: string; doctor: string; clinic: string; cls: string | null; notes: string; samples: number }>(`
-        SELECT v.id::text id, ${visitDay()}::text AS day, to_char(v.visited_at AT TIME ZONE 'Asia/Riyadh','HH24:MI') "time", v.status::text status, ${isDone()} done,
-          d.id::text doctor_id, d.name doctor, COALESCE(d.clinic_name,'') clinic, NULLIF(upper(d.classification),'') cls, COALESCE(v.notes,'') notes,
-          (SELECT COALESCE(sum(vi.quantity),0)::int FROM visit_items vi WHERE vi.visit_id=v.id AND vi.kind='sample') samples
-        FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE v.sales_rep_id=$1 ORDER BY v.visited_at DESC LIMIT ${PAGE} OFFSET $2`, [id, (page - 1) * PAGE]),
-      query<{ n: number }>("SELECT count(*)::int n FROM visits WHERE sales_rep_id=$1", [id]),
-    ]);
-    body = { tab, page, pages: Math.max(1, Math.ceil(total.rows[0].n / PAGE)), total: total.rows[0].n, visits: list.rows };
+    const [visits, total] = await Promise.all([repVisits(id, PAGE, (page - 1) * PAGE), query<{ n: number }>("SELECT count(*)::int n FROM visits WHERE sales_rep_id=$1", [id])]);
+    body = { tab, page, pages: Math.max(1, Math.ceil(total.rows[0].n / PAGE)), total: total.rows[0].n, visits };
   } else if (tab === "plans") {
-    const plans = await query<{ id: string; period: string; start: string; end: string; status: string; planned: number; done: number }>(`
+    const [week, plans] = await Promise.all([repWeek(id, weekStartOf(today), today), query<{ id: string; period: string; start: string; end: string; status: string; planned: number; done: number }>(`
       SELECT p.id::text id, p.period::text period, p.period_start::text start, p.period_end::text "end", p.status::text status,
         (SELECT count(*)::int FROM plan_items pi WHERE pi.plan_id=p.id) planned,
         (SELECT count(*) FILTER (WHERE ${itemDone()})::int FROM plan_items pi WHERE pi.plan_id=p.id) done
-      FROM plans p WHERE p.user_id=$1 ORDER BY p.period_start DESC, p.created_at DESC LIMIT 12`, [id]);
-    body = { tab, plans: plans.rows };
+      FROM plans p WHERE p.user_id=$1 ORDER BY p.period_start DESC, p.created_at DESC LIMIT 12`, [id])]);
+    body = { tab, week, plans: plans.rows };
   } else if (tab === "report") {
     const month = /^20\d\d-(0[1-9]|1[0-2])$/.test(sp.month || "") && sp.month! <= today.slice(0, 7) ? sp.month! : today.slice(0, 7);
     body = { tab, month };

@@ -202,14 +202,14 @@ export function summarize(vs: EVisit[]) {
   return { kpi, bands, reps, products, days, classes: cls };
 }
 
-/** Today per active rep: his day (lib/home-core: started by a check-in or a visit), plan progress, open check-ins, quality and the visit timeline. */
-export async function todayBoard() {
+/** Today per active rep (or only `repId`): his day (lib/home-core: started by a check-in or a visit), plan progress, open check-ins, quality and the visit timeline. */
+export async function todayBoard(repId?: string) {
   const t = riyadhToday();
-  const reps = await activeReps();
+  const reps = await activeReps(repId);
   const hm = (c: string) => `to_char(${c} AT TIME ZONE 'Asia/Riyadh','HH24:MI')`;
   const [vs, adh, todo, work, ins] = await Promise.all([
-    enrichedVisits({ from: t, to: t }),
-    planAdherence(t, t),
+    enrichedVisits({ from: t, to: t, repId }),
+    planAdherence(t, t, repId ? [repId] : undefined),
     query(`SELECT p.user_id::text rep_id, json_agg(json_build_object('doctor_id',pi.doctor_id,'doctor_name',d.name,'clinic',d.clinic_name,'classification',d.classification,'done',${itemDone()}) ORDER BY pi.sort_order) items
       FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id WHERE ${countedPlan()} AND pi.planned_date=$1::date GROUP BY 1`, [t]),
     workDays(reps.map(r => r.id), t, t),
