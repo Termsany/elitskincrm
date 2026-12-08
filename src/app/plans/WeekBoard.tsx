@@ -113,7 +113,7 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
   const draft = w.plans.find(p => p.status === "draft" || p.status === "needs_revision");
   const revision = w.plans.find(p => p.status === "needs_revision");
   const openDays = w.days.filter(d => !d.closed && d.date >= w.today).map(d => d.date);
-  const live = w.end >= w.today;
+  const live = w.end >= w.today, started = w.start <= w.today; // a week that has not started has nothing to record or count yet
   const sel = w.days.find(d => d.date === day) || w.days[0];
   const dayItems = w.items.filter(i => i.date === sel.date);
   const weekPct = pct(k.done, k.planned);
@@ -130,7 +130,7 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
     const targets = openDays.filter(d => d !== it.date);
     const actions = it.state !== "done" && live && <>
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        {(it.state === "today" || it.state === "upcoming") && <Link href={`/visits/new?doctorId=${it.doctor_id}`} className="es-btn-accent !min-h-9 !rounded-xl !px-3 !text-xs">تسجيل زيارة</Link>}
+        {started && (it.state === "today" || it.state === "upcoming") && <Link href={`/visits/new?doctorId=${it.doctor_id}`} className="es-btn-accent !min-h-9 !rounded-xl !px-3 !text-xs">تسجيل زيارة</Link>}
         {it.state === "missed" && openDays.includes(w.today) && <button type="button" disabled={busy === it.id} onClick={() => void move(it, w.today)} className="es-btn-soft !min-h-9 !rounded-xl !bg-[var(--surface)] !px-3 !text-xs">نقلها إلى اليوم</button>}
         {targets.length > 0 && <button type="button" aria-expanded={isOpen && open?.kind === "move"} onClick={() => setOpen(isOpen && open?.kind === "move" ? null : { id: it.id, kind: "move" })} className="es-btn-soft !min-h-9 !rounded-xl !bg-[var(--surface)] !px-3 !text-xs">نقل</button>}
         {it.date >= w.today && <button type="button" aria-expanded={isOpen && open?.kind === "remove"} onClick={() => setOpen(isOpen && open?.kind === "remove" ? null : { id: it.id, kind: "remove" })} className="min-h-9 rounded-xl px-2 text-xs font-medium text-[var(--muted)] hover:text-[var(--danger)]">حذف</button>}
@@ -155,7 +155,8 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
     </div>
     {revision?.admin_note && <div className={`mt-4 rounded-2xl px-3.5 py-3 text-sm ${TONE.bad}`}><b className="font-semibold">ملاحظة المدير:</b> <span dir="auto">{revision.admin_note}</span></div>}
     <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-3">
-      <div><div className="text-[12px] text-[var(--muted)]">نُفّذ هذا الأسبوع</div><div className="flex items-baseline"><span className="es-num es-num-md">{k.done}</span><span className="es-unit">من {k.planned} زيارة{weekPct !== null ? ` · ${weekPct}%` : ""}</span></div></div>
+      {started ? <div><div className="text-[12px] text-[var(--muted)]">نُفّذ هذا الأسبوع</div><div className="flex items-baseline"><span className="es-num es-num-md">{k.done}</span><span className="es-unit">من {k.planned} زيارة{weekPct !== null ? ` · ${weekPct}%` : ""}</span></div></div>
+        : <div><div className="text-[12px] text-[var(--muted)]">زيارات مخططة · يبدأ الأسبوع {dayName(w.start)} {dm(w.start)}</div><div className="flex items-baseline"><span className="es-num es-num-md">{k.planned}</span><span className="es-unit">زيارة</span></div></div>}
       {k.missed > 0 && <div><div className="text-[12px] text-[var(--muted)]">فائتة</div><div className="flex items-baseline"><span className="es-num es-num-md text-[var(--danger)]">{k.missed}</span></div></div>}
     </div>
     {live && <div className="mt-5 flex flex-wrap gap-2">
