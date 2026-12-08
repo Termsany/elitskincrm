@@ -15,8 +15,8 @@ type V = { id: string; visited_at: string; created_at?: string; day: string; not
   follow_up_at: string | null; follow_up_note: string; follow_up_open: boolean; items: Item[]; presented: Array<{ product_id: string; product_name: string; reaction: string }>; attachments: Array<{ id: string; file_name: string }> };
 type Stats = { today: string; visits: number; result: number };
 type Flag = "" | "followup" | "order" | "sample" | "noresult" | "cancelled";
-const FLAGS: Array<[Flag, string]> = [["", "الكل"], ["followup", "تحتاج متابعة"], ["order", "بها طلب"], ["sample", "بها عينات"], ["noresult", "بلا نتيجة"], ["cancelled", "ملغاة"]];
-const PERIODS: Array<[string, string]> = [["week", "هذا الأسبوع"], ["month", "هذا الشهر"], ["all", "الكل"]];
+const FLAGS: Array<[Flag, string]> = [["", "كل الحالات"], ["followup", "تحتاج متابعة"], ["order", "بها طلب"], ["sample", "بها عينات"], ["noresult", "بلا نتيجة"], ["cancelled", "ملغاة"]];
+const PERIODS: Array<[string, string]> = [["week", "هذا الأسبوع"], ["month", "هذا الشهر"], ["all", "كل الفترات"]];
 const PAGE = 40;
 const dayTitle = (d: string, today: string) => d === today ? "اليوم" : d === addDays(today, -1) ? "أمس" : new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
 const time = (s: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" }).format(new Date(s));
@@ -136,9 +136,11 @@ export default function MyVisits({ initialVisit = "" }: { initialVisit?: string 
     <div className="sticky top-2 z-10 space-y-2.5 rounded-[22px] bg-[color-mix(in_oklab,var(--surface)_94%,transparent)] p-3 backdrop-blur">
       <div className="relative"><Icon name="search" size={17} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
         <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="طبيب أو عيادة أو كلمة في الملاحظات" aria-label="بحث في الزيارات" className={`${FIELD} !pr-10`} /></div>
-      <div className="es-tabs">
+      {/* two separate groups: the period (one always on) and the visit status */}
+      <div role="group" aria-label="الفترة" className="es-tabs">
         {PERIODS.map(([k, l]) => <button key={k} type="button" aria-pressed={period === k} onClick={() => setPeriod(k)} className="es-tabpill !h-9 !bg-[var(--surface-2)] aria-pressed:!bg-[var(--accent)] aria-pressed:!text-[var(--accent-ink)]">{l}</button>)}
-        <span className="mx-0.5 w-px shrink-0 bg-[var(--surface-3)]" />
+      </div>
+      <div role="group" aria-label="الحالة" className="es-tabs border-t border-[var(--border)] pt-2.5">
         {FLAGS.map(([k, l]) => <button key={k || "all"} type="button" aria-pressed={flag === k} onClick={() => setFlag(k)} className="es-tabpill !h-9 !bg-[var(--surface-2)] aria-pressed:!bg-[var(--surface-3)]">{l}</button>)}
       </div>
     </div>
