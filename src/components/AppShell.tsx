@@ -5,6 +5,7 @@ import TopBar from "./TopBar";
 import { BrandMark } from "@/components/Logo";
 import CommandPalette from "@/components/CommandPalette";
 import GlobalFx from "@/components/GlobalFx";
+import DeviceReport from "@/components/DeviceReport";
 import { getCurrentUser } from "@/lib/session";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -32,6 +33,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
     { href: "/work", label: "الطلبات والإجازات", icon: "work", show: !isAdmin, group: "more" },
     { href: "/coaching", label: "تطويري", icon: "trophy", show: !isAdmin, group: "more" },
     { href: "/admin/requests", label: "الطلبات والإجازات", icon: "requests", show: isAdmin && !manager, group: "more" },
+    { href: "/guide", label: "دليل المندوب", icon: "guide", show: true, group: "more" },
     { href: "/account", label: "الإعدادات", icon: "account", show: true, group: "more" },
   ];
   const items = NAV.filter((n) => n.show);
@@ -58,5 +60,6 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
     </div>
     {isAdmin && <CommandPalette />}
     <GlobalFx />
+    <DeviceReport />
   </div>;
 }

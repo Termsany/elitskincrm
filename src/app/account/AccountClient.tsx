@@ -2,28 +2,14 @@
 import { useEffect, useState } from "react";
 import { Head, FIELD, LABEL, Pill, TONE } from "@/components/ui";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { currentPlatform, disablePush, enablePush, isStandalone, readPush } from "@/lib/push-client";
+import type { PushState as DevicePush } from "@/lib/device-status";
 
-type PushState = "loading" | "unsupported" | "ios-install" | "denied" | "off" | "on";
+type PushState = DevicePush | "loading" | "ios-install";
 const PUSH_LABEL: Record<PushState, string> = { loading: "…", unsupported: "غير مدعوم", "ios-install": "غير مدعوم", denied: "غير مفعّلة", off: "غير مفعّلة", on: "مفعّلة على هذا الجهاز" };
 
 /** Result line under a form (ok / error). */
 const Note = ({ m }: { m: { ok: boolean; text: string } }) => <div role="status" className={`mt-3 rounded-2xl p-3 text-sm ${m.ok ? TONE.ok : TONE.bad}`}>{m.text}</div>;
-
-function keyBytes(base64url: string) {
-  const b64 = (base64url + "=".repeat((4 - base64url.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/");
-  return Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-}
-function sameKey(a: ArrayBuffer | null | undefined, b: Uint8Array) {
-  if (!a) return false;
-  const x = new Uint8Array(a);
-  return x.length === b.length && x.every((v, i) => v === b[i]);
-}
-async function pushKey(): Promise<Uint8Array | null> {
-  const r = await fetch("/api/push/key", { cache: "no-store" }).catch(() => null);
-  const j = await r?.json().catch(() => null);
-  return r?.ok && typeof j?.publicKey === "string" ? keyBytes(j.publicKey) : null;
-}
-const saveSub = (sub: PushSubscription) => fetch("/api/push/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sub.toJSON()) });
 
 /** Phone notifications (Web Push) for this device. */
 function PushCard() {
@@ -32,49 +18,20 @@ function PushCard() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => {
     let live = true;
-    (async () => {
-      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-      const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { if (live) setState(ios && !standalone ? "ios-install" : "unsupported"); return; }
-      if (Notification.permission === "denied") { if (live) setState("denied"); return; }
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      if (!sub || Notification.permission !== "granted") { if (live) setState("off"); return; }
-      // a subscription made with an older server key no longer works: drop it so it can be enabled again
-      const key = await pushKey();
-      if (key && !sameKey(sub.options.applicationServerKey, key)) { await sub.unsubscribe().catch(() => false); if (live) setState("off"); return; }
-      await saveSub(sub).catch(() => null);
-      if (live) setState("on");
-    })().catch(() => { if (live) setState("unsupported"); });
+    // an iPhone has Web Push only in the app added to the home screen
+    readPush(true).then(p => { if (live) setState(p === "unsupported" && currentPlatform() === "ios" && !isStandalone() ? "ios-install" : p); }, () => { if (live) setState("unsupported"); });
     return () => { live = false; };
   }, []);
   async function enable() {
     setBusy(true); setMsg(null);
-    try {
-      const perm = await Notification.requestPermission();
-      if (perm !== "granted") { setState(perm === "denied" ? "denied" : "off"); setMsg({ ok: false, text: "لم يُمنح إذن الإشعارات" }); return; }
-      const key = await pushKey();
-      if (!key) { setMsg({ ok: false, text: "تعذّر تفعيل الإشعارات، حاول لاحقًا" }); return; }
-      const reg = await navigator.serviceWorker.ready;
-      const old = await reg.pushManager.getSubscription();
-      if (old && !sameKey(old.options.applicationServerKey, key)) await old.unsubscribe().catch(() => false);
-      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key as BufferSource });
-      const r = await saveSub(sub);
-      if (!r.ok) { await sub.unsubscribe().catch(() => false); setMsg({ ok: false, text: "تعذّر حفظ الاشتراك على الخادم" }); return; }
-      setState("on"); setMsg({ ok: true, text: "تم تفعيل الإشعارات على هذا الجهاز" });
-    } catch { setMsg({ ok: false, text: "تعذّر تفعيل الإشعارات على هذا الجهاز" }); }
-    finally { setBusy(false); }
+    const r = await enablePush();
+    setBusy(false); setMsg({ ok: r.ok, text: r.text });
+    if (r.ok || r.state === "denied") setState(r.state);
   }
   async function disable() {
     setBusy(true); setMsg(null);
-    try {
-      const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
-      if (sub) {
-        await fetch("/api/push/subscribe", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => null);
-        await sub.unsubscribe().catch(() => false);
-      }
-      setState("off"); setMsg({ ok: true, text: "تم إيقاف الإشعارات على هذا الجهاز" });
-    } finally { setBusy(false); }
+    try { await disablePush(); setState("off"); setMsg({ ok: true, text: "تم إيقاف الإشعارات على هذا الجهاز" }); }
+    finally { setBusy(false); }
   }
   async function test() {
     setBusy(true); setMsg(null);

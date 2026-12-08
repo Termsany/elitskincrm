@@ -15,6 +15,7 @@ import RepProfile from "./RepProfile";
 import { pickTab } from "./tabs";
 import { viewerOf } from "@/lib/coaching-core";
 import { repCoaching } from "@/lib/coaching";
+import { deviceStatuses } from "@/lib/devices";
 
 const PAGE = 25;
 type SP = { tab?: string; page?: string; month?: string };
@@ -35,6 +36,7 @@ export default async function RepPage({ params, searchParams }: { params: Promis
   const tab = pickTab(sp.tab, owner);
   const row = (await repBoard(today, { manager: !owner, repId: id })).rows[0];
   if (!row) notFound();
+  const device = (await deviceStatuses(user, [id]))[id];
 
   let body: Parameters<typeof RepProfile>[0]["data"];
   if (tab === "overview") body = { tab, view: JSON.parse(JSON.stringify(await repOverview(id, today, viewerOf(user)!))) };
@@ -71,6 +73,6 @@ export default async function RepPage({ params, searchParams }: { params: Promis
     body = { tab, account: acct.rows[0], products: products.rows, leave: leave[id] || null, pay: pay[0] || null, month };
   }
   return <AppShell role={user.role} email={user.email} name={user.name} jobTitle={user.job_title} productName={user.product_name} active="/admin/reps">
-    <RepProfile row={row} owner={owner} data={body} />
+    <RepProfile row={row} owner={owner} data={body} device={device} />
   </AppShell>;
 }

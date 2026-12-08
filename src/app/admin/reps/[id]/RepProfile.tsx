@@ -17,7 +17,8 @@ import { Icon } from "@/components/Icon";
 import { getVisitStatusMeta, visitStatusLabel } from "@/lib/visit-workflow";
 import { DayStrip, VisitRow } from "@/app/plans/WeekBoard";
 import { GoalCard } from "@/app/RepParts";
-import { ScoreRing, scoreTone, Trend } from "../RepParts";
+import { DeviceTag, ScoreRing, scoreTone, Trend } from "../RepParts";
+import type { SetupStatus } from "@/lib/device-status";
 import RepAccount, { type Account } from "./RepAccount";
 import RepCustody from "./RepCustody";
 import type { CustodyView } from "@/lib/custody";
@@ -58,7 +59,7 @@ const STATE: Record<RepState, [string, string]> = {
 };
 const hours = (min: number) => min < 60 ? `${min} د` : `${Math.floor(min / 60)} س`;
 
-export default function RepProfile({ row, owner, data }: { row: RepRow; owner: boolean; data: Data }) {
+export default function RepProfile({ row, owner, data, device }: { row: RepRow; owner: boolean; data: Data; device: SetupStatus | undefined }) {
   const main = TABS.filter(t => !("owner" in t)), manage = owner ? TABS.filter(t => "owner" in t) : [];
   const href = (t: string) => `/admin/reps/${row.id}${t === "overview" ? "" : `?tab=${t}`}`;
   const tab = (t: { key: string; label: string }) => <Link key={t.key} href={href(t.key)} aria-current={data.tab === t.key} className="es-tabpill">{t.label}</Link>;
@@ -72,6 +73,7 @@ export default function RepProfile({ row, owner, data }: { row: RepRow; owner: b
           <h1 className="truncate text-xl font-semibold text-[var(--ink)]" dir="auto">{row.name}</h1>
           {(row.product || view?.cities.length) && <div className="mt-0.5 truncate text-[12px] text-[var(--muted)]" dir="auto">{[row.product, view?.cities.join(" · ")].filter(Boolean).join(" — ")}</div>}
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-[var(--muted)]"><span>تقييم الشهر</span><Trend now={row.score} prev={row.prev} />{row.prev !== null && <span className="tabular-nums">الشهر الماضي {row.prev}</span>}</div>
+          {row.active && <div className="mt-1.5"><DeviceTag s={device} detail /></div>}
         </div>
       </div>
       {view && <Today row={row} day={view.day} />}

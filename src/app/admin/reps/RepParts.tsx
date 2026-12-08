@@ -1,5 +1,7 @@
 "use client";
 import { TONE } from "@/components/ui";
+import { Icon } from "@/components/Icon";
+import type { SetupStatus } from "@/lib/device-status";
 
 /** Pieces shared by the reps list and the rep profile. */
 
@@ -13,6 +15,13 @@ const STATUS: Record<string, [string, string]> = {
 export function StatusDot({ status }: { status: string }) {
   const [label, dot] = STATUS[status] || STATUS.off;
   return <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--muted)]"><span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />{label}</span>;
+}
+
+/** His phone setup (lib/device-status.setupStatus): the app installed with notifications on, a browser tab, notifications off, or not seen. */
+export function DeviceTag({ s, detail = false }: { s: SetupStatus | undefined; detail?: boolean }) {
+  if (!s) return null;
+  return <span className={`inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${TONE[s.tone]}`} title={s.sub ?? undefined}>
+    <Icon name="phone" size={12} className="shrink-0" /><span className="truncate">{s.label}{detail && s.sub ? ` — ${s.sub}` : ""}</span></span>;
 }
 
 /** Score tone: 80+ good, 60+ watch, lower needs follow-up. */

@@ -11,6 +11,7 @@ import type { RepMonthShare } from "@/lib/targets";
 import { heroOf, needsOf, type NeedInput } from "@/lib/rep-home";
 import { GoalCard, NeedsCard, PlanList, card, type PlanItem } from "./RepParts";
 import { hm, useCheckins } from "./CheckinCard";
+import { useDeviceSetup } from "./DeviceSetup";
 
 type Home = {
   today: string; name: string; plan: PlanItem[]; goal: RepMonthShare | null;
@@ -19,7 +20,7 @@ type Home = {
   act: Pick<NeedInput, "tasks" | "followups" | "custody" | "request" | "coaching" | "lateA">;
 };
 
-/** Rep home: the next doctor with one-tap check-in, today's plan, his month target, and only what needs his action. */
+/** Rep home: the next doctor with one-tap check-in, today's plan, his month target, and only what needs his action (setting up this phone included). */
 export default function RepHome() {
   const toast = useToast(), router = useRouter();
   const [d, setD] = useState<Home | null>(null); const [err, setErr] = useState(false); const [drafting, setDrafting] = useState(false);
@@ -27,6 +28,7 @@ export default function RepHome() {
   useEffect(() => { void load(); }, []);
   const plan = useMemo(() => d?.plan || [], [d]);
   const c = useCheckins(plan);
+  const device = useDeviceSetup();
   const waiting = useMemo(() => new Map(c.rows.map(r => [r.doctor_id, r.at])), [c.rows]);
 
   if (err && !d) return <div className={`${card} text-center text-sm`}>تعذر تحميل يومك <button onClick={() => { setErr(false); void load(); }} className="mr-2 min-h-11 rounded-xl bg-[var(--accent)] px-3 font-semibold text-[var(--accent-ink)]">إعادة المحاولة</button></div>;
@@ -35,6 +37,7 @@ export default function RepHome() {
   const dateLabel = new Intl.DateTimeFormat(L, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d.today}T12:00:00Z`));
   const hero = heroOf(plan, c.rows);
   const needs = needsOf({ ...d.act, weekday: new Date(`${d.today}T12:00:00Z`).getUTCDay(), waiting: c.rows, plan, nextWeek: d.nextWeek });
+  if (device.need) needs.unshift(device.need);
   async function draftWeek() {
     setDrafting(true); const r = await fetch("/api/plans/auto", { method: "POST" }); const j = await r.json().catch(() => null); setDrafting(false);
     const x = j?.created?.[0]; if (x) { toast(`جُهّزت مسودة ${x.visits} زيارة`, "success"); router.push(`/plans?planId=${x.plan_id}`); } else toast(j?.skipped?.[0]?.why || "تعذر تجهيز الخطة", "error");
@@ -89,10 +92,11 @@ export default function RepHome() {
       </div>
       <div className="min-w-0 space-y-4 lg:space-y-5">
         {d.goal && <GoalCard g={d.goal} />}
-        <NeedsCard items={needs} busy={drafting} onAction={() => void draftWeek()} />
+        <NeedsCard items={needs} busy={drafting ? "draft-week" : device.busy ? "device" : null} onAction={a => a === "device" ? device.run() : void draftWeek()} />
       </div>
     </div>
     {c.picker}
+    {device.sheet}
     <QuickFab rep />
   </div>;
 }

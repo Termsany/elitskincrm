@@ -42,6 +42,11 @@ import {
   ChevronRight,
   Moon,
   Sun,
+  BookOpen,
+  Share,
+  SquarePlus,
+  WifiOff,
+  Printer,
   type LucideIcon,
 } from "lucide-react";
 
@@ -91,6 +96,11 @@ const ICONS: Record<string, LucideIcon> = {
   dots: Ellipsis,
   filter: ListFilter,
   settings: Settings,
+  guide: BookOpen,
+  share: Share,
+  "add-home": SquarePlus,
+  offline: WifiOff,
+  print: Printer,
 };
 
 /*

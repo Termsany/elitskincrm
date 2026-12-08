@@ -79,17 +79,19 @@ export function GoalCard({ g, mine = true }: { g: RepMonthShare; mine?: boolean 
 }
 
 const DOT: Record<Need["tone"], string> = { bad: "bg-[var(--danger)]", warn: "bg-[var(--warn)]", mute: "bg-[var(--muted)]" };
-/** «مطلوب منك»: one compact list of what needs his action; hidden when nothing does. */
-export function NeedsCard({ items, busy, onAction }: { items: Need[]; busy: boolean; onAction: (a: NonNullable<Need["action"]>) => void }) {
+type Action = NonNullable<Need["action"]>;
+const BUSY: Record<Action, string> = { "draft-week": "جارٍ التجهيز…", device: "جارٍ التفعيل…" };
+/** «مطلوب منك»: one compact list of what needs his action; hidden when nothing does. `busy` is the action under way. */
+export function NeedsCard({ items, busy, onAction }: { items: Need[]; busy: Action | null; onAction: (a: Action) => void }) {
   if (!items.length) return null;
   const row = "flex min-h-12 w-full items-center gap-3 rounded-2xl px-2 text-right transition hover:bg-[var(--surface-2)]";
   return <section className={card} aria-labelledby="needs-h" style={{ animationDelay: "180ms" }}>
     <h2 id="needs-h" className="es-card-title mb-1.5">مطلوب منك</h2>
     <ul className="-mx-2">{items.map(x => { const body = <>
       <i className={`h-2 w-2 shrink-0 rounded-full ${DOT[x.tone]}`} /><span className="min-w-0 flex-1 truncate text-[13.5px] text-[var(--ink)]" dir="auto">{x.label}</span>
-      {x.action ? <span className="shrink-0 text-[12.5px] font-semibold text-[var(--accent-text)]">{busy ? "جارٍ التجهيز…" : "جهّزها"}</span> : <Icon name="chevron-left" size={16} className="shrink-0 text-[var(--muted)]" />}</>;
+      {x.action ? <span className="shrink-0 text-[12.5px] font-semibold text-[var(--accent-text)]">{busy === x.action ? BUSY[x.action] : x.cta}</span> : <Icon name="chevron-left" size={16} className="shrink-0 text-[var(--muted)]" />}</>;
       return <li key={x.key}>{x.action
-        ? <button type="button" disabled={busy} onClick={() => onAction(x.action!)} className={`${row} disabled:opacity-70`}>{body}</button>
+        ? <button type="button" disabled={!!busy} onClick={() => onAction(x.action!)} className={`${row} disabled:opacity-70`}>{body}</button>
         : <Link href={x.href!} className={row}>{body}</Link>}</li>; })}</ul>
   </section>;
 }

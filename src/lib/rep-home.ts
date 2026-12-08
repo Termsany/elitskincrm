@@ -1,4 +1,5 @@
 import { A_UNVISITED_DAYS, countOf } from "@/lib/owner-alerts-core";
+import { STEP_TEXT, type SetupStep } from "@/lib/device-status";
 
 /* The rep home's rules (pure, no db import): the top card, the state of each plan row and «مطلوب منك». */
 
@@ -42,7 +43,8 @@ export type NeedInput = {
   lateA: number;
   nextWeek: { id: string; status: string } | null;
 };
-export type Need = { key: string; label: string; tone: "bad" | "warn" | "mute"; href?: string; action?: "draft-week" };
+/** A row opens its page (`href`) or runs an action on the home (`action`, with its button text `cta`). */
+export type Need = { key: string; label: string; tone: "bad" | "warn" | "mute"; href?: string; action?: "draft-week" | "device"; cta?: string };
 
 const DOC = { one: "طبيب", two: "طبيبان", few: "أطباء", many: "طبيبًا" };
 const LATE = { one: "مهمة متأخرة", two: "مهمتان متأخرتان", few: "مهام متأخرة", many: "مهمة متأخرة" };
@@ -64,7 +66,11 @@ export function needsOf(x: NeedInput): Need[] {
   if (x.lateA) out.push({ key: "late-a", label: `${countOf(x.lateA, DOC)} فئة A دون زيارة منذ ${A_UNVISITED_DAYS} يومًا`, tone: "bad", href: "/doctors?tag=a_late" });
   // next week: a draft to send, or nothing yet from Wednesday on (Sun–Thu week)
   if (x.nextWeek?.status === "draft") out.push({ key: "week", label: "مسودة خطة الأسبوع القادم جاهزة — راجعها وأرسلها", tone: "warn", href: `/plans?planId=${x.nextWeek.id}` });
-  else if (!x.nextWeek && x.weekday >= 3 && x.weekday <= 6) out.push({ key: "week", label: "لم تُعدّ خطة الأسبوع القادم", tone: "warn", action: "draft-week" });
+  else if (!x.nextWeek && x.weekday >= 3 && x.weekday <= 6) out.push({ key: "week", label: "لم تُعدّ خطة الأسبوع القادم", tone: "warn", action: "draft-week", cta: "جهّزها" });
   if (x.coaching) out.push({ key: "coaching", label: "تقرير مرافقة بانتظار اطّلاعك", tone: "mute", href: `/coaching/${x.coaching}` });
   return out;
 }
+
+/** The device row of «مطلوب منك» (lib/device-status.setupStep): first in the list until this phone is set up. */
+export const deviceNeed = (step: SetupStep | null): Need | null =>
+  step && { key: "device", label: STEP_TEXT[step].label, tone: "warn", action: "device", cta: STEP_TEXT[step].cta };

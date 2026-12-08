@@ -6,13 +6,14 @@ import { useToast } from "@/components/Toast";
 import type { RepRow } from "@/lib/rep-board";
 import { fdate, pct, rateTone } from "@/app/plans/PlanParts";
 import { TONE, FIELD, Stat } from "@/components/ui";
-import { scoreTone, StatusDot, Trend } from "./RepParts";
+import { DeviceTag, scoreTone, StatusDot, Trend } from "./RepParts";
+import type { SetupStatus } from "@/lib/device-status";
 
 /** Needs a look: a low score, a plan or change waiting for a decision, or behind on A doctors. */
 const attention = (r: RepRow) => r.active && ((r.score !== null && r.score < 60) || r.pending > 0 || (!!r.a && r.a.done < r.a.need));
 
-/** «المناديب»: every rep's today, week, month score and target on one list; the owner also adds reps here. */
-export default function RepsList({ rows, canAdd }: { rows: RepRow[]; canAdd: boolean }) {
+/** «المناديب»: every rep's today, week, month score and target on one list, with his phone setup; the owner also adds reps here. */
+export default function RepsList({ rows, canAdd, devices }: { rows: RepRow[]; canAdd: boolean; devices: Record<string, SetupStatus> }) {
   const [q, setQ] = useState(""); const [filter, setFilter] = useState<"active" | "attention" | "stopped">("active");
   const [adding, setAdding] = useState(false);
   const active = rows.filter(r => r.active);
@@ -50,7 +51,8 @@ export default function RepsList({ rows, canAdd }: { rows: RepRow[]; canAdd: boo
             <div className="flex items-center gap-2"><b className="truncate text-sm font-medium text-[var(--ink)]" dir="auto">{r.name}</b>
               {r.pending > 0 && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium ${TONE.warn}`}>بانتظار قرارك</span>}</div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1"><StatusDot status={r.status} />
-              <span className="truncate text-[11.5px] text-[var(--muted)]" dir="auto">{[r.product, r.last_visit ? `آخر زيارة ${fdate(r.last_visit, { day: "numeric", month: "short" })}` : "لم يزر بعد"].filter(Boolean).join(" · ")}</span></div>
+              <span className="truncate text-[11.5px] text-[var(--muted)]" dir="auto">{[r.product, r.last_visit ? `آخر زيارة ${fdate(r.last_visit, { day: "numeric", month: "short" })}` : "لم يزر بعد"].filter(Boolean).join(" · ")}</span>
+              {r.active && <DeviceTag s={devices[r.id]} />}</div>
           </div>
           <span className={`grid h-11 w-11 place-items-center rounded-2xl text-[15px] font-semibold tabular-nums md:order-6 ${scoreTone(r.score)}`} title="تقييم الشهر">{r.score ?? "—"}</span>
           <div className="col-span-2 grid grid-cols-3 gap-2 text-center md:contents">
