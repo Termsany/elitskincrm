@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { ACTION_CARDS, type ActionCenterData } from '@/lib/admin-action-center';
+import { L } from '@/lib/fmt';
 
-const number = new Intl.NumberFormat('ar-SA');
-const stamp = new Intl.DateTimeFormat('ar-SA', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Riyadh' });
+// Latin digits like the rest of the app (ar-SA's Arabic-Indic zero «٠» reads as a dot)
+const number = new Intl.NumberFormat(L);
+const stamp = new Intl.DateTimeFormat(L, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Riyadh' });
 
 export async function fetchActionCenter(signal: AbortSignal): Promise<ActionCenterData> {
   const response = await fetch('/api/admin/action-center', { cache: 'no-store', signal });
@@ -49,7 +51,7 @@ export function ActionCenterView({ data, loading, error, onRetry }: ViewProps) {
       </div>
       <div className="mt-5 border-t border-[var(--border)] pt-4">
         <h3 className="text-sm font-semibold text-[var(--ink)]">أحدث إجراءات تحتاج متابعة</h3>
-        <p className="mt-1 text-xs leading-6 text-[var(--muted)]">عرض {number.format(data.queue.length)} من أصل {number.format(total)} إجراء · أحدث {number.format(data.queueLimit)} كحد أقصى حسب تاريخ الإنشاء عبر كل الأنواع. أعداد البطاقات إجمالية وغير محدودة بهذه القائمة.</p>
+        <p className="mt-1 text-xs leading-6 text-[var(--muted)]">الأحدث أولًا: {number.format(data.queue.length)} من أصل {number.format(total)}</p>
         <ul className="mt-3 divide-y divide-[var(--border)]">
           {data.queue.map(item => {
             const card = ACTION_CARDS.find(card => card.key === item.kind)!;
@@ -60,7 +62,6 @@ export function ActionCenterView({ data, loading, error, onRetry }: ViewProps) {
           })}
         </ul>
         {total === 0 && <p className="mt-3 text-sm text-[var(--accent-text)]">لا توجد إجراءات معلقة ضمن هذه الفئات.</p>}
-        <p className="mt-3 text-xs text-[var(--muted)]">الروابط تفتح صفحات المتابعة الحالية؛ اختر الإجراء داخل الصفحة.</p>
       </div>
     </>}
   </section>;

@@ -4,6 +4,7 @@ import { Icon } from '@/components/Icon';
 import { PRIO_ICON } from '@/lib/doctor-priority';
 import DoctorTimeline from '@/components/DoctorTimeline';
 import type { DoctorTimelineEvent } from '@/lib/doctor-timeline';
+import { L } from '@/lib/fmt';
 
 export type Doctor = {
   id: string; name: string; clinic_name: string; city: string; specialty: string;
@@ -23,7 +24,7 @@ export type ProfilePlan = {
 };
 export type ProfileTask = { id: string; title: string; priority: string; due_date: string | null; status: string };
 
-const date = (value: Date | string) => new Intl.DateTimeFormat('ar-SA', {
+const date = (value: Date | string) => new Intl.DateTimeFormat(L, {
   timeZone: 'Asia/Riyadh', calendar: 'gregory', year: 'numeric', month: 'short', day: 'numeric',
 }).format(new Date(typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00+03:00` : value));
 const actionClass = 'es-btn-soft !min-h-11 !rounded-xl !px-4 !text-sm';
