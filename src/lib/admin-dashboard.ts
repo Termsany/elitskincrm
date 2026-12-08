@@ -28,7 +28,7 @@ export async function inbox(): Promise<Group[]> {
     q(`SELECT vi.id::text id, vi.visit_id::text vid, CASE vi.kind::text WHEN 'order' THEN 'طلب' ELSE 'عينة' END || ' ' || p.name || ' × ' || vi.quantity || ' · ' || d.name title, u.name owner, vi.created_at at FROM visit_items vi JOIN visits v ON v.id=vi.visit_id JOIN products p ON p.id=vi.product_id JOIN doctors d ON d.id=v.doctor_id JOIN users u ON u.id=v.sales_rep_id WHERE vi.approval_status='pending' ORDER BY vi.created_at`),
     q(`SELECT d.id::text id, CASE WHEN d.kind='create' THEN 'إضافة طبيب: ' ELSE 'تعديل طبيب: ' END || COALESCE(NULLIF(d.payload->>'name',''),'طلب') title, u.name owner, d.created_at at FROM doctor_requests d JOIN users u ON u.id=d.requester_id WHERE ${pendingDoctorRequestSql("d")} ORDER BY d.created_at`),
     q(`SELECT r.id::text id, r.title, u.name owner, r.created_at at FROM service_requests r JOIN users u ON u.id=r.requester_id WHERE ${pendingServiceRequestSql("r")} ORDER BY r.created_at`),
-    q(`SELECT t.id::text id, t.title || ' · كانت ' || to_char(t.due_date,'DD/MM') title, NULL owner, t.created_at at FROM tasks t WHERE ${overdueTaskSql("$1::date", "t")} ORDER BY t.due_date`, [riyadhToday()]),
+    q(`SELECT t.id::text id, t.title || ' · موعدها ' || to_char(t.due_date,'DD/MM') title, NULL owner, t.created_at at FROM tasks t WHERE ${overdueTaskSql("$1::date", "t")} ORDER BY t.due_date`, [riyadhToday()]),
   ]);
   const hr = await q(`SELECT r.id::text id, r.title, u.name owner, r.created_at at, (r.status IN ('pending','reopened','in_progress','deferred')) bulk FROM service_requests r JOIN users u ON u.id=r.requester_id
     WHERE ${pendingHrRequestSql("r")} ORDER BY r.created_at`).catch(() => []);
