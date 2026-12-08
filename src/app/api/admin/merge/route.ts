@@ -1,15 +1,22 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
-import { MergeError, mergeClinics, mergeDoctors, mergeSuggestions } from "@/lib/merge";
+import { MergeError, mergeClinics, mergeDoctors, mergePreview, mergeSuggestions } from "@/lib/merge";
 import { UUID_RE } from "@/lib/fmt";
 
 async function admin() { const u = await getCurrentUser(); return u && u.role === "admin" && !u.manager ? u : null; }
 
-/** Duplicate clinics / doctors: suggestions (GET), merge (POST), "not the same" (PUT). Admin only. */
-export async function GET() {
+/**
+ * Duplicate clinics / doctors: suggestions (GET), what a merge would move (GET ?kind&keep&drop), merge (POST),
+ * "not the same" (PUT). The owner only.
+ */
+export async function GET(req: Request) {
   if (!await admin()) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
-  return NextResponse.json(await mergeSuggestions());
+  const sp = new URL(req.url).searchParams, kind = sp.get("kind"), keep = sp.get("keep") || "", drop = sp.get("drop") || "";
+  if (!kind) return NextResponse.json(await mergeSuggestions());
+  if ((kind !== "clinic" && kind !== "doctor") || !UUID_RE.test(keep) || !UUID_RE.test(drop)) return NextResponse.json({ error: "بيانات غير صحيحة" }, { status: 400 });
+  try { return NextResponse.json({ moves: await mergePreview(kind, keep, drop) }); }
+  catch (e) { if (e instanceof MergeError) return NextResponse.json({ error: e.message }, { status: 409 }); throw e; }
 }
 
 export async function POST(req: Request) {

@@ -23,6 +23,7 @@ fi
 mv "${BACKUP_DIR}/${NAME}.part" "${BACKUP_DIR}/${NAME}"
 FILES=$(tar tzf "${BACKUP_DIR}/${NAME}" | grep -vc '/$' || true)
 log "OK: ${BACKUP_DIR}/${NAME} ($(du -h "${BACKUP_DIR}/${NAME}" | cut -f1), ${FILES} files)"
+record_run backup_uploads true "${NAME} ($(du -h "${BACKUP_DIR}/${NAME}" | cut -f1), ${FILES} files)"
 offsite_copy "${BACKUP_DIR}/${NAME}" uploads
 deleted="$(find "$BACKUP_DIR" -maxdepth 1 -name 'uploads-*.tar.gz' -type f -mtime +"$RETENTION_DAYS" -print -delete | wc -l)"
 log "retention: removed ${deleted} archive(s) older than ${RETENTION_DAYS} day(s)"

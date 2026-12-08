@@ -14,4 +14,9 @@ export function dueScheduledJobs(lastRun: Record<string, string>, now?: Date, jo
 export function attemptKey(job: Pick<ScheduledJob, "retryMin"> & { period: string }, now?: Date): string;
 export function jobRan(job: string, period: string, db?: Db): Promise<boolean>;
 export function markJobRan(job: string, period: string, db?: Db): Promise<void>;
+export const HEALTH_FAILS_TO_ALERT: number;
+export type HealthState = { fails: number; since: Date | null; alerted: boolean };
+export function nextHealthState(state: HealthState, ok: boolean, now?: Date): HealthState & { alert: boolean };
+export function appHealthy(options?: { baseUrl?: string; fetchImpl?: typeof fetch }): Promise<boolean>;
+export function sendAppDown(fails: number, since: Date, db?: Db): Promise<number>;
 export function runDetached(inFlight: Map<string, Promise<unknown>>, name: string, task: () => Promise<unknown>): boolean;

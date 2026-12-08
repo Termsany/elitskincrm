@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clinicKey, clinicPairs, doctorPairs, type MClinic, type MDoctor } from "@/lib/merge-match";
+import { clinicKey, clinicPairs, doctorPairs, withoutDismissed, type MClinic, type MDoctor } from "@/lib/merge-match";
 
 const c = (id: string, name: string, city: string, clients: number[] = []): MClinic => ({ id, name, city, clients, doctors: 1, visits: 0 });
 const d = (id: string, name: string, clinic_id: string | null, phone = ""): MDoctor => ({ id, name, clinic_id, clinic_name: "", phone, visits: 0 });
@@ -33,5 +33,54 @@ describe("doctor duplicates", () => {
   });
   it("ignores different people", () => {
     expect(doctorPairs([d("1", "Ahmed Ali", "c1"), d("2", "Ahmed Adel", "c1")])).toEqual([]);
+  });
+});
+
+describe("doctor duplicates: confidence and near-misses", () => {
+  const dc = (id: string, name: string, o: Partial<MDoctor> = {}): MDoctor => ({ id, name, clinic_id: null, clinic_name: "", city: "", phone: "", visits: 0, ...o });
+  it("ranks by what backs the name up: phone and clinic first, a name alone last", () => {
+    const p = doctorPairs([
+      dc("1", "Huda Saleh", { clinic_id: "c1", phone: "0551112222", city: "Riyadh" }), dc("2", "د. هدى", { clinic_id: "c1" }), dc("3", "Dr. Huda Saleh", { clinic_id: "c1", phone: "+966 55 111 2222", city: "Riyadh" }),
+      dc("4", "Mona Fathy", { clinic_id: "c2", city: "Jeddah" }), dc("5", "mona fathy", { clinic_id: "c3", city: "Jeddah" }),
+    ]);
+    expect(p.map(x => [x.a + x.b, x.score, x.strength])).toEqual([["13", 100, "strong"], ["45", 50, "possible"]]);
+    expect(p[0].why).toBe("نفس الاسم · نفس رقم الهاتف · نفس العيادة");
+  });
+  it("the same clinic spelled two ways, or the same Daftra customer, backs the name up", () => {
+    const p = doctorPairs([
+      dc("1", "Noha Adel", { clinic_id: "c1", clinic_name: "Sola Clinic", city: "Al Khobar" }), dc("2", "نهى عادل", { clinic_id: "c2", clinic_name: "Sola", city: "Al Khobar" }),
+      dc("3", "Noha Adel", { clinic_id: "c3", clinic_name: "Sola", city: "Al Khobar" }),
+      dc("4", "Reem Saad", { clinic_id: "c4", clinic_name: "Bright", city: "Dammam", clients: [7] }), dc("5", "Reem Saad", { clinic_id: "c5", clinic_name: "Bright Derma", city: "Dammam", clients: [7] }),
+    ]);
+    const by = Object.fromEntries(p.map(x => [x.a + x.b, [x.score, x.why]]));
+    expect(by["13"]).toEqual([80, "نفس الاسم · نفس العيادة بكتابة مختلفة"]);
+    expect(by["45"]).toEqual([75, "نفس الاسم · نفس عميل دفترة"]);
+    expect(by["12"]).toBeUndefined(); // an Arabic and a Latin spelling are two names to the matcher
+  });
+  it("never pairs near-misses", () => {
+    expect(doctorPairs([dc("1", "Sara Ahmed", { city: "Riyadh" }), dc("2", "Sara Ahmed", { city: "Jeddah" })])).toEqual([]); // two cities
+    expect(doctorPairs([dc("1", "Sara Ahmed", { city: "Riyadh", clients: [1] }), dc("2", "Sara Ahmed", { city: "Riyadh", clients: [2] })])).toEqual([]); // two Daftra customers
+    expect(doctorPairs([dc("1", "Abdullah Saleh", { clinic_id: "c1" }), dc("2", "Abdullah Salem", { clinic_id: "c2" })])).toEqual([]); // one letter, nothing else
+    expect(doctorPairs([dc("1", "Ali", { clinic_id: "c1" }), dc("2", "Ali", { clinic_id: "c1" })])).toEqual([]); // too short to tell
+  });
+  it("the same phone wins over two cities", () => {
+    const p = doctorPairs([dc("1", "Sara Ahmed", { city: "Riyadh", phone: "0501234567" }), dc("2", "Sara Ahmed", { city: "Jeddah", phone: "966501234567" })]);
+    expect(p.map(x => [x.score, x.strength])).toEqual([[80, "strong"]]);
+  });
+  it("a one-letter typo in the same clinic is still found", () => {
+    expect(doctorPairs([dc("1", "Abdullah Saleh", { clinic_id: "c1" }), dc("2", "Abdullah Salem", { clinic_id: "c1" })]).map(x => x.score)).toEqual([70]);
+  });
+});
+
+describe("«ليسا مكررين» is remembered", () => {
+  const pairs = doctorPairs([d("a", "Rana Ali", "c1"), d("b", "rana ali", "c1"), d("c", "Huda Omar", "c2"), d("e", "huda omar", "c2")]);
+  it("drops a dismissed pair in either order, for its own kind only", () => {
+    expect(pairs).toHaveLength(2);
+    expect(withoutDismissed(pairs, "doctor", [{ kind: "doctor", a: "b", b: "a" }]).map(p => p.a + p.b)).toEqual(["ce"]);
+    expect(withoutDismissed(pairs, "doctor", [{ kind: "clinic", a: "a", b: "b" }])).toHaveLength(2);
+  });
+  it("clinic pairs are scored and sorted too", () => {
+    const p = clinicPairs([c("1", "Alhokial hair transplant", "Al Khobar"), c("2", "Al hokail hair transplant", "Al Khobar"), c("3", "Sola", "Al Khobar", [5]), c("4", "Sola Clinic", "Al Khobar", [5])]);
+    expect(p.map(x => [x.a + x.b, x.score])).toEqual([["34", 100], ["12", 55]]);
   });
 });

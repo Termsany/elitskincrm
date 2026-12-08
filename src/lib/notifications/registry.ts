@@ -109,6 +109,11 @@ const KINDS = {
   daftra_sync_failed: { title: "تعذّرت مزامنة دفترة", icon: "alert", group: "action", push: "full", priority: "high", link: to("/sales?tab=settings") },
   password_reset_request: { title: "طلب إعادة تعيين كلمة المرور", icon: "account", group: "action", push: "title", priority: "high", link: to("/admin/reps"), live: "passwordResets" },
   deploy_failed: { title: "تعذّر نشر التحديث", icon: "alert", group: "action", push: "full", priority: "high", link: to("/admin") },
+  // system health (owner only, lib/app-health): one errors digest a day when new error groups appear or a count spikes,
+  // a stale daily backup, and the app not answering its health check (sent by the reminder worker)
+  app_errors: { title: "أخطاء في البرنامج", icon: "alert", group: "update", push: "full", priority: "normal", link: to("/admin/system"), daily: true, headline: true },
+  backup_stale: { title: "النسخة الاحتياطية متأخرة", icon: "warn", group: "action", push: "full", priority: "high", link: to("/admin/system"), daily: true },
+  app_down: { title: "البرنامج لا يستجيب", icon: "alert", group: "action", push: "full", priority: "high", link: to("/admin/system") },
 } as const satisfies Record<string, Def>;
 
 export type NotificationKind = keyof typeof KINDS;

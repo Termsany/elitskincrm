@@ -37,8 +37,27 @@ export function keyDistance(kx: string, ky: string): number | null {
 }
 
 export type MClinic = { id: string; name: string; city: string; clients: number[]; doctors: number; visits: number };
-export type MDoctor = { id: string; name: string; clinic_id: string | null; clinic_name: string; phone: string; visits: number };
-export type Pair = { a: string; b: string; strength: "strong" | "possible"; why: string };
+/** `clients`: the Daftra customers of the doctor's clinic (empty when it is not linked). */
+export type MDoctor = { id: string; name: string; clinic_id: string | null; clinic_name: string; city?: string; phone: string; visits: number; clients?: number[] };
+/** `score`: confidence 0–100, the list is sorted by it; `strength` is "strong" from STRONG_SCORE. */
+export type Pair = { a: string; b: string; strength: "strong" | "possible"; score: number; why: string };
+
+/** A pair is suggested from MIN_SCORE, and shown as a likely duplicate («مكرر غالبًا») from STRONG_SCORE. */
+export const MIN_SCORE = 40, STRONG_SCORE = 70;
+const pair = (a: string, b: string, score: number, why: string[]): Pair =>
+  ({ a, b, score: Math.min(100, score), strength: score >= STRONG_SCORE ? "strong" : "possible", why: why.join(" · ") });
+const shared = (x: number[] = [], y: number[] = []) => x.some(k => y.includes(k));
+const apart = (x: number[] = [], y: number[] = []) => x.length > 0 && y.length > 0 && !shared(x, y);
+const byScore = (p: Pair, q: Pair) => q.score - p.score;
+
+/** A pair the owner marked «ليسا مكررين» (merge_dismissals); either order. */
+export type Dismissal = { kind: string; a: string; b: string };
+const pairKey = (kind: string, a: string, b: string) => `${kind}:${[a, b].sort().join(":")}`;
+/** Drops the pairs the owner already said are two different records, so they are never suggested again. */
+export function withoutDismissed(pairs: Pair[], kind: "clinic" | "doctor", dismissed: Dismissal[]) {
+  const off = new Set(dismissed.map(x => pairKey(x.kind, x.a, x.b)));
+  return pairs.filter(p => !off.has(pairKey(kind, p.a, p.b)));
+}
 
 /** Same city and the same name once spelling noise is removed (or ≤2 typos on longer names). Never pairs clinics tied to different Daftra customers. */
 export function clinicPairs(cs: MClinic[]): Pair[] {
@@ -46,27 +65,38 @@ export function clinicPairs(cs: MClinic[]): Pair[] {
   const keys = cs.map(c => ({ c, k: clinicKey(c.name, c.city) }));
   for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
     const { c: x, k: kx } = keys[i], { c: y, k: ky } = keys[j];
-    if (!sameCity(x.city, y.city)) continue;
-    if (x.clients.length && y.clients.length && !x.clients.some(k => y.clients.includes(k))) continue;
+    if (!sameCity(x.city, y.city) || apart(x.clients, y.clients)) continue;
     const d = keyDistance(kx, ky);
-    if (d !== null) out.push({ a: x.id, b: y.id, strength: d === 0 ? "strong" : "possible", why: d === 0 ? "نفس الاسم بكتابة مختلفة" : "الاسم متشابه جدًا (خطأ إملائي)" });
+    if (d === null) continue;
+    const daftra = shared(x.clients, y.clients);
+    out.push(pair(x.id, y.id, (d === 0 ? 80 : 55) + (daftra ? 20 : 0), [d === 0 ? "نفس الاسم بكتابة مختلفة" : "الاسم متشابه جدًا (خطأ إملائي)", ...(daftra ? ["نفس عميل دفترة"] : [])]));
   }
-  return out;
+  return out.sort(byScore);
 }
 
-/** Same person: same name (spelling-normalised) in the same clinic or with the same phone = strong; same name in two clinics = possible (may really work in both). */
+/**
+ * Same person: the same name once spelling and «د.» are removed (or one typo on a long name), scored by what backs it up:
+ * the same phone (+40), the same clinic (+35) or the same clinic spelled differently (+30), the same Daftra customer (+25)
+ * and the same city (+10). Without the same phone, two cities or two different Daftra customers are two doctors, and a
+ * one-letter difference needs a clinic to back it up.
+ */
 export function doctorPairs(ds: MDoctor[]): Pair[] {
   const out: Pair[] = [];
-  const keys = ds.map(d => ({ d, k: doctorKey(d.name), p: (d.phone || "").replace(/\D/g, "").slice(-9) }));
+  const keys = ds.map(d => ({ d, k: doctorKey(d.name), p: (d.phone || "").replace(/\D/g, "").slice(-9), ck: clinicKey(d.clinic_name, d.city) }));
   for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
-    const { d: x, k: kx, p: px } = keys[i], { d: y, k: ky, p: py } = keys[j];
+    const { d: x, k: kx, p: px, ck: cx } = keys[i], { d: y, k: ky, p: py, ck: cy } = keys[j];
     if (kx.length < 4 || ky.length < 4) continue;
     const same = kx === ky, near = !same && Math.min(kx.length, ky.length) >= 8 && lev(kx, ky, 1) <= 1;
     if (!same && !near) continue;
-    const phone = px.length >= 8 && px === py, clinic = !!x.clinic_id && x.clinic_id === y.clinic_id;
-    if (near && !phone && !clinic) continue;
-    out.push(phone || clinic ? { a: x.id, b: y.id, strength: "strong", why: phone ? "نفس الاسم ونفس رقم الهاتف" : same ? "نفس الاسم في نفس العيادة" : "الاسم متشابه جداً في نفس العيادة" }
-      : { a: x.id, b: y.id, strength: "possible", why: "نفس الاسم في عيادتين — قد يعمل في كلتيهما" });
+    const phone = px.length >= 8 && px === py, city = sameCity(x.city || "", y.city || "");
+    const clinic = !!x.clinic_id && x.clinic_id === y.clinic_id, spelled = !clinic && keyDistance(cx, cy) === 0;
+    const daftra = !clinic && shared(x.clients, y.clients);
+    if (!phone && (!city || apart(x.clients, y.clients))) continue;
+    if (near && !phone && !clinic && !spelled) continue;
+    const why = [same ? "نفس الاسم" : "الاسم متشابه جدًا", ...(phone ? ["نفس رقم الهاتف"] : []), ...(clinic ? ["نفس العيادة"] : spelled ? ["نفس العيادة بكتابة مختلفة"] : []),
+      ...(daftra ? ["نفس عميل دفترة"] : []), ...(!phone && !clinic && !spelled && !daftra ? ["في عيادتين — قد يعمل في كلتيهما"] : [])];
+    const score = (same ? 40 : 25) + (phone ? 40 : 0) + (clinic ? 35 : spelled ? 30 : 0) + (daftra ? 25 : 0) + (city ? 10 : 0);
+    if (score >= MIN_SCORE) out.push(pair(x.id, y.id, score, why));
   }
-  return out;
+  return out.sort(byScore);
 }

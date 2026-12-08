@@ -83,6 +83,11 @@ Kept outside the checkout, in `/opt/elite-crm-backups` (never inside the Docker 
   If that backup fails, the deploy continues only when a backup from the last 24 hours exists; otherwise it stops
   and the running version stays up.
 
+Each successful backup (and each deploy, from `auto-deploy.sh`) is reported to the app in the `ops_runs` table. The
+owner's «صحة النظام» page (`/admin/system`) shows the last ones, and the reminder worker's daily `system_watch` job
+notifies the owner when the daily database or uploads backup is older than 26 hours (so a missing or broken cron entry
+shows up within a day).
+
 Off-server copy: install and configure `rclone` for root, then set `BACKUP_RCLONE_REMOTE` (e.g. `b2:elite-crm-backups`)
 in `/opt/elite-crm/.env`. The daily DB and uploads backups are then copied there (retention on the remote is up to
 the remote's own lifecycle rules). Without it every run logs a warning that the backups exist on this server only.

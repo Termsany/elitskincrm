@@ -182,7 +182,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
   const effView = mode === "desktop" ? view : "cards";
 
   const LISTS: Array<[Pick, string, number]> = [["", "الكل", counts.all], ["favorites", "المفضلة", counts.favorites], ["planned", "في الخطة", tileCounts.planned ?? 0], ...(canPause ? [["paused", "موقوفون هذا الشهر", counts.paused] as [Pick, string, number]] : [])];
-  const TABS: Array<[Tab, string]> = [["doctors", "الأطباء"], ["clinics", "العيادات"], ["insights", "الأداء والتحليل"], ["requests", isAdmin ? `طلبات التعديل${pending ? ` (${pending})` : ""}` : `طلباتي${pending ? ` (${pending})` : ""}`], ...(canLink ? [["merge", "دمج المكرر"] as [Tab, string], ["import", "رفع ملف Excel"] as [Tab, string]] : [])];
+  const TABS: Array<[Tab, string]> = [["doctors", "الأطباء"], ["clinics", "العيادات"], ["insights", "الأداء والتحليل"], ["requests", isAdmin ? `طلبات التعديل${pending ? ` (${pending})` : ""}` : `طلباتي${pending ? ` (${pending})` : ""}`], ...(canLink ? [["merge", "مراجعة التكرارات"] as [Tab, string], ["import", "رفع ملف Excel"] as [Tab, string]] : [])];
 
   return (
     <div className="space-y-3 pb-20 lg:pb-0">

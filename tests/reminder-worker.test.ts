@@ -59,12 +59,17 @@ describe("reminder worker", () => {
     expect(due({}, "2026-12-02T05:00:00.000Z")).toEqual(["smart_daily@2026-12-02", "morning_summary@2026-12-02"]);
     expect(due({ smart_daily: "2026-12-02", morning_summary: "2026-12-02" }, "2026-12-02T05:05:00.000Z")).toEqual(["owner_alerts@2026-12-02"]);
     expect(due({ smart_daily: "2026-12-02", morning_summary: "2026-12-02", owner_alerts: "2026-12-02" }, "2026-12-02T06:00:00.000Z")).toEqual([]);
-    expect(due({}, "2026-12-02T09:30:00.000Z")).toEqual([]); // 12:30: a missed morning is not sent in the afternoon
+    expect(due({ system_watch: "2026-12-02" }, "2026-12-02T09:30:00.000Z")).toEqual([]); // 12:30: a missed morning is not sent in the afternoon
+  });
+  it("runs the system watch from 09:10 Riyadh, and still the same day after a late start", () => {
+    expect(due({ smart_daily: "2026-12-02", morning_summary: "2026-12-02", owner_alerts: "2026-12-02" }, "2026-12-02T06:09:00.000Z")).toEqual([]);
+    expect(due({ smart_daily: "2026-12-02", morning_summary: "2026-12-02", owner_alerts: "2026-12-02" }, "2026-12-02T06:10:00.000Z")).toEqual(["system_watch@2026-12-02"]);
+    expect(due({}, "2026-12-02T18:00:00.000Z")).toEqual(["system_watch@2026-12-02"]);
   });
   it("drafts next week's plans on Thursday at noon and builds the weekly visits report on Thursday evening", () => {
-    expect(due({ smart_daily: "2026-12-03", morning_summary: "2026-12-03", owner_alerts: "2026-12-03", competitor_research: "2026-12" }, "2026-12-03T09:00:00.000Z")).toEqual(["auto_plans@2026-12-03"]);
-    expect(due({ auto_plans: "2026-12-03", competitor_research: "2026-12" }, "2026-12-03T15:00:00.000Z")).toEqual(["visit_weekly_report@2026-12-03"]);
-    expect(due({}, "2026-12-02T15:00:00.000Z")).toEqual([]); // Wednesday evening
+    expect(due({ smart_daily: "2026-12-03", morning_summary: "2026-12-03", owner_alerts: "2026-12-03", competitor_research: "2026-12", system_watch: "2026-12-03" }, "2026-12-03T09:00:00.000Z")).toEqual(["auto_plans@2026-12-03"]);
+    expect(due({ auto_plans: "2026-12-03", competitor_research: "2026-12", system_watch: "2026-12-03" }, "2026-12-03T15:00:00.000Z")).toEqual(["visit_weekly_report@2026-12-03"]);
+    expect(due({ system_watch: "2026-12-02" }, "2026-12-02T15:00:00.000Z")).toEqual([]); // Wednesday evening
   });
   it("sends the monthly report notice on day 1 from 09:00 Riyadh, once per month", () => {
     const m = (last: Record<string, string>, iso: string) => due(last, iso).filter((x: string) => x.startsWith("monthly"));

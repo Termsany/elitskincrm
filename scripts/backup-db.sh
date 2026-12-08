@@ -39,6 +39,7 @@ if docker exec "$CONTAINER" sh -c 'pg_dump -U "${POSTGRES_USER:-elite_crm}" -d "
   if [ -s "$TMP" ] && gzip -t "$TMP" 2>/dev/null; then
     mv "$TMP" "$OUT"
     log "OK: $OUT ($(du -h "$OUT" | cut -f1))"
+    record_run "backup_${MODE}" true "$(basename "$OUT") ($(du -h "$OUT" | cut -f1))"
   else
     rm -f "$TMP"
     log "FAIL: dump was empty or corrupt"
