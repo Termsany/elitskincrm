@@ -383,6 +383,7 @@ main .es-card-in.shadow-sm { --tw-shadow: 0 0 #0000; }
 .es-tabpill { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 12px; background: var(--surface); color: var(--ink-soft); font-size: 13px; font-weight: 500; transition: background .2s, color .2s; }
 .es-tabpill:hover { background: var(--surface-2); color: var(--ink); }
 .es-tabpill[aria-current="true"], .es-tabpill[aria-pressed="true"], .es-tabpill[aria-selected="true"] { background: var(--surface-3); color: var(--ink); }
+@media (pointer: coarse) { .es-tabpill { height: 44px; } } /* a full tap target on the phone */
 .es-btn-accent { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-size: 14px; font-weight: 600; transition: filter .2s, transform .18s var(--es-spring); }
 .es-btn-accent:hover { filter: brightness(1.04) saturate(1.05); }
 .es-btn-soft { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 14px; background: var(--surface-2); color: var(--ink); font-size: 14px; font-weight: 500; transition: background .2s; }
