@@ -80,8 +80,8 @@ describe.skipIf(!reachable)("the morning screen against PostgreSQL (rolled back)
     await h.c.query("INSERT INTO daftra_invoice_items(invoice_id,line,item,quantity,net) VALUES(99100001,1,'ZZHOME-BETA 50ml',5,500)");
     await h.c.query("INSERT INTO sales_targets(year,product_id,basis,value) VALUES($1,$2,'amount',24000)", [year, ids.product]);
     ids.doctor = await q("INSERT INTO doctors(name,status) VALUES('د. منزل اختبار','active') RETURNING id");
-    // rep A checked in at a clinic this morning and has not written the visit yet
-    await h.c.query("INSERT INTO visit_checkins(rep_id,doctor_id,checked_in_at,client_key) VALUES($1,$2,now() - interval '20 minutes','h-k1')", [ids.repA, ids.doctor]);
+    // rep A checked in at a clinic this morning and has not written the visit yet (never before today's Riyadh midnight)
+    await h.c.query("INSERT INTO visit_checkins(rep_id,doctor_id,checked_in_at,client_key) VALUES($1,$2,GREATEST(now() - interval '20 minutes', date_trunc('day', now() AT TIME ZONE 'Asia/Riyadh') AT TIME ZONE 'Asia/Riyadh'),'h-k1')", [ids.repA, ids.doctor]);
     ids.plan = await q("INSERT INTO plans(user_id,period,period_start,period_end,status) VALUES($1,'weekly','2031-07-06','2031-07-12','pending') RETURNING id", [ids.repA]);
     await h.c.query("INSERT INTO plan_items(plan_id,doctor_id,planned_date,priority,sort_order) VALUES($1,$2,'2031-07-07','medium',0)", [ids.plan, ids.doctor]);
   });
