@@ -61,8 +61,8 @@ function useMode() {
   return m;
 }
 
-/** `accounts`: show the clinics' Daftra accounts and balances (reps and the owner; never the sales manager). */
-export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, initialQ = "", initialTab = "doctors", initialTag = "" }: { isAdmin: boolean; canLink?: boolean; accounts: boolean; reps: Opt[]; initialQ?: string; initialTab?: Tab; initialTag?: string }) {
+/** `accounts`: show the clinics' Daftra accounts and balances (reps and the owner; never the sales manager). `initialIds`: only these doctors (a notification's list). */
+export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, initialQ = "", initialTab = "doctors", initialTag = "", initialIds = [] }: { isAdmin: boolean; canLink?: boolean; accounts: boolean; reps: Opt[]; initialQ?: string; initialTab?: Tab; initialTag?: string; initialIds?: string[] }) {
   const toast = useToast();
   const mode = useMode();
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -83,6 +83,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
   const [bal, setBal] = useState<ClinicBalance[] | null>(accounts ? null : []);
   const [openClinic, setOpenClinic] = useState<ClinicGroup | null>(null);
   const [pick, setPick] = useState<Pick>(TAGS.includes(initialTag as Tag) ? initialTag as Tag : "");
+  const [only, setOnly] = useState<string[]>(initialIds);
   const [views, setViews] = useState<SavedView[]>([]);
   const [naming, setNaming] = useState<string | null>(null);
   const [added, setAdded] = useState<string[]>([]);
@@ -116,17 +117,17 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
   const list = useMemo(() => {
     const t = smart.text.trim().toLowerCase(); const fc = smart.cls || cls, fcity = smart.city || city;
     const tags = [...smart.tags, ...(pick && pick !== "favorites" && pick !== "paused" ? [pick] : [])];
-    const xs = all.filter(d => (!t || `${d.name} ${d.clinic_name} ${d.city} ${d.specialty} ${d.phone} ${d.email || ""}`.toLowerCase().includes(t)) && (!fcity || d.city === fcity) && (!fc || clsOf(d) === fc) && (!clinic || d.clinic_name === clinic)
+    const xs = all.filter(d => (!only.length || only.includes(d.id)) && (!t || `${d.name} ${d.clinic_name} ${d.city} ${d.specialty} ${d.phone} ${d.email || ""}`.toLowerCase().includes(t)) && (!fcity || d.city === fcity) && (!fc || clsOf(d) === fc) && (!clinic || d.clinic_name === clinic)
       && (!tags.length || (!d.paused && tags.every(x => prio.get(d.id)?.tags.includes(x))))
       && (pick !== "favorites" || fav.includes(d.id)) && (pick !== "paused" || d.paused));
     const pri = (d: HubDoctor) => { const h = health(d); const c = clsOf(d) === "A" ? 0 : clsOf(d) === "B" ? 1 : 2; return (h === "overdue" ? 0 : h === "never" ? 1 : h === "soon" ? 2 : 3) * 10 + c; };
     const val = (d: HubDoctor): number | string => sort.k === "priority" ? -(prio.get(d.id)?.score ?? 0) * 100000 + pri(d) * 100 - Math.min(d.days_since ?? 999, 999) / 10 : sort.k === "name" ? d.name : sort.k === "visits" ? d.visits : sort.k === "interest" ? (interestPct(d) ?? -1) : sort.k === "last" ? (d.days_since ?? 99999) : sort.k === "samples" ? d.samples : d.name;
     return [...xs].sort((a, b) => { const x = val(a), y = val(b); return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * sort.dir; });
-  }, [all, smart, city, cls, clinic, pick, fav, sort, prio]);
+  }, [all, only, smart, city, cls, clinic, pick, fav, sort, prio]);
   // cards: render a page at a time (174 cards = ~35,000px on a phone); more load as you scroll
   const PAGE = 24;
   const [limit, setLimit] = useState(PAGE);
-  useEffect(() => { setLimit(PAGE); }, [q, city, cls, clinic, pick, sort]);
+  useEffect(() => { setLimit(PAGE); }, [q, only, city, cls, clinic, pick, sort]);
   const more = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = more.current; if (!el || typeof IntersectionObserver === "undefined") return;
@@ -210,6 +211,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
           </div>
           {tab === "doctors" && (smart.cls || smart.city || smart.tags.length > 0) && <div className="text-[11px] font-semibold text-[var(--accent-text)]">تم التعرف على: {[smart.cls && `فئة ${smart.cls}`, ...smart.tags.map(x => ({ late: "متأخرون", a_late: "A متأخرون", followup: "متابعات", hot: "مهتمون لم يشتروا", reorder: "موعد طلب", never: "لم تتم زيارتهم", planned: "في الخطة" })[x]), smart.city, smart.text && `«${smart.text}»`].filter(Boolean).join(" · ")}</div>}
           {tab === "doctors" && <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1">
+            {only.length > 0 && <span className={`inline-flex shrink-0 items-center rounded-full text-xs font-medium ${TONE.warn}`}><span className="inline-flex items-center gap-1 py-1.5 pr-3 pl-1"><Icon name="bell" size={13} />أطباء الإشعار <span className="opacity-70">{only.length}</span></span><button type="button" aria-label="عرض كل الأطباء" onClick={() => setOnly([])} className="px-2 py-1.5 opacity-60 hover:opacity-100"><Icon name="x" size={12} /></button></span>}
             {LISTS.map(([k, l, n]) => <button key={k || "all"} type="button" onClick={() => setPick(k)} aria-pressed={pick === k} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition ${pick === k ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface-2)] text-[var(--ink-soft)] hover:bg-[var(--surface-3)]"}`}>{k === "favorites" && <Icon name="star" size={13} className="-mt-0.5 ml-1 inline" />}{l} <span className="opacity-70">{rows ? n : "…"}</span></button>)}
             {views.map(v => <span key={v.name} className={`inline-flex shrink-0 items-center rounded-full text-xs font-medium ${TONE.warn}`}><button type="button" onClick={() => { setQ(v.q); setCity(v.city); setCls(v.cls); setPick(viewPick(v)); }} className="inline-flex items-center gap-1 py-1.5 pr-3 pl-1"><Icon name="star" size={13} />{v.name}</button><button type="button" aria-label={`حذف ${v.name}`} onClick={() => saveViews(views.filter(x => x.name !== v.name))} className="px-2 py-1.5 opacity-60 hover:opacity-100"><Icon name="x" size={12} /></button></span>)}
             {naming === null ? <button type="button" onClick={() => setNaming("")} className="shrink-0 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]">+ حفظ هذا العرض</button>

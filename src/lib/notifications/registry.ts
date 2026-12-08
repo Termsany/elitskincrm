@@ -8,6 +8,7 @@
  * - live: the bell's live card that already stands for this event, so the row is shown under the card and counted once
  * - daily: at most one per person per day (the unique index of migration 077 lists exactly these kinds)
  * - pushWithinMin: a push older than this is no longer useful and is skipped (default PUSH_WINDOW_MIN)
+ * - headline: a digest whose message starts with its own title line (with the count); the bell and the phone show that line as the title
  */
 type NotificationGroup = "action" | "update";
 type PushMode = "full" | "title" | "none";
@@ -17,12 +18,13 @@ type LinkRow = { kind: string; action_url?: string | null; plan_id?: string | nu
 
 type Def = {
   title: string; icon: string; group: NotificationGroup; push: PushMode; priority: "high" | "normal";
-  link: (n: LinkRow) => string; live?: LiveKey; daily?: true; pushWithinMin?: number;
+  link: (n: LinkRow) => string; live?: LiveKey; daily?: true; pushWithinMin?: number; headline?: true;
 };
 
 const plan = (n: LinkRow) => n.plan_id ? `/plans?planId=${encodeURIComponent(n.plan_id)}` : "/plans";
 const task = (n: LinkRow) => n.task_id ? `/tasks?view=full&task=${encodeURIComponent(n.task_id)}` : "/tasks?view=full";
 const to = (href: string) => () => href;
+const doctor = (n: LinkRow) => n.entity_id ? `/doctors/${encodeURIComponent(n.entity_id)}` : "/doctors";
 
 const KINDS = {
   // plans
@@ -96,7 +98,12 @@ const KINDS = {
   report_week: { title: "تقرير الأسبوع", icon: "reports", group: "update", push: "title", priority: "normal", link: to("/admin/reports"), daily: true },
   report_month: { title: "تقرير الشهر", icon: "reports", group: "update", push: "title", priority: "normal", link: to("/admin/reports"), daily: true },
   report_drop: { title: "تراجع في المبيعات", icon: "warn", group: "update", push: "title", priority: "high", link: to("/admin/reports?view=sales"), daily: true },
-  report_alert: { title: "عميل توقف عن الطلب", icon: "warn", group: "update", push: "title", priority: "high", link: to("/admin/reports?view=market") },
+  // the customers who stopped ordering, one digest a day (lib/report-notify); title-only push: the amounts stay off the lock screen
+  report_alert: { title: "عميل توقف عن الطلب", icon: "warn", group: "update", push: "title", priority: "high", link: to("/admin/reports?view=market"), daily: true, headline: true },
+  // the owner's alerts (lib/owner-alerts): a morning digest per kind, and a doctor on a competitor at once
+  a_doctor_unvisited: { title: "أطباء مهمون دون زيارة", icon: "doctors", group: "update", push: "full", priority: "normal", link: to("/doctors?q=A"), daily: true, headline: true },
+  sales_opportunity: { title: "فرص بيع", icon: "sparkle", group: "update", push: "full", priority: "normal", link: to("/doctors?tag=hot"), daily: true, headline: true },
+  competitor_current: { title: "طبيب يستخدم منتجًا منافسًا", icon: "flag", group: "update", push: "full", priority: "high", link: doctor },
   monthly_report: { title: "التقرير الشهري جاهز", icon: "reports", group: "update", push: "full", priority: "normal", link: to("/reports/monthly") },
   // system
   daftra_sync_failed: { title: "تعذّرت مزامنة دفترة", icon: "alert", group: "action", push: "full", priority: "high", link: to("/sales?tab=settings") },
@@ -111,6 +118,14 @@ const isNotificationKind = (k: string): k is NotificationKind => Object.hasOwn(K
 const FALLBACK: Def = { title: "إشعار", icon: "bell", group: "update", push: "full", priority: "normal", link: to("/") };
 /** The definition of a kind; rows of an unknown (retired) kind read as a plain update. */
 export function kindDef(kind: string): Def { return isNotificationKind(kind) ? KINDS[kind] : FALLBACK; }
+
+/** What the bell and the phone show: the kind's title over the message, or a headline kind's own first line over the rest. */
+export function notificationText(kind: string, message: string): { title: string; body: string } {
+  const def = kindDef(kind);
+  if (!def.headline) return { title: def.title, body: message };
+  const i = message.indexOf("\n");
+  return i < 0 ? { title: message, body: "" } : { title: message.slice(0, i), body: message.slice(i + 1) };
+}
 
 const kindsWhere = (pred: (d: Def) => boolean) => NOTIFICATION_KINDS.filter(k => pred(KINDS[k]));
 /** Kinds that need the reader («تحتاج إجراءك»); everything else is an update. */

@@ -130,6 +130,8 @@ export const SCHEDULED_JOBS = [
   { job: "smart_daily", path: "/api/admin/smart-daily", at: [7, 55], until: 12, timeoutMs: 300_000 },
   // the admins' morning summary, then the weekly/monthly reports, sales alerts and pace messages
   { job: "morning_summary", path: "/api/admin/morning-summary", at: [8, 0], until: 12, timeoutMs: 300_000 },
+  // the owner's alerts: A doctors not visited for 14 days and sales opportunities, one digest each (skips Fri/Sat itself)
+  { job: "owner_alerts", path: "/api/admin/owner-alerts", at: [8, 5], until: 12, timeoutMs: 300_000 },
   // last month's executive report (PDF) into the owner's library, retried every 30 minutes that day
   { job: "exec_monthly_report", path: "/api/admin/reports/executive", monthDay: 1, at: [8, 15], until: 24, timeoutMs: 600_000, retryMin: 30 },
   // last month's report notice to every rep and admin

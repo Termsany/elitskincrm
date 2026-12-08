@@ -8,6 +8,7 @@ import {
   type Action, type PairFacts, type Reaction, type Stage,
 } from "@/lib/doctor-stage-core";
 import { CONVERT_DAYS, EXISTING_DAYS, groupAttempts, judge, tally, takesWithoutOrder, type Buy, type Judged, type SampleLine } from "@/lib/sample-core";
+import { freshInterest, sampleNearing, type Opportunity } from "@/lib/owner-alerts-core";
 
 /**
  * The data side of the doctor stages (lib/doctor-stage-core) and the sample conversion (lib/sample-core).
@@ -121,6 +122,30 @@ export async function hotProducts(owner: string | null, today: string): Promise<
     if ((best.get(doctorId)?.day ?? "") < day) best.set(doctorId, { day, name: p.name });
   }
   return new Map([...best].map(([id, b]) => [id, b.name]));
+}
+
+/**
+ * The owner's opportunities (lib/owner-alerts), active doctors and products only: a fresh «مهتم» per doctor and product, and
+ * every sample attempt nearing the end of its window without an order (clinics linked to Daftra, as every judged sample).
+ * Each belongs to the product's owner.
+ */
+export async function salesOpportunities(today: string): Promise<Opportunity[]> {
+  const [f, reps] = await Promise.all([loadFacts({ today, buysFrom: addDays(today, -BUY_DAYS) }), query<{ id: string; name: string }>("SELECT id::text id, name FROM users")]);
+  const repName = new Map(reps.rows.map(r => [r.id, r.name]));
+  const base = (doctorId: string, productId: string) => {
+    const d = f.docs.get(doctorId), p = f.products.get(productId);
+    return d?.active && p?.active ? { doctor_id: doctorId, doctor: d.name, product_id: productId, product: p.name, rep: repName.get(p.rep_id ?? "") ?? null } : null;
+  };
+  const out: Opportunity[] = [];
+  for (const k of f.pres.keys()) {
+    const [doctorId, productId] = k.split("|"), b = base(doctorId, productId), x = f.pair(doctorId, productId);
+    if (b && freshInterest(x, today)) out.push({ ...b, type: "interest", since: x.pres.at(-1)!.day });
+  }
+  for (const a of f.attempts(today).list) {
+    const b = base(a.doctor_id, a.product_id);
+    if (b && sampleNearing(a, today)) out.push({ ...b, type: "sample", since: a.first, days_left: a.days_left ?? 0 });
+  }
+  return out.sort((a, b) => b.since.localeCompare(a.since));
 }
 
 /* ───────────────────────── the rep's «المتابعة» ───────────────────────── */

@@ -5,7 +5,7 @@ import { dueFollowupDoctorsSql } from "@/lib/followups";
 import { countedPlan, isDone, visitDay } from "@/lib/rep-metrics";
 import { HR_KINDS } from "@/lib/admin-pending";
 import { ACTION_CARDS, ACTION_CENTER_SQL, actionCenterValues, type ActionKind } from "@/lib/admin-action-center";
-import { ACTION_KINDS, kindDef, notificationHref, type LiveKey } from "@/lib/notifications/registry";
+import { ACTION_KINDS, kindDef, notificationHref, notificationText, type LiveKey } from "@/lib/notifications/registry";
 
 /** A "needs you" card counted live from the data: it disappears by itself once the work is done. */
 export type LiveItem = { key: LiveKey; icon: string; text: string; href: string; count: number; tone: "red" | "amber" | "teal" };
@@ -100,7 +100,8 @@ export function buildFeed(raw: Raw[], live: LiveItem[], role: string, seen: { at
   let fresh = 0;
   for (const r of raw) {
     const def = kindDef(r.kind);
-    const row: FeedRow = { id: r.id, kind: r.kind, title: def.title, icon: def.icon, message: r.message, href: notificationHref(r, role),
+    const { title, body } = notificationText(r.kind, r.message);
+    const row: FeedRow = { id: r.id, kind: r.kind, title, icon: def.icon, message: body, href: notificationHref(r, role),
       at: new Date(r.at).toISOString(), read: r.is_read };
     if (r.is_read || def.group !== "action") { updates.push(row); continue; }
     const card = def.live ? byKey.get(def.live) : undefined;

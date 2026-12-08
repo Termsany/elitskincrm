@@ -2,7 +2,7 @@ import webpush from "web-push";
 import { z } from "zod";
 import { query } from "@/lib/db";
 import { decryptSecret, encryptSecret } from "@/lib/secret-box";
-import { kindDef, notificationHref, PUSH_WINDOW_MIN } from "@/lib/notifications/registry";
+import { kindDef, notificationHref, notificationText, PUSH_WINDOW_MIN } from "@/lib/notifications/registry";
 
 type Db = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[]; rowCount: number | null }> }; // eslint-disable-line @typescript-eslint/no-explicit-any
 const defaultDb: Db = { query: (sql, params) => query(sql, params ?? []) };
@@ -97,11 +97,11 @@ export function shouldDeliver(row: Pick<ClaimedRow, "kind" | "active" | "is_read
 }
 
 export const BODY_MAX = 300;
-/** Title from the registry; the message only for kinds that may show on a lock screen; one phone notification per row. */
+/** Title from the registry (a headline kind: its first line); the message only for kinds that may show on a lock screen; one phone notification per row. */
 export function payloadFor(row: Pick<ClaimedRow, "id" | "kind" | "message" | "action_url" | "task_id" | "plan_id" | "entity_id" | "role">): PushPayload {
-  const def = kindDef(row.kind);
-  const body = def.push !== "full" ? "" : row.message.length > BODY_MAX ? `${row.message.slice(0, BODY_MAX - 1)}…` : row.message;
-  return { title: def.title, body, url: notificationHref(row, row.role), tag: `n-${row.id}`, id: row.id };
+  const { title, body: text } = notificationText(row.kind, row.message);
+  const body = kindDef(row.kind).push !== "full" ? "" : text.length > BODY_MAX ? `${text.slice(0, BODY_MAX - 1)}…` : text;
+  return { title, body, url: notificationHref(row, row.role), tag: `n-${row.id}`, id: row.id };
 }
 
 /** Subscriptions refused this many times in a row are dropped. */

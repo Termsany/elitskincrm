@@ -53,15 +53,16 @@ describe("reminder worker", () => {
 
   // Riyadh is UTC+3: 2026-12-03 is a Thursday, 2026-12-01 a Tuesday
   const due = (last: Record<string, string>, iso: string) => dueScheduledJobs(last, new Date(iso)).map((j: { job: string; period: string }) => `${j.job}@${j.period}`);
-  it("schedules the morning jobs from 07:55 and 08:00 Riyadh, once a day, and not after noon", () => {
+  it("schedules the morning jobs from 07:55, 08:00 and 08:05 Riyadh, once a day, and not after noon", () => {
     expect(due({}, "2026-12-02T04:54:00.000Z")).toEqual([]); // 07:54
     expect(due({}, "2026-12-02T04:55:00.000Z")).toEqual(["smart_daily@2026-12-02"]);
     expect(due({}, "2026-12-02T05:00:00.000Z")).toEqual(["smart_daily@2026-12-02", "morning_summary@2026-12-02"]);
-    expect(due({ smart_daily: "2026-12-02", morning_summary: "2026-12-02" }, "2026-12-02T06:00:00.000Z")).toEqual([]);
+    expect(due({ smart_daily: "2026-12-02", morning_summary: "2026-12-02" }, "2026-12-02T05:05:00.000Z")).toEqual(["owner_alerts@2026-12-02"]);
+    expect(due({ smart_daily: "2026-12-02", morning_summary: "2026-12-02", owner_alerts: "2026-12-02" }, "2026-12-02T06:00:00.000Z")).toEqual([]);
     expect(due({}, "2026-12-02T09:30:00.000Z")).toEqual([]); // 12:30: a missed morning is not sent in the afternoon
   });
   it("drafts next week's plans on Thursday at noon and builds the weekly visits report on Thursday evening", () => {
-    expect(due({ smart_daily: "2026-12-03", morning_summary: "2026-12-03", competitor_research: "2026-12" }, "2026-12-03T09:00:00.000Z")).toEqual(["auto_plans@2026-12-03"]);
+    expect(due({ smart_daily: "2026-12-03", morning_summary: "2026-12-03", owner_alerts: "2026-12-03", competitor_research: "2026-12" }, "2026-12-03T09:00:00.000Z")).toEqual(["auto_plans@2026-12-03"]);
     expect(due({ auto_plans: "2026-12-03", competitor_research: "2026-12" }, "2026-12-03T15:00:00.000Z")).toEqual(["visit_weekly_report@2026-12-03"]);
     expect(due({}, "2026-12-02T15:00:00.000Z")).toEqual([]); // Wednesday evening
   });
@@ -73,7 +74,7 @@ describe("reminder worker", () => {
     expect(m({}, "2026-12-02T06:00:00.000Z")).toEqual([]);
   });
   it("covers every scheduled endpoint the proxy lets through", () => {
-    expect(SCHEDULED_JOBS.map((j: { path: string }) => j.path)).toEqual(expect.arrayContaining(["/api/admin/morning-summary", "/api/admin/smart-daily", "/api/plans/auto", "/api/admin/visits/weekly-report", "/api/reports/monthly/notify"]));
+    expect(SCHEDULED_JOBS.map((j: { path: string }) => j.path)).toEqual(expect.arrayContaining(["/api/admin/morning-summary", "/api/admin/smart-daily", "/api/plans/auto", "/api/admin/visits/weekly-report", "/api/reports/monthly/notify", "/api/admin/owner-alerts"]));
   });
 
   it("checks the job ledger for the month", async () => {

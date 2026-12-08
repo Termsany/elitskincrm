@@ -10,6 +10,8 @@ import { followupClosedSql } from "@/lib/followups-sql";
 import { notify } from "@/lib/notifications/notify";
 import { CompetitorError, saveVisitCompetitors } from "@/lib/competitors";
 import { linkCheckin } from "@/lib/visit-checkins";
+import { alertCompetitorUse } from "@/lib/owner-alerts";
+import { riyadhToday } from "@/lib/riyadh-day";
 
 export async function GET(req: Request) {
   const { user, denied } = await requireUser();
@@ -107,6 +109,7 @@ export async function POST(req: Request) {
       await notify({ kind: "order_pending", to: { group: "staff" }, orderItemId: order.rows[0].id, message: `${user.name} أرسل طلبية جديدة تحتاج إلى اعتماد` }, client);
     }
     await saveVisitCompetitors(client, visitId, competitors ?? []);
+    if (competitors?.some(c => c.usage === "current")) await alertCompetitorUse(client, visitId, riyadhToday());
     await client.query("COMMIT");
     analyzeVisit(visitId).catch(e => console.error("visit insights", e));
     return NextResponse.json({ id: visitId }, { status: 201 });

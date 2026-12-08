@@ -5,12 +5,17 @@ import { sendWeekWrap } from "@/lib/plan-wrap";
 import { addDays, sar } from "@/lib/fmt";
 import { weekday } from "@/lib/plan-week-core";
 import { notify } from "@/lib/notifications/notify";
+import { dueItems, markAlerted } from "@/lib/owner-alerts";
+import { stoppedMessage } from "@/lib/owner-alerts-core";
+
+/** A big customer who stopped ordering is named again after this many days while nothing changes. */
+export const STOPPED_REALERT_DAYS = 30;
 
 /**
  * Reports that come to the bell on their own (run with the daily morning job, never throw):
  * - Sunday: last week's report for the admins and sales managers (+ each rep's own wrap)
  * - the 1st: last month's report with a link to the full PDF
- * - any day: an instant alert when sales of the last 7 days fall 30% under the usual week, or a big customer stops ordering
+ * - any day: an instant alert when sales of the last 7 days fall 30% under the usual week, and the big customers who stopped ordering
  */
 type Summary = Awaited<ReturnType<typeof hubSummary>>;
 const ch = (a: number, b: number | null) => b ? ` (${a >= b ? "▲" : "▼"} ${Math.abs(Math.round((a - b) / Math.abs(b) * 100))}%)` : "";
@@ -81,16 +86,14 @@ async function instantAlerts(today: string, ppl: Array<{ id: string; role: strin
     const recent = (await query("SELECT 1 FROM task_notifications WHERE kind='report_drop' AND notification_date > $1::date - 7 LIMIT 1", [today])).rowCount;
     if (!recent) sent += await put(ppl.map(p => p.id), "report_drop", `🚨 مبيعات آخر 7 أيام ${sar(wk(0))} — أقل بـ ${drop.drop}% من المعتاد (${sar(drop.avg)} في الأسبوع)`, `/admin/reports?view=sales&from=${addDays(today, -7)}&to=${addDays(today, -1)}`, today);
   }
-  const stopped = (await decliningClients(null, today).catch(() => [])).filter(x => x.status === "stopped");
-  if (stopped.length) {
-    const big = [...stopped].sort((a, b) => b.monthly_avg - a.monthly_avg).filter(x => x.monthly_avg >= 3000).slice(0, 3);
-    for (const x of big) {
-      const key = String(x.client_id);
-      const seen = (await query("SELECT 1 FROM task_notifications WHERE kind='report_alert' AND entity_type='client' AND entity_id=$1 AND notification_date > $2::date - 30 LIMIT 1", [key, today])).rowCount;
-      if (seen) continue;
-      const msg = `🚨 ${x.name} توقف عن الطلب منذ ${x.days_since} يوم — كان يطلب بمتوسط ${sar(x.monthly_avg)} في الشهر${x.rep_name ? ` (${x.rep_name})` : ""}`;
-      sent += (await notify({ kind: "report_alert", to: ppl.map(p => p.id), message: msg, url: x.doctor_id ? `/doctors/${x.doctor_id}` : "/admin/reports?view=market", day: today, entity: { type: "client", id: key } })).written;
-    }
+  // big customers who stopped ordering: one digest a day; a customer comes back after STOPPED_REALERT_DAYS, or at once when he ordered and stopped again
+  const big = (await decliningClients(null, today).catch(() => [])).filter(x => x.status === "stopped" && x.monthly_avg >= 3000)
+    .map(x => ({ ...x, subject: String(x.client_id), reason: "", state: x.last ?? "" }));
+  const due = await dueItems("report_alert", big, today, STOPPED_REALERT_DAYS);
+  if (due.length) {
+    const url = due.length === 1 && due[0].doctor_id ? `/doctors/${due[0].doctor_id}` : "/admin/reports?view=market";
+    sent += (await notify({ kind: "report_alert", to: ppl.map(p => p.id), message: stoppedMessage(due), url, day: today })).written;
+    await markAlerted("report_alert", due, today);
   }
   return sent;
 }
