@@ -4,6 +4,7 @@ import { UUID_RE, addDays } from "@/lib/fmt";
 import { countedPlan, isDone, itemDone, planAdherence, workDays } from "@/lib/rep-metrics";
 import { followupClosedSql } from "@/lib/followups-sql";
 import { isDoneStatus } from "@/lib/visit-workflow";
+import { repDay } from "@/lib/home-core";
 
 /* ───────── Visit intelligence: quality score, location checks, bursts, summaries ───────── */
 export const DAY_RE = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -201,29 +202,38 @@ export function summarize(vs: EVisit[]) {
   return { kpi, bands, reps, products, days, classes: cls };
 }
 
-/** Live view: every active rep's day so far (done visits and today's plan, by the definitions in rep-metrics). */
+/** Today per active rep: his day (lib/home-core: started by a check-in or a visit), plan progress, open check-ins, quality and the visit timeline. */
 export async function todayBoard() {
   const t = riyadhToday();
   const reps = await activeReps();
-  const [vs, adh, todo, work] = await Promise.all([
+  const hm = (c: string) => `to_char(${c} AT TIME ZONE 'Asia/Riyadh','HH24:MI')`;
+  const [vs, adh, todo, work, ins] = await Promise.all([
     enrichedVisits({ from: t, to: t }),
     planAdherence(t, t),
     query(`SELECT p.user_id::text rep_id, json_agg(json_build_object('doctor_id',pi.doctor_id,'doctor_name',d.name,'clinic',d.clinic_name,'classification',d.classification,'done',${itemDone()}) ORDER BY pi.sort_order) items
       FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id WHERE ${countedPlan()} AND pi.planned_date=$1::date GROUP BY 1`, [t]),
     workDays(reps.map(r => r.id), t, t),
+    query<{ rep_id: string; first_at: number; first_hm: string; last_at: number; last_hm: string; open: number }>(`SELECT k.rep_id::text rep_id,
+        (extract(epoch FROM min(k.checked_in_at)) * 1000)::float8 first_at, ${hm("min(k.checked_in_at)")} first_hm,
+        (extract(epoch FROM max(k.checked_in_at)) * 1000)::float8 last_at, ${hm("max(k.checked_in_at)")} last_hm,
+        count(*) FILTER (WHERE k.visit_id IS NULL)::int open
+      FROM visit_checkins k WHERE (k.checked_in_at AT TIME ZONE 'Asia/Riyadh')::date = $1::date GROUP BY 1`, [t]),
   ]);
   const now = Date.now();
   const board = reps.map(r => {
     const mine = vs.filter(v => v.rep_id === r.id && isDoneStatus(v.status)).sort((a, b) => a.hm.localeCompare(b.hm));
     const a = adh.find(x => x.rep_id === r.id) || { planned: 0, done: 0 };
     const planList = ((todo.rows as Array<{ rep_id: string; items: Array<Record<string, string> & { done: boolean }> }>).find(x => x.rep_id === r.id)?.items || []);
-    const last = mine[mine.length - 1];
-    const sinceMin = last ? Math.round((now - new Date(last.visited_at).getTime()) / 60000) : null;
+    const k = ins.rows.find(x => x.rep_id === r.id);
+    const day = repDay({
+      visits: mine.map(v => ({ at: new Date(v.visited_at).getTime(), hm: v.hm })),
+      checkins: k ? [{ at: Number(k.first_at), hm: k.first_hm }, { at: Number(k.last_at), hm: k.last_hm }] : [],
+      open: k?.open ?? 0, planned: a.planned, done: a.done, idle: !!work.find(w => w.rep_id === r.id)?.idle,
+    }, now);
     const scores = mine.filter(v => v.score !== null).map(v => v.score!);
     const red = mine.filter(v => v.flags.some(f => f.tone === "red")).length;
-    // no done visit today: idle on a work day, "off" when on leave, at the office or on a weekend
-    const state = !mine.length ? (work.find(w => w.rep_id === r.id)?.idle ? "idle" : "off") : a.planned > 0 && a.done >= a.planned ? "done" : sinceMin !== null && sinceMin > 180 ? "paused" : "active";
-    return { rep_id: r.id, rep_name: r.name, state, planned: a.planned, done: a.done, visits: mine.length, sinceMin, first: mine[0]?.hm || null, last: last?.hm || null,
+    return { rep_id: r.id, rep_name: r.name, state: day.state, planned: a.planned, done: a.done, visits: mine.length, sinceMin: day.sinceMin,
+      startedAt: day.startedAt, lastAt: day.lastAt, openCheckins: k?.open ?? 0, first: mine[0]?.hm || null, last: mine[mine.length - 1]?.hm || null,
       avgQuality: scores.length ? Math.round(scores.reduce((x, y) => x + y, 0) / scores.length) : null, redFlags: red,
       timeline: mine.map(v => ({ id: v.id, hm: v.hm, doctor: v.doctor_name, score: v.score, band: v.band, red: v.flags.some(f => f.tone === "red"), planned: v.planned })), plan: planList };
   });

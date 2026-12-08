@@ -46,8 +46,7 @@ type Group = { key: string; label: string; icon: string; href: string; count: nu
 async function decide(group: string, id: string, ok: boolean, note = ""): Promise<string | null> {
   const json = { "content-type": "application/json" };
   let r: Response | null;
-  if (group === "plans") r = await fetch(`/api/plans/${id}`, { method: "PATCH", headers: json, body: JSON.stringify({ status: ok ? "approved" : "needs_revision", admin_note: note }) }).catch(() => null);
-  else if (group === "samples") r = await fetch(`/api/admin/orders/${id}`, { method: "PATCH", headers: json, body: JSON.stringify({ status: ok ? "approved" : "rejected", note }) }).catch(() => null);
+  if (group === "samples") r = await fetch(`/api/admin/orders/${id}`, { method: "PATCH", headers: json, body: JSON.stringify({ status: ok ? "approved" : "rejected", note }) }).catch(() => null);
   else if (group === "expenses") r = await fetch("/api/admin/expenses/review", { method: "POST", headers: json, body: JSON.stringify({ ids: [id], action: ok ? "approve" : "reject", note }) }).catch(() => null);
   else if (group === "hr") { const fd = new FormData(); fd.set("action", ok ? "approve" : "reject"); if (note) fd.set("note", note); r = await fetch(`/api/hr-requests/${id}`, { method: "PATCH", body: fd }).catch(() => null); }
   else return "غير مدعوم";
@@ -56,14 +55,14 @@ async function decide(group: string, id: string, ok: boolean, note = ""): Promis
   const j = await r.json().catch(() => null); return j?.error || "تعذر الحفظ، حاول مرة أخرى";
 }
 const approveOne = (group: string, id: string) => decide(group, id, true);
-const NO: Record<string, string> = { plans: "طلب تعديل", samples: "رفض", expenses: "رفض", hr: "رفض" };
-const YES: Record<string, string> = { plans: "اعتماد الخطة", samples: "اعتماد", expenses: "اعتماد المصروف", hr: "موافقة" };
+const NO: Record<string, string> = { samples: "رفض", expenses: "رفض", hr: "رفض" };
+const YES: Record<string, string> = { samples: "اعتماد", expenses: "اعتماد المصروف", hr: "موافقة" };
 
 /** One inbox item decided in a popup: summary, optional note (required to reject), approve / reject. Bigger work opens its page. */
 function DecisionPopup({ g, it, onClose, onDone }: { g: Group; it: Item; onClose: () => void; onDone: (ok: boolean) => void }) {
   const [note, setNote] = useState(""); const [busy, setBusy] = useState<"" | "yes" | "no">(""); const [err, setErr] = useState(""); const [fail, setFail] = useState("");
   const go = async (ok: boolean) => {
-    if (busy) return; if (!ok && note.trim().length < 3) { setErr(g.key === "plans" ? "اكتب للمندوب ما المطلوب تعديله" : "اكتب السبب ليصل إلى صاحب الطلب"); return; }
+    if (busy) return; if (!ok && note.trim().length < 3) { setErr("اكتب السبب ليصل إلى صاحب الطلب"); return; }
     setErr(""); setFail(""); setBusy(ok ? "yes" : "no"); const e = await decide(g.key, it.id, ok, note.trim()); setBusy("");
     if (e) { setFail(e); return; } onDone(ok);
   };
@@ -79,7 +78,7 @@ function DecisionPopup({ g, it, onClose, onDone }: { g: Group; it: Item; onClose
   </Sheet>;
 }
 
-/** Inbox rows with a select mode: tick several plans / samples / expenses / employee requests and approve them together. */
+/** Inbox rows with a select mode: tick several samples / expenses / employee requests and approve them together (plans have their own block, HomeTop). */
 export function InboxList({ g, onDone }: { g: Group; onDone: () => void }) {
   const toast = useToast();
   const undo = useUndo();

@@ -40,7 +40,7 @@ export function Delta({ label, value, tone = "up" }: { label: string; value?: st
 /** Thin arc gauge with the work-health score; three sub-scores below it, each jumping to its panel. */
 export function HealthHero({ h, className = "" }: { h: HealthIn; className?: string }) {
   const r = healthScore(h); const pct = Math.max(0, Math.min(100, r.score ?? 0));
-  const anchor: Record<string, string> = { sales: "#dash-money", visits: "#dash-visits", quality: "#dash-visits" };
+  const anchor: Record<string, string> = { sales: "#dash-sales", visits: "#dash-visits", quality: "#dash-visits" };
   const R = 92, arc = `M ${110 + R} 104 A ${R} ${R} 0 0 0 ${110 - R} 104`; // starts on the right (RTL)
   return <section className={`es-card dz-in flex flex-col ${className}`} aria-label="صحة العمل" style={{ "--d": "120ms" } as React.CSSProperties}>
     <style>{STYLE}</style>
@@ -83,7 +83,8 @@ export function StartHere({ input, today, onDone }: { input: ActionIn; today: st
     toast(j.sent.length ? `أُرسل تذكير إلى ${j.sent.join("، ")}` : j.missing.length ? "أُرسل لهم تذكير اليوم مسبقًا" : "أرسل جميع المناديب خططهم ✓", "success");
     onDone();
   }
-  if (!list.length) return <div className="flex items-center gap-2 rounded-[20px] bg-[var(--surface)] px-4 py-3 text-sm font-medium text-[var(--ink-soft)]"><span className="es-delta" aria-hidden />{all.length ? "أجّلت جميع المقترحات اليوم" : "لا يوجد ما ينتظرك — كل شيء يسير جيدًا"}{all.length > 0 && <button type="button" className="mr-auto text-xs underline" onClick={() => save([])}>استعادتها</button>}</div>;
+  if (!all.length) return null;
+  if (!list.length) return <div className="flex items-center gap-2 rounded-[20px] bg-[var(--surface)] px-4 py-3 text-sm font-medium text-[var(--ink-soft)]"><span className="es-delta" aria-hidden />أجّلت جميع المقترحات اليوم<button type="button" className="mr-auto text-xs underline" onClick={() => save([])}>استعادتها</button></div>;
   return <section aria-label="ابدأ من هنا">
     <div className="mb-3 flex items-end justify-between px-1"><div><h2 className="text-[17px] font-semibold text-[var(--ink)]">ابدأ من هنا</h2><p className="text-[12px] text-[var(--muted)]">أهم {list.length === 1 ? "إجراء" : `${list.length} إجراءات`} لتحريك العمل الآن</p></div>{snoozed.length > 0 && <span className="rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted)]">{snoozed.length} مؤجلة</span>}</div>
     <div className={`grid gap-3 ${list.length >= 3 ? "lg:grid-cols-3" : list.length === 2 ? "sm:grid-cols-2" : ""}`}>{list.map((a, i) => { const body = <>{a.cta}<Icon name="chevron-left" size={16} /></>; const cls = `dp-cta flex-1 ${list.length === 1 ? "sm:flex-none sm:min-w-[220px]" : ""} ${i === 0 ? "es-btn-accent" : "es-btn-soft"}`;

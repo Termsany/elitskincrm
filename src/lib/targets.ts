@@ -138,24 +138,20 @@ export async function companyMonthTargets(year: number): Promise<Map<string, num
 export async function companyMonthTarget(month: string): Promise<number> {
   return (await companyMonthTargets(Number(month.slice(0, 4)))).get(month) ?? 0;
 }
-/** The rep home card: his month target, what Daftra shows sold so far, and the units each product asks for (null without a target). */
+/**
+ * The rep home card «هدفي هذا الشهر»: his «المتابعة» for the month (same target, sales, pace and daily need as /sales),
+ * trimmed to the summary and the products with a target or a sale. Null when he has no target this month.
+ */
 export async function repMonthShare(repId: string, month: string, today = riyadhToday()) {
-  const products = await productList(repId);
-  if (!products.length) return null;
-  const plans = await yearPlans(Number(month.slice(0, 4)), products);
-  const items: Array<{ item: string; qty: number; revenue: number }> = [];
-  let target = 0;
-  for (const p of products) {
-    const c = plans.get(p.id)!.months.find(x => x.month === month);
-    if (!c || !(c.amount ?? 0)) continue;
-    target += c.amount ?? 0;
-    items.push({ item: p.name, qty: Math.round(c.units ?? 0), revenue: Math.round(c.amount ?? 0) });
-  }
-  if (target <= 0) return null;
-  const to = monthEnd(month) < today ? monthEnd(month) : today;
-  const actual = (await salesRows(`${month}-01`, to, [repId])).reduce((s, r) => s + r.amount, 0);
-  return { target: Math.round(target), actual: Math.round(actual), items: items.sort((a, b) => b.revenue - a.revenue).slice(0, 6) };
+  const f = await followView(repId, { kind: "month", month }, today);
+  const s = f.summary;
+  if (!((s.target.amount ?? 0) > 0)) return null;
+  return {
+    target: s.target, sales: s.sales, pct: s.pct, target_to_date: s.target_to_date, per_day: s.per_day, days_left: s.days_left, projected: s.projected,
+    products: f.products.filter(p => (p.target.amount ?? 0) > 0 || (p.sales.amount ?? 0) > 0).map(p => ({ id: p.id, name: p.name, color: p.color, target: p.target, sales: p.sales, pct: p.pct })),
+  };
 }
+export type RepMonthShare = NonNullable<Awaited<ReturnType<typeof repMonthShare>>>;
 
 /* ───────────────────────── sales ───────────────────────── */
 

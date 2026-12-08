@@ -4,7 +4,7 @@
  * He never sees salary, HR, rep expenses, rep custody, password resets, company finance, clinic balances, promo spend or product cost.
  */
 const DENY_ALL = [
-  "/accounts", "/daftra-sales", "/api/admin/finance", "/api/admin/daftra", "/api/admin/dashboard/daftra", // company accounts
+  "/accounts", "/daftra-sales", "/api/admin/finance", "/api/admin/daftra", // company accounts
   "/api/clinics/account", "/api/clinics/balances",                                          // clinic balances and receivables
   "/expenses", "/api/expenses", "/api/admin/expenses",                                       // company spending
   "/custody", "/api/custody", "/admin/custody", "/api/admin/custody",                        // rep custody (cash, samples, assets): owner and rep only

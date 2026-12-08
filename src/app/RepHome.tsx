@@ -1,5 +1,5 @@
 "use client";
-import { num, L } from "@/lib/fmt";
+import { L } from "@/lib/fmt";
 import { greeting } from "@/lib/riyadh-day";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -11,17 +11,15 @@ import CustodyHomeCard from "@/components/CustodyHomeCard";
 import CoachingHomeCard from "@/components/coaching/CoachingHomeCard";
 import { Delta, KpiTile, QuickFab } from "./admin/DashParts";
 import type { RepWeek } from "@/lib/plan-week";
-import { RepStyles, SmartStrip, WeekStrip, TasksCard, RecentVisits, type TaskRow, type RecentRow } from "./RepParts";
-import { PACE_COLOR, paceStatus } from "@/lib/pace-rules";
+import { GoalCard, RepStyles, SmartStrip, WeekStrip, TasksCard, RecentVisits, type TaskRow, type RecentRow } from "./RepParts";
+import type { RepMonthShare } from "@/lib/targets";
 import CheckinCard from "./CheckinCard";
 
 type PlanItem = { id: string; doctor_id: string; doctor_name: string; clinic_name: string | null; city: string | null; phone: string | null; classification: string | null; note: string | null; done: boolean; done_at: string | null };
 type Home = {
   today: string; name: string; plan: PlanItem[]; followups: number; lateA: number; lateCount: number;
   late: Array<{ id: string; name: string; clinic: string; city: string; classification: string; overdue_days: number }>;
-  pace: { target: number; mtd: number; projected: number; pct: number | null; day: number; days: number } | null;
-  planShare: { target: number; actual: number; items: Array<{ item: string; qty: number; revenue: number }> } | null;
-  trend: Array<{ month: string; value: number }>; byProduct: Array<{ name: string; value: number }>;
+  goal: RepMonthShare | null;
   tasks: { open: number; late: number };
   nextBrief: { doctor_id: string; days: number | null; note: string | null; why: string | null } | null; taskList: TaskRow[]; recent: RecentRow[]; office: number; nextWeek: { start: string; plan: { id: string; status: string; visits: number } | null };
 };
@@ -33,20 +31,10 @@ const PRI_DEFAULT = { box: "bg-[var(--surface-2)]", btn: "bg-[var(--accent)] tex
 const CLS: Record<string, string> = { A: "bg-[var(--accent-soft)] text-[var(--accent-text)]", B: "bg-[var(--accent-soft)] text-[var(--accent-text)]", C: "bg-[color-mix(in_oklab,var(--warn)_14%,var(--surface))] text-[var(--warn)]" };
 const card = "es-card-in rounded-[24px] bg-[var(--surface)]";
 
-function useCount(v: number, ms = 900) {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setN(v); return; }
-    let raf = 0; const t0 = performance.now();
-    const step = (t: number) => { const p = Math.min(1, (t - t0) / ms); setN(v * (1 - Math.pow(1 - p, 3))); if (p < 1) raf = requestAnimationFrame(step); };
-    raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf);
-  }, [v, ms]);
-  return n;
-}
 const Title = ({ t, right }: { icon?: string; t: string; right?: React.ReactNode }) => <div className="mb-4 flex items-center gap-2.5">
   <h2 className="es-card-title min-w-0 flex-1 truncate">{t}</h2>{right}</div>;
 
-/** Rep home: the day at a glance, today's route, smart suggestions, month target, late doctors; leave & next week on the side. */
+/** Rep home: the day at a glance, his month target, today's route, smart suggestions, late doctors; leave & next week on the side. */
 export default function RepHome() {
   const toast = useToast();
   const [d, setD] = useState<Home | null>(null); const [err, setErr] = useState(false);
@@ -59,15 +47,12 @@ export default function RepHome() {
     const g = new Map<string, PlanItem[]>(); for (const p of d?.plan || []) { const c = p.city || "بدون مدينة"; g.set(c, [...(g.get(c) || []), p]); }
     return [...g.entries()];
   }, [d]);
-  const mtd = useCount(d?.pace?.mtd || 0);
   if (err && !d) return <div className={`${card} p-8 text-center text-sm`}>تعذر تحميل يومك <button onClick={() => { setErr(false); void load(); }} className="mr-2 rounded-xl bg-[var(--accent)] px-3 py-1.5 font-semibold text-[var(--accent-ink)]">إعادة المحاولة</button></div>;
   if (!d) return <div className="space-y-4"><div className="es-shimmer h-56 rounded-[28px]" /><div className="es-shimmer h-72 rounded-[28px]" /></div>;
 
   const total = d.plan.length, done = d.plan.filter(p => p.done).length, next = d.plan.find(p => !p.done);
   const hello = greeting();
   const dateLabel = new Intl.DateTimeFormat(L, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d.today}T12:00:00Z`));
-  const p = d.pace, pct = p?.pct ?? null, tone = PACE_COLOR[paceStatus(pct)];
-  const maxT = Math.max(1, ...d.trend.map(t => t.value));
   const visibleIds = new Set((allPlan ? d.plan : [...d.plan.filter(x => !x.done).slice(0, 4), ...d.plan.filter(x => x.done)].slice(0, 4)).map(x => x.id));
   const wd = new Date(`${d.today}T12:00:00Z`).getUTCDay();
 
@@ -128,19 +113,15 @@ export default function RepHome() {
 
   /* ───── KPI tiles ───── */
   const wk = week?.kpi, wdays = week?.days || [];
-  const salesPct = p && p.target > 0 ? Math.round(p.mtd / p.target * 100) : null;
   const tiles = <>
     <KpiTile href="#today-plan" label="زيارات اليوم" delay={40} value={done} unit={total ? `من ${total}` : "زيارة"}
       delta={total ? { label: "المتبقي", value: String(total - done), tone: total - done ? "flat" : "up" } : { label: "لا توجد خطة اليوم", tone: "flat" }}
       spark={wdays.length > 1 ? wdays.map(x => x.done) : undefined} />
     <KpiTile href={week ? `/plans?start=${week.start}` : "/plans"} label="زيارات الأسبوع" delay={90} value={wk ? wk.done : "—"} unit={wk ? `من ${wk.planned}` : undefined}
       delta={wk ? { label: "الخطة", value: `${wk.planned}`, tone: "up" } : undefined} spark={wdays.length > 1 ? wdays.map(x => x.count) : undefined} sparkMuted />
-    <KpiTile href={week ? `/plans?start=${week.start}` : "/plans"} label="الالتزام بالخطة" delay={140} value={wk ? wk.rate : "—"} unit="%"
+    <div className="col-span-2 grid"><KpiTile href={week ? `/plans?start=${week.start}` : "/plans"} label="الالتزام بالخطة" delay={140} value={wk ? wk.rate : "—"} unit="%"
       delta={wk ? (wk.missed ? { label: "زيارات فائتة", value: String(wk.missed), tone: "down" } : { label: "لا توجد زيارات فائتة", tone: "up" }) : undefined}
-      foot={wk && wk.aPlanned ? `أطباء فئة A: ${wk.aDone}/${wk.aPlanned}` : undefined} />
-    <KpiTile href="/sales" label="مبيعات الشهر" delay={190} value={num(mtd)} unit="ر.س" fit spark={d.trend.length > 1 ? d.trend.map(t => t.value) : undefined}
-      delta={salesPct !== null ? { label: "من الهدف", value: `${salesPct}%`, tone: salesPct >= Math.round(p!.day / p!.days * 100) ? "up" : "down" } : { label: "لم يُحدَّد هدف بعد", tone: "flat" }}
-      foot={p && p.target > 0 ? `الهدف ${num(p.target)} ر.س` : undefined} />
+      foot={wk && wk.aPlanned ? `أطباء فئة A: ${wk.aDone}/${wk.aPlanned}` : undefined} /></div>
   </>;
 
   /* ───── today's plan ───── */
@@ -160,29 +141,6 @@ export default function RepHome() {
         </ol>
       </div>; })}
     {total > 4 && <button type="button" onClick={() => setAllPlan(!allPlan)} className="mt-2 w-full border-t border-[var(--border)] pt-3 text-center text-xs font-semibold text-[var(--accent-text)]">{allPlan ? "أقل ▴" : `عرض الكل (${total}) ▾`}</button>}
-  </section>;
-
-  /* ───── month target ───── */
-  const target = <section className={`${card} p-4 sm:p-5`} style={{ animationDelay: "120ms" }}>
-    <Title icon="trophy" t="هدفي هذا الشهر" right={<Link href="/sales" className="text-[11.5px] font-semibold text-[var(--accent-text)]">التفاصيل ‹</Link>} />
-    <div className="flex flex-wrap items-baseline"><span className="es-num es-num-md">{num(mtd)}</span><span className="es-unit">ر.س{p?.target ? ` من ${num(p.target)}` : ""}</span></div>
-    {p && p.target > 0 ? <>
-      <div className="relative mt-3 h-2.5 overflow-hidden rounded-full bg-[var(--surface-3)]">
-        <div className="absolute inset-y-0 right-0 rounded-full opacity-25 transition-all duration-1000" style={{ width: `${Math.min(100, p.projected / p.target * 100)}%`, background: tone }} />
-        <div className="absolute inset-y-0 right-0 rounded-full transition-all duration-1000" style={{ width: `${Math.min(100, p.mtd / p.target * 100)}%`, background: tone }} />
-        <div className="absolute inset-y-0 w-0.5 bg-[var(--accent)]" style={{ right: `${Math.round(p.day / p.days * 100)}%` }} title="موقعك المطلوب اليوم" />
-      </div>
-      <div className="mt-2 text-[12.5px] font-semibold" style={{ color: tone }}>{pct !== null && pct >= 100 ? `بهذا المعدل ستُغلق الشهر على ${num(p.projected)} ر.س (${pct}%)` : `بهذا المعدل ستُغلق الشهر على ${num(p.projected)} ر.س (${pct}%) — يلزم ${num(Math.max(0, p.target - p.mtd))} إضافية`}</div>
-    </> : <div className="mt-2 text-[12px] text-[var(--muted)]">لم يُحدَّد لك هدف هذا الشهر بعد</div>}
-    <div className="mt-4 flex h-16 items-end gap-1.5" aria-label="مبيعات آخر 6 شهور">{d.trend.map((t, i) => <div key={t.month} className="group flex flex-1 flex-col items-center gap-1" title={`${num(t.value)} ر.س`}>
-      <div className={`w-full max-w-9 transition-all duration-700 ${i === d.trend.length - 1 ? "es-bar es-bar-on" : "es-bar"}`} style={{ height: `${Math.max(4, t.value / maxT * 52)}px` }} />
-      <span className="text-[9.5px] text-[var(--muted)]">{new Intl.DateTimeFormat(L, { month: "short", timeZone: "UTC" }).format(new Date(`${t.month}-15T12:00:00Z`))}</span></div>)}</div>
-    {d.planShare && <div className="mt-4 rounded-2xl bg-[var(--surface-2)] p-3">
-      <div className="flex items-baseline justify-between gap-2 text-[12.5px] font-semibold"><span className="text-[var(--ink)]">هدفك هذا الشهر</span><span><b className="text-[var(--ink)]">{num(d.planShare.actual)}</b> <span className="font-normal text-[var(--muted)]">من {num(d.planShare.target)} ر.س</span></span></div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface)]"><div className="h-full rounded-full bg-[var(--accent-strong)]" style={{ width: `${Math.min(100, d.planShare.actual / d.planShare.target * 100)}%` }} /></div>
-      <div className="mt-2 flex flex-wrap gap-1.5">{d.planShare.items.map(x => <span key={x.item} className="rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px]" dir="auto">{x.item} <b className="text-[var(--ink)]">{Math.round(x.qty)} قطعة</b></span>)}</div>
-    </div>}
-    {d.byProduct.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{d.byProduct.map(b => <span key={b.name} className="rounded-full bg-[var(--surface-2)] px-2.5 py-1 text-[11px]">{b.name} <b className="text-[var(--ink)]">{num(b.value)}</b></span>)}</div>}
   </section>;
 
   /* ───── late doctors ───── */
@@ -215,13 +173,13 @@ export default function RepHome() {
     </div>
     <CheckinCard plan={d.plan} />
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:gap-5 xl:grid-cols-4">{hero}{tiles}</div>
+    {d.goal && <GoalCard g={d.goal} />}
     <div className="grid gap-4 lg:gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
       <div className="min-w-0 space-y-4 lg:space-y-5">
         {plan}
         <SmartStrip week={week} />
         <WeekStrip week={week} />
         <RepSmartCard hidePace hidePlan />
-        {target}
         {late}
       </div>
       <aside className="min-w-0 space-y-4 lg:space-y-5">

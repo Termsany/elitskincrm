@@ -19,8 +19,9 @@ type Group = { key: string; label: string; icon: string; href: string; count: nu
 export async function inbox(): Promise<Group[]> {
   const q = async (sql: string, vals: unknown[] = []) => (await query(sql, vals)).rows as Array<Record<string, any>>;
   const [plans, changes, signs, samples, doctorReqs, service, tasks] = await Promise.all([
-    q(`SELECT p.id::text id, p.period::text period, to_char(p.period_start,'DD/MM') start, u.name owner, p.created_at at FROM plans p JOIN users u ON u.id=p.user_id WHERE ${pendingPlanSql("p")} ORDER BY p.created_at`)
-      .then(rows => rows.map(r => ({ ...r, title: `خطة ${planPeriodLabel(r.period)} · ${r.start}` }))),
+    q(`SELECT p.id::text id, p.period::text period, to_char(p.period_start,'DD/MM') start, u.name owner, p.created_at at,
+        (SELECT count(*)::int FROM plan_items pi WHERE pi.plan_id=p.id) visits FROM plans p JOIN users u ON u.id=p.user_id WHERE ${pendingPlanSql("p")} ORDER BY p.created_at`)
+      .then(rows => rows.map(r => ({ ...r, title: `خطة ${planPeriodLabel(r.period)} · ${r.start} · ${r.visits} زيارة` }))),
     q(`SELECT r.plan_id::text id, 'تعديل على خطة معتمدة' || CASE WHEN r.note<>'' THEN ' — ' || left(r.note,50) ELSE '' END title, u.name owner, r.created_at at FROM plan_edit_requests r JOIN users u ON u.id=r.requested_by WHERE r.status='pending' ORDER BY r.created_at`),
     q(`SELECT s.id::text id, CASE s.want WHEN 'stamp' THEN 'ختم' WHEN 'both' THEN 'توقيع وختم' ELSE 'توقيع' END || ' · ' || s.file_name title, u.name owner, s.created_at at FROM sign_requests s JOIN users u ON u.id=s.requested_by WHERE s.status='pending' ORDER BY s.created_at`),
     q(`SELECT vi.id::text id, vi.visit_id::text vid, CASE vi.kind::text WHEN 'order' THEN 'طلب' ELSE 'عينة' END || ' ' || p.name || ' × ' || vi.quantity || ' · ' || d.name title, u.name owner, vi.created_at at FROM visit_items vi JOIN visits v ON v.id=vi.visit_id JOIN products p ON p.id=vi.product_id JOIN doctors d ON d.id=v.doctor_id JOIN users u ON u.id=v.sales_rep_id WHERE vi.approval_status='pending' ORDER BY vi.created_at`),
@@ -31,7 +32,7 @@ export async function inbox(): Promise<Group[]> {
   const hr = await q(`SELECT r.id::text id, r.title, u.name owner, r.created_at at, (r.status IN ('pending','reopened','in_progress','deferred')) bulk FROM service_requests r JOIN users u ON u.id=r.requester_id
     WHERE ${pendingHrRequestSql("r")} ORDER BY r.created_at`).catch(() => []);
   const expenses = await q(`SELECT e.id::text id, c.name || ' · ' || to_char(e.amount, 'FM999,999,990.00') || ' ر.س' title, u.name owner, e.created_at at FROM expenses e JOIN users u ON u.id=e.rep_id JOIN expense_categories c ON c.id=e.category_id WHERE e.status='pending' ORDER BY e.created_at`).catch(() => []);
-  const BULK = ["hr", "plans", "samples", "expenses"];
+  const BULK = ["hr", "samples", "expenses"];
   const g = (key: string, label: string, icon: string, href: string, rows: Array<Record<string, any>>, link: (r: Record<string, any>) => string): Group =>
     ({ key, label, icon, href, count: rows.length, bulk: BULK.includes(key), items: rows.slice(0, 30).map(r => ({ id: r.id, title: r.title, owner: r.owner, at: r.at, href: link(r), bulk: BULK.includes(key) && r.bulk !== false })) });
   return [
@@ -110,11 +111,11 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
     greeting, name: userName.split(" ")[0], today, summary,
     inbox: box, pendingTotal, gaps, morning,
     pulse: {
-      today: { visits: board.summary.visits, planned: board.planned, done: board.done, active, reps: board.board.length, red: board.summary.redFlags },
-      quality: { week: thisWeek.kpi.avgQuality, lastWeek: lastWeek.kpi.avgQuality, visits: thisWeek.kpi.visits, bands: thisWeek.bands },
+      today: { active, reps: board.board.length },
+      quality: { week: thisWeek.kpi.avgQuality, lastWeek: lastWeek.kpi.avgQuality, visits: thisWeek.kpi.visits },
       coverage,
     },
-    team: board.board.map(b => ({ rep_id: b.rep_id, rep_name: b.rep_name, state: b.state, visits: b.visits, planned: b.planned, done: b.done, avgQuality: b.avgQuality, sinceMin: b.sinceMin, redFlags: b.redFlags })),
+    team: board.board.map(b => ({ rep_id: b.rep_id, rep_name: b.rep_name, state: b.state, visits: b.visits, planned: b.planned, done: b.done, startedAt: b.startedAt, lastAt: b.lastAt, openCheckins: b.openCheckins, redFlags: b.redFlags })),
     daily, insights: insights.slice(0, 5),
     activity: activity.rows.filter(a => activeNames.has(String((a as { who: string }).who))).slice(0, 12),
   };

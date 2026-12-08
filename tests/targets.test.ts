@@ -187,13 +187,14 @@ describe.skipIf(!reachable)("targets against PostgreSQL (rolled back)", async ()
     expect(mt.get(ids.repA)).toBe(2000);
     expect(follow.summary.target.amount).toBe(2000);
     expect(row.target.amount).toBe(2000);
-    expect(share?.target).toBe(2000);
+    expect(share?.target.amount).toBe(2000);
     expect(pace.reps[0].target).toBe(2000);
     expect(annual.get(ids.repA)?.amount).toBe(13000);
     // sales this month: invoices T-1 (300) and T-2 (100) — both go to the product's one rep
     expect(follow.summary.sales.amount).toBe(400);
     expect(row.sales.amount).toBe(400);
-    expect(share?.actual).toBe(400);
+    expect(share?.sales.amount).toBe(400);
+    expect(share?.per_day).toEqual(follow.summary.per_day);
     expect(Math.round(pace.reps[0].actual)).toBe(400);
     // the clinic split shows against sales; the clinic outside it is «خارج التوزيع»
     expect(follow.clinics.find(c => c.clinic_id === ids.c1)).toMatchObject({ target: { amount: 750 }, sales: { amount: 300 } });
