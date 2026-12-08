@@ -4,27 +4,12 @@ import { query } from "@/lib/db";
 import { discountAlerts, reorderDue, salesPace } from "@/lib/smart";
 import { nextWeekStart, weekDays } from "@/lib/plan-week-core";
 import { riyadhToday } from "@/lib/visit-intel";
-import { isDone, visitDay } from "@/lib/rep-metrics";
 
-/** Smart lists: reorder-due clinics, sales pace (+ discount alerts for the admin). */
+/** Admin smart lists: reorder-due clinics, sales pace, discount alerts (owner) and how many reps have next week's plan. */
 export async function GET() {
   const { user: u, denied } = await requireUser();
   if (denied) return denied;
   const today = riyadhToday(), ws = nextWeekStart(today), we = weekDays(ws)[4];
-  if (u.role === "sales_rep") {
-    const [reorder, pace, plan] = await Promise.all([reorderDue(today, { repId: u.id }), salesPace(today, u.id),
-      query<{ id: string; status: string }>("SELECT id, status::text status FROM plans WHERE user_id=$1 AND status::text<>'rejected' AND period_start<=$3::date AND period_end>=$2::date ORDER BY created_at DESC LIMIT 1", [u.id, ws, we])]);
-    // what the rep already hid, and when they last visited any doctor of each clinic group
-    const hidden = new Set((await query<{ kind: string; ref: string }>("SELECT kind, ref FROM smart_dismissals WHERE user_id=$1 AND until >= $2::date", [u.id, today])).rows.map(r => `${r.kind}:${r.ref}`));
-    const docIds = [...new Set(reorder.flatMap(r => r.doctors.map(d => d.id)))];
-    const lastV = docIds.length ? new Map((await query<{ doctor_id: string; last: string }>(`SELECT v.doctor_id, max(${visitDay()})::text last FROM visits v
-      WHERE v.sales_rep_id=$1 AND v.doctor_id = ANY($2::uuid[]) AND ${isDone()} GROUP BY 1`, [u.id, docIds])).rows.map(r => [r.doctor_id, r.last])) : new Map<string, string>();
-    const items = reorder.filter(r => !hidden.has(`reorder:${r.clinic_id}`)).map(r => {
-      const my = r.doctors.map(d => lastV.get(d.id)).filter(Boolean).sort().pop() || null;
-      return { ...r, my_last_visit: my, visited_since_order: !!my && my > r.last };
-    }).sort((a, b) => Number(a.visited_since_order) - Number(b.visited_since_order) || a.days_to - b.days_to);
-    return NextResponse.json({ today, reorder: items, hiddenCount: reorder.length - items.length, pace: pace[0] || null, nextWeek: { start: ws, plan: plan.rows[0] || null } });
-  }
   if (u.role !== "admin") return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const manager = !!u.manager;
   const [reorder, pace, discounts, plans] = await Promise.all([reorderDue(today), salesPace(today), manager ? Promise.resolve(null) : discountAlerts(60),

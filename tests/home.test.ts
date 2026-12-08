@@ -123,4 +123,17 @@ describe.skipIf(!reachable)("the morning screen against PostgreSQL (rolled back)
     expect((await (await route.GET()).json()).goal).toBeNull();
     for (const k of ["owner", "manager"] as const) { as(k); expect((await route.GET()).status).toBe(403); }
   });
+
+  it("the rep home's «مطلوب منك» counts: overdue task, unconfirmed custody, a request sent back, an unread coaching report", async () => {
+    const route = await import("@/app/api/my/home/route");
+    as("repB");
+    expect((await (await route.GET()).json()).act).toMatchObject({ tasks: { late: 0, today: 0, first: null }, custody: 0, request: null, coaching: null });
+    const q = (s: string, v: unknown[]) => h.c!.query(s, v).then(r => r.rows[0]?.id as string);
+    const task = await q("INSERT INTO tasks(title,assigned_to,created_by,due_date) VALUES('ZZ مهمة متأخرة',$1,$2,$3::date - 2) RETURNING id", [ids.repB, ids.owner, today]);
+    await h.c!.query("INSERT INTO task_assignees(task_id,user_id) VALUES($1,$2)", [task, ids.repB]);
+    await h.c!.query("INSERT INTO custody_moves(rep_id,kind,direction,move_date,amount,created_by) VALUES($1,'cash','issue',$2,100,$3)", [ids.repB, today, ids.owner]);
+    const req = await q("INSERT INTO service_requests(requester_id,kind,title,status) VALUES($1,'leave','إجازة','needs_info') RETURNING id", [ids.repB]);
+    const ride = await q("INSERT INTO coaching_rides(rep_id,coach_id,ride_date,status,shared_at) VALUES($1,$2,$3,'shared',now()) RETURNING id", [ids.repB, ids.manager, today]);
+    expect((await (await route.GET()).json()).act).toMatchObject({ tasks: { late: 1, today: 0, first: "ZZ مهمة متأخرة" }, custody: 1, request: { id: req, hr: true }, coaching: ride });
+  });
 });

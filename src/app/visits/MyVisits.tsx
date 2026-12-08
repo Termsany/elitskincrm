@@ -23,13 +23,13 @@ const time = (s: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { hour: "
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 const RX: Record<string, Tone> = { interested: "ok", neutral: "mute", not_interested: "bad" };
 
-/** The rep's visits: open follow-ups first, then visits grouped by day with everything that happened and one-tap next steps. */
-export default function MyVisits() {
+/** The rep's visits: open follow-ups first, then visits grouped by day with everything that happened and one-tap next steps. `initialVisit` opens one (from the home's plan). */
+export default function MyVisits({ initialVisit = "" }: { initialVisit?: string }) {
   const toast = useToast();
   const [rows, setRows] = useState<V[]>([]); const [more, setMore] = useState(false); const [loading, setLoading] = useState(true);
   const [q, setQ] = useState(""); const [flag, setFlag] = useState<Flag>(""); const [period, setPeriod] = useState("month");
   const [stats, setStats] = useState<Stats | null>(null); const [fu, setFu] = useState<OpenFollowup[]>([]); const [showFu, setShowFu] = useState(false);
-  const [open, setOpen] = useState(""); const [edit, setEdit] = useState<{ v: V; notes: string; status: string; follow: string } | null>(null);
+  const [open, setOpen] = useState(initialVisit); const [edit, setEdit] = useState<{ v: V; notes: string; status: string; follow: string } | null>(null);
   const today = stats?.today || riyadhToday();
   const seq = useRef(0);
 
@@ -55,6 +55,8 @@ export default function MyVisits() {
   // search waits for typing to stop; chips apply at once
   useEffect(() => { const t = setTimeout(() => void load(), q ? 350 : 0); return () => clearTimeout(t); }, [q, flag, period]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const shown = rows.some(v => v.id === initialVisit);
+  useEffect(() => { if (shown) document.getElementById(`v-${initialVisit}`)?.scrollIntoView({ block: "center" }); }, [shown, initialVisit]);
   const groups = useMemo(() => { const m = new Map<string, V[]>(); for (const v of rows) m.set(v.day, [...(m.get(v.day) || []), v]); return [...m.entries()]; }, [rows]);
   const overdue = fu.filter(f => f.due < today).length, dueNow = fu.filter(f => f.due <= today).length;
   const refresh = () => { void load(); loadSide(); };
@@ -79,7 +81,7 @@ export default function MyVisits() {
     const isOpen = open === v.id, editable = canEditVisit({ isAdmin: false, userId: v.sales_rep_id, visit: v });
     // a visit that happened but recorded nothing (no product, sample, order, follow-up, and a short note)
     const noResult = isDoneStatus(v.status) && !v.presented.length && !v.items.length && !v.follow_up_at && v.notes.trim().length < 20;
-    return <li key={v.id} className={`rounded-[20px] bg-[var(--surface)] p-3.5 transition ${v.status === "cancelled" ? "opacity-75" : ""}`}>
+    return <li key={v.id} id={`v-${v.id}`} className={`scroll-mt-24 rounded-[20px] bg-[var(--surface)] p-3.5 transition ${v.status === "cancelled" ? "opacity-75" : ""}`}>
       <button type="button" onClick={() => setOpen(isOpen ? "" : v.id)} aria-expanded={isOpen} className="flex w-full items-start gap-3 text-right">
         <ClassMark cls={v.cls} />
         <span className="min-w-0 flex-1">
