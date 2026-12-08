@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
-import { QuickFab } from "./admin/DashParts";
 import type { RepMonthShare } from "@/lib/targets";
 import { heroOf, needsOf, type NeedInput } from "@/lib/rep-home";
 import { GoalCard, NeedsCard, PlanList, card, type PlanItem } from "./RepParts";
@@ -97,6 +96,5 @@ export default function RepHome() {
     </div>
     {c.picker}
     {device.sheet}
-    <QuickFab rep />
   </div>;
 }

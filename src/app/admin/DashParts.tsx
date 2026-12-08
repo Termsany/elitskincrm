@@ -102,13 +102,11 @@ export function StartHere({ input, today, onDone }: { input: ActionIn; today: st
 }
 
 /** Floating "+" with four colored shortcuts (portal: the page wrapper animates with a transform, which breaks fixed children). */
-export function QuickFab({ mgr = false, rep = false }: { mgr?: boolean; rep?: boolean }) {
+export function QuickFab({ mgr = false }: { mgr?: boolean }) {
   const [open, setOpen] = useState(false); const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
   if (!mounted) return null;
-  const items: Array<[string, string, string, string]> = rep
-    ? [["/visits/new", "تسجيل زيارة", "#33b3a6", "visits"], ["/plans", "خطتي", "#e9a23b", "plans"], ["/work", "مهامي", "#3b82f6", "check"], ["/my/office-time", "وقت مكتبي", "#c9a24a", "clock"], ["/requests", "طلب جديد", "#8b5cf6", "send"]]
-    : mgr
+  const items: Array<[string, string, string, string]> = mgr
     ? [["/plans", "خطة", "#e9a23b", "plans"], ["/tasks?view=full", "مهمة", "#3b82f6", "check"], ["/admin/reports", "تقرير", "#1aa865", "reports"], ["/doctors", "الأطباء", "#8b5cf6", "doctors"]]
     : [["/plans", "خطة", "#e9a23b", "plans"], ["/tasks?view=full", "مهمة", "#3b82f6", "check"], ["/library?view=signreq", "توقيع", "#8b5cf6", "signature"], ["/admin/reports", "تقرير", "#1aa865", "reports"]];
   return createPortal(<div dir="rtl" className="es-quickfab fixed bottom-[96px] left-4 z-[55] flex flex-col-reverse items-start gap-2 lg:hidden">
