@@ -22,6 +22,15 @@ env_from_dotenv() {
 
 BACKUP_RCLONE_REMOTE="${BACKUP_RCLONE_REMOTE:-$(env_from_dotenv BACKUP_RCLONE_REMOTE)}"
 
+# record_run <kind> <ok: true|false> <detail> — tells the app about a backup or a deploy (table ops_runs, read by the
+# owner's «صحة النظام» page and the daily stale-backup check). Best effort: never fails the caller.
+record_run() {
+  printf '%s\n' "INSERT INTO ops_runs(kind, ok, detail) VALUES (:'kind', :'ok', :'detail');" \
+    | docker exec -i "${BACKUP_DB_CONTAINER:-elite-crm-db-1}" sh -c 'psql -q -v ON_ERROR_STOP=1 -v kind="$1" -v ok="$2" -v detail="$3" -U "${POSTGRES_USER:-elite_crm}" -d "${POSTGRES_DB:-elite_crm}"' _ "$1" "$2" "$3" >/dev/null 2>&1 \
+    || log "WARN: could not record the $1 run in the app (ops_runs)"
+  return 0
+}
+
 # offsite_copy <file> <subdir> — copies one finished backup off the server. Never fails the backup itself.
 offsite_copy() {
   local file="$1" subdir="$2"

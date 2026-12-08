@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { query, transaction } from "@/lib/db";
-import { clinicPairs, doctorPairs, type MClinic, type MDoctor, type Pair } from "@/lib/merge-match";
+import { clinicPairs, doctorPairs, withoutDismissed, type Dismissal, type MClinic, type MDoctor, type Pair } from "@/lib/merge-match";
 import { isDone, lastVisitSql } from "@/lib/rep-metrics";
 
 /**
@@ -89,29 +89,59 @@ export function mergeClinics(keep: string, drop: string, by: string) {
 }
 
 type ClinicSide = MClinic & { linked: boolean };
-type DoctorSide = MDoctor & { city: string; classification: string; last_visit: string | null };
+type DoctorSide = MDoctor & { city: string; classification: string; last_visit: string | null; rep: string | null; linked: boolean };
 
-/** Suggestions screen: likely duplicates not dismissed, with what each side carries (so the admin keeps the richer one). */
+/** SQL: the Daftra customer ids (as text) of clinic `c` — its branches, its links and its own customer. */
+const clinicClientsSql = (c: string) => `ARRAY(SELECT b.client_id::text FROM daftra_client_branches b WHERE b.clinic_id=${c}.id
+  UNION SELECT l.client_id::text FROM daftra_client_links l WHERE l.clinic_id=${c}.id UNION SELECT ${c}.daftra_client_id::text WHERE ${c}.daftra_client_id IS NOT NULL)`;
+const ids = (xs: string[] | null) => (xs || []).map(Number);
+
+/** Suggestions screen: likely duplicates not dismissed, best first, with what each side carries (so the owner keeps the richer one). */
 export async function mergeSuggestions() {
   const [cl, dr, dis] = await Promise.all([
-    query<{ id: string; name: string; city: string; clients: string[] | null; doctors: number; visits: number }>(`SELECT c.id, c.name, c.city,
-        ARRAY(SELECT b.client_id::text FROM daftra_client_branches b WHERE b.clinic_id=c.id UNION SELECT l.client_id::text FROM daftra_client_links l WHERE l.clinic_id=c.id
-          UNION SELECT c.daftra_client_id::text WHERE c.daftra_client_id IS NOT NULL) clients,
+    query<{ id: string; name: string; city: string; clients: string[] | null; doctors: number; visits: number }>(`SELECT c.id, c.name, c.city, ${clinicClientsSql("c")} clients,
         (SELECT count(*) FROM doctors d WHERE d.clinic_id=c.id AND d.merged_into IS NULL AND COALESCE(d.status,'active')='active')::int doctors,
         (SELECT count(*) FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE d.clinic_id=c.id AND ${isDone()})::int visits
       FROM clinics c WHERE c.active AND c.merged_into IS NULL`),
-    query<DoctorSide>(`SELECT d.id, d.name, d.clinic_id, d.clinic_name, d.city, d.phone, d.classification,
-        (SELECT count(*) FROM visits v WHERE v.doctor_id=d.id AND ${isDone()})::int visits, (${lastVisitSql("d.id")} AT TIME ZONE 'Asia/Riyadh')::date::text last_visit
-      FROM doctors d WHERE COALESCE(d.status,'active')='active' AND d.merged_into IS NULL`),
-    query<{ kind: string; a: string; b: string }>("SELECT kind, a, b FROM merge_dismissals"),
+    query<Omit<DoctorSide, "clients" | "linked"> & { clients: string[] | null }>(`SELECT d.id, d.name, d.clinic_id, d.clinic_name, d.city, d.phone, d.classification,
+        (SELECT count(*) FROM visits v WHERE v.doctor_id=d.id AND ${isDone()})::int visits, (${lastVisitSql("d.id")} AT TIME ZONE 'Asia/Riyadh')::date::text last_visit,
+        (SELECT u.name FROM visits v JOIN users u ON u.id=v.sales_rep_id WHERE v.doctor_id=d.id AND ${isDone()} ORDER BY v.visited_at DESC LIMIT 1) rep,
+        CASE WHEN c.id IS NULL THEN NULL ELSE ${clinicClientsSql("c")} END clients
+      FROM doctors d LEFT JOIN clinics c ON c.id=d.clinic_id WHERE COALESCE(d.status,'active')='active' AND d.merged_into IS NULL`),
+    query<Dismissal>("SELECT kind, a, b FROM merge_dismissals"),
   ]);
-  const off = new Set(dis.rows.map(x => `${x.kind}:${[x.a, x.b].sort().join(":")}`));
-  const clinics: ClinicSide[] = cl.rows.map(x => ({ ...x, clients: (x.clients || []).map(Number), linked: !!x.clients?.length }));
-  const live = clinics.filter(x => x.doctors > 0 || x.linked || x.visits > 0);
-  const keep = (p: Pair, kind: string) => !off.has(`${kind}:${[p.a, p.b].sort().join(":")}`);
+  const live: ClinicSide[] = cl.rows.map(x => ({ ...x, clients: ids(x.clients), linked: !!x.clients?.length })).filter(x => x.doctors > 0 || x.linked || x.visits > 0);
+  const docs: DoctorSide[] = dr.rows.map(x => ({ ...x, clients: ids(x.clients), linked: !!x.clients?.length }));
+  const sides = <S extends { id: string }>(xs: S[]) => (p: Pair) => ({ ...p, sides: [xs.find(x => x.id === p.a)!, xs.find(x => x.id === p.b)!] as [S, S] });
   return {
-    clinics: clinicPairs(live).filter(p => keep(p, "clinic")).map(p => ({ ...p, sides: [live.find(x => x.id === p.a)!, live.find(x => x.id === p.b)!] })),
-    doctors: doctorPairs(dr.rows).filter(p => keep(p, "doctor")).map(p => ({ ...p, sides: [dr.rows.find(x => x.id === p.a)!, dr.rows.find(x => x.id === p.b)!] }))
-      .sort((x, y) => (x.strength === "strong" ? 0 : 1) - (y.strength === "strong" ? 0 : 1)),
+    clinics: withoutDismissed(clinicPairs(live), "clinic", dis.rows).map(sides(live)),
+    doctors: withoutDismissed(doctorPairs(docs), "doctor", dis.rows).map(sides(docs)),
   };
+}
+
+const DOCTOR_MOVES: Record<(typeof DOCTOR_TABLES)[number] | "doctor_month_pauses", string> = {
+  visits: "زيارة", plan_items: "زيارة مخططة", doctor_followups: "متابعة", tasks: "مهمة", calendar_events: "موعد", visit_checkins: "تسجيل حضور",
+  detailing_sessions: "جلسة عرض منتج", doctor_requests: "طلب تعديل", expenses: "مصروف", doctor_month_pauses: "إيقاف شهري",
+};
+
+/** What a merge would move from `drop` to `keep`, read before the owner confirms (only the non-zero lines). */
+export async function mergePreview(kind: "clinic" | "doctor", keep: string, drop: string): Promise<Array<{ label: string; n: number }>> {
+  const table = kind === "clinic" ? "clinics" : "doctors";
+  const ok = await query<{ n: number }>(`SELECT count(*)::int n FROM ${table} WHERE id = ANY($1::uuid[]) AND merged_into IS NULL`, [[keep, drop]]);
+  if (keep === drop || ok.rows[0].n !== 2) throw new MergeError(kind === "clinic" ? "العيادة غير موجودة أو مدموجة مسبقًا" : "الطبيب غير موجود أو مدموج مسبقًا");
+  let counts: Array<[string, number]>;
+  if (kind === "doctor") {
+    const keys = Object.keys(DOCTOR_MOVES);
+    const r = await query<Record<string, number>>(`SELECT ${keys.map(t => `(SELECT count(*) FROM ${t} WHERE doctor_id=$1)::int ${t}`).join(", ")}`, [drop]);
+    counts = keys.map(t => [DOCTOR_MOVES[t as keyof typeof DOCTOR_MOVES], r.rows[0][t]]);
+  } else {
+    const r = await query<{ doctors: number; visits: number; links: number; targets: number }>(`SELECT
+        (SELECT count(*) FROM doctors WHERE clinic_id=$1 AND merged_into IS NULL)::int doctors,
+        (SELECT count(*) FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE d.clinic_id=$1)::int visits,
+        (SELECT cardinality(${clinicClientsSql("c")}) FROM clinics c WHERE c.id=$1)::int links,
+        (SELECT count(*) FROM sales_target_clinics WHERE clinic_id=$1)::int targets`, [drop]);
+    const x = r.rows[0];
+    counts = [["طبيب", x.doctors], ["زيارة لأطبائها", x.visits], ["ربط بعميل دفترة", x.links], ["حصة من أهداف المناديب", x.targets]];
+  }
+  return counts.filter(([, n]) => n > 0).map(([label, n]) => ({ label, n }));
 }

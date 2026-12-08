@@ -34,6 +34,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
     { href: "/coaching", label: "تطويري", icon: "trophy", show: !isAdmin, group: "more" },
     { href: "/admin/requests", label: "الطلبات والإجازات", icon: "requests", show: isAdmin && !manager, group: "more" },
     { href: "/guide", label: "دليل المندوب", icon: "guide", show: true, group: "more" },
+    { href: "/admin/system", label: "صحة النظام", icon: "compliance", show: isAdmin && !manager, group: "more" },
     { href: "/account", label: "الإعدادات", icon: "account", show: true, group: "more" },
   ];
   const items = NAV.filter((n) => n.show);

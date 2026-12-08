@@ -80,6 +80,9 @@ export const CLEANUP_STATEMENTS = [
   ["old login attempts", "DELETE FROM login_attempts WHERE window_started_at < now() - interval '1 day' AND (blocked_until IS NULL OR blocked_until < now())"],
   ["read notifications older than 90 days", "DELETE FROM task_notifications WHERE is_read = true AND created_at < now() - interval '90 days' AND (snoozed_until IS NULL OR snoozed_until < now())"],
   ["unread notifications older than 180 days", "DELETE FROM task_notifications WHERE is_read = false AND created_at < now() - interval '180 days' AND (snoozed_until IS NULL OR snoozed_until < now())"],
+  // system health (src/lib/app-health.ts): error and slow groups not seen for 30 days, backup and deploy records after 180
+  ["error groups not seen for 30 days", "DELETE FROM app_errors WHERE last_seen < now() - interval '30 days'"],
+  ["backup and deploy records older than 180 days", "DELETE FROM ops_runs WHERE at < now() - interval '180 days'"],
 ];
 
 export async function runDailyCleanup(db = pool) {
@@ -144,7 +147,41 @@ export const SCHEDULED_JOBS = [
   { job: "visit_weekly_report", path: "/api/admin/visits/weekly-report", weekday: 4, at: [18, 0], until: 24, timeoutMs: 300_000 },
   // each rep's day as a PDF into the library, and one notice to the owner; late in the day, so a failure is retried every 5 minutes
   { job: "visit_daily_report", path: "/api/admin/visits/daily-report", at: [23, 45], until: 24, timeoutMs: 600_000, retryMin: 5 },
+  // the owner's system watch: one digest of new or spiking server errors, and a notice when a daily backup is late
+  { job: "system_watch", path: "/api/admin/system-watch", at: [9, 10], until: 24, timeoutMs: 120_000 },
 ];
+
+/** Consecutive failed health checks of the app (one a minute) before the owner is told it is not answering. */
+export const HEALTH_FAILS_TO_ALERT = 5;
+
+/** The app health watch after one check: `alert` once per outage, at the HEALTH_FAILS_TO_ALERT-th failure in a row; a success resets it. */
+export function nextHealthState(state, ok, now = new Date()) {
+  if (ok) return { fails: 0, since: null, alerted: false, alert: false };
+  const fails = state.fails + 1, alert = fails >= HEALTH_FAILS_TO_ALERT && !state.alerted;
+  return { fails, since: state.since ?? now, alerted: state.alerted || alert, alert };
+}
+
+export async function appHealthy({ baseUrl = process.env.APP_BASE_URL || "http://app:3100", fetchImpl = fetch } = {}) {
+  try {
+    const response = await fetchImpl(new URL("/api/health", baseUrl), { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+    return response.ok && (await response.json().catch(() => ({}))).ok === true;
+  } catch {
+    return false;
+  }
+}
+
+/** «البرنامج لا يستجيب» to the owner (kind app_down, see src/lib/notifications/registry.ts); at most one in 6 hours. */
+export async function sendAppDown(fails, since, db = pool) {
+  const { hour, minute } = riyadhParts(since);
+  const message = `لم يستجب البرنامج لفحص الصحة ${fails} مرات متتالية منذ الساعة ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")} بتوقيت الرياض. تحقق من الخادم.`;
+  const result = await db.query(`
+    INSERT INTO task_notifications(user_id, task_id, kind, message, action_url)
+    SELECT u.id, NULL, 'app_down', $1, '/admin/system' FROM users u
+    WHERE u.role::text='admin' AND u.active
+      AND NOT EXISTS (SELECT 1 FROM task_notifications n WHERE n.user_id=u.id AND n.kind='app_down' AND n.created_at > now() - interval '6 hours')
+  `, [message]);
+  return result.rowCount ?? 0;
+}
 
 /** The attempt slot of a due job: a failed attempt is retried in the next slot (every `retryMin` minutes, else every hour). */
 export function attemptKey(job, now = new Date()) {
@@ -220,6 +257,7 @@ async function runWorker() {
   const periodic = { syncHour: "", jobRuns: {}, jobTried: {} };
   const inFlight = new Map();
   let dbFailures = 0;
+  let health = { fails: 0, since: null, alerted: false };
   while (true) {
     const now = new Date();
     const due = dueDailyJobs(lastRun, now);
@@ -229,6 +267,16 @@ async function runWorker() {
     } catch (error) {
       dbFailed = true;
       console.error("reminder worker: database unreachable", error.message);
+    }
+    health = nextHealthState(health, await appHealthy(), now);
+    if (health.fails) console.error(`reminder worker: the app failed its health check (${health.fails} in a row)`);
+    if (health.alert) {
+      try {
+        console.error(`app down: notified ${await sendAppDown(health.fails, health.since)} admin(s)`);
+      } catch (error) {
+        health.alerted = false; // retried on the next tick
+        console.error("app down notice failed", error.message);
+      }
     }
     if (!dbFailed && due.plans) {
       try {

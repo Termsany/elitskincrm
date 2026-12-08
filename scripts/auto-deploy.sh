@@ -14,14 +14,15 @@
 set -euo pipefail
 cd /opt/elite-crm
 
-log() { echo "$(date -uIs) $*"; }
+# log() and record_run (deploys are reported to the app's «صحة النظام» page)
+. scripts/backup-common.sh
 
 # Puts a failure message in every active admin's notification bell inside the app (best effort).
 notify_admins() {
   printf '%s\n' "INSERT INTO task_notifications(user_id, task_id, kind, message, action_url) SELECT id, NULL, 'deploy_failed', :'msg', '/admin' FROM users WHERE role::text='admin' AND active=true;" \
     | docker compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -v msg="$1" -U "$POSTGRES_USER" -d "$POSTGRES_DB"' _ "$1" >/dev/null 2>&1 || true
 }
-fail() { log "FAIL: $1"; notify_admins "⚠ فشل تحديث البرنامج على الخادم: $2"; exit 1; }
+fail() { log "FAIL: $1"; notify_admins "⚠ فشل تحديث البرنامج على الخادم: $2"; record_run deploy false "${remote_head:-?}: $1"; exit 1; }
 
 # One deploy at a time (workflow runs and manual/cron runs can overlap).
 exec 9>.git/deploy.lock
@@ -125,6 +126,7 @@ for i in $(seq 1 30); do
     # remember this image as the one to roll back to if a later release doesn't come up
     docker image tag elite-crm-app elite-crm-app:good || true
     log "OK: deployed $remote_head, health check passed"
+    record_run deploy true "$remote_head"
     # reminders used to be built as its own image (elite-crm-reminders); it now runs the app image, so drop the stale one
     docker image rm elite-crm-reminders >/dev/null 2>&1 || true
     # Daftra link status for the job log: whether the keys are set (never their values) and the last sync
