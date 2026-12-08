@@ -91,7 +91,7 @@ export default function PlanHistory({ isAdmin, initialPlanId = "" }: { isAdmin: 
           {d.change_history.length > 0 && <section className="es-card es-card-in" style={{ animationDelay: "120ms" }}>
             <h2 className="es-card-title mb-3">طلبات التعديل</h2>
             <ul className="space-y-2">{d.change_history.map(h => <li key={h.id} className="rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-[12.5px]">
-              <div className="flex items-center justify-between gap-2"><span className="font-medium text-[var(--ink)]">{h.summary}</span><span className={`rounded-full px-2 py-0.5 text-[11px] ${h.status === "approved" ? TONE.ok : h.status === "rejected" ? TONE.bad : TONE.mute}`}>{REQ[h.status] || h.status}</span></div>
+              <div className="flex items-center justify-between gap-2"><span className="font-medium text-[var(--ink)]">{h.summary}</span><span className={`rounded-full px-2 py-0.5 text-[11px] ${h.status === "approved" ? TONE.ok : h.status === "rejected" ? TONE.bad : TONE.mute}`}>{(!isAdmin && h.status === "cancelled" ? "سحبتَه" : REQ[h.status]) || h.status}</span></div>
               {h.admin_note && <div className="mt-1 text-[var(--ink-soft)]" dir="auto">{h.admin_note}</div>}
               <div className="mt-1 text-[11px] text-[var(--muted)]">{h.requested_by_name} · {fdt(h.created_at)}</div></li>)}</ul>
           </section>}

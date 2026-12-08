@@ -26,7 +26,7 @@ export default function RepCoaching({ data, repId }: { data: Data; repId?: strin
             <Link href={`/coaching/${r.id}`} className="flex items-center gap-3 rounded-2xl px-1.5 py-3 transition hover:bg-[var(--surface-2)]">
               <div className="w-11 shrink-0 text-center"><b className="block text-[17px] font-light leading-none tabular-nums text-[var(--ink)]">{Number(r.date.slice(8, 10))}</b><span className="text-[10.5px] text-[var(--muted)]">{day(r.date, { month: "short" })}</span></div>
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5"><span className="text-[13.5px] font-medium text-[var(--ink)]" dir="auto">{repId ? r.coach : "مع " + r.coach}</span><RideState status={r.status} ack={r.acknowledged_at} /></div>
+                <div className="flex flex-wrap items-center gap-1.5"><span className="text-[13.5px] font-medium text-[var(--ink)]" dir="auto">{repId ? r.coach : "مع " + r.coach}</span><RideState status={r.status} ack={r.acknowledged_at} mine={!repId} /></div>
                 <div className="mt-0.5 text-[11.5px] tabular-nums text-[var(--muted)]">{[r.visits ? `${r.visits} زيارة` : "", r.avg !== null ? `الكفاءات ${r.avg} من 4` : "", r.actions ? `${r.actions - r.open} من ${r.actions} إجراء مُنجز` : ""].filter(Boolean).join(" · ") || "—"}</div>
               </div>
               {r.overall ? <LevelPill n={r.overall} /> : null}

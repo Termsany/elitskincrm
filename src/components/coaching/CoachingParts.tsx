@@ -14,9 +14,10 @@ export function LevelPill({ n }: { n: number | null | undefined }) {
   return <Pill tone={levelTone(n)}>{n ? LEVELS[n] : "لم تُلاحظ"}</Pill>;
 }
 
-/** Draft · waiting for the rep · read by the rep. */
-export function RideState({ status, ack }: { status: string; ack: string | null }) {
+/** Draft · waiting for the rep · read by the rep; `mine`: the rep reading his own report is addressed directly. */
+export function RideState({ status, ack, mine = false }: { status: string; ack: string | null; mine?: boolean }) {
   if (status === "draft") return <Pill>مسودة</Pill>;
+  if (mine) return ack ? <Pill tone="ok">اطّلعت عليه</Pill> : <Pill tone="warn">بانتظار اطّلاعك</Pill>;
   return ack ? <Pill tone="ok">اطّلع عليه المندوب</Pill> : <Pill tone="warn">بانتظار اطّلاع المندوب</Pill>;
 }
 

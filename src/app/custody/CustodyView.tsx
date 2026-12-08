@@ -18,7 +18,7 @@ const amount = (n: number) => sar(n).replace(" ر.س", "");
 
 /** Receipt state of an issued item: the rep confirms it; the owner sees whether he did. */
 function Receipt({ at, owner, onAck }: { at: string | null; owner: boolean; onAck: () => void }) {
-  if (at) return <Pill tone="ok"><Icon name="check" size={11} />استلمه المندوب</Pill>;
+  if (at) return <Pill tone="ok"><Icon name="check" size={11} />{owner ? "استلمه المندوب" : "استلمتَه"}</Pill>;
   if (owner) return <Pill tone="warn">بانتظار تأكيد الاستلام</Pill>;
   return <button type="button" onClick={onAck} className="es-btn-soft !min-h-8 !px-3 !text-[12px]"><Icon name="check" size={14} />تأكيد الاستلام</button>;
 }
@@ -76,7 +76,7 @@ export default function CustodyView({ data, owner = false, onReturnAsset }: { da
       </details>}
     </Section>
 
-    <Section title="عهدة الأصول" sub={`${data.openAssets} لدى المندوب`} className="es-card-in">
+    <Section title="عهدة الأصول" sub={`${data.openAssets} ${owner ? "لدى المندوب" : "لديك"}`} className="es-card-in">
       {data.assets.length ? <ul className="space-y-2">{data.assets.map(a => <li key={a.id} className={`${ROW} ${a.returned_on ? "opacity-70" : ""}`}>
         <div className="flex items-start gap-3">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--surface)] text-[var(--ink-soft)]"><Icon name="products" size={17} /></span>

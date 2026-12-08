@@ -64,7 +64,7 @@ export default function RideClient({ ride, today }: { ride: RideDetail; today: s
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold text-[var(--ink)]">المرافقة الميدانية</h1>
           <div className="mt-0.5 text-[12.5px] text-[var(--muted)]"><span dir="auto">{ride.rep_name}</span> · {day(ride.ride_date)} · مع <span dir="auto">{ride.coach_name}</span></div>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5"><RideState status={ride.status} ack={ride.acknowledged_at} />
+          <div className="mt-2 flex flex-wrap items-center gap-1.5"><RideState status={ride.status} ack={ride.acknowledged_at} mine={ride.isRep} />
             {ride.acknowledged_at && <span className="text-[11.5px] tabular-nums text-[var(--muted)]">{shortDay(ride.acknowledged_at)}</span>}
             {avg !== null && <Pill>متوسط الكفاءات {avg} من 4</Pill>}</div>
         </div>
