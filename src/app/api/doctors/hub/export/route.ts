@@ -20,7 +20,7 @@ export async function GET(req: Request) {
     ["الهاتف", r => r.phone, 14], ["البريد الإلكتروني", r => r.email, 26], [`مسجلة آخر ${days} يوم`, r => r.visits, 12, "0"], ["منفذة", r => r.completed, 9, "0"], ["إجمالي المسجلة", r => r.total_visits, 11, "0"],
     ["آخر زيارة", r => r.last_visit ? new Date(new Date(r.last_visit).getTime() + 3 * 3600e3) : null, 16, "yyyy-mm-dd hh:mm"], ["أيام منذ آخر زيارة", r => r.days_since, 12, "0"],
     ["كل كم يوم", r => r.gap_days, 10, "0"], ["الحالة", r => r.days_since === null ? "لم يُزر" : r.gap_days && r.days_since > r.gap_days ? "متأخر" : "في الموعد", 11],
-    ["مرات الشرح", r => r.presented, 10, "0"], ["نسبة الاهتمام", r => r.presented ? r.interested / r.presented : null, 11, "0%"], ["العينات", r => r.samples, 9, "0"], ["الأوردرات", r => r.orders, 9, "0"],
+    ["مرات الشرح", r => r.presented, 10, "0"], ["نسبة الاهتمام", r => r.presented ? r.interested / r.presented : null, 11, "0%"], ["العينات", r => r.samples, 9, "0"], ["الطلبيات", r => r.orders, 9, "0"],
     ["المتابعة القادمة", r => r.next_follow_up, 13], ["في الخطة يوم", r => r.in_plan_next, 13], ["آخر مندوب", r => r.last_rep, 16], ["آخر ملاحظة", r => r.last_note, 45],
   ];
   const h = ws.addRow(cols.map(c => c[0])); h.height = 24;

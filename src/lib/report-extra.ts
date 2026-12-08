@@ -47,7 +47,7 @@ const EXTRA: ReportDef[] = [
   { id: "daily", label: "النشاط اليومي", group: "visits", hint: "كل مندوب في كل يوم: أول وآخر زيارة والعدد", columns: typed([
     { key: "day", label: "اليوم" }, { key: "rep_name", label: "المندوب" }, { key: "first_visit", label: "أول زيارة" }, { key: "last_visit_time", label: "آخر زيارة" },
     { key: "visits", label: "المسجلة" }, { key: "completed", label: "المنفذة" }, { key: "cancelled", label: "الملغاة" }, { key: "doctors", label: "الأطباء" },
-    { key: "samples", label: "العينات" }, { key: "orders", label: "الأوردر" }]) },
+    { key: "samples", label: "العينات" }, { key: "orders", label: "الطلبيات" }]) },
   { id: "overdue", label: "أطباء متأخرة زياراتهم", group: "doctors", hint: "أطباء تجاوزوا موعد زيارتهم حسب الفئة (حتى اليوم)", columns: typed([
     { key: "doctor_name", label: "الطبيب" }, { key: "classification", label: "الفئة" }, { key: "specialty", label: "التخصص" }, { key: "clinic_name", label: "العيادة" },
     { key: "city", label: "المدينة" }, { key: "gap_days", label: "الفاصل بين الزيارات (أيام)" }, { key: "last_visit", label: "آخر زيارة" }, { key: "days_since", label: "أيام من آخر زيارة" },
@@ -55,7 +55,7 @@ const EXTRA: ReportDef[] = [
   { id: "followups", label: "المتابعات", group: "doctors", hint: "المتابعات المستحقة في الفترة + المتأخرة المفتوحة", columns: typed([
     { key: "due", label: "الموعد" }, { key: "state", label: "الحالة" }, { key: "doctor_name", label: "الطبيب" }, { key: "clinic_name", label: "العيادة" },
     { key: "city", label: "المدينة" }, { key: "rep_name", label: "المندوب" }, { key: "note", label: "المطلوب" }, { key: "source", label: "المصدر" }]) },
-  { id: "orders", label: "الأوردرات", group: "products", hint: "كل أوردر وحالة الموافقة عليه", columns: typed([
+  { id: "orders", label: "الطلبيات", group: "products", hint: "كل طلبية وحالة الموافقة عليه", columns: typed([
     { key: "visited_at", label: "التاريخ" }, { key: "rep_name", label: "المندوب" }, { key: "doctor_name", label: "الطبيب" }, { key: "clinic_name", label: "العيادة" },
     { key: "city", label: "المدينة" }, { key: "product_name", label: "المنتج" }, { key: "quantity", label: "الكمية" }, { key: "approval_status", label: "الموافقة" },
     { key: "approval_note", label: "ملاحظة الموافقة" }, { key: "approved_at", label: "وقت الموافقة" }]) },
@@ -64,10 +64,10 @@ const EXTRA: ReportDef[] = [
     { key: "rep_name", label: "المندوب" }, { key: "doctor_name", label: "الطبيب" }, { key: "status", label: "الحالة" }, { key: "issues", label: "الملاحظات على التسجيل" }, { key: "notes", label: "نص الملاحظة" }]) },
   { id: "repProduct", label: "المندوب × المنتج", group: "products", hint: "من يعرض أي منتج وردود الفعل", columns: typed([
     { key: "rep_name", label: "المندوب" }, { key: "product_name", label: "المنتج" }, { key: "presented", label: "مرات الشرح" }, { key: "interested", label: "مهتم" },
-    { key: "neutral", label: "محايد" }, { key: "not_interested", label: "غير مهتم" }, { key: "interest_pct", label: "نسبة الاهتمام" }, { key: "samples", label: "العينات" }, { key: "orders", label: "الأوردر" }]) },
+    { key: "neutral", label: "محايد" }, { key: "not_interested", label: "غير مهتم" }, { key: "interest_pct", label: "نسبة الاهتمام" }, { key: "samples", label: "العينات" }, { key: "orders", label: "الطلبيات" }]) },
   { id: "cities", label: "المدن", group: "doctors", hint: "توزيع الزيارات حسب المدينة", columns: typed([
     { key: "city", label: "المدينة" }, { key: "visits", label: "المسجلة" }, { key: "completed", label: "المنفذة" }, { key: "doctors", label: "الأطباء" },
-    { key: "clinics", label: "العيادات" }, { key: "reps", label: "المناديب" }, { key: "samples", label: "العينات" }, { key: "orders", label: "الأوردر" }]) },
+    { key: "clinics", label: "العيادات" }, { key: "reps", label: "المناديب" }, { key: "samples", label: "العينات" }, { key: "orders", label: "الطلبيات" }]) },
 ];
 const BASE_LABEL: Record<string, string> = { visits: "تفاصيل الزيارات", products: "المنتجات", samples: "توزيع العينات", sampleDoctors: "أطباء العينات", sales: "الأهداف والمبيعات" };
 
