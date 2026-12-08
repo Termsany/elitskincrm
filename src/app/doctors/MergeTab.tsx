@@ -12,7 +12,7 @@ type Data = { clinics: P<CSide>[]; doctors: P<DSide>[] };
 type Move = { label: string; n: number };
 
 const score = (s: CSide | DSide) => ("doctors" in s ? s.doctors * 1000 : 0) + (s.linked ? 1e6 : 0) + s.visits;
-const fmt = (d: string | null) => d ? new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`)) : "—";
+const fmt = (d: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
 const chip = "rounded-full bg-[var(--surface)] px-2 py-0.5";
 const EMPTY: Data = { clinics: [], doctors: [] };
 
@@ -83,7 +83,7 @@ export default function MergeTab({ onChanged }: { onChanged: () => void }) {
                 <div className="mt-2 flex flex-wrap gap-1 text-[10.5px] font-semibold">
                   {"doctors" in s ? <span className={chip}>{s.doctors} طبيب</span> : s.classification && <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[var(--ink)]">فئة {s.classification}</span>}
                   <span className={chip}>{s.visits} زيارة</span>
-                  {"last_visit" in s && <span className={chip}>آخر زيارة {fmt(s.last_visit)}</span>}
+                  {"last_visit" in s && s.last_visit && <span className={chip}>آخر زيارة {fmt(s.last_visit)}</span>}
                   {"rep" in s && s.rep && <span className={chip} dir="auto">{s.rep}</span>}
                   <span className={`rounded-full px-2 py-0.5 ${s.linked ? TONE.ok : "bg-[var(--surface)] text-[var(--muted)]"}`}>{s.linked ? "مربوط بدفترة" : "غير مربوط بدفترة"}</span>
                   {"phone" in s && s.phone && <span className={chip} dir="ltr">{s.phone}</span>}
