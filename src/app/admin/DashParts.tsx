@@ -19,8 +19,8 @@ export const DASH_STYLE = `
 /** Icon colour of an action card by its tone. */
 const ACTION_INK = { red: "var(--danger)", amber: "var(--warn)", blue: "var(--accent-text)" } as const;
 
-/** "ابدأ من هنا": the top actions (real data), each with one big colored button. */
-export function StartHere({ input, today, onDone }: { input: ActionIn; today: string; onDone: () => void }) {
+/** "ابدأ من هنا": the top actions (real data), each with one big colored button, then the insights passed as children. */
+export function StartHere({ input, today, onDone, children }: { input: ActionIn; today: string; onDone: () => void; children?: React.ReactNode }) {
   const toast = useToast(); const undo = useUndo();
   const [snoozed, setSnoozed] = useState<string[]>([]); const [busy, setBusy] = useState(""); const [burst, setBurst] = useState("");
   useEffect(() => { fetch("/api/me/dash-snooze", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => j && setSnoozed(j.ids || [])).catch(() => {}); }, [today]);
@@ -36,11 +36,11 @@ export function StartHere({ input, today, onDone }: { input: ActionIn; today: st
     toast(j.sent.length ? `أُرسل تذكير إلى ${j.sent.join("، ")}` : j.missing.length ? "أُرسل لهم تذكير اليوم مسبقًا" : "أرسل جميع المناديب خططهم ✓", "success");
     onDone();
   }
-  if (!all.length) return null;
-  if (!list.length) return <div className="flex items-center gap-2 rounded-[20px] bg-[var(--surface)] px-4 py-3 text-sm font-medium text-[var(--ink-soft)]"><span className="es-delta" aria-hidden />أجّلت جميع المقترحات اليوم<button type="button" className="mr-auto text-xs underline" onClick={() => save([])}>استعادتها</button></div>;
+  if (!all.length && !children) return null;
   return <section aria-label="ابدأ من هنا">
-    <div className="mb-3 flex items-end justify-between px-1"><div><h2 className="text-[17px] font-semibold text-[var(--ink)]">ابدأ من هنا</h2><p className="text-[12px] text-[var(--muted)]">أهم {list.length === 1 ? "إجراء" : `${list.length} إجراءات`} لتحريك العمل الآن</p></div>{snoozed.length > 0 && <span className="rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted)]">{snoozed.length} مؤجلة</span>}</div>
-    <div className={`grid gap-3 ${list.length >= 3 ? "lg:grid-cols-3" : list.length === 2 ? "sm:grid-cols-2" : ""}`}>{list.map((a, i) => { const body = <>{a.cta}<Icon name="chevron-left" size={16} /></>; const cls = `dp-cta flex-1 ${list.length === 1 ? "sm:flex-none sm:min-w-[220px]" : ""} ${i === 0 ? "es-btn-accent" : "es-btn-soft"}`;
+    <div className="mb-3 flex items-end justify-between px-1"><div><h2 className="text-[17px] font-semibold text-[var(--ink)]">ابدأ من هنا</h2><p className="text-[12px] text-[var(--muted)]">ما يستحق انتباهك الآن، الأهم أولًا</p></div>{snoozed.length > 0 && <span className="rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted)]">{snoozed.length} مؤجلة</span>}</div>
+    {all.length > 0 && !list.length && <div className="flex items-center gap-2 rounded-[20px] bg-[var(--surface)] px-4 py-3 text-sm font-medium text-[var(--ink-soft)]"><span className="es-delta" aria-hidden />أجّلت جميع المقترحات اليوم<button type="button" className="mr-auto text-xs underline" onClick={() => save([])}>استعادتها</button></div>}
+    {list.length > 0 && <div className={`grid gap-3 ${list.length >= 3 ? "lg:grid-cols-3" : list.length === 2 ? "sm:grid-cols-2" : ""}`}>{list.map((a, i) => { const body = <>{a.cta}<Icon name="chevron-left" size={16} /></>; const cls = `dp-cta flex-1 ${list.length === 1 ? "sm:flex-none sm:min-w-[220px]" : ""} ${i === 0 ? "es-btn-accent" : "es-btn-soft"}`;
       return <div key={a.id} className={`es-card relative flex flex-col overflow-hidden max-sm:!p-4 ${i === 0 ? "es-hero" : ""}`}>
         <div className="flex items-start gap-3"><span className="es-iconbtn" style={{ color: ACTION_INK[a.tone] }}><Icon name={a.icon} size={20} /></span>
           <div className="min-w-0 flex-1"><div className="text-[15px] font-semibold leading-6 text-[var(--ink)]">{a.title}</div><div className="mt-0.5 text-[12px] leading-5 text-[var(--muted)]">{a.sub}</div></div></div>
@@ -50,7 +50,8 @@ export function StartHere({ input, today, onDone }: { input: ActionIn; today: st
           <button type="button" onClick={() => snooze(a.id)} className="es-btn-soft px-3 text-[13px] text-[var(--muted)]">لاحقًا</button>
         </div>
         {burst === a.id && <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden>{[...Array(10)].map((_, j) => <i key={j} className="absolute h-2 w-2 rounded-full" style={{ background: ["#1aa865", "#e9a23b", "#3b82f6", "#d64545", "#8b5cf6"][j % 5], ["--x" as string]: `${Math.cos(j * 0.63) * 90}px`, ["--y" as string]: `${Math.sin(j * 0.63) * 60}px`, animation: "dp-spark .9s ease-out forwards" }} />)}</div>}
-      </div>; })}</div>
+      </div>; })}</div>}
+    {children}
   </section>;
 }
 

@@ -29,20 +29,22 @@ function Track({ pct, due, pace, thick = false }: { pct: number | null; due: num
   </div>;
 }
 
-function Row({ name, dot, r }: { name: string; dot?: string; r: ReturnType<typeof targetRow> }) {
+function Row({ name, dot, r, projected }: { name: string; dot?: string; r: ReturnType<typeof targetRow>; projected?: number | null }) {
+  const projPct = projected != null && r.target > 0 ? Math.round(projected / r.target * 100) : null;
   return <li className="py-2">
     <div className="flex items-baseline justify-between gap-2 text-[13px]">
       <span className="flex min-w-0 items-center gap-2">{dot && <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: dot }} />}<span className="truncate font-medium text-[var(--ink)]" dir="auto">{name}</span></span>
       <span className="flex shrink-0 items-baseline gap-2 tabular-nums text-[var(--muted)]"><span dir="ltr"><b className="font-semibold text-[var(--ink)]">{short(r.sold)}</b> / {short(r.target)}</span><b className="w-10 text-left font-semibold" style={{ color: PACE_COLOR[paceStatus(r.pace)] }}>{r.pct === null ? "—" : `${r.pct}%`}</b></span>
     </div>
     <div className="mt-1.5"><Track pct={r.pct} due={r.due} pace={r.pace} /></div>
+    {projPct !== null && <div className="mt-1 text-[11px] text-[var(--muted)]">متوقع آخر الشهر <b className="font-semibold tabular-nums" style={{ color: PACE_COLOR[paceStatus(projPct)] }} dir="ltr">{short(projected!)} ({projPct}%)</b></div>}
   </li>;
 }
 
 /** «المبيعات مقابل الهدف»: this month from the /sales views (lib/targets), so the numbers always match /sales. */
 export function SalesTarget({ month, team, products, owner }: { month: string; team: TeamSales; products: ProductSales | null; owner: boolean }) {
   const t = teamLine(team.total, team.reps);
-  const reps = team.reps.map(r => ({ id: r.rep_id, name: r.name, r: targetRow(r.target, r.sales, r.target_to_date) })).filter(x => x.r.target > 0 || x.r.sold > 0).sort((a, b) => b.r.sold - a.r.sold);
+  const reps = team.reps.map(r => ({ id: r.rep_id, name: r.name, projected: r.projected?.amount ?? null, r: targetRow(r.target, r.sales, r.target_to_date) })).filter(x => x.r.target > 0 || x.r.sold > 0).sort((a, b) => b.r.sold - a.r.sold);
   const prods = (products?.products || []).map(p => ({ id: p.id, name: p.name, color: p.color, r: targetRow(p.target, p.sales, p.target_to_date) })).filter(x => x.r.target > 0 || x.r.sold > 0).sort((a, b) => b.r.target - a.r.target);
   return <section id="dash-sales" className={`${card} dz-in scroll-mt-24`} aria-labelledby="sales-h">
     <div className="flex items-start justify-between gap-2">
@@ -57,10 +59,9 @@ export function SalesTarget({ month, team, products, owner }: { month: string; t
     {t.projected !== null && t.target > 0 && <div className="mt-2 text-[12px] text-[var(--muted)]">بالوتيرة الحالية يُغلق الشهر عند <b className="font-semibold tabular-nums" style={{ color: PACE_COLOR[paceStatus(t.projectedPct)] }}>{num(t.projected)} ر.س ({t.projectedPct}%)</b></div>}
     {(prods.length > 0 || reps.length > 0) && <div className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
       {prods.length > 0 && <div><div className="text-[11.5px] font-semibold text-[var(--muted)]">حسب المنتج</div><ul className="divide-y divide-[var(--border)]">{prods.map(p => <Row key={p.id} name={p.name} dot={p.color} r={p.r} />)}</ul></div>}
-      {reps.length > 0 && <div><div className="text-[11.5px] font-semibold text-[var(--muted)]">حسب المندوب</div><ul className="divide-y divide-[var(--border)]">{reps.map(x => <Row key={x.id} name={x.name} r={x.r} />)}</ul></div>}
+      {reps.length > 0 && <div><div className="text-[11.5px] font-semibold text-[var(--muted)]">حسب المندوب</div><ul className="divide-y divide-[var(--border)]">{reps.map(x => <Row key={x.id} name={x.name} r={x.r} projected={x.projected} />)}</ul></div>}
     </div>}
     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-semibold">
-      <Link href="/sales" className="text-[var(--accent-text)]">تفاصيل المبيعات ‹</Link>
       {/* collection is company money: it lives in «المالية» (/accounts opens it), the owner's only */}
       {owner && <Link href="/accounts" className="text-[var(--accent-text)]">التحصيل في «المالية» ‹</Link>}
     </div>
@@ -76,7 +77,7 @@ const startedOf = (team: RepToday[]) => ({ working: team.filter(t => t.state !==
  * The three answers the owner opens the page for, in the first screen of a phone: sales against target, reps started
  * today, decisions waiting. Each cell opens its block (or the queue).
  */
-export function KpiStrip({ team, reps, pending }: { team: TeamSales | null; reps: RepToday[]; pending: number }) {
+export function KpiStrip({ team, reps, pending, pendingLine }: { team: TeamSales | null; reps: RepToday[]; pending: number; pendingLine: string }) {
   const t = team ? teamLine(team.total, team.reps) : null;
   const hasTarget = !!t && t.target > 0;
   const { working, started } = startedOf(reps);
@@ -86,7 +87,7 @@ export function KpiStrip({ team, reps, pending }: { team: TeamSales | null; reps
       sub: !t ? "" : hasTarget ? `${short(t.sold)} من ${short(t.target)} ر.س` : "لا هدف لهذا الشهر" },
     { href: "#dash-team", label: "المناديب اليوم", value: working ? `${started}/${working}` : "—", color: working && !started ? "var(--danger)" : undefined,
       sub: working ? `بدأوا · ${visits} ${visits === 1 ? "زيارة" : "زيارات"}` : "لا مناديب في الميدان" },
-    { href: "/work#decisions", label: "بانتظار قرارك", value: String(pending), color: pending ? "var(--accent-text)" : undefined, sub: pending ? "افتح القرارات" : "لا شيء ينتظرك" },
+    { href: "/work#decisions", label: "بانتظار قرارك", value: String(pending), color: pending ? "var(--accent-text)" : undefined, sub: pending ? pendingLine : "لا شيء ينتظرك" },
   ];
   return <nav aria-label="ملخص اليوم" className="grid grid-cols-3 rounded-[24px] bg-[var(--surface)] py-3.5">{cells.map(c =>
     <Link key={c.href} href={c.href} className="min-w-0 border-r border-[var(--border)] px-3 text-center transition first:border-r-0 hover:opacity-80 sm:px-5 sm:text-right">

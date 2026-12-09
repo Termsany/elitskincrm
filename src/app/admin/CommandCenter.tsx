@@ -65,8 +65,7 @@ function Pulse({ p }: { p: D["pulse"] }) {
 
 /**
  * The admin home. The owner's morning first: sales against target (the /sales views), the reps today, plans waiting for
- * approval; then how many other decisions wait (the queue itself is /work), one strip of the week's visit numbers,
- * the suggested actions and insights, and the activity folded away. The sales manager gets the same page: every block
+ * approval; one strip of the week's visit numbers, the suggested actions with the insights under them, and the activity folded away. The sales manager gets the same page: every block
  * reads data his scope allows (lib/manager-scope), and the owner-only decision groups are filtered server-side.
  */
 function Dash() {
@@ -89,9 +88,8 @@ function Dash() {
   if (!d) return <div className="mt-4 space-y-4"><div className="h-28 animate-pulse rounded-[28px] bg-[var(--surface)]" /><div className="h-64 animate-pulse rounded-[28px] bg-[var(--surface)]" /><div className="h-72 animate-pulse rounded-[28px] bg-[var(--surface)]" /></div>;
 
   // plans have their own block; the rest are counted here and decided on /work
-  const box = d.inbox.filter(x => x.key !== "plans");
   const plans = d.inbox.find(x => x.key === "plans")?.items || [];
-  const boxTotal = box.reduce((s, x) => s + x.count, 0);
+  const pendingLine = d.inbox.filter(x => x.count > 0).map(x => `${x.count} ${x.count === 1 ? x.noun[0] : x.noun[1]}`).join(" · ");
   const dateLabel = new Date(`${d.today}T12:00:00`).toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long" });
   const hasSales = !!team && ((team.total.target.amount ?? 0) > 0 || (team.total.sales.amount ?? 0) > 0);
 
@@ -102,22 +100,14 @@ function Dash() {
 
   const aIn: ActionIn = { manager: mgr, reps: d.pulse.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: d.insights, morning: d.morning || null };
 
-  /* ───────── the other decisions: counts only; the queue is /work ───────── */
-  const decisions = boxTotal > 0 && <Link id="dash-decisions" href="/work#decisions" className={`${card} dz-in scroll-mt-24 flex items-center gap-3 p-5 transition hover:bg-[var(--surface-2)] sm:px-6`}>
-    <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h2 className="es-card-title">بانتظار قرارك</h2><span className="rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-ink)]">{boxTotal}</span></div>
-      <p className="mt-1 text-[13px] leading-6 text-[var(--ink-soft)]">{box.map(x => `${x.count} ${x.count === 1 ? x.noun[0] : x.noun[1]}`).join(" · ")}</p></div>
-    <span className="es-iconbtn es-iconbtn-sm shrink-0" aria-hidden><Icon name="chevron-left" size={16} /></span>
-  </Link>;
-
   // the first red insight is already a «ابدأ من هنا» action
   const firstRed = d.insights.find(x => x.tone === "red");
   const rest = d.insights.filter(x => x !== firstRed);
   const shownInsights = allInsights ? rest : rest.slice(0, SHOWN_INSIGHTS);
-  const insights = rest.length > 0 && <section className={`${card} dz-in p-5`}>
-    <h2 className="es-card-title mb-3">يستحق انتباهك</h2>
+  const insights = rest.length > 0 && <div className={`${card} mt-3 p-4`}>
     <div className="space-y-2">{shownInsights.map((x, k) => <Link key={k} href={x.href} className={`block rounded-2xl border-r-[3px] p-3 transition hover:translate-x-[-2px] ${TONE[x.tone]}`}><div className="flex items-center gap-3"><GlyphIcon g={x.icon} chip size={18} box={34} /><div><div className="text-sm font-semibold text-[var(--ink)]">{x.title}</div><div className="mt-0.5 text-[11px] leading-5 text-[var(--muted)]">{x.text}</div></div></div></Link>)}</div>
     {rest.length > SHOWN_INSIGHTS && <button type="button" onClick={() => setAllInsights(!allInsights)} className="mt-2 w-full py-1.5 text-center text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)]">{allInsights ? "أقل" : `عرض الكل (${rest.length})`}</button>}
-  </section>;
+  </div>;
 
   /* ───────── the activity, folded: the visits themselves live on /visits ───────── */
   const activity = d.activity.length > 0 && <details className={`${card} group p-5`}>
@@ -132,22 +122,20 @@ function Dash() {
   return <div className="calm flex flex-col gap-4 pb-24 lg:gap-5 lg:pb-6">
     <style>{CALM}{DASH_STYLE}</style>
     {header}
-    <KpiStrip team={team} reps={d.team} pending={d.pendingTotal} />
+    <KpiStrip team={team} reps={d.team} pending={d.pendingTotal} pendingLine={pendingLine} />
     {/* phone: one column in reading order; desktop: two independent stacks, so a short card never leaves a hole beside a tall one */}
     <div className="flex flex-col gap-4 lg:gap-5 xl:grid xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:items-start">
       <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
         {team && hasSales && <div className="order-1 min-w-0 empty:hidden"><SalesTarget month={month} team={team} products={prods} owner={!mgr} /></div>}
-        <div className="order-6 min-w-0 empty:hidden"><StartHere input={aIn} today={d.today} onDone={() => void load()} /></div>
+        <div className="order-6 min-w-0 empty:hidden"><StartHere input={aIn} today={d.today} onDone={() => void load()}>{insights}</StartHere></div>
         <div className="order-7 min-w-0 empty:hidden"><AdminSmartBoard /></div>
         {activity && <div className="order-10 min-w-0 empty:hidden">{activity}</div>}
       </div>
       <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
         <div className="order-2 min-w-0 empty:hidden"><RepsToday team={d.team} /></div>
         <div className="order-3 min-w-0 empty:hidden">{plansBlock}</div>
-        {decisions && <div className="order-4 min-w-0 empty:hidden">{decisions}</div>}
         <div className="order-5 min-w-0 empty:hidden"><Pulse p={d.pulse} /></div>
         {gapsCard && <div className="order-8 min-w-0 empty:hidden">{gapsCard}</div>}
-        {insights && <div className="order-9 min-w-0 empty:hidden">{insights}</div>}
       </div>
     </div>
     <QuickFab mgr={mgr} />
