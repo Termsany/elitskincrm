@@ -94,14 +94,10 @@ function Dash() {
   const boxTotal = box.reduce((s, x) => s + x.count, 0);
   const dateLabel = new Date(`${d.today}T12:00:00`).toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long" });
   const hasSales = !!team && ((team.total.target.amount ?? 0) > 0 || (team.total.sales.amount ?? 0) > 0);
-  const sec = [...(hasSales ? [["#dash-sales", "المبيعات"]] : []), ["#dash-team", "المناديب"], ...(plans.length ? [["#dash-plans", "الخطط"]] : []), ...(boxTotal ? [["#dash-decisions", "القرارات"]] : []), ["#dash-pulse", "الزيارات"]] as Array<[string, string]>;
 
-  const header = <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+  const header = <section className="flex items-end justify-between gap-4">
     <div className="min-w-0"><div className="text-[13px] text-[var(--muted)]">{dateLabel}</div><h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight text-[var(--ink)] sm:text-[30px]">{d.greeting}، {d.name}</h1></div>
-    <div className="flex min-w-0 items-center gap-2">
-      <nav aria-label="أقسام الصفحة" className="es-tabs min-w-0 flex-1 lg:flex-none">{sec.map(([href, l], i) => <a key={href} href={href} aria-current={i === 0 ? "true" : undefined} className="es-tabpill">{l}</a>)}</nav>
-      <button type="button" onClick={openPalette} aria-label="بحث سريع" className="es-iconbtn h-[38px] w-[38px] rounded-[12px] lg:hidden"><Icon name="search" size={18} /></button>
-    </div>
+    <button type="button" onClick={openPalette} aria-label="بحث سريع" className="es-iconbtn h-[38px] w-[38px] shrink-0 rounded-[12px] lg:hidden"><Icon name="search" size={18} /></button>
   </section>;
 
   const aIn: ActionIn = { manager: mgr, reps: d.pulse.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: d.insights, morning: d.morning || null };
