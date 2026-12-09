@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FIELD, LABEL, Note } from "@/components/ui";
 import { Logo } from "@/components/Logo";
+import { clearOfflinePages } from "@/lib/offline-pages";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -20,6 +21,7 @@ export default function LoginPage() {
     const j = await res.json().catch(()=>null);
     setLoading(false);
     if (!res.ok) { setErr(j?.error ? (typeof j.error==="string"? j.error : "البريد الإلكتروني أو كلمة المرور غير صحيحة") : "خطأ في تسجيل الدخول"); return; }
+    clearOfflinePages();
     router.push("/"); router.refresh();
   }
 

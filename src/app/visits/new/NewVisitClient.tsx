@@ -91,6 +91,12 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
   const router = useRouter();
   const initialDoctor=doctors.find(d=>d.id===initialDoctorId);
   const [doctorId, setDoctorId] = useState(initialDoctor?.id||"");
+  // the page saved for offline use has no doctor chosen: take it from the link (?doctorId=) on this device
+  useEffect(() => {
+    if (initialDoctorId) return;
+    const id = new URLSearchParams(window.location.search).get("doctorId");
+    if (id && doctors.some(d => d.id === id)) setDoctorId(id);
+  }, [initialDoctorId, doctors]);
   const [q, setQ] = useState("");
   const [notes, setNotes] = useState(""); const [notesTouched, setNotesTouched] = useState(false);
   const [status, setStatus] = useState<Outcome["status"]>("completed"); const [outcome, setOutcome] = useState("");

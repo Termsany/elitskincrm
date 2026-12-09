@@ -6,6 +6,7 @@ import { BrandMark } from "@/components/Logo";
 import CommandPalette from "@/components/CommandPalette";
 import GlobalFx from "@/components/GlobalFx";
 import DeviceReport from "@/components/DeviceReport";
+import OfflineWarm from "@/components/OfflineWarm";
 import { getCurrentUser } from "@/lib/session";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -63,5 +64,6 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
     {isAdmin && <CommandPalette />}
     <GlobalFx />
     <DeviceReport />
+    <OfflineWarm paths={role0 === "admin" ? ["/admin"] : ["/", "/visits/new"]} />
   </div>;
 }
