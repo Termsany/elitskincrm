@@ -128,14 +128,14 @@ function Dash() {
       <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
         {team && hasSales && <div className="order-1 min-w-0 empty:hidden"><SalesTarget month={month} team={team} products={prods} owner={!mgr} /></div>}
         <div className="order-6 min-w-0 empty:hidden"><StartHere input={aIn} today={d.today} onDone={() => void load()}>{insights}</StartHere></div>
-        <div className="order-7 min-w-0 empty:hidden"><AdminSmartBoard /></div>
-        {activity && <div className="order-10 min-w-0 empty:hidden">{activity}</div>}
       </div>
       <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
         <div className="order-2 min-w-0 empty:hidden"><RepsToday team={d.team} /></div>
         <div className="order-3 min-w-0 empty:hidden">{plansBlock}</div>
         <div className="order-5 min-w-0 empty:hidden"><Pulse p={d.pulse} /></div>
+        <div className="order-7 min-w-0 empty:hidden"><AdminSmartBoard /></div>
         {gapsCard && <div className="order-8 min-w-0 empty:hidden">{gapsCard}</div>}
+        {activity && <div className="order-10 min-w-0 empty:hidden">{activity}</div>}
       </div>
     </div>
     <QuickFab mgr={mgr} />
