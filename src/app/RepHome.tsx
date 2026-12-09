@@ -87,7 +87,7 @@ export default function RepHome() {
       <div className="min-w-0 space-y-4 lg:space-y-5">
         {top}
         {c.failedList}
-        {plan.length > 0 && <PlanList plan={plan} waiting={waiting} nextId={hero.kind === "next" ? hero.item.id : null} busy={c.busy} onCheckIn={checkIn} />}
+        {plan.length > 0 && <PlanList plan={plan} waiting={waiting} skip={hero.kind === "next" ? hero.item.doctor_id : hero.kind === "complete" ? hero.w.doctor_id : null} busy={c.busy} onCheckIn={checkIn} />}
       </div>
       <div className="min-w-0 space-y-4 lg:space-y-5">
         {d.goal && <GoalCard g={d.goal} />}

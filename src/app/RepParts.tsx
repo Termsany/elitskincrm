@@ -11,15 +11,16 @@ import { hm } from "./CheckinCard";
 export const card = "es-card es-card-in";
 export type PlanItem = { id: string; doctor_id: string; doctor_name: string; clinic_name: string | null; city: string | null; classification: string | null; note: string | null; visit_id: string | null; done_at: string | null; done: boolean };
 
-/** «خطة اليوم»: «3 من 8» with a slim bar, then each doctor: ✓ done (opens the visit) · checked in (opens the visit form) · not yet (checks in). */
-export function PlanList({ plan, waiting, nextId, busy, onCheckIn }: { plan: PlanItem[]; waiting: Map<string, string>; nextId: string | null; busy: string; onCheckIn: (p: PlanItem) => void }) {
+/** «خطة اليوم»: «3 من 8» with a slim bar, then each doctor except the one in the card above (`skip`): ✓ done (opens the visit) · checked in (opens the visit form) · not yet (checks in). */
+export function PlanList({ plan, waiting, skip, busy, onCheckIn }: { plan: PlanItem[]; waiting: Map<string, string>; skip: string | null; busy: string; onCheckIn: (p: PlanItem) => void }) {
   const ids = new Set(waiting.keys()), done = plan.filter(p => p.done).length, pct = Math.round(done / plan.length * 100);
   return <section className={card} aria-labelledby="plan-h" style={{ animationDelay: "60ms" }}>
     <div className="flex items-baseline justify-between gap-2"><h2 id="plan-h" className="es-card-title">خطة اليوم</h2><span className="text-[13px] tabular-nums text-[var(--muted)]">{done} من {plan.length}</span></div>
     <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--surface-3)]" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={plan.length} aria-label="المنجز من خطة اليوم">
       <div className="h-full rounded-full bg-[var(--accent-strong)] transition-[width] duration-700" style={{ width: `${pct}%` }} /></div>
-    <ul className="-mx-2 mt-3">{plan.map((p, i) => {
-      const st = rowState(p, ids), at = waiting.get(p.doctor_id), isNext = p.id === nextId;
+    <ul className="-mx-2 mt-3 empty:hidden">{plan.map((p, i) => {
+      if (p.doctor_id === skip) return null;
+      const st = rowState(p, ids), at = waiting.get(p.doctor_id);
       const body = <>
         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold tabular-nums ${st === "done" ? "bg-[var(--accent-soft)] text-[var(--accent-text)]" : st === "waiting" ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface-2)] text-[var(--muted)]"}`}>
           {st === "done" ? <Icon name="check" size={16} /> : st === "waiting" ? <Icon name="map" size={15} /> : i + 1}</span>
@@ -32,7 +33,7 @@ export function PlanList({ plan, waiting, nextId, busy, onCheckIn }: { plan: Pla
           : st === "todo" ? <span className={`shrink-0 text-[12.5px] font-medium ${busy === p.doctor_id ? "text-[var(--accent-text)]" : "text-[var(--muted)]"}`}>{busy === p.doctor_id ? "جارٍ التسجيل…" : "حضور"}</span>
           : <Icon name="chevron-left" size={16} className="shrink-0 text-[var(--muted)]" />}
       </>;
-      const cls = `flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 py-1.5 text-right transition hover:bg-[var(--surface-2)] ${isNext ? "bg-[var(--surface-2)]" : ""}`;
+      const cls = `flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 py-1.5 text-right transition hover:bg-[var(--surface-2)]`;
       return <li key={p.id}>{st === "todo"
         ? <button type="button" disabled={!!busy} onClick={() => onCheckIn(p)} aria-label={`تسجيل حضور عند ${p.doctor_name}`} className={`${cls} disabled:opacity-70`}>{body}</button>
         : <Link href={st === "done" ? `/visits?visit=${p.visit_id}` : `/visits/new?doctorId=${p.doctor_id}`} className={cls}>{body}</Link>}</li>;
