@@ -110,13 +110,8 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
     morningSummary(today, pendingTotal, opts).catch(e => { console.error("morning", e); return null; }),
   ]);
   const active = board.board.filter(b => b.state === "active").length;
-  const summary = [
-    board.summary.visits ? `${board.summary.visits} زيارة اليوم` : "لا توجد زيارات اليوم بعد",
-    active ? `${active} مندوب نشط الآن` : null,
-    pendingTotal ? `${pendingTotal} عنصر بانتظار قرارك` : "لا يوجد ما ينتظرك ✓",
-  ].filter(Boolean).join(" · ");
   return {
-    greeting, name: userName.split(" ")[0], today, summary,
+    greeting, name: userName.split(" ")[0], today,
     inbox: box, pendingTotal, gaps, morning,
     pulse: {
       today: { active, reps: board.board.length },

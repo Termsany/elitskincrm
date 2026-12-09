@@ -69,10 +69,37 @@ export function SalesTarget({ month, team, products, owner }: { month: string; t
 
 const DOT: Record<RepState, string> = { active: "bg-[var(--accent-strong)]", paused: "bg-[var(--warn)]", done: "bg-[var(--accent)]", idle: "bg-[var(--danger)]", off: "bg-[var(--surface-3)]" };
 
+/** Reps expected in the field today and how many have started (first check-in or visit). */
+const startedOf = (team: RepToday[]) => ({ working: team.filter(t => t.state !== "off").length, started: team.filter(t => t.startedAt).length });
+
+/**
+ * The three answers the owner opens the page for, in the first screen of a phone: sales against target, reps started
+ * today, decisions waiting. Each cell opens its block (or the queue).
+ */
+export function KpiStrip({ team, reps, pending }: { team: TeamSales | null; reps: RepToday[]; pending: number }) {
+  const t = team ? teamLine(team.total, team.reps) : null;
+  const hasTarget = !!t && t.target > 0;
+  const { working, started } = startedOf(reps);
+  const visits = reps.reduce((s, r) => s + r.visits, 0);
+  const cells: Array<{ href: string; label: string; value: string; color?: string; sub: string }> = [
+    { href: "#dash-sales", label: "المبيعات", value: !t ? "…" : hasTarget && t.pct !== null ? `${t.pct}%` : short(t.sold), color: hasTarget ? PACE_COLOR[paceStatus(t!.pace)] : undefined,
+      sub: !t ? "" : hasTarget ? `${short(t.sold)} من ${short(t.target)} ر.س` : "لا هدف لهذا الشهر" },
+    { href: "#dash-team", label: "المناديب اليوم", value: working ? `${started}/${working}` : "—", color: working && !started ? "var(--danger)" : undefined,
+      sub: working ? `بدأوا · ${visits} ${visits === 1 ? "زيارة" : "زيارات"}` : "لا مناديب في الميدان" },
+    { href: "/work#decisions", label: "بانتظار قرارك", value: String(pending), color: pending ? "var(--accent-text)" : undefined, sub: pending ? "افتح القرارات" : "لا شيء ينتظرك" },
+  ];
+  return <nav aria-label="ملخص اليوم" className="grid grid-cols-3 rounded-[24px] bg-[var(--surface)] py-3.5">{cells.map(c =>
+    <Link key={c.href} href={c.href} className="min-w-0 border-r border-[var(--border)] px-3 text-center transition first:border-r-0 hover:opacity-80 sm:px-5 sm:text-right">
+      <div className="truncate text-[12px] text-[var(--muted)]">{c.label}</div>
+      <div className="mt-1 text-[24px] font-semibold leading-none tabular-nums sm:text-[28px]" dir="ltr" style={c.color ? { color: c.color } : undefined}>{c.value}</div>
+      <div className="mt-1.5 truncate text-[11.5px] text-[var(--ink-soft)]">{c.sub}</div>
+    </Link>)}</nav>;
+}
+
 /** «المناديب اليوم»: who started (first check-in or visit), plan progress, open check-ins and the last activity; each row opens the rep. */
 export function RepsToday({ team }: { team: RepToday[] }) {
   if (!team.length) return null;
-  const working = team.filter(t => t.state !== "off").length, started = team.filter(t => t.startedAt).length;
+  const { working, started } = startedOf(team);
   const planned = team.reduce((s, t) => s + t.planned, 0), done = team.reduce((s, t) => s + t.done, 0);
   return <section id="dash-team" className={`${card} dz-in scroll-mt-24`} aria-labelledby="reps-h">
     <div className="flex items-start justify-between gap-2">

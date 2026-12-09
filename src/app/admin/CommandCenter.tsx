@@ -8,14 +8,14 @@ import type { Gap } from "@/lib/data-gaps";
 import type { Morning } from "@/lib/morning-summary";
 import { GapsCard } from "./HomeExtras";
 import { DASH_STYLE, QuickFab, StartHere } from "./DashParts";
-import { PlansToApprove, RepsToday, SalesTarget, type ProductSales, type RepToday, type TeamSales } from "./HomeTop";
+import { KpiStrip, PlansToApprove, RepsToday, SalesTarget, type ProductSales, type RepToday, type TeamSales } from "./HomeTop";
 import type { ActionIn } from "@/lib/dash-health";
 import AdminSmartBoard from "@/components/smart/AdminSmartBoard";
 import { UndoProvider } from "@/components/UndoToast";
 
 type Box = { key: string; label: string; noun: [string, string]; count: number };
 type D = {
-  greeting: string; name: string; today: string; summary: string; pendingTotal: number;
+  greeting: string; name: string; today: string; pendingTotal: number;
   inbox: Array<Box & { items: Array<{ id: string; title: string; owner: string | null; at: string; href: string }> }>;
   gaps?: Gap[]; morning?: Morning | null;
   pulse: { today: { active: number; reps: number }; quality: { week: number; lastWeek: number }; visits: { week: number; lastWeek: number }; coverage: Array<{ cls: string; total: number; visited: number }> };
@@ -97,7 +97,7 @@ function Dash() {
   const sec = [...(hasSales ? [["#dash-sales", "المبيعات"]] : []), ["#dash-team", "المناديب"], ...(plans.length ? [["#dash-plans", "الخطط"]] : []), ...(boxTotal ? [["#dash-decisions", "القرارات"]] : []), ["#dash-pulse", "الزيارات"]] as Array<[string, string]>;
 
   const header = <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-    <div className="min-w-0"><div className="text-[13px] text-[var(--muted)]">{dateLabel}</div><h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight text-[var(--ink)] sm:text-[30px]">{d.greeting}، {d.name}</h1><p className="mt-1.5 text-sm text-[var(--muted)]">{d.summary}</p></div>
+    <div className="min-w-0"><div className="text-[13px] text-[var(--muted)]">{dateLabel}</div><h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight text-[var(--ink)] sm:text-[30px]">{d.greeting}، {d.name}</h1></div>
     <div className="flex min-w-0 items-center gap-2">
       <nav aria-label="أقسام الصفحة" className="es-tabs min-w-0 flex-1 lg:flex-none">{sec.map(([href, l], i) => <a key={href} href={href} aria-current={i === 0 ? "true" : undefined} className="es-tabpill">{l}</a>)}</nav>
       <button type="button" onClick={openPalette} aria-label="بحث سريع" className="es-iconbtn h-[38px] w-[38px] rounded-[12px] lg:hidden"><Icon name="search" size={18} /></button>
@@ -136,6 +136,7 @@ function Dash() {
   return <div className="calm flex flex-col gap-4 pb-24 lg:gap-5 lg:pb-6">
     <style>{CALM}{DASH_STYLE}</style>
     {header}
+    <KpiStrip team={team} reps={d.team} pending={d.pendingTotal} />
     {/* phone: one column in reading order; desktop: two independent stacks, so a short card never leaves a hole beside a tall one */}
     <div className="flex flex-col gap-4 lg:gap-5 xl:grid xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:items-start">
       <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
