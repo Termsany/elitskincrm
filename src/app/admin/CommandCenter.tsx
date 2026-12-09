@@ -136,20 +136,23 @@ function Dash() {
   return <div className="calm flex flex-col gap-4 pb-24 lg:gap-5 lg:pb-6">
     <style>{CALM}{DASH_STYLE}</style>
     {header}
-    <div className="grid gap-4 lg:gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:items-start">
-      {team && hasSales && <SalesTarget month={month} team={team} products={prods} owner={!mgr} />}
-      <RepsToday team={d.team} />
+    {/* phone: one column in reading order; desktop: two independent stacks, so a short card never leaves a hole beside a tall one */}
+    <div className="flex flex-col gap-4 lg:gap-5 xl:grid xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:items-start">
+      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
+        {team && hasSales && <div className="order-1 min-w-0 empty:hidden"><SalesTarget month={month} team={team} products={prods} owner={!mgr} /></div>}
+        <div className="order-6 min-w-0 empty:hidden"><StartHere input={aIn} today={d.today} onDone={() => void load()} /></div>
+        <div className="order-7 min-w-0 empty:hidden"><AdminSmartBoard /></div>
+        {activity && <div className="order-10 min-w-0 empty:hidden">{activity}</div>}
+      </div>
+      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
+        <div className="order-2 min-w-0 empty:hidden"><RepsToday team={d.team} /></div>
+        <div className="order-3 min-w-0 empty:hidden">{plansBlock}</div>
+        {decisions && <div className="order-4 min-w-0 empty:hidden">{decisions}</div>}
+        <div className="order-5 min-w-0 empty:hidden"><Pulse p={d.pulse} /></div>
+        {gapsCard && <div className="order-8 min-w-0 empty:hidden">{gapsCard}</div>}
+        {insights && <div className="order-9 min-w-0 empty:hidden">{insights}</div>}
+      </div>
     </div>
-    <div className="grid gap-4 lg:gap-5 xl:grid-cols-2 xl:items-start">
-      {plansBlock}
-      <div className={`flex flex-col gap-4 lg:gap-5 ${plans.length ? "" : "xl:col-span-2 xl:grid xl:grid-cols-2 xl:items-start"}`}>{decisions}<Pulse p={d.pulse} /></div>
-    </div>
-    <StartHere input={aIn} today={d.today} onDone={() => void load()} />
-    <div className="grid gap-4 lg:gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:items-start">
-      <AdminSmartBoard />
-      {(gapsCard || insights) && <div className="flex flex-col gap-4 lg:gap-5">{gapsCard}{insights}</div>}
-    </div>
-    {activity}
     <QuickFab mgr={mgr} />
   </div>;
 }
