@@ -26,7 +26,11 @@ body { background: var(--page); color: var(--ink); }
 @layer components {
 /* ── desktop icon rail (RTL: right edge) ── */
 .es-rail { position: sticky; top: 0; z-index: 45; display: flex; width: 92px; height: 100vh; flex-shrink: 0; flex-direction: column; align-items: center; gap: 10px; padding: 18px 0 18px; }
-.es-rail-nav { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.es-rail-nav { display: flex; flex-direction: column; align-items: center;
+  /* every page fits on the screen: the buttons shrink on a short screen (logo, theme button and padding take ~200px) */
+  --rail-b: clamp(28px, calc((100vh - 200px) / var(--rail-n, 12) - 5px), 48px); gap: clamp(3px, calc(var(--rail-b) / 8), 6px); }
+.es-rail-nav .es-rail-sep { margin: 2px 0; }
+.es-rail-nav .es-rail-btn { width: var(--rail-b); height: var(--rail-b); border-radius: calc(var(--rail-b) / 3.2); }
 .es-rail-sep { width: 28px; height: 1px; margin: 4px 0; background: var(--border-strong); opacity: .7; }
 .es-rail-btn { position: relative; display: flex; width: 50px; height: 50px; align-items: center; justify-content: center; border-radius: 16px;
   background: var(--surface); color: var(--ink-soft); --ico-duo: .1; transition: background .2s, color .2s, transform .2s var(--es-spring); }
