@@ -125,7 +125,7 @@ const DUO: Record<string, Duo> = {
   reports: { duo: '<rect x="10.5" y="6" width="3" height="14" rx="1"/>', line: '<path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="9" rx="1"/><rect x="10.5" y="6" width="3" height="14" rx="1"/><rect x="15.5" y="14" width="3" height="6" rx="1"/>' },
   work: { duo: '<path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4H3z"/>', line: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>' },
   account: { duo: '<circle cx="12" cy="8" r="4"/>', line: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>' },
-  more: { duo: '<circle cx="19" cy="18" r="2.5"/>', line: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/>' },
+  more: { duo: "", line: '<path d="M3 5h18"/><path d="M3 12h18"/><path d="M3 19h18"/>' },
   search: { duo: '<circle cx="11" cy="11" r="7"/>', line: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>' },
   bell: { duo: '<path d="M6 9a6 6 0 0 1 12 0c0 6 3 7 3 7H3s3-1 3-7z"/>', line: '<path d="M6 9a6 6 0 0 1 12 0c0 6 3 7 3 7H3s3-1 3-7"/><path d="M10 20a2 2 0 0 0 4 0"/>' },
   samples: { duo: '<path d="M9.5 10h5v5.5a2.5 2.5 0 0 1-5 0z"/>', line: '<path d="M14.5 3v12.5a2.5 2.5 0 0 1-5 0V3"/><path d="M8 3h8"/><path d="M9.5 10h5"/>' },
