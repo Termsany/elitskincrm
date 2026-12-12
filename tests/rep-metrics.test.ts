@@ -102,7 +102,7 @@ describe.skipIf(!LOCAL)("plan % agrees everywhere (local database)", async () =>
     const sum = (k: string) => days.reduce((s, r) => s + Number(r[k]), 0);
     expect([sum("visits"), sum("completed")]).toEqual([vc.total, vc.done]);
   });
-  it("home coverage is the plans coverage tab summed over the reps", async () => {
+  it("home coverage counts doctors: active doctors per class, and those with a done visit this month", async () => {
     const reps = (await query<{ id: string }>("SELECT id FROM users WHERE role='sales_rep' AND active")).rows.map(r => r.id);
     const s = coverageSummary(await coverageRows(reps, "2031-06", "2031-06-05"), await frequencies(), frac("2031-06-05"));
     const mine = s.reps.get(rep)!;
@@ -110,9 +110,12 @@ describe.skipIf(!LOCAL)("plan % agrees everywhere (local database)", async () =>
     const home = (await adminDashboard("Owner")).pulse.coverage;
     vi.useRealTimers();
     for (const cls of ["A", "B", "C"]) {
-      const cs = [...s.reps.values()].map(r => r.classes.find(c => c.cls === cls)!);
-      const want = { total: cs.reduce((a, c) => a + c.required, 0), visited: cs.reduce((a, c) => a + c.done, 0) };
+      const want = (await query<{ total: number; visited: number }>(`SELECT count(*)::int total, count(*) FILTER (WHERE EXISTS (SELECT 1 FROM visits v WHERE v.doctor_id=d.id
+          AND v.status::text IN ('completed','follow_up') AND v.visited_at >= '2031-06-01'::date))::int visited
+        FROM doctors d WHERE COALESCE(d.status,'active')='active' AND upper(btrim(d.classification))=$1`, [cls])).rows[0];
       expect(home.find(c => c.cls === cls) ?? { total: 0, visited: 0 }).toMatchObject(want);
+      // a doctor is counted once however many reps visit him
+      expect(want.visited).toBeLessThanOrEqual(want.total);
     }
     // d1 (completed) and d2 (follow-up) count, the cancelled and the postponed visits to d3 do not
     expect(mine.done).toBe(2);

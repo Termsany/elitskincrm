@@ -3,8 +3,8 @@ import { query } from "@/lib/db";
 import { pausedByTeamSql } from "@/lib/doctor-pauses";
 import { overdueFollowupsSql } from "@/lib/followups";
 import { enrichedVisits, summarize, todayBoard, riyadhToday } from "@/lib/visit-intel";
-import { coverageRows, frequencies, isDone, monthFrac, planAdherence } from "@/lib/rep-metrics";
-import { coverageSummary, PLAN_STATUS, planPeriodLabel } from "@/lib/plan-week-core";
+import { isDone, planAdherence } from "@/lib/rep-metrics";
+import { PLAN_STATUS, planPeriodLabel } from "@/lib/plan-week-core";
 import { groupsFor, overdueTaskSql, pendingDoctorRequestSql, pendingHrRequestSql, pendingPlanSql, pendingServiceRequestSql } from "@/lib/admin-pending";
 import { dataGaps } from "@/lib/data-gaps";
 import { A_UNVISITED_DAYS } from "@/lib/owner-alerts-core";
@@ -63,13 +63,14 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
   const today = riyadhToday();
   const from14 = addDays(today, -13), weekStart = addDays(today, -6), prevEnd = addDays(today, -7);
   const year = Number(today.slice(0, 4)), month = today.slice(0, 7);
-  const repIds = (await query<{ id: string }>("SELECT id FROM users WHERE role='sales_rep' AND active")).rows.map(r => r.id);
-  const [box, board, visits14, covRows, freq, activity, adhWeek, aGap] = await Promise.all([
+  const [box, board, visits14, covDocs, activity, adhWeek, aGap] = await Promise.all([
     inboxFor(!!opts.manager),
     todayBoard(),
     enrichedVisits({ from: from14, to: today }),
-    coverageRows(repIds, month, today),
-    frequencies(),
+    // coverage in doctors: active doctors per class, and how many had a done visit (by anyone) this month
+    query<{ cls: string; total: number; visited: number }>(`SELECT upper(btrim(d.classification)) cls, count(*)::int total,
+        count(*) FILTER (WHERE EXISTS (SELECT 1 FROM visits v WHERE v.doctor_id=d.id AND ${isDone("v")} AND v.visited_at >= $1::date))::int visited
+      FROM doctors d WHERE COALESCE(d.status,'active')='active' AND upper(btrim(d.classification)) IN ('A','B','C') GROUP BY 1`, [`${month}-01`]),
     query(`SELECT * FROM (
         SELECT 'visit' kind, v.visited_at at, u.name who, 'زار ' || d.name || COALESCE(' · ' || NULLIF(d.clinic_name,''),'') what, '/visits?visit=' || v.id href FROM visits v JOIN users u ON u.id=v.sales_rep_id JOIN doctors d ON d.id=v.doctor_id WHERE ${isDone("v")}
         UNION ALL SELECT 'plan', p.created_at, u.name, CASE p.status::text WHEN 'pending' THEN 'أرسل خطة للاعتماد' ${PLAN_CASE} ELSE 'خطة' END, '/plans?planId=' || p.id FROM plans p JOIN users u ON u.id=p.user_id
@@ -83,12 +84,7 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
   ]);
   const thisWeek = summarize(visits14.filter(v => v.day >= weekStart));
   const lastWeek = summarize(visits14.filter(v => v.day <= prevEnd));
-  // coverage: the plans coverage tab's numbers (rep-metrics.coverageRows + coverageSummary), summed over the active reps per class, in visits
-  const cov = coverageSummary(covRows, freq, monthFrac(today, month));
-  const coverage = ["A", "B", "C"].map(cls => {
-    const cs = [...cov.reps.values()].map(r => r.classes.find(c => c.cls === cls)!);
-    return { cls, total: cs.reduce((s, c) => s + c.required, 0), visited: cs.reduce((s, c) => s + c.done, 0) };
-  }).filter(c => c.total > 0);
+  const coverage = ["A", "B", "C"].map(cls => covDocs.rows.find(r => r.cls === cls) ?? { cls, total: 0, visited: 0 }).filter(c => c.total > 0);
   const weekPlanned = adhWeek.reduce((a, x) => a + x.planned, 0), weekDone = adhWeek.reduce((a, x) => a + x.done, 0);
 
   // Smart insights — only things worth a manager's attention, most important first.
@@ -100,8 +96,9 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
     insights.push({ tone: "red", icon: "🚩", title: `${r.rep_name}: ${r.redFlags} زيارة تحتاج إلى مراجعة`, text: "سُجّلت بشكل جماعي من المكان نفسه أو بعيدًا عن العيادة هذا الأسبوع", href: `/visits?tab=visits&repId=${r.rep_id}&flag=review&period=7d` });
   if (weekPlanned >= 5 && weekDone / weekPlanned < 0.6) insights.push({ tone: "amber", icon: "🗓️", title: `الالتزام بالخطط ${Math.round(weekDone / weekPlanned * 100)}% فقط`, text: `${weekDone} زيارة من ${weekPlanned} مخططة نُفّذت خلال آخر 7 أيام`, href: "/plans" });
   if (aGap.rows[0]?.n) insights.push({ tone: "amber", icon: "🩺", title: `أطباء فئة A دون زيارة منذ ${A_UNVISITED_DAYS} يومًا: ${aGap.rows[0].n}`, text: "هؤلاء أهم أطبائك — يُستحسن إدراجهم في خطة الأسبوع القادم", href: "/doctors?tab=insights" });
-  const best = liveReps.find(r => r.visits >= 3 && r.redFlags === 0);
-  if (best) insights.push({ tone: "green", icon: "🏆", title: `${best.rep_name} الأعلى جودة هذا الأسبوع`, text: `${best.visits} زيارة بمتوسط جودة ${best.avgQuality}/100 — يمكنك إرسال كلمة تشجيع له`, href: `/visits?tab=visits&repId=${best.rep_id}` });
+  // the best average quality among reps with 3+ visits and no flags; no card when even the best is below 60
+  const best = liveReps.filter(r => r.visits >= 3 && r.redFlags === 0).sort((a, b) => b.avgQuality - a.avgQuality)[0];
+  if (best && best.avgQuality >= 60) insights.push({ tone: "green", icon: "🏆", title: `${best.rep_name} الأعلى جودة هذا الأسبوع`, text: `${best.visits} زيارة بمتوسط جودة ${best.avgQuality}/100 — يمكنك إرسال كلمة تشجيع له`, href: `/visits?tab=visits&repId=${best.rep_id}` });
 
   const greeting = greetingFor();
   const pendingTotal = box.reduce((a, g) => a + g.count, 0);

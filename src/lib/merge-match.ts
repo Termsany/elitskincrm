@@ -18,6 +18,35 @@ function doctorKey(name: string) { return words(arNorm(name).replace(DR, "")).jo
 
 /** Letters people swap when they type one name (ق/ك, q/k, a final y/i), folded only to judge "one letter apart". */
 const sound = (k: string) => k.replace(/ق/g, "ك").replace(/q/g, "k").replace(/y$/, "i");
+/**
+ * How a Latin name sounds: Abo/Abu and Al fused, doubled letters single, ee/ea/y → i, ou/oo/o → u, q → k, kh/gh/ph → k/g/f,
+ * final e dropped. "Nermin Abo Saif" and "nermeen abusaif", "Mohamed Hossam" and "Hosam" end up the same.
+ */
+export function latinSound(name: string) { return latinWords(name).join(""); }
+function latinWords(name: string) {
+  const w = words(arNorm(name).replace(DR, "")).filter(x => /^[a-z]+$/.test(x));
+  const fused: string[] = [];
+  for (const x of w) { const prev = fused.at(-1); if (prev && /^(al|el|abu|abo|abou|bin|ben)$/.test(prev)) fused[fused.length - 1] = prev + x; else fused.push(x); }
+  return fused.map(x => x.replace(/^(abo|abou)/, "abu").replace(/^el/, "al").replace(/e$/, "")
+    .replace(/q/g, "k").replace(/kh/g, "k").replace(/gh/g, "g").replace(/ph/g, "f")
+    .replace(/(ee|ea|ie|ei|y)/g, "i").replace(/(ou|oo|o)/g, "u").replace(/e(?=[aiu])/g, "")
+    .replace(/(.)\1+/g, "$1"));
+}
+/**
+ * Two Latin spellings of one name: the first names sound alike (one letter apart at most: Ebtehal / Ibtehal) and
+ * the rest sounds the same or its consonants are one letter apart on a long name (Radarawe / Raddawi).
+ * Mohamed / Mahmoud are two names: their first names differ by more than one letter.
+ */
+function spokenSame(a: string, b: string) {
+  const x = latinWords(a), y = latinWords(b);
+  if (x.length < 2 || y.length < 2) return false;
+  if (x[0] !== y[0] && (Math.min(x[0].length, y[0].length) < 4 || lev(x[0], y[0], 1) > 1)) return false;
+  const rx = x.slice(1).join(""), ry = y.slice(1).join("");
+  if (rx.length < 4 || ry.length < 4) return false;
+  return rx === ry || (skeleton(rx).length >= 4 && lev(skeleton(rx), skeleton(ry), 1) <= 1 && lev(rx, ry, 3) <= (Math.min(rx.length, ry.length) >= 7 ? 3 : 2));
+}
+/** The consonants only (vowels differ most between spellings): "ebtehalfaruk" / "ibtehalfaruk" → "btlfrk". */
+const skeleton = (k: string) => k.replace(/^[aeiou]+/, "").replace(/[aeiouh]/g, "");
 
 function lev(a: string, b: string, max = 3) {
   if (Math.abs(a.length - b.length) > max) return max + 1;
@@ -89,7 +118,10 @@ export function doctorPairs(ds: MDoctor[]): Pair[] {
   for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
     const { d: x, k: kx, p: px, ck: cx } = keys[i], { d: y, k: ky, p: py, ck: cy } = keys[j];
     if (kx.length < 4 || ky.length < 4) continue;
-    const same = kx === ky, near = !same && Math.min(kx.length, ky.length) >= 8 && lev(sound(kx), sound(ky), 1) <= 1;
+    const same = kx === ky;
+    // Latin spellings of one name: the same sound, or consonants one letter apart on a long name ("Radarawe" / "Raddawi")
+    const spoken = !same && spokenSame(x.name, y.name);
+    const near = !same && (spoken || (Math.min(kx.length, ky.length) >= 8 && lev(sound(kx), sound(ky), 1) <= 1));
     if (!same && !near) continue;
     const phone = px.length >= 8 && px === py, city = sameCity(x.city || "", y.city || "");
     const clinic = !!x.clinic_id && x.clinic_id === y.clinic_id, spelled = !clinic && keyDistance(cx, cy) === 0;

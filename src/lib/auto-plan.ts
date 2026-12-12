@@ -1,4 +1,5 @@
-import { pool } from "@/lib/db";
+import { pool, query } from "@/lib/db";
+import { isDone } from "@/lib/rep-metrics";
 import { activeReps } from "@/lib/reps";
 import { rankedDoctors } from "@/lib/doctor-suggest";
 import { dueDoctors, fullWeek, isClosedDay, nextWeekStart } from "@/lib/plan-week-core";
@@ -10,18 +11,36 @@ const PER_DAY = 8;
 
 type Cand = { id: string; name: string; city: string; clinic: string; score: number; reason: string };
 
-/** Pure: spread picked doctors over the days, keeping each clinic/city together so a day stays in one area. `room` is the free slots per day. */
+/** Cities a rep can cover in one day. Al Ahsa, Jubail, Hafr Al-Batin and the rest are each an area of their own. */
+const AREAS: Array<[RegExp, string]> = [
+  [/khobar|خبر|dammam|دمام|dh?ahran|ظهران|qatif|قطيف|saihat|سيهات|tarout|تاروت/i, "الشرقية"],
+  [/ahsa|hasa|أحساء|احساء|hofuf|هفوف|mubarraz|مبرز/i, "الأحساء"], [/jubail|جبيل/i, "الجبيل"], [/hafr|حفر/i, "حفر الباطن"],
+  [/riyadh|رياض/i, "الرياض"], [/jedd?ah|جد[هة]/i, "جدة"],
+];
+export const areaOf = (city: string) => { const c = (city || "").trim(); return AREAS.find(([re]) => re.test(c))?.[1] ?? c.toLowerCase().replace(/^al[\s-]*/, "").replace(/^ال/, ""); };
+
+/**
+ * Pure: spread picked doctors over the days, one area a day (see AREAS), each clinic kept on one day, the area with the
+ * most important doctors first. An area that finds no free day is left out. `room` is the free slots per day.
+ */
 export function distribute<T extends Cand>(c: T[], days: string[], room: number[] | number = PER_DAY) {
   const cap = days.map((_, i) => Array.isArray(room) ? room[i] ?? 0 : room);
+  const weight = new Map<string, number>();
+  for (const x of c) weight.set(areaOf(x.city), (weight.get(areaOf(x.city)) || 0) + x.score);
   const groups = new Map<string, T[]>();
-  for (const x of [...c].sort((a, b) => a.city.localeCompare(b.city, "ar") || a.clinic.localeCompare(b.clinic, "ar") || b.score - a.score)) {
-    const k = `${x.city}::${x.clinic}`; groups.set(k, [...(groups.get(k) || []), x]);
+  for (const x of [...c].sort((a, b) => (weight.get(areaOf(b.city))! - weight.get(areaOf(a.city))!) || areaOf(a.city).localeCompare(areaOf(b.city), "ar")
+    || a.city.localeCompare(b.city, "ar") || a.clinic.localeCompare(b.clinic, "ar") || b.score - a.score)) {
+    const k = `${areaOf(x.city)}::${x.city}::${x.clinic}`; groups.set(k, [...(groups.get(k) || []), x]);
   }
-  const out: Array<T & { date: string }> = []; let d = 0, n = 0;
+  const out: Array<T & { date: string }> = []; let d = 0, n = 0, area = "";
   const next = () => { d++; n = 0; };
   while (d < days.length && cap[d] <= 0) next();
   for (const g of groups.values()) {
     if (d >= days.length) break;
+    // a new area never shares a day with another one
+    const a = areaOf(g[0].city);
+    if (n && a !== area) { next(); while (d < days.length && cap[d] <= 0) next(); if (d >= days.length) break; }
+    area = a;
     // a clinic that does not fit in what is left of the day starts the next day
     if (n && n + g.length > cap[d] && d < days.length - 1) { next(); while (d < days.length - 1 && cap[d] <= 0) next(); }
     for (const x of g) {
@@ -42,6 +61,20 @@ export async function buildAutoPlans(today: string, opts: { repId?: string; week
   const weekStart = opts.weekStart || nextWeekStart(today), week = fullWeek(weekStart), weekEnd = week[6];
   const reps = await activeReps(opts.repId);
   const freq = await frequencies();
+  // one rep per doctor a week: a doctor already in another rep's plan, or one that another active rep visits most
+  // (done visits, 90 days), is left out of this rep's draft
+  const [inPlans, owners] = await Promise.all([
+    query<{ doctor_id: string; rep: string }>(`SELECT DISTINCT pi.doctor_id::text, p.user_id::text rep FROM plan_items pi JOIN plans p ON p.id=pi.plan_id
+      WHERE p.status::text<>'rejected' AND pi.planned_date BETWEEN $1::date AND $2::date`, [weekStart, weekEnd]),
+    query<{ doctor_id: string; rep: string }>(`SELECT DISTINCT ON (v.doctor_id) v.doctor_id::text, v.sales_rep_id::text rep FROM visits v
+      JOIN users u ON u.id=v.sales_rep_id AND u.role='sales_rep' AND u.active
+      WHERE ${isDone("v")} AND v.visited_at > now() - interval '90 days' GROUP BY v.doctor_id, v.sales_rep_id ORDER BY v.doctor_id, count(*) DESC, max(v.visited_at) DESC`),
+  ]);
+  const takenBy = new Map<string, Set<string>>();
+  const take = (doc: string, rep: string) => takenBy.set(doc, (takenBy.get(doc) || new Set()).add(rep));
+  for (const r of inPlans.rows) take(r.doctor_id, r.rep);
+  const ownerOf = new Map(owners.rows.map(r => [r.doctor_id, r.rep]));
+  const mine = (doc: string, rep: string) => ![...(takenBy.get(doc) || [])].some(r => r !== rep) && (ownerOf.get(doc) ?? rep) === rep;
   const month = (weekStart > today ? weekStart : today).slice(0, 7);
   const created: Array<{ rep: string; plan_id: string; visits: number }> = [], skipped: Array<{ rep: string; why: string }> = [];
   for (const rep of reps) {
@@ -66,7 +99,7 @@ export async function buildAutoPlans(today: string, opts: { repId?: string; week
       const planned = new Map<string, string>(inWeek.rows.map(r => [r.doctor_id as string, r.d as string]));
       const room = days.map(d => Math.max(0, PER_DAY - inWeek.rows.filter(r => r.d === d).length));
       const [ranked, done] = await Promise.all([rankedDoctors(rep.id, weekEnd), monthDone(rep.id, month, today)]);
-      const due = dueDoctors(ranked, done, freq, planned).filter(d => !d.planned)
+      const due = dueDoctors(ranked, done, freq, planned).filter(d => !d.planned && mine(d.doctor_id, rep.id))
         .map(d => ({ id: d.doctor_id, name: d.name, city: d.city || "", clinic: d.clinic, score: d.score, reason: d.reason }));
       const items = distribute(due.slice(0, room.reduce((a, b) => a + b, 0)), days, room);
       if (!items.length) { await client.query("ROLLBACK"); skipped.push({ rep: rep.name, why: draft ? "الخطة ممتلئة أو لا يوجد أطباء مستحقون" : "لا يوجد أطباء مستحقون" }); continue; }
@@ -76,6 +109,7 @@ export async function buildAutoPlans(today: string, opts: { repId?: string; week
       await client.query("UPDATE plans SET period_start=LEAST(period_start,$2::date), period_end=GREATEST(period_end,$3::date), updated_at=now() WHERE id=$1", [planId, weekStart, weekEnd]);
       if (opts.notify) await notify({ kind: "plan_draft", to: rep.id, planId, once: true, message: `مسودة خطة الأسبوع القادم جاهزة: ${items.length} زيارة — راجعها وأرسلها للاعتماد` }, client);
       await client.query("COMMIT");
+      for (const x of items) take(x.id, rep.id);
       created.push({ rep: rep.name, plan_id: planId, visits: items.length });
     } catch (e) { await client.query("ROLLBACK").catch(() => {}); console.error("auto plan", rep.name, e); skipped.push({ rep: rep.name, why: "خطأ" }); } finally { client.release(); }
   }

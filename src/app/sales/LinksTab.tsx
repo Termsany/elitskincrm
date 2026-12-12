@@ -16,6 +16,16 @@ type Data = { year: number; items: Item[]; products: Product[]; reps: Array<{ id
  * «الربط» — the one place the owner sets, per product, its one rep and its Daftra price, and which Daftra items count as
  * which product. The owner also routes Daftra customers and branches here. The sales manager sees the product table read-only.
  */
+/** A heavy section loads only when the owner opens it, so the tab itself opens at once. */
+function Later({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (open) return <>{children}</>;
+  return <button type="button" onClick={() => setOpen(true)} className="es-card flex min-h-14 w-full items-center gap-3 text-right hover:bg-[var(--surface-2)]">
+    <span className="min-w-0 flex-1"><span className="block font-semibold text-[var(--ink)]">{title}</span><span className="block text-xs text-[var(--muted)]">{hint}</span></span>
+    <span className="shrink-0 text-sm font-semibold text-[var(--accent-text)]">فتح ‹</span>
+  </button>;
+}
+
 export default function LinksTab({ today, owner }: { today: string; owner: boolean }) {
   const toast = useToast();
   const [d, setD] = useState<Data | null>(null);
@@ -73,6 +83,9 @@ export default function LinksTab({ today, owner }: { today: string; owner: boole
       </div>)}</div>}
     </section>
 
-    {owner && <div className="space-y-3"><ClientLinks /><BranchLinks /></div>}
+    {owner && <div className="space-y-3">
+      <Later title="ربط عملاء دفترة بالعيادات والمناديب" hint="لمتابعة التحصيل وملف العيادة"><ClientLinks /></Later>
+      <Later title="فروع عملاء دفترة" hint="العميل الذي له أكثر من عيادة"><BranchLinks /></Later>
+    </div>}
   </div>;
 }

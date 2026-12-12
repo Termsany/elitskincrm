@@ -51,7 +51,7 @@ function Pulse({ p }: { p: D["pulse"] }) {
   const cells: Array<{ href: string; label: string; value: string; unit: string; sub: React.ReactNode }> = [
     { href: "/visits?tab=visits", label: "زيارات آخر 7 أيام", value: String(p.visits.week), unit: "زيارة", sub: vDelta === null ? "لا مقارنة" : <span className="es-delta" data-tone={tone(vDelta)}><b dir="ltr">{signed(vDelta, "%")}</b></span> },
     { href: "/visits?tab=insights", label: "جودة الزيارات", value: p.visits.week ? String(p.quality.week) : "—", unit: "/100", sub: qDelta === null ? "آخر 7 أيام" : <span className="es-delta" data-tone={tone(qDelta)}><b dir="ltr">{signed(qDelta)}</b></span> },
-    { href: "/plans?tab=coverage", label: "تغطية الأطباء", value: String(pctOf(covV, covT) ?? "—"), unit: "%", sub: covA ? `فئة A: ${covA.visited}/${covA.total}` : "هذا الشهر" },
+    { href: "/plans?tab=coverage", label: "تغطية الأطباء", value: String(pctOf(covV, covT) ?? "—"), unit: "%", sub: covA ? `فئة A\u200F: ${covA.visited} من ${covA.total} طبيب` : "هذا الشهر" },
   ];
   return <section id="dash-pulse" className={`${card} dz-in scroll-mt-24 p-5 sm:p-6`} aria-labelledby="pulse-h">
     <div className="flex items-center justify-between gap-2"><h2 id="pulse-h" className="es-card-title">نبض الأسبوع</h2><Link href="/admin/reports" className="text-xs font-semibold text-[var(--accent-text)]">التقارير ‹</Link></div>
