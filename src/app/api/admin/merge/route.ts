@@ -7,7 +7,8 @@ import { UUID_RE } from "@/lib/fmt";
 async function admin() { const u = await getCurrentUser(); return u && u.role === "admin" && !u.manager ? u : null; }
 
 /**
- * Duplicate clinics / doctors: suggestions (GET), what a merge would move (GET ?kind&keep&drop), merge (POST),
+ * Duplicate clinics / doctors: suggestions (GET), what a merge would move (GET ?kind&keep&drop), merge (POST; a doctor
+ * merge may keep the other record's spelling: {name}),
  * "not the same" (PUT). The owner only.
  */
 export async function GET(req: Request) {
@@ -21,10 +22,10 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const u = await admin(); if (!u) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
-  const b = await req.json().catch(() => null) as { kind?: string; keep?: string; drop?: string } | null;
+  const b = await req.json().catch(() => null) as { kind?: string; keep?: string; drop?: string; name?: unknown } | null;
   if (!b || (b.kind !== "clinic" && b.kind !== "doctor") || !UUID_RE.test(b.keep || "") || !UUID_RE.test(b.drop || "")) return NextResponse.json({ error: "بيانات غير صحيحة" }, { status: 400 });
   try {
-    const result = b.kind === "clinic" ? await mergeClinics(b.keep!, b.drop!, u.id) : await mergeDoctors(b.keep!, b.drop!, u.id);
+    const result = b.kind === "clinic" ? await mergeClinics(b.keep!, b.drop!, u.id) : await mergeDoctors(b.keep!, b.drop!, u.id, typeof b.name === "string" ? b.name : undefined);
     return NextResponse.json({ ok: true, result });
   } catch (e) {
     if (e instanceof MergeError) return NextResponse.json({ error: e.message }, { status: 409 });

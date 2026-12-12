@@ -16,13 +16,14 @@ const fmt = (d: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "nu
 const chip = "rounded-full bg-[var(--surface)] px-2 py-0.5";
 const EMPTY: Data = { clinics: [], doctors: [] };
 
-/** Owner: «مراجعة التكرارات» — likely duplicate clinics and doctors, best match first. Pick the one to keep, read what moves, then merge; or mark the pair as not the same. */
+/** Owner: «مراجعة التكرارات» — likely duplicate clinics and doctors, best match first. Pick the one to keep (and, for a doctor, which spelling of the name stays), read what moves, then merge; or mark the pair as not the same. */
 export default function MergeTab({ onChanged }: { onChanged: () => void }) {
   const toast = useToast();
   const [data, setData] = useState<Data | null>(null);
   const [kind, setKind] = useState<"clinic" | "doctor">("doctor");
   const [keep, setKeep] = useState<Record<string, string>>({});
   const [ask, setAsk] = useState(""); const [moves, setMoves] = useState<Move[] | null>(null); const [busy, setBusy] = useState("");
+  const [names, setNames] = useState<Record<string, string>>({});
   const load = () => api<Data>("/api/admin/merge").then(r => setData(r.ok ? r.data : EMPTY));
   useEffect(() => { void load(); }, []);
 
@@ -38,11 +39,11 @@ export default function MergeTab({ onChanged }: { onChanged: () => void }) {
     setMoves(r.data.moves);
   }
   async function merge(p: P<CSide> | P<DSide>) {
-    const k = kept(p), dr = k === p.a ? p.b : p.a; setBusy(key(p));
-    const r = await api<{ result: { doctors?: number; doctors_merged?: number } }>("/api/admin/merge", { body: { kind, keep: k, drop: dr } });
+    const k = kept(p), dr = k === p.a ? p.b : p.a, name = kind === "doctor" ? names[key(p)] : undefined; setBusy(key(p));
+    const r = await api<{ result: { doctors?: number; doctors_merged?: number; followups_closed?: number } }>("/api/admin/merge", { body: { kind, keep: k, drop: dr, ...(name ? { name } : {}) } });
     setBusy(""); setAsk("");
     if (!r.ok) { toast(r.error, "error"); return; }
-    toast(kind === "clinic" ? `تم الدمج: نُقل ${r.data.result?.doctors ?? 0} طبيب${r.data.result?.doctors_merged ? ` ودُمج ${r.data.result.doctors_merged} طبيب مكرر` : ""}` : "تم دمج الطبيب ونُقلت زياراته وخططه ومتابعاته", "success");
+    toast(kind === "clinic" ? `تم الدمج: نُقل ${r.data.result?.doctors ?? 0} طبيب${r.data.result?.doctors_merged ? ` ودُمج ${r.data.result.doctors_merged} طبيب مكرر` : ""}` : `تم دمج الطبيب ونُقلت زياراته وخططه ومتابعاته${r.data.result?.followups_closed ? ` وأُغلقت ${r.data.result.followups_closed} متابعة زِير بعدها` : ""}`, "success");
     without(x => x.a === dr || x.b === dr); onChanged();
     if (kind === "clinic") void load(); // doctors inside may now pair up
   }
@@ -75,7 +76,7 @@ export default function MergeTab({ onChanged }: { onChanged: () => void }) {
               <span className="text-xs text-[var(--muted)]">{p.why}</span>
             </div>
             <div className="grid grid-cols-2 gap-2">{p.sides.map(s => { const on = s.id === k; return (
-              <button key={s.id} type="button" onClick={() => { setKeep(x => ({ ...x, [id]: s.id })); if (ask === id) setAsk(""); }} aria-pressed={on}
+              <button key={s.id} type="button" onClick={() => { setKeep(x => ({ ...x, [id]: s.id })); setNames(x => { const n = { ...x }; delete n[id]; return n; }); if (ask === id) setAsk(""); }} aria-pressed={on}
                 className={`rounded-2xl p-3 text-right transition ${on ? "ring-2 ring-[var(--accent-strong)] bg-[var(--accent-soft)]" : "bg-[var(--surface-2)] opacity-80 hover:opacity-100"}`}>
                 <div className={`mb-1 flex items-center gap-1 text-[10.5px] font-semibold ${on ? "text-[var(--accent-text)]" : "text-[var(--muted)]"}`}>{on ? <><Icon name="check" size={12} />سيبقى</> : "سيُدمج فيه"}</div>
                 <div className="break-words font-semibold text-[var(--ink)]" dir="auto">{s.name}</div>
@@ -94,6 +95,11 @@ export default function MergeTab({ onChanged }: { onChanged: () => void }) {
                 {!moves ? <div className="es-shimmer mt-2 h-6 rounded-lg" /> : moves.length
                   ? <ul className="mt-2 flex flex-wrap gap-1.5 text-[12px] font-semibold">{moves.map(m => <li key={m.label} className="rounded-full bg-[var(--surface)] px-2.5 py-1"><span className="tabular-nums">{m.n}</span> {m.label}</li>)}</ul>
                   : <div className="mt-2 text-xs text-[var(--muted)]">لا يرتبط به شيء، سيُغلق فقط.</div>}
+                {kind === "doctor" && keepSide.name !== dropSide.name && <fieldset className="mt-3">
+                  <legend className="mb-1.5 text-[12.5px] font-semibold text-[var(--ink)]">الاسم الذي يبقى</legend>
+                  <div className="grid gap-1.5 sm:grid-cols-2">{[keepSide.name, dropSide.name].map(n => { const on = (names[id] ?? keepSide.name) === n; return <label key={n} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-3 text-[13px] ${on ? "bg-[var(--surface)] ring-2 ring-[var(--accent-strong)]" : "bg-[var(--surface)] opacity-80"}`}>
+                    <input type="radio" name={`name-${id}`} checked={on} onChange={() => setNames(x => ({ ...x, [id]: n }))} className="accent-[var(--accent-strong)]" /><span className="font-medium" dir="auto">{n}</span></label>; })}</div>
+                </fieldset>}
                 <div className="mt-3 flex gap-2"><button type="button" disabled={busy === id || !moves} onClick={() => void merge(p)} className="min-h-10 flex-1 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-ink)] disabled:opacity-50">{busy === id ? "جارٍ الدمج…" : "تأكيد الدمج"}</button>
                   <button type="button" onClick={() => setAsk("")} className="min-h-10 rounded-xl bg-[var(--surface)] px-4 text-sm font-semibold">إلغاء</button></div>
               </div>

@@ -16,6 +16,9 @@ export function clinicKey(name: string, city = "") {
 }
 function doctorKey(name: string) { return words(arNorm(name).replace(DR, "")).join("").replace(/^(dr|د)(?=[\p{L}]{4,})/u, ""); }
 
+/** Letters people swap when they type one name (ق/ك, q/k, a final y/i), folded only to judge "one letter apart". */
+const sound = (k: string) => k.replace(/ق/g, "ك").replace(/q/g, "k").replace(/y$/, "i");
+
 function lev(a: string, b: string, max = 3) {
   if (Math.abs(a.length - b.length) > max) return max + 1;
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -86,7 +89,7 @@ export function doctorPairs(ds: MDoctor[]): Pair[] {
   for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
     const { d: x, k: kx, p: px, ck: cx } = keys[i], { d: y, k: ky, p: py, ck: cy } = keys[j];
     if (kx.length < 4 || ky.length < 4) continue;
-    const same = kx === ky, near = !same && Math.min(kx.length, ky.length) >= 8 && lev(kx, ky, 1) <= 1;
+    const same = kx === ky, near = !same && Math.min(kx.length, ky.length) >= 8 && lev(sound(kx), sound(ky), 1) <= 1;
     if (!same && !near) continue;
     const phone = px.length >= 8 && px === py, city = sameCity(x.city || "", y.city || "");
     const clinic = !!x.clinic_id && x.clinic_id === y.clinic_id, spelled = !clinic && keyDistance(cx, cy) === 0;

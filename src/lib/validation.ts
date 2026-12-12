@@ -29,6 +29,8 @@ export const visitSchema = z.object({
   follow_up_at: z.string().refine(isIsoDate, 'تاريخ المتابعة غير صحيح').optional().or(z.literal("")),
   follow_up_note: z.string().max(1000, 'ملاحظة المتابعة 1000 حرف كحد أقصى').optional(),
   competitors: z.array(competitorEntrySchema).max(10).optional(),
+  // the doctor's open follow-up tasks the rep chose to close with this visit (only a done visit closes them)
+  closeFollowups: z.array(z.string().uuid()).max(20).optional(),
 });
 /** «تسجيل حضور»: clientKey is the phone's key for the tap; checkedInAt is when it was captured (sent late when offline). */
 export const checkinSchema = z.object({

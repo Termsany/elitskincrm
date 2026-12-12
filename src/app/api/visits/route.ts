@@ -12,6 +12,7 @@ import { CompetitorError, saveVisitCompetitors } from "@/lib/competitors";
 import { linkCheckin } from "@/lib/visit-checkins";
 import { alertCompetitorUse } from "@/lib/owner-alerts";
 import { riyadhToday } from "@/lib/riyadh-day";
+import { isDoneStatus } from "@/lib/visit-workflow";
 
 export async function GET(req: Request) {
   const { user, denied } = await requireUser();
@@ -72,7 +73,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(()=>null);
   const parsed = visitSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
-  const { doctorId, notes, status, sampleItems, orderItems, visitedAt, presentedProducts, idempotencyKey, competitors } = parsed.data;
+  const { doctorId, notes, status, sampleItems, orderItems, visitedAt, presentedProducts, idempotencyKey, competitors, closeFollowups } = parsed.data;
   if (visitedAt) { const err = visitedAtError(visitedAt); if (err) return NextResponse.json({ error: err }, { status: 400 }); }
 
   if (presentedProducts !== undefined) {
@@ -110,9 +111,14 @@ export async function POST(req: Request) {
     }
     await saveVisitCompetitors(client, visitId, competitors ?? []);
     if (competitors?.some(c => c.usage === "current")) await alertCompetitorUse(client, visitId, riyadhToday());
+    // a done visit closes the doctor's follow-up tasks the rep ticked (only theirs, for this doctor, still open)
+    const closed = closeFollowups?.length && isDoneStatus(status)
+      ? (await client.query(`UPDATE doctor_followups SET status='completed', completed_at=now() WHERE id = ANY($1::uuid[]) AND sales_rep_id=$2 AND doctor_id=$3
+          AND completed_at IS NULL AND COALESCE(status,'open') NOT IN ('done','completed','closed','cancelled') RETURNING id`, [closeFollowups, user.id, doctorId])).rows.map(r => String(r.id))
+      : [];
     await client.query("COMMIT");
     analyzeVisit(visitId).catch(e => console.error("visit insights", e));
-    return NextResponse.json({ id: visitId }, { status: 201 });
+    return NextResponse.json({ id: visitId, closed_followups: closed }, { status: 201 });
   } catch (e) {
     await client.query("ROLLBACK");
     if (e instanceof CompetitorError) return NextResponse.json({ error: e.message }, { status: e.status });

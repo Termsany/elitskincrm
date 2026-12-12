@@ -536,3 +536,80 @@ export async function setClinics(actor: Actor, b: { month: unknown; product_id: 
     return { distributed: split, remainder: r2(limit - split) };
   });
 }
+
+/* ───────────────────────── «أهداف المناديب»: a rep's month target in money ───────────────────────── */
+
+export type RepMonthGoal = {
+  rep_id: string; name: string; products: Array<{ id: string; name: string; color: string; price: number | null }>;
+  target: number; sales: number; pct: number | null; per_day: number; days_left: number;
+};
+/** Every active rep's month: target (the sum of his products), Daftra sales so far, % of the target, and the daily need (Sun–Thu, minus his leave). */
+export async function repMonthGoals(month: string, today = riyadhToday()) {
+  const reps = (await query<{ id: string; name: string }>("SELECT id::text id, name FROM users WHERE role='sales_rep' AND active ORDER BY name")).rows;
+  const ids = reps.map(r => r.id), from = `${month}-01`, to = monthEnd(month);
+  const [targets, sales, off, products] = await Promise.all([repTargets(ids, [month]), from <= today ? salesRows(from, cap(to, today), ids) : Promise.resolve([] as SaleRow[]), leaveDays(ids, from, to), productList()]);
+  const goals: RepMonthGoal[] = reps.map(r => {
+    const t = targets.get(month)!.get(r.id)!, s = sumRows(sales.filter(x => x.rep_id === r.id));
+    const sm = summarize(t, s, from, to, today, off.get(r.id));
+    return {
+      rep_id: r.id, name: r.name, products: products.filter(p => p.rep_id === r.id).map(p => ({ id: p.id, name: p.name, color: p.color, price: p.price })),
+      target: t.amount ?? 0, sales: s.amount ?? 0, pct: sm.pct, per_day: sm.per_day.amount ?? 0, days_left: sm.days_left,
+    };
+  });
+  return { month, today, days_left: summarize(ZERO, ZERO, from, to, today).days_left, reps: goals };
+}
+
+export type RepMonthChange = { product_id: string; name: string; before: number; after: number; annual_before: number | null; annual_after: number };
+/**
+ * The owner sets a rep's month target in money. It is split over his products by their current share of the month
+ * (equal shares when the month has none) and written as each product's month. Each product's earlier months that
+ * were automatic are written down first, so history doesn't move; when the months no longer fit the annual target,
+ * the annual target grows by the excess (in its own basis). `dry` returns the changes without saving them.
+ */
+export async function setRepMonth(actor: Actor, b: { rep_id: unknown; month: unknown; amount: unknown; dry?: unknown }, today = riyadhToday()) {
+  if (!isOwner(actor)) throw new TargetError("الأهداف يحددها المالك فقط", 403);
+  const rep = uuid(b.rep_id), month = monthKey(b.month), year = Number(month.slice(0, 4)), amount = num(b.amount), dry = b.dry === true;
+  if (amount <= 0) throw new TargetError("اكتب هدفًا أكبر من صفر");
+  const who = (await query<{ name: string }>("SELECT name FROM users WHERE id=$1 AND role='sales_rep' AND active", [rep])).rows[0];
+  if (!who) throw new TargetError("المندوب غير موجود", 404);
+  const mine = (await productList(rep)).sort((x, y) => x.id.localeCompare(y.id));
+  if (!mine.length) throw new TargetError(`${who.name} غير مسؤول عن أي منتج — حدّده في «الربط»`, 409);
+  return transaction(async c => {
+    const state = [];
+    for (const p of mine) {
+      await lockProduct(c, p.id, year);
+      const annual = await annualOf(c, year, p.id);
+      const mr = await c.query<{ m: string; basis: Basis; value: string }>("SELECT to_char(month,'YYYY-MM') m, basis, value FROM sales_target_months WHERE product_id=$1 AND month >= $2::date AND month < $3::date", [p.id, `${year}-01-01`, `${year + 1}-01-01`]);
+      const months = new Map(mr.rows.map(x => [x.m, typed(x)]));
+      const plan = planYear(year, annual, months, p.price);
+      state.push({ p, annual, months, plan, before: plan.months.find(x => x.month === month)!.amount ?? 0 });
+    }
+    const total = state.reduce((s, x) => s + x.before, 0);
+    let left = amount;
+    const changes: RepMonthChange[] = [];
+    for (const [i, x] of state.entries()) {
+      const share = i === state.length - 1 ? r2(left) : r2(amount * (total > EPS ? x.before / total : 1 / state.length));
+      left -= share;
+      const next = new Map(x.months), frozen: Array<{ month: string; t: Typed }> = [];
+      for (const cell of x.plan.months) if (cell.auto && cell.month < today.slice(0, 7) && cell.month !== month) {
+        const v = x.annual!.basis === "amount" ? cell.amount : cell.units;
+        if (v !== null) { const t = { basis: x.annual!.basis, value: r2(v) }; frozen.push({ month: cell.month, t }); next.set(cell.month, t); }
+      }
+      const t: Typed = { basis: "amount", value: share };
+      if (x.annual && inBasis(t, x.annual.basis, x.p.price) === null) throw new TargetError(`لا يوجد سعر لـ ${x.p.name} في دفترة وهدفه السنوي بالوحدات — حدّد هدفه من جدول المنتجات`, 409);
+      next.set(month, t);
+      const after = planYear(year, x.annual, next, x.p.price);
+      // no annual target yet, or the months now exceed it: the annual target becomes big enough for them
+      const annual: Typed = !x.annual ? { basis: "amount", value: r2(after.distributed) } : after.over ? { basis: x.annual.basis, value: r2(x.annual.value - after.remainder) } : x.annual;
+      const money = (a: Typed | null) => a ? convert(a, x.p.price).amount : null;
+      changes.push({ product_id: x.p.id, name: x.p.name, before: r2(x.before), after: share, annual_before: money(x.annual), annual_after: money(annual) ?? 0 });
+      if (dry || (!x.annual && share === 0)) continue;
+      for (const r of [...frozen, { month, t }]) await c.query(`INSERT INTO sales_target_months(month, product_id, basis, value, set_by) VALUES($1,$2,$3,$4,$5)
+        ON CONFLICT (month, product_id) DO UPDATE SET basis=EXCLUDED.basis, value=EXCLUDED.value, set_by=EXCLUDED.set_by, updated_at=now()`, [`${r.month}-01`, x.p.id, r.t.basis, r.t.value, actor.id]);
+      if (annual !== x.annual) await c.query(`INSERT INTO sales_targets(year, product_id, basis, value, set_by) VALUES($1,$2,$3,$4,$5)
+        ON CONFLICT (year, product_id) DO UPDATE SET basis=EXCLUDED.basis, value=EXCLUDED.value, set_by=EXCLUDED.set_by, updated_at=now()`, [year, x.p.id, annual.basis, annual.value, actor.id]);
+    }
+    if (!dry) await c.query("INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'set_rep_month_target','user',$2,$3)", [actor.id, rep, JSON.stringify({ month, amount, changes })]);
+    return { rep_id: rep, name: who.name, month, amount, changes, saved: !dry };
+  });
+}

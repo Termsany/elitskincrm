@@ -4,8 +4,8 @@ import { query } from "@/lib/db";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { UUID_RE } from "@/lib/fmt";
 import {
-  TargetError, clinicInvoices, followView, isOwner, monthView, parsePeriod, periodRange, productsView,
-  setAnnual, setClinics, setMonths, teamView, yearView,
+  TargetError, clinicInvoices, followView, isOwner, monthView, parsePeriod, periodRange, productsView, repMonthGoals,
+  setAnnual, setClinics, setMonths, setRepMonth, teamView, yearView,
 } from "@/lib/targets";
 import { growthView, movementView } from "@/lib/growth";
 import { repFollowDoctors, teamSamples, teamStages } from "@/lib/doctor-stages";
@@ -14,8 +14,8 @@ import { addDays } from "@/lib/fmt";
 /**
  * The sales page's one API (lib/targets does the work).
  * GET ?view=follow|year|month|invoices|doctors[&rep=] — a rep sees only himself; the owner and the sales manager pick a rep.
- * GET ?view=team|products|targets|growth|movement|stages[&month=] · samples[&days=] — owner and sales manager.
- * POST {action:"annual"} owner only · {action:"months"|"clinics"} the rep on his own products (current month on) or the owner.
+ * GET ?view=team|products|targets|rep-goals|growth|movement|stages[&month=] · samples[&days=] — owner and sales manager.
+ * POST {action:"annual"|"rep-month"} owner only · {action:"months"|"clinics"} the rep on his own products (current month on) or the owner.
  * The sales manager reads everything here and writes nothing (403).
  */
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -43,6 +43,12 @@ export async function GET(req: Request) {
       const m = sp.get("month") || today.slice(0, 7);
       if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(m) || m > today.slice(0, 7)) return bad("شهر غير صحيح");
       return NextResponse.json(await teamStages(m, today));
+    }
+    if (view === "rep-goals") {
+      if (!admin) return bad("غير مسموح", 403);
+      const m = sp.get("month") || today.slice(0, 7);
+      if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(m)) return bad("شهر غير صحيح");
+      return NextResponse.json({ ...(await repMonthGoals(m, today)), can_edit: isOwner(u) });
     }
     if (view === "team" || view === "products" || view === "targets") {
       if (!admin) return bad("غير مسموح", 403);
@@ -90,6 +96,7 @@ export async function POST(req: Request) {
   try {
     if (b.action === "annual") return NextResponse.json({ ok: true, ...(await setAnnual(u, b as Parameters<typeof setAnnual>[1])) });
     if (b.action === "months") return NextResponse.json({ ok: true, ...(await setMonths(u, b as Parameters<typeof setMonths>[1], today)) });
+    if (b.action === "rep-month") return NextResponse.json({ ok: true, ...(await setRepMonth(u, b as Parameters<typeof setRepMonth>[1], today)) });
     if (b.action === "clinics") return NextResponse.json({ ok: true, ...(await setClinics(u, b as Parameters<typeof setClinics>[1], today)) });
     return bad("طلب غير صحيح");
   } catch (e) {

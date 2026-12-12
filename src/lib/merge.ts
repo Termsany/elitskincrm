@@ -17,7 +17,11 @@ async function clientsOf(c: PoolClient, clinicId: string) {
   return r.rows.map(x => Number(x.k));
 }
 
-async function mergeDoctorsTx(c: PoolClient, keep: string, drop: string, by: string) {
+/** A follow-up task stays open only until the doctor's next done visit by the same rep (the visit that set it doesn't count). */
+const visitedSince = (f: string, doctors: string) => `EXISTS (SELECT 1 FROM visits v WHERE v.doctor_id = ANY(${doctors}) AND v.sales_rep_id=${f}.sales_rep_id AND ${isDone("v")}
+  AND v.visited_at > ${f}.created_at AND v.id IS DISTINCT FROM ${f}.visit_id)`;
+
+async function mergeDoctorsTx(c: PoolClient, keep: string, drop: string, by: string, name?: string) {
   if (keep === drop) throw new MergeError("اختر طبيبين مختلفين");
   const r = await c.query<{ id: string; name: string; status: string; merged_into: string | null }>("SELECT id, name, status, merged_into FROM doctors WHERE id = ANY($1::uuid[]) FOR UPDATE", [[keep, drop]]);
   const k = r.rows.find(x => x.id === keep), d = r.rows.find(x => x.id === drop);
@@ -34,13 +38,22 @@ async function mergeDoctorsTx(c: PoolClient, keep: string, drop: string, by: str
     FROM doctors d WHERE k.id=$1 AND d.id=$2`, [keep, drop]);
   await c.query(`UPDATE doctors k SET phone=d.phone FROM doctors d WHERE k.id=$1 AND d.id=$2 AND btrim(k.phone)='' AND btrim(d.phone)<>''
     AND NOT EXISTS (SELECT 1 FROM doctors x WHERE x.id<>k.id AND x.name=k.name AND x.clinic_name=k.clinic_name AND x.phone=d.phone)`, [keep, drop]);
+  // the follow-ups that the other record's visits already answered
+  moved.followups_closed = (await c.query(`UPDATE doctor_followups f SET status='completed', completed_at=now() WHERE f.doctor_id=$1 AND f.status='open' AND ${visitedSince("f", "ARRAY[$1]::uuid[]")}`, [keep])).rowCount || 0;
+  // the owner may keep the other record's spelling of the name; the closed record steps aside if the two would clash
+  const renamed = name !== undefined && name !== k.name;
+  if (renamed) {
+    if (name !== d.name) throw new MergeError("اختر أحد الاسمين");
+    await c.query(`UPDATE doctors d SET name = d.name || ' (مدموج)' FROM doctors k WHERE d.id=$2 AND k.id=$1 AND k.clinic_name=d.clinic_name AND k.phone=d.phone`, [keep, drop]);
+    await c.query("UPDATE doctors SET name=$2 WHERE id=$1", [keep, name]);
+  }
   await c.query("UPDATE doctors SET status='inactive', merged_into=$1 WHERE id=$2", [keep, drop]);
   await c.query("UPDATE doctors SET merged_into=$1 WHERE merged_into=$2", [keep, drop]);
-  await c.query("INSERT INTO merge_log(kind, keep_id, drop_id, details, merged_by) VALUES('doctor',$1,$2,$3,$4)", [keep, drop, JSON.stringify({ name: d.name, kept: k.name, moved }), by]);
+  await c.query("INSERT INTO merge_log(kind, keep_id, drop_id, details, merged_by) VALUES('doctor',$1,$2,$3,$4)", [keep, drop, JSON.stringify({ name: d.name, kept: k.name, ...(renamed ? { renamed_to: name } : {}), moved }), by]);
   return moved;
 }
 
-export const mergeDoctors = (keep: string, drop: string, by: string) => transaction(c => mergeDoctorsTx(c, keep, drop, by));
+export const mergeDoctors = (keep: string, drop: string, by: string, name?: string) => transaction(c => mergeDoctorsTx(c, keep, drop, by, name));
 
 export function mergeClinics(keep: string, drop: string, by: string) {
   return transaction(async c => {
@@ -134,6 +147,8 @@ export async function mergePreview(kind: "clinic" | "doctor", keep: string, drop
     const keys = Object.keys(DOCTOR_MOVES);
     const r = await query<Record<string, number>>(`SELECT ${keys.map(t => `(SELECT count(*) FROM ${t} WHERE doctor_id=$1)::int ${t}`).join(", ")}`, [drop]);
     counts = keys.map(t => [DOCTOR_MOVES[t as keyof typeof DOCTOR_MOVES], r.rows[0][t]]);
+    const closing = await query<{ n: number }>(`SELECT count(*)::int n FROM doctor_followups f WHERE f.doctor_id = ANY($1::uuid[]) AND f.status='open' AND ${visitedSince("f", "$1::uuid[]")}`, [[keep, drop]]);
+    counts.push(["متابعة مفتوحة تُغلق لأن الطبيب زِير بعدها", closing.rows[0].n]);
   } else {
     const r = await query<{ doctors: number; visits: number; links: number; targets: number }>(`SELECT
         (SELECT count(*) FROM doctors WHERE clinic_id=$1 AND merged_into IS NULL)::int doctors,

@@ -200,4 +200,30 @@ describe.skipIf(!reachable)("targets against PostgreSQL (rolled back)", async ()
     expect(follow.clinics.find(c => c.clinic_id === ids.c1)).toMatchObject({ target: { amount: 750 }, sales: { amount: 300 } });
     expect(follow.out.amount).toBe(100);
   });
+
+  it("a rep's month target: split by the products' current shares, past months kept, the annual target grows to fit; owner only", async () => {
+    const q = (t: string, v: unknown[] = []) => h.c!.query(t, v).then(r => r.rows[0]?.id as string);
+    await h.c!.query("INSERT INTO daftra_products(id,name,list_price) VALUES(990002,'ZZTEST Beta',100),(990003,'ZZTEST Gamma',50)");
+    const p2 = await q("INSERT INTO products(name,daftra_product_id,rep_id) VALUES('ZZTEST-BETA',990002,$1) RETURNING id", [ids.repB]);
+    const p3 = await q("INSERT INTO products(name,daftra_product_id,rep_id) VALUES('ZZTEST-GAMMA',990003,$1) RETURNING id", [ids.repB]);
+    await T.setAnnual(owner(), { year, product_id: p2, basis: "amount", value: 1200 }); // 100 a month
+    await T.setAnnual(owner(), { year, product_id: p3, basis: "units", value: 12 }); // 1 unit = 50 a month
+    const pastN = Number(cur.slice(5, 7)) - 1;
+    const dry = await T.setRepMonth(owner(), { rep_id: ids.repB, month: cur, amount: 3000, dry: true }, today);
+    expect(dry.saved).toBe(false);
+    expect(Object.fromEntries(dry.changes.map(c => [c.product_id, [c.before, c.after]]))).toEqual({ [p2]: [100, 2000], [p3]: [50, 1000] });
+    expect((await h.c!.query("SELECT count(*)::int n FROM sales_target_months WHERE product_id = ANY($1::uuid[])", [[p2, p3]])).rows[0].n).toBe(0);
+    await T.setRepMonth(owner(), { rep_id: ids.repB, month: cur, amount: 3000 }, today);
+    const goals = await T.repMonthGoals(cur, today);
+    expect(goals.reps.find(r => r.rep_id === ids.repB)!.target).toBe(3000);
+    // earlier months stay at their old share; the annual target only grows when the months exceed it
+    const plans = await T.yearPlans(year, (await T.productList(ids.repB)));
+    const b = plans.get(p2)!;
+    expect(b.months.slice(0, pastN).every(m => m.amount === 100)).toBe(true);
+    expect(b.annual!.value).toBe(Math.max(1200, 100 * pastN + 2000));
+    expect(plans.get(p3)!.annual).toMatchObject({ basis: "units", value: Math.max(12, pastN + 20) });
+    await expect(T.setRepMonth(manager(), { rep_id: ids.repB, month: cur, amount: 1 }, today)).rejects.toMatchObject({ status: 403 });
+    await expect(T.setRepMonth(repB(), { rep_id: ids.repB, month: cur, amount: 1 }, today)).rejects.toMatchObject({ status: 403 });
+    await expect(T.setRepMonth(owner(), { rep_id: ids.repB, month: cur, amount: 0 }, today)).rejects.toMatchObject({ status: 400 });
+  });
 });

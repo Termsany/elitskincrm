@@ -10,6 +10,7 @@ import { BrochureCover } from "@/components/detailing/BrochureViewer";
 import { brochureUrl } from "@/components/detailing/pdf";
 import ClinicHint from "./ClinicHint";
 import { FollowupRow } from "@/components/FollowupRow";
+import { UndoProvider, useUndo } from "@/components/UndoToast";
 import VoiceNote from "./VoiceNote";
 import EntryTabs from "./EntryTabs";
 import CompetitorBox from "./CompetitorBox";
@@ -87,7 +88,11 @@ function uploadWithProgress(visitId: string, file: File, onProgress: (percent: n
 }
 
 
-export default function NewVisitClient({ doctors, products, myProductIds, role, competitorCatalog, checkins, initialDoctorId="", initialProductId="", initialPresented=[] }: { doctors: Doctor[]; products: Product[]; myProductIds: string[]; role: string; competitorCatalog: CatalogOption[]; checkins: Checkin[]; initialDoctorId?:string; initialProductId?:string; initialPresented?: Presented[] }) {const toast=useToast();
+type Props = Parameters<typeof VisitForm>[0];
+/** The toast with «تراجع» (closing a follow-up with the visit) needs its provider around the form and the success screen. */
+export default function NewVisitClient(props: Props) { return <UndoProvider><VisitForm {...props} /></UndoProvider>; }
+
+function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, checkins, initialDoctorId="", initialProductId="", initialPresented=[] }: { doctors: Doctor[]; products: Product[]; myProductIds: string[]; role: string; competitorCatalog: CatalogOption[]; checkins: Checkin[]; initialDoctorId?:string; initialProductId?:string; initialPresented?: Presented[] }) {const toast=useToast(); const undo=useUndo();
   const router = useRouter();
   const initialDoctor=doctors.find(d=>d.id===initialDoctorId);
   const [doctorId, setDoctorId] = useState(initialDoctor?.id||"");
@@ -99,7 +104,7 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
   }, [initialDoctorId, doctors]);
   const [q, setQ] = useState("");
   const [notes, setNotes] = useState(""); const [notesTouched, setNotesTouched] = useState(false);
-  const [status, setStatus] = useState<Outcome["status"]>("completed"); const [outcome, setOutcome] = useState("");
+  const [status, setStatus] = useState<Outcome["status"]>("completed"); const [outcome, setOutcome] = useState(""); const [closeFu, setCloseFu] = useState(true);
   const [presented, setPresented] = useState<Presented[]>(() => initialPresented.length ? initialPresented : initialProductId ? [{productId:initialProductId,reaction:"neutral"}] : []);
   const [catalog, setCatalog] = useState<DetailProduct[] | null>(null);
   const [presenting, setPresenting] = useState<string | null>(null);
@@ -281,6 +286,7 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
     if(followUpAt) payload.follow_up_at=followUpAt;
     if(followUpNote) payload.follow_up_note=followUpNote;
     if(compState.items.length) payload.competitors=compState.items;
+    if(closeIds.length) payload.closeFollowups=closeIds;
     payload = ensureIdempotencyKey(payload, () => crypto.randomUUID());
     let responseReceived = false;
     let serverRejected = false;
@@ -295,6 +301,11 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
       if (res.ok && (typeof responseId !== "string" || !responseId.trim())) throw new Error("invalid save response");
       if (!res.ok) { serverRejected = true; throw new Error(j?.error ? (typeof j.error==="string"? j.error : JSON.stringify(j.error)) : "فشل الحفظ"); }
       const visitId = String((j as { id?: unknown }).id);
+      const closed = (j as { closed_followups?: unknown }).closed_followups;
+      if (Array.isArray(closed) && closed.length) undo({ text: closed.length === 1 ? "أُغلقت المتابعة مع حفظ الزيارة" : `أُغلقت ${closed.length} متابعات مع حفظ الزيارة`, undo: async () => {
+        const r = await fetch("/api/followups", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reopen", ids: closed }) }).catch(() => null);
+        toast(r?.ok ? "أُعيد فتح المتابعة" : "تعذر إعادة فتح المتابعة", r?.ok ? "success" : "error");
+      } });
       setSavedVisitId(visitId);
       if (filesRef.current.length) await uploadPending(visitId);
       else { setDone(true); }
@@ -312,7 +323,7 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
 
   // ───────────── smart context, today's plan, catalog ─────────────
   const [ctx, setCtx] = useState<VisitContext | null>(null);
-  const [ctxN, setCtxN] = useState(0);
+  const [ctxN, setCtxN] = useState(0); const [ctxFor, setCtxFor] = useState("");
   const [ctxLoading, setCtxLoading] = useState(false);
   const [todayPlan, setTodayPlan] = useState<TodayItem[]>([]);
   useEffect(() => {
@@ -322,8 +333,8 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
   }, [setCatalog]);
   useEffect(() => {
     if (!doctorId) { setCtx(null); return; }
-    let alive = true; setCtxLoading(true);
-    fetch(`/api/visits/context?doctorId=${doctorId}`).then(r => r.ok ? r.json() : null).then(j => { if (alive) setCtx(j); }).catch(() => {}).finally(() => alive && setCtxLoading(false));
+    let alive = true; setCtxLoading(true); setCloseFu(true);
+    fetch(`/api/visits/context?doctorId=${doctorId}`).then(r => r.ok ? r.json() : null).then(j => { if (alive) { setCtx(j); setCtxFor(doctorId); } }).catch(() => {}).finally(() => alive && setCtxLoading(false));
     return () => { alive = false; };
   }, [doctorId, ctxN]);
 
@@ -487,6 +498,25 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
     {followUpAt && <input value={followUpNote} onChange={e => setFollowUpNote(e.target.value)} placeholder="المطلوب في المتابعة (مثال: توصيل عينات)" aria-label="المطلوب في المتابعة" className={`${FIELD} mt-3 !min-h-12`} />}
   </Card>;
 
+  // ───────────── the doctor's open follow-ups close with this visit ─────────────
+  const openFus = ctx && ctxFor === doctorId ? ctx.followups : [];
+  const fuTasks = openFus.filter(f => f.source === "task");
+  const visitDone = status === "completed";
+  const closeIds = visitDone && closeFu ? fuTasks.map(f => f.id) : [];
+  const fuAlert = openFus.length > 0 && <section role="note" className={`es-card-in rounded-2xl p-4 ${TONE.warn}`}>
+    <div className="flex items-start gap-3">
+      <Icon name="repeat" size={18} className="mt-0.5 shrink-0" />
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <p className="text-sm font-semibold">{openFus.length === 1 ? "لهذا الطبيب متابعة مفتوحة" : `لهذا الطبيب ${openFus.length} متابعات مفتوحة`}</p>
+        <ul className="space-y-0.5 text-[13px] text-[var(--ink-soft)]">{openFus.map(f => <li key={f.source + f.id} dir="auto">{f.note || "متابعة"} · <span className="tabular-nums">{f.due}</span></li>)}</ul>
+        {!visitDone ? <p className="text-xs text-[var(--muted)]">تبقى المتابعة مفتوحة لأن الزيارة لم تتم.</p>
+          : fuTasks.length > 0 ? <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium text-[var(--ink)]">
+            <input type="checkbox" checked={closeFu} onChange={e => setCloseFu(e.target.checked)} className="h-5 w-5 accent-[var(--accent)]" />أغلق المتابعة مع حفظ الزيارة</label>
+          : <p className="text-xs text-[var(--muted)]">تُغلق تلقائيًا مع حفظ الزيارة.</p>}
+      </div>
+    </div>
+  </section>;
+
   // ───────────── «تفاصيل أكثر» ─────────────
   const moreSection = <details open={more} onToggle={e => setMore(e.currentTarget.open)} className="group">
     <summary className="es-card flex cursor-pointer list-none items-center gap-3 !py-3.5 [&::-webkit-details-marker]:hidden">
@@ -549,7 +579,7 @@ export default function NewVisitClient({ doctors, products, myProductIds, role, 
       {banners}
       <fieldset disabled={locked} className="m-0 min-w-0 space-y-3 border-0 p-0">
         {doctorSection}
-        {doctorId && <>{productsSection}{notesSection}{followSection}</>}
+        {doctorId && <>{productsSection}{notesSection}{followSection}{fuAlert}</>}
       </fieldset>
       {doctorId && moreSection}
       {err && <div role="alert" className={`rounded-2xl p-3 text-sm ${TONE.bad}`}>{err}</div>}

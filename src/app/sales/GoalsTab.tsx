@@ -5,12 +5,13 @@ import { useToast } from "@/components/Toast";
 import { ACCENT_SM, Empty, FIELD_SM, Note, Pill, Shimmer } from "@/components/ui";
 import { convert, type Basis, type Typed } from "@/lib/targets-core";
 import { type Both, money, NO_PRICE, units } from "./sales-ui";
+import RepGoals from "./RepGoals";
 
 type Prod = { id: string; name: string; color: string; rep_id: string | null; rep_name: string | null; price: number | null; annual: (Typed & Both) | null; distributed: number; remainder: number; sales: Both };
 type Data = { year: number; products: Prod[]; reps: Array<{ id: string; name: string }>; can_edit: boolean };
 
 /**
- * «الأهداف»: the owner types each product's annual target in money or units; the other side follows the Daftra price.
+ * «الأهداف»: each rep's month target first (RepGoals), then the owner types each product's annual target in money or units; the other side follows the Daftra price.
  * Products are grouped by their one rep (reps × products). The sales manager sees it read-only.
  */
 export default function GoalsTab({ today }: { today: string }) {
@@ -31,6 +32,8 @@ export default function GoalsTab({ today }: { today: string }) {
   const total = d?.products.reduce((s, p) => s + (p.annual?.amount ?? 0), 0) ?? 0;
 
   return <div className="space-y-3">
+    <RepGoals today={today} />
+    <h2 className="px-1 pt-2 text-[14px] font-semibold text-[var(--ink)]">الأهداف السنوية حسب المنتج</h2>
     <div className="es-card flex flex-wrap items-center justify-between gap-2 !p-3">
       <div className="flex items-center gap-1.5">
         <button type="button" aria-label="السنة السابقة" onClick={() => setYear(year - 1)} className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--surface-2)]">›</button>

@@ -43,6 +43,8 @@ describe.skipIf(!LOCAL)("reviewing and merging a duplicate doctor (local databas
     other = (await ins(`${name} Two`, "")).rows[0].id;
     await query("INSERT INTO visits(doctor_id, sales_rep_id, visited_at, notes, status) VALUES($1,$2,now() - interval '2 days',$4,$3),($1,$2,now() - interval '1 day',$4,$3)", [drop, rep, "completed", "زيارة لاختبار الدمج"]);
     await query("INSERT INTO doctor_followups(doctor_id, sales_rep_id, title, due_at) VALUES($1,$2,'متابعة',now() + interval '3 days')", [drop, rep]);
+    // an older follow-up on the kept record that the other record's visits (after it) already answered
+    await query("INSERT INTO doctor_followups(doctor_id, sales_rep_id, title, due_at, created_at) VALUES($1,$2,'متابعة قديمة',now() - interval '1 day',now() - interval '5 days')", [keep, rep]);
     mocks.session.mockResolvedValue({ ...OWNER, id: owner });
   });
   afterAll(async () => {
@@ -74,7 +76,7 @@ describe.skipIf(!LOCAL)("reviewing and merging a duplicate doctor (local databas
   it("shows what would move before the merge, and changes nothing", async () => {
     const r = await get(`?kind=doctor&keep=${keep}&drop=${drop}`);
     expect(r.status).toBe(200);
-    expect((await r.json()).moves).toEqual([{ label: "زيارة", n: 2 }, { label: "متابعة", n: 1 }]);
+    expect((await r.json()).moves).toEqual([{ label: "زيارة", n: 2 }, { label: "متابعة", n: 1 }, { label: "متابعة مفتوحة تُغلق لأن الطبيب زِير بعدها", n: 1 }]);
     expect((await query("SELECT count(*)::int n FROM visits WHERE doctor_id=$1", [drop])).rows[0].n).toBe(2);
   });
 
@@ -88,9 +90,13 @@ describe.skipIf(!LOCAL)("reviewing and merging a duplicate doctor (local databas
   });
 
   it("the merge goes through the existing mergeDoctors: everything moves and the duplicate is closed", async () => {
-    const r = await send("POST", { kind: "doctor", keep, drop });
+    const spelled = name.toLowerCase().replace("dr. ", "");
+    expect((await send("POST", { kind: "doctor", keep, drop, name: "Someone Else" })).status).toBe(409);
+    const r = await send("POST", { kind: "doctor", keep, drop, name: spelled });
     expect(r.status).toBe(200);
-    expect((await r.json()).result).toMatchObject({ visits: 2, doctor_followups: 1 });
+    expect((await r.json()).result).toMatchObject({ visits: 2, doctor_followups: 1, followups_closed: 1 });
+    expect((await query("SELECT name FROM doctors WHERE id=$1", [keep])).rows[0].name).toBe(spelled);
+    expect((await query("SELECT count(*)::int n FROM doctor_followups WHERE doctor_id=$1 AND status='open'", [keep])).rows[0].n).toBe(1);
     expect((await query("SELECT count(*)::int n FROM visits WHERE doctor_id=$1", [keep])).rows[0].n).toBe(2);
     expect((await query("SELECT status, merged_into FROM doctors WHERE id=$1", [drop])).rows[0]).toEqual({ status: "inactive", merged_into: keep });
     expect(await pairOf()).toBeUndefined();

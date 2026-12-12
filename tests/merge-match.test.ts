@@ -31,6 +31,10 @@ describe("doctor duplicates", () => {
     const by = Object.fromEntries(p.map(x => [x.a + x.b, x.strength]));
     expect(by).toEqual({ "12": "strong", "34": "strong", "56": "possible" });
   });
+  it("finds one doctor typed with ك or ق (نهى كرماني / نهى قرماني), in Arabic or Latin letters", () => {
+    expect(doctorPairs([d("1", "د. نهى كرماني", "c1"), d("2", "نهى قرماني", "c1")]).map(x => x.a + x.b)).toEqual(["12"]);
+    expect(doctorPairs([d("1", "Noha Karamany", "c1"), d("2", "Noha Qaramani", "c1")]).map(x => x.a + x.b)).toEqual(["12"]);
+  });
   it("ignores different people", () => {
     expect(doctorPairs([d("1", "Ahmed Ali", "c1"), d("2", "Ahmed Adel", "c1")])).toEqual([]);
   });
