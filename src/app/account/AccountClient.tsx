@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Head, FIELD, LABEL, Pill, TONE } from "@/components/ui";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { currentPlatform, disablePush, enablePush, isStandalone, readPush } from "@/lib/push-client";
 import type { PushState as DevicePush } from "@/lib/device-status";
 
@@ -82,10 +81,6 @@ export default function AccountClient({ email }: { email: string }) {
       <section className="es-card">
         <h1 className="es-card-title">الحساب</h1>
         <div className="mt-1 text-sm text-[var(--muted)]">البريد: <span dir="ltr" className="text-[var(--ink)]">{email}</span></div>
-      </section>
-      <section className="es-card flex items-center justify-between gap-3">
-        <div><h2 className="es-card-title">المظهر</h2><div className="es-card-sub mt-0.5">يُحفظ الاختيار على هذا الجهاز</div></div>
-        <ThemeToggle className="es-btn-soft shrink-0 !min-h-10 !px-4 !text-sm" />
       </section>
       <PushCard />
       <section className="es-card">

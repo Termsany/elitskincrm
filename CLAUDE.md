@@ -9,7 +9,7 @@ obvious, ask which app before changing anything.
 - Users: the reps, the sales manager and the owner
 - Belongs here: visits, doctors and clinics, plans, the sales hub (Daftra sales, team targets, goals,
   month plan, collection for the reps), rep expenses and custody, the library, requests and leave,
-  settings and password change, dark mode
+  settings and password change
 - Does NOT belong here: the company's books — customers/suppliers statements, company expenses,
   profit and loss, VAT, cash forecast, pricing, account audit. Those live in «المالية».
   `/accounts` only redirects there; don't rebuild accounting screens in this app.

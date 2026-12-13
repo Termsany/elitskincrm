@@ -8,7 +8,6 @@ import GlobalFx from "@/components/GlobalFx";
 import DeviceReport from "@/components/DeviceReport";
 import OfflineWarm from "@/components/OfflineWarm";
 import { getCurrentUser } from "@/lib/session";
-import { ThemeToggle } from "@/components/ThemeToggle";
 
 type NavItem = { href: string; label: string; icon: string; show: boolean; group: "primary" | "more" };
 
@@ -54,7 +53,6 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
     <aside className="es-rail hidden lg:flex" aria-label="القائمة الجانبية">
       <Link href={home} aria-label="eliteSkin — الرئيسية" className="mb-4 mt-1 rounded-2xl"><BrandMark size={46} /></Link>
       <SidebarNav primary={primary} more={more} active={active} />
-      <div className="relative mt-auto" data-tip="الوضع الليلي / الفاتح"><ThemeToggle label={false} className="es-rail-btn text-[18px]" /></div>
     </aside>
     <div className="flex min-w-0 flex-1 flex-col lg:pl-6 lg:pr-2">
       <MobileNav items={items} active={active} name={name} role={role}/>

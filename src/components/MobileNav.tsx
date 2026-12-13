@@ -8,7 +8,6 @@ import NotificationsBell from "./NotificationsBell";
 import { signOut } from "@/lib/sign-out";
 import { Icon } from "@/components/Icon";
 import { Logo, BrandMark, Wordmark } from "@/components/Logo";
-import { ThemeToggle } from "@/components/ThemeToggle";
 
 type Item = { href: string; label: string; icon: string };
 
@@ -69,7 +68,6 @@ export default function MobileNav({ items, active, name, role }: { items: Item[]
           {items.map((item, k) => <Link key={item.href} href={item.href} onClick={() => setOpen(false)} data-on={isOn(item.href) ? "1" : undefined} aria-current={isOn(item.href) ? "page" : undefined} style={{ animationDelay: `${k * 30}ms` }} className="es-link es-stagger"><span className="es-ibox"><Icon name={item.icon} size={20} /></span><span className="es-label">{item.label}</span></Link>)}
         </nav>
         <div className="mt-auto flex flex-col gap-2 pt-4">
-          <ThemeToggle className="es-btn-soft w-full" />
           <button type="button" disabled={loggingOut} onClick={() => void logout()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[var(--surface-2)] px-4 text-sm font-semibold text-[var(--danger)] disabled:opacity-60">{loggingOut ? "جارٍ تسجيل الخروج…" : "تسجيل الخروج"}<span aria-hidden="true">↪</span></button>
         </div>
       </aside>

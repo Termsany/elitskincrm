@@ -6,4 +6,5 @@
  * hydrates, and when it does, React 19 loses its place in <head> and every page fails hydration with
  * "Minified React error #418 (HTML)". Timing made it show mostly on the second page of a session.
  */
-export const THEME_BOOT = `try{var t=localStorage.getItem('es-theme');if(t==='dark')document.documentElement.dataset.theme='dark';}catch(e){}`;
+// Dark mode is switched off (the owner's call): the app is light only, and a dark choice saved on a device is cleared.
+export const THEME_BOOT = `try{localStorage.removeItem('es-theme');}catch(e){}`;

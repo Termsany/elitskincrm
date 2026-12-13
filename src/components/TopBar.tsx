@@ -9,10 +9,9 @@ import { signOut } from "@/lib/sign-out";
 /** Desktop top bar: page title, search (command palette for admins, doctors search for reps), bell, one accent action and the account menu. */
 export default function TopBar({ title, role, name, email, roleLabel, initials, palette }: { title: string; role: string; name: string; email: string; roleLabel: string; initials: string; palette: boolean }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false); const [dark, setDark] = useState(false); const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false);
   const box = useRef<HTMLDivElement>(null), btn = useRef<HTMLButtonElement>(null);
   const isAdmin = role === "admin";
-  useEffect(() => { setDark(document.documentElement.dataset.theme === "dark"); }, []);
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
@@ -20,11 +19,6 @@ export default function TopBar({ title, role, name, email, roleLabel, initials, 
     document.addEventListener("mousedown", away); document.addEventListener("keydown", key);
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", key); };
   }, [open]);
-  const flipTheme = () => {
-    const next = !dark; setDark(next);
-    if (next) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
-    try { localStorage.setItem("es-theme", next ? "dark" : "light"); } catch { /* private mode */ }
-  };
   async function logout() {
     setBusy(true);
     try { await signOut(); } finally { router.replace("/login"); router.refresh(); }
@@ -48,7 +42,6 @@ export default function TopBar({ title, role, name, email, roleLabel, initials, 
         </div>
         <div className="my-1 h-px bg-[var(--border)]" />
         <Link href="/account" onClick={() => setOpen(false)} className="es-menu-item"><Icon name="account" size={18} />الإعدادات وكلمة المرور</Link>
-        <button type="button" onClick={flipTheme} aria-pressed={dark} className="es-menu-item"><span aria-hidden className="flex w-[18px] justify-center"><Icon name={dark ? "sun" : "moon"} size={16} /></span>{dark ? "الوضع الفاتح" : "الوضع الليلي"}</button>
         <button type="button" disabled={busy} onClick={() => void logout()} className="es-menu-item text-[var(--danger)] disabled:opacity-60"><span aria-hidden className="w-[18px] text-center">↪</span>{busy ? "جارٍ تسجيل الخروج…" : "تسجيل الخروج"}</button>
       </div>}
     </div>
