@@ -51,7 +51,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
 
   return <div className="es-shell min-h-screen flex flex-col lg:flex-row" dir="rtl">
     <aside className="es-rail hidden lg:flex" aria-label="القائمة الجانبية">
-      <Link href={home} aria-label="eliteSkin — الرئيسية" className="mb-4 mt-1 rounded-2xl"><BrandMark size={46} /></Link>
+      <Link href={home} aria-label="eliteSkin — الرئيسية" className="mb-2 mt-1 flex items-center gap-3 rounded-2xl px-2"><BrandMark size={42} /><span className="text-[17px] font-bold text-[var(--ink)]">الميدان</span></Link>
       <SidebarNav primary={primary} more={more} active={active} />
     </aside>
     <div className="flex min-w-0 flex-1 flex-col lg:pl-6 lg:pr-2">
