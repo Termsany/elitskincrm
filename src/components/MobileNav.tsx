@@ -30,7 +30,7 @@ export default function MobileNav({ items, active, name, role }: { items: Item[]
   }
 
   return <>
-    <header className="es-safe-top es-mhead lg:hidden">
+    <header className="es-safe-top es-mhead md:hidden">
       <button type="button" aria-label="فتح قائمة التنقل" aria-expanded={open} onClick={() => setOpen(true)} className="es-iconbtn h-11 w-11 rounded-[14px]"><Icon name="more" size={21} /></button>
       <Link href={isAdmin ? "/admin" : "/"} aria-label="eliteSkin — الرئيسية" className="min-w-0 flex-1 text-center">
         <span dir="ltr" className="inline-flex items-center justify-center gap-1.5"><BrandMark size={24} /><Wordmark height={16} tone="onLight" className="es-on-light-only" /><Wordmark height={16} tone="onDark" className="es-on-dark-only" /></span>
@@ -39,7 +39,7 @@ export default function MobileNav({ items, active, name, role }: { items: Item[]
       <div className="flex shrink-0 items-center gap-1"><NotificationsBell variant="mobile" /></div>
     </header>
 
-    <nav aria-label="التنقل السريع" className="es-tabbar lg:hidden">
+    <nav aria-label="التنقل السريع" className="es-tabbar md:hidden">
       {primaryItems.map((item) => {
         const current = item.href !== "#more" && isOn(item.href);
         if (item.href === "#more") {
@@ -57,7 +57,7 @@ export default function MobileNav({ items, active, name, role }: { items: Item[]
       })}
     </nav>
 
-    {open && <div className="fixed inset-0 z-[70] lg:hidden" role="dialog" aria-modal="true" aria-label="قائمة التنقل">
+    {open && <div className="fixed inset-0 z-[70] md:hidden" role="dialog" aria-modal="true" aria-label="قائمة التنقل">
       <button type="button" aria-label="إغلاق قائمة التنقل" className="es-fade absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
       <aside className="es-drawer absolute inset-y-0 right-0 flex w-[min(86vw,360px)] flex-col overflow-y-auto rounded-l-[28px] bg-[var(--surface)] p-4 text-[var(--ink)] sm:p-5">
         <div className="flex items-center justify-between pb-3">

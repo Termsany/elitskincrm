@@ -3,7 +3,7 @@
 /* Elite Skin CRM — the theme tokens live in the ":root" calm surface system below
    (page → surface → surface-2 → surface-3, one accent) and are redefined for html[data-theme="dark"]. */
 :root {
-  --font-display: "Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-display: var(--font-alexandria), var(--font-plex), system-ui, sans-serif;
 }
 
 * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
@@ -36,6 +36,18 @@ body { background: var(--page); color: var(--ink); }
 .es-side-link[data-on="1"] { background: var(--accent); color: var(--accent-ink); --ico-duo: .28; }
 .es-side-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .es-side-link svg { flex-shrink: 0; }
+.es-side-short { display: none; }
+/* iPad portrait (768–1023px): a narrow rail, the icon with the page name under it */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .es-rail { width: 96px; padding: 12px 6px; gap: 6px; }
+  .es-rail-brand { justify-content: center; padding: 0; }
+  .es-rail-name { display: none; }
+  .es-rail-nav { --rail-b: clamp(46px, calc((100vh - 90px) / var(--rail-n, 12) - 3px), 64px); gap: 3px; }
+  .es-side-link { flex-direction: column; justify-content: center; gap: 3px; padding: 4px 2px; border-radius: 14px; font-size: 11px; line-height: 1.25; text-align: center; }
+  .es-side-full { display: none; }
+  .es-side-short { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .es-rail-nav .es-rail-sep { margin: 3px 14px; }
+}
 .es-rail-sep { width: 28px; height: 1px; margin: 4px 0; background: var(--border-strong); opacity: .7; }
 .es-rail-btn { position: relative; display: flex; width: 50px; height: 50px; align-items: center; justify-content: center; border-radius: 16px;
   background: var(--surface); color: var(--ink-soft); --ico-duo: .1; transition: background .2s, color .2s, transform .2s var(--es-spring); }
@@ -254,7 +266,7 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
 }
 /* installed app (Add to Home Screen): keep content clear of the notch / status bar */
 .es-safe-top { padding-top: env(safe-area-inset-top); }
-@media (min-width: 1024px) { .es-shell { padding-top: env(safe-area-inset-top); } }
+@media (min-width: 768px) { .es-shell { padding-top: env(safe-area-inset-top); } }
 /* grid items may shrink below their content width — stops a long label from widening the page on phones */
 .grid > * { min-width: 0; }
 

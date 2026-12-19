@@ -95,7 +95,7 @@ function Dash() {
 
   const header = <section className="flex items-end justify-between gap-4">
     <div className="min-w-0"><div className="text-[13px] text-[var(--muted)]">{dateLabel}</div><h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight text-[var(--ink)] sm:text-[30px]">{d.greeting}، {d.name}</h1></div>
-    <button type="button" onClick={openPalette} aria-label="بحث سريع" className="es-iconbtn h-[38px] w-[38px] shrink-0 rounded-[12px] lg:hidden"><Icon name="search" size={18} /></button>
+    <button type="button" onClick={openPalette} aria-label="بحث سريع" className="es-iconbtn h-[38px] w-[38px] shrink-0 rounded-[12px] md:hidden"><Icon name="search" size={18} /></button>
   </section>;
 
   const aIn: ActionIn = { manager: mgr, reps: d.pulse.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: d.insights, morning: d.morning || null };

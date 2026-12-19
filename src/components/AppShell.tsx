@@ -7,6 +7,7 @@ import CommandPalette from "@/components/CommandPalette";
 import GlobalFx from "@/components/GlobalFx";
 import DeviceReport from "@/components/DeviceReport";
 import OfflineWarm from "@/components/OfflineWarm";
+import OfflineOutbox from "@/components/OfflineOutbox";
 import { getCurrentUser } from "@/lib/session";
 
 type NavItem = { href: string; label: string; icon: string; show: boolean; group: "primary" | "more" };
@@ -49,19 +50,20 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
   const title = items.find((n) => isOn(n.href))?.label ?? "";
   const home = isAdmin ? "/admin" : "/";
 
-  return <div className="es-shell min-h-screen flex flex-col lg:flex-row" dir="rtl">
-    <aside className="es-rail hidden lg:flex" aria-label="القائمة الجانبية">
-      <Link href={home} aria-label="eliteSkin — الرئيسية" className="mb-2 mt-1 flex items-center gap-3 rounded-2xl px-2"><BrandMark size={42} /><span className="text-[17px] font-bold text-[var(--ink)]">الميدان</span></Link>
+  return <div className="es-shell min-h-screen flex flex-col md:flex-row" dir="rtl">
+    <aside className="es-rail hidden md:flex" aria-label="القائمة الجانبية">
+      <Link href={home} aria-label="eliteSkin — الرئيسية" className="es-rail-brand mb-2 mt-1 flex items-center gap-3 rounded-2xl px-2"><BrandMark size={42} /><span className="es-rail-name text-[17px] font-bold text-[var(--ink)]">الميدان</span></Link>
       <SidebarNav primary={primary} more={more} active={active} />
     </aside>
-    <div className="flex min-w-0 flex-1 flex-col lg:pl-6 lg:pr-2">
+    <div className="flex min-w-0 flex-1 flex-col md:pl-5 md:pr-1 lg:pl-6 lg:pr-2">
       <MobileNav items={items} active={active} name={name} role={role}/>
       <TopBar title={title} role={role} name={name} email={email} roleLabel={roleLabel} initials={initials} palette={isAdmin} />
-      <main className="es-page flex-1 p-4 pb-32 sm:p-5 sm:pb-32 lg:px-0 lg:pb-8 lg:pt-3">{children}</main>
+      <main className="es-page flex-1 p-4 pb-32 sm:p-5 sm:pb-32 md:px-0 md:pb-8 md:pt-3">{children}</main>
     </div>
     {isAdmin && <CommandPalette />}
     <GlobalFx />
     <DeviceReport />
-    <OfflineWarm paths={role0 === "admin" ? ["/admin"] : ["/", "/visits/new"]} />
+    {!isAdmin && <OfflineOutbox />}
+    <OfflineWarm paths={[home, ...items.map((n) => n.href).filter((h) => h !== home), ...(isAdmin ? [] : ["/visits/new"])]} />
   </div>;
 }

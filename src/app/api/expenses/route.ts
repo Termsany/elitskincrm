@@ -34,12 +34,18 @@ export async function POST(req: Request) {
   if (user.role !== "sales_rep") return NextResponse.json({ error: "تسجيل المصروفات للمناديب" }, { status: 403 });
   try {
     const body = await req.json().catch(() => null);
+    // saved on the device with no connection and sent again: the first copy, never a second expense
+    const clientKey = typeof body?.client_key === "string" && /^[\w-]{8,64}$/.test(body.client_key) ? body.client_key : null;
+    if (clientKey) {
+      const seen = await query<{ id: string }>("SELECT id FROM expenses WHERE rep_id=$1 AND client_key=$2", [user.id, clientKey]);
+      if (seen.rows[0]) return NextResponse.json({ id: seen.rows[0].id, duplicate: true });
+    }
     const x = parseExpense(body, await categories());
     if (x.doctor_id && !(await query("SELECT 1 FROM doctors WHERE id=$1", [x.doctor_id])).rowCount) throw new ExpenseError("الطبيب غير موجود");
     const id = await transaction(async c => {
       if (x.paid_from_custody) await checkCustodyFunds(c, user.id, x.amount);
-      const r = await c.query(`INSERT INTO expenses(rep_id, category_id, expense_date, amount, vat_amount, merchant, description, doctor_id, paid_from_custody)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [user.id, x.category_id, x.expense_date, x.amount, x.vat_amount, x.merchant, x.description, x.doctor_id, x.paid_from_custody]);
+      const r = await c.query(`INSERT INTO expenses(rep_id, category_id, expense_date, amount, vat_amount, merchant, description, doctor_id, paid_from_custody, client_key)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`, [user.id, x.category_id, x.expense_date, x.amount, x.vat_amount, x.merchant, x.description, x.doctor_id, x.paid_from_custody, clientKey]);
       return r.rows[0].id as string;
     });
     await notify({ kind: "expense_pending", to: { group: "admins" }, entity: { type: "expense", id }, message: `${user.name} سجّل مصروفًا بقيمة ${x.amount.toLocaleString("en-US")} ريال ويحتاج إلى اعتماد` });

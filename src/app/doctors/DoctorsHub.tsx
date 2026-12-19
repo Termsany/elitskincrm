@@ -233,7 +233,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
             <div className="min-w-0 space-y-3">
               {mode !== "desktop" && !isAdmin && <PlanWeekCard list={all} prio={prio} />}
               {list.length > 0 && <div className="flex items-baseline gap-2 px-1"><h2 className="es-card-title">{sort.k === "priority" ? "الأولوية للزيارة" : "الأطباء"}</h2><Pill>{list.length} من {all.length}</Pill></div>}
-              <div className={mode === "desktop" ? "grid items-start gap-3 min-[1360px]:grid-cols-2" : "space-y-3"}>{list.slice(0, limit).map((d, i) => <div key={d.id} className="es-card-in" style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}><SmartCard d={d} p={prio.get(d.id)!} b={balOf(d)} months={months} today={todayStr} fav={fav.includes(d.id)} toggleFav={() => toggleFav(d.id)}
+              <div className={mode === "desktop" ? "grid items-start gap-3 min-[1360px]:grid-cols-2" : mode === "tablet" ? "grid items-start gap-3 grid-cols-2" : "space-y-3"}>{list.slice(0, limit).map((d, i) => <div key={d.id} className="es-card-in" style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}><SmartCard d={d} p={prio.get(d.id)!} b={balOf(d)} months={months} today={todayStr} fav={fav.includes(d.id)} toggleFav={() => toggleFav(d.id)}
                 onOpen={() => setSel(d)} selected={mode === "desktop" && sel?.id === d.id} isAdmin={isAdmin} checked={checked.includes(d.id)} onCheck={() => setChecked(x => x.includes(d.id) ? x.filter(y => y !== d.id) : [...x, d.id])}
                 onTomorrow={isAdmin ? undefined : day => void tomorrow(d, day)} added={added.includes(d.id)} onPause={canPause ? (p => void setPaused([d.id], p)) : undefined} onEdit={() => openForm(d)} monthName={monthName} /></div>)}</div>
             </div>

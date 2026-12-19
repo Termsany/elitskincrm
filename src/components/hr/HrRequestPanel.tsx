@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import type { Balance, HrRow, PayLine } from "@/lib/hr";
 import { ACCENT_SM, AREA, DANGER_SM, FIELD, LABEL, Note, Pill, ROW, SOFT_SM, type Tone } from "@/components/ui";
+import { addToOutbox, isNetworkError, listOutbox, onOutboxChange, removeFromOutbox, type OutboxItem } from "@/lib/outbox";
 import { BalanceRing, KINDS, StatusPill, daysBetween, dshort, facts, kindOf, kindTint, mlabel, rel, sar } from "./hr-ui";
 
 type Data = { today: string; month: string; requests: HrRow[]; balance: Balance | null; payroll: PayLine | null };
@@ -36,6 +37,9 @@ export default function HrRequestPanel({ focus }: { focus?: string }) {
     if (j) setD(j);
   }, []);
   useEffect(() => { void load(); }, [load]);
+  // requests saved on this device with no connection, waiting to be sent (lib/outbox)
+  const [waiting, setWaiting] = useState<OutboxItem[]>([]);
+  useEffect(() => { const g = () => { void listOutbox("hr").then(setWaiting); }; g(); return onOutboxChange(() => { g(); void load(); }); }, [load]);
   useEffect(() => { if (hl && d) setTimeout(() => document.getElementById(`hr-${hl}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 200); }, [hl, d]);
 
   function open(k: string) {
@@ -66,7 +70,15 @@ export default function HrRequestPanel({ focus }: { focus?: string }) {
     if (kind === "leave" && f.hr_type === "sick" && !file) { toast("أرفق التقرير الطبي", "error"); return; }
     setBusy(true);
     const fd = new FormData(); fd.set("kind", kind); for (const [k, v] of Object.entries(f)) fd.set(k, v); if (file) fd.set("file", file);
-    const r = await fetch("/api/hr-requests", { method: "POST", body: fd }); const j = await r.json().catch(() => null);
+    // no connection: the request waits on the device and is sent when the connection is back
+    const keep = async () => {
+      await addToOutbox({ kind: "hr", label: `طلب ${kindOf(kind).label}${f.start_date ? ` · ${dshort(f.start_date)}` : ""}`, payload: { kind, ...f }, files: file ? [{ name: file.name, type: file.type, blob: file }] : [] });
+      setBusy(false); toast("لا يوجد اتصال — حُفظ الطلب على الجهاز ويُرسل للإدارة عند عودة الاتصال", "success"); setKind(null);
+    };
+    if (!navigator.onLine) { await keep(); return; }
+    let r: Response;
+    try { r = await fetch("/api/hr-requests", { method: "POST", body: fd }); } catch (e) { if (isNetworkError(e)) { await keep(); return; } setBusy(false); toast("تعذر الإرسال", "error"); return; }
+    const j = await r.json().catch(() => null);
     setBusy(false);
     if (!r.ok) { toast(j?.error || "تعذر الإرسال", "error"); return; }
     toast("تم إرسال الطلب إلى الإدارة", "success"); setKind(null); setHl(j.id); await load();
@@ -95,6 +107,15 @@ export default function HrRequestPanel({ focus }: { focus?: string }) {
         </div>
       </div>
     </div>
+
+    {waiting.length > 0 && <div className="space-y-2 rounded-2xl bg-[var(--surface-2)] p-3">
+      <b className="block text-[13px] font-semibold text-[var(--ink)]">محفوظ على الجهاز بانتظار الإرسال</b>
+      {waiting.map(w => <div key={w.key} className="flex items-center gap-2 text-[12.5px]">
+        <Icon name={w.failed ? "alert" : "clock"} size={16} />
+        <span className="min-w-0 flex-1"><span className="font-medium text-[var(--ink)]">{w.label}</span> <span className={w.failed ? "text-[var(--danger)]" : "text-[var(--muted)]"}>· {w.failed ? `لم يُقبل: ${w.failed.reason}` : "يُرسل عند عودة الاتصال"}</span></span>
+        {w.failed && <button type="button" onClick={() => { if (window.confirm("حذف هذا الطلب من الجهاز؟")) void removeFromOutbox(w.key); }} className={DANGER_SM}>حذف</button>}
+      </div>)}
+    </div>}
 
     <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">{KINDS.map((k, i) =>
       <button key={k.id} type="button" onClick={() => open(k.id)} aria-expanded={kind === k.id} style={{ animationDelay: `${i * 70}ms` }}

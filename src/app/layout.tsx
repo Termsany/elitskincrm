@@ -3,6 +3,11 @@ import OfflineServiceWorker from "@/components/OfflineServiceWorker";
 import { ToastProvider } from "@/components/Toast";
 import "./globals.css";
 import { THEME_BOOT } from "@/lib/theme-boot";
+import { Alexandria, IBM_Plex_Sans_Arabic } from "next/font/google";
+
+// downloaded at build time and served from this site, so the Arabic font also works with no connection
+const plex = IBM_Plex_Sans_Arabic({ subsets: ["arabic", "latin"], weight: ["300", "400", "500", "600", "700"], display: "swap", variable: "--font-plex" });
+const alexandria = Alexandria({ subsets: ["arabic", "latin"], weight: ["400", "600", "700", "800"], display: "swap", variable: "--font-alexandria" });
 
 
 export const metadata: Metadata = {
@@ -19,16 +24,11 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <html lang="ar" dir="rtl" suppressHydrationWarning className={`${plex.variable} ${alexandria.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-        <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;700;800&display=swap" rel="stylesheet" />
       </head>
-      <body style={{ fontFamily: "'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif" }} className="min-h-screen antialiased"><OfflineServiceWorker />
+      <body style={{ fontFamily: "var(--font-plex), system-ui, -apple-system, sans-serif" }} className="min-h-screen antialiased"><OfflineServiceWorker />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

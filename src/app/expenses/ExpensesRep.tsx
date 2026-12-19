@@ -7,6 +7,7 @@ import { type Cat, type Exp, sar, StatusPill, CatIcon, CustodyMark, Receipts, Fl
 import { riyadhToday } from "@/lib/fmt";
 import { countsTowardCap, isCountedExpense } from "@/lib/expense-rules";
 import { BTN_SM, DANGER_SM, Empty, FIELD, INK, Section, Shimmer, TONE } from "@/components/ui";
+import { addToOutbox, isNetworkError, listOutbox, onOutboxChange, removeFromOutbox, type OutboxItem } from "@/lib/outbox";
 
 type Doc = { id: string; name: string; clinic_name: string | null; city: string | null };
 const today = () => riyadhToday();
@@ -28,6 +29,9 @@ export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
     if (j?.expenses) { setItems(j.expenses); setCats(j.categories); setCustody(typeof j.custody === "number" ? j.custody : null); } else setItems([]);
   }, []);
   useEffect(() => { void load(); }, [load]);
+  // expenses saved on this device with no connection, waiting to be sent (lib/outbox)
+  const [waiting, setWaiting] = useState<OutboxItem[]>([]);
+  useEffect(() => { const f = () => { void listOutbox("expense").then(setWaiting); }; f(); return onOutboxChange(() => { f(); void load(); }); }, [load]);
 
   const cur = today().slice(0, 7);
   const month = useMemo(() => (items || []).filter(e => monthKey(e.expense_date) === cur), [items, cur]);
@@ -47,7 +51,15 @@ export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
     setBusy(true);
     try {
       const body = { category_id: form.category_id, amount: Number(form.amount), expense_date: form.expense_date, merchant: form.merchant, description: form.description, tax_invoice: form.tax_invoice, doctor_id: cat?.allows_doctor && form.doctor_id ? form.doctor_id : null, paid_from_custody: form.custody };
-      const r = await fetch(form.id ? `/api/expenses/${form.id}` : "/api/expenses", { method: form.id ? "PATCH" : "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      // no connection: a new expense waits on the device (with its receipt photos) and is sent when the connection is back
+      const keep = async () => {
+        await addToOutbox({ kind: "expense", label: `${form.description} · ${sar(Number(form.amount))}`, payload: body, files: form.files.map(f => ({ name: f.name, type: f.type, blob: f })) });
+        toast("لا يوجد اتصال — حُفظ المصروف على الجهاز ويُرسل للاعتماد عند عودة الاتصال", "success"); setForm(null);
+      };
+      if (!form.id && !navigator.onLine) { await keep(); return; }
+      let r: Response;
+      try { r = await fetch(form.id ? `/api/expenses/${form.id}` : "/api/expenses", { method: form.id ? "PATCH" : "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); }
+      catch (e) { if (!form.id && isNetworkError(e)) { await keep(); return; } toast("لا يوجد اتصال — التعديل يحتاج إلى الإنترنت", "error"); return; }
       const j = await r.json().catch(() => null);
       if (!r.ok) { toast(j?.error || "تعذر الحفظ", "error"); return; }
       const id = form.id || j.id;
@@ -81,6 +93,15 @@ export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
       <span className="min-w-0 flex-1"><b className="block text-sm font-semibold text-[var(--ink)]">عهدتي</b><span className="text-[11.5px] text-[var(--muted)]">المتاح للصرف من العهدة</span></span>
       <b className="text-[15px] font-semibold tabular-nums text-[var(--ink)]">{sar(custody)}</b><Icon name="chevron-left" size={16} />
     </Link>}
+
+    {waiting.length > 0 && <Section title="محفوظ على الجهاز بانتظار الإرسال">
+      <div className="space-y-2">{waiting.map(w => <div key={w.key} className="flex items-center gap-3 rounded-2xl bg-[var(--surface-2)] px-3 py-2.5">
+        <Icon name={w.failed ? "alert" : "clock"} size={18} />
+        <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium text-[var(--ink)]">{w.label}</div>
+          <div className={`truncate text-[11.5px] ${w.failed ? INK.bad : "text-[var(--muted)]"}`}>{w.failed ? `لم يُقبل: ${w.failed.reason}` : w.serverId ? `وصل المصروف، وتبقى ${w.files.length} إيصال للرفع` : "يُرسل تلقائيًا عند عودة الاتصال"}</div></div>
+        {w.failed && <button type="button" onClick={() => { if (window.confirm("حذف هذا المصروف من الجهاز؟")) void removeFromOutbox(w.key); }} className={DANGER_SM}><Icon name="trash" size={14} />حذف</button>}
+      </div>)}</div>
+    </Section>}
 
     <button type="button" onClick={() => setForm(blank((custody ?? 0) > 0))} className="es-btn-accent w-full !min-h-14 text-base active:scale-[.98]"><Icon name="new-visit" size={22} />تسجيل مصروف جديد</button>
 

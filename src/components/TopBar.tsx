@@ -25,11 +25,11 @@ export default function TopBar({ title, role, name, email, roleLabel, initials, 
   }
   const search = <><Icon name="search" size={18} /><span className="flex-1 truncate text-right">{palette ? "ابحث أو نفّذ إجراءً" : "ابحث عن طبيب أو عيادة"}</span>{palette && <kbd dir="ltr">Ctrl K</kbd>}</>;
 
-  return <header className="es-topbar hidden lg:flex">
+  return <header className="es-topbar hidden md:flex">
     <div className="es-topbar-title min-w-0 flex-1 truncate">{title}</div>
     {palette
-      ? <button type="button" onClick={() => window.dispatchEvent(new Event("open-command-palette"))} className="es-search-pill w-[300px] xl:w-[340px]">{search}</button>
-      : <Link href="/doctors" className="es-search-pill w-[280px]">{search}</Link>}
+      ? <button type="button" onClick={() => window.dispatchEvent(new Event("open-command-palette"))} className="es-search-pill w-[190px] lg:w-[300px] xl:w-[340px]">{search}</button>
+      : <Link href="/doctors" className="es-search-pill w-[190px] lg:w-[280px]">{search}</Link>}
     <NotificationsBell variant="bar" />
     <Link href={isAdmin ? "/plans" : "/visits/new"} className="es-btn-accent">{isAdmin ? "خطط الفريق" : "تسجيل زيارة"}<Icon name={isAdmin ? "plans" : "new-visit"} size={18} /></Link>
     <div ref={box} className="relative">

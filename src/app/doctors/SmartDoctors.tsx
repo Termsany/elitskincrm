@@ -32,10 +32,10 @@ export function SmartTiles({ counts, active, onPick, loading }: { counts: Record
     <section aria-label="اليوم" className="-mx-1">
       <div className="mb-2 flex items-baseline gap-2 px-1"><h2 className="es-card-title">اليوم</h2>
         {active && <button type="button" onClick={() => onPick("")} className="mr-auto inline-flex items-center gap-1 text-xs font-medium text-[var(--ink)] underline-offset-2 hover:underline">مسح الفلتر<Icon name="x" size={12} /></button>}</div>
-      <div className="flex snap-x gap-2 overflow-x-auto px-1 pb-1">
+      <div className="flex snap-x gap-2 overflow-x-auto px-1 pb-1 md:grid md:grid-cols-3 md:overflow-visible lg:grid-cols-5">
         {TILES.map((t, i) => { const on = active === t.tag; const n = counts[t.tag] ?? 0; return (
           <button key={t.tag} type="button" onClick={() => onPick(on ? "" : t.tag)} aria-pressed={on} style={{ animationDelay: `${i * 45}ms` }}
-            className={`es-card-in min-w-[168px] snap-start rounded-[20px] p-3.5 text-right transition ${on ? t.on : "bg-[var(--surface)] hover:bg-[var(--surface-2)]"} ${!n && !on ? "opacity-60" : ""}`}>
+            className={`es-card-in min-w-[168px] md:min-w-0 snap-start rounded-[20px] p-3.5 text-right transition ${on ? t.on : "bg-[var(--surface)] hover:bg-[var(--surface-2)]"} ${!n && !on ? "opacity-60" : ""}`}>
             <div className="flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-sm font-semibold"><Icon name={t.icon} size={16} className={on ? "" : t.tone} />{t.label}</span><b className={`es-num text-2xl leading-none ${on ? "" : t.tone}`}>{loading ? "…" : n}</b></div>
             <div className={`mt-1 text-[10.5px] ${on ? "opacity-90" : "text-[var(--muted)]"}`}>{t.sub}</div>
           </button>); })}

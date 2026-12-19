@@ -57,6 +57,12 @@ export async function POST(req: Request) {
   const s = (k: string) => String(form.get(k) || "").trim();
   const kind = s("kind"), today = riyadhToday();
   if (!isHrKind(kind)) return bad("نوع الطلب غير معروف");
+  // saved on the device with no connection and sent again: the first request, never a second one
+  const clientKey = /^[\w-]{8,64}$/.test(s("client_key")) ? s("client_key") : null;
+  if (clientKey) {
+    const seen = await query<{ id: string; title: string }>("SELECT id, title FROM service_requests WHERE requester_id=$1 AND client_key=$2", [user.id, clientKey]);
+    if (seen.rows[0]) return NextResponse.json({ ...seen.rows[0], duplicate: true });
+  }
   const body = s("body").slice(0, 3000);
   let hrType = s("hr_type"), start: string | null = s("start_date") || null, end: string | null = s("end_date") || null;
   let days: number | null = null, amount: number | null = null, installments: number | null = null;
@@ -119,10 +125,10 @@ export async function POST(req: Request) {
     }
     const created = await client.query<{ id: string }>(
       `INSERT INTO service_requests(requester_id, kind, title, body, priority, category, due_at, hr_type, start_date, end_date, days, amount, installments, hr_details,
-         file_data, file_name, file_mime, last_action_at)
-       VALUES($1,$2,$3,$4,$5,'hr', now() + interval '48 hours', $6,$7,$8,$9,$10,$11,$12,$13,$14,$15, now()) RETURNING id`,
+         file_data, file_name, file_mime, last_action_at, client_key)
+       VALUES($1,$2,$3,$4,$5,'hr', now() + interval '48 hours', $6,$7,$8,$9,$10,$11,$12,$13,$14,$15, now(), $16) RETURNING id`,
       [user.id, kind, title, body, priority, hrType, start, end, days, amount, installments, JSON.stringify(details),
-        fileData, fileData && file instanceof File ? file.name : null, fileMime]);
+        fileData, fileData && file instanceof File ? file.name : null, fileMime, clientKey]);
     const id = created.rows[0].id;
     await client.query("INSERT INTO service_request_events(request_id,actor_id,event_type,message,to_status) VALUES($1,$2,'created',$3,'pending')", [id, user.id, `قدّم ${user.name} ${title}`]);
     await notify({ kind: "service_request_created", to: { group: "admins" }, entity: { type: "service_request", id }, url: `/admin/requests?hr=${id}`, message: `${user.name}: ${title}` }, client);
