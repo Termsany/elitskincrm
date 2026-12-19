@@ -49,12 +49,21 @@ export async function GET() {
       FROM detailing_views v JOIN detailing_sessions s ON s.id=v.session_id JOIN products pr ON pr.id=v.product_id
       WHERE s.rep_id=$1 AND s.started_at > now() - interval '7 days' AND pr.active
       GROUP BY pr.id, pr.name ORDER BY max(s.started_at) DESC LIMIT 3`, [u.id]).catch(() => none);
+  // end of day: what was done today and what comes next (shown once today's plan is finished)
+  const [dayQ, nextQ] = await Promise.all([
+    query<{ visits: number; followups: number; interested: number }>(`SELECT count(*)::int visits, count(*) FILTER (WHERE v.follow_up_at IS NOT NULL)::int followups,
+      count(*) FILTER (WHERE EXISTS (SELECT 1 FROM visit_presented_products x WHERE x.visit_id=v.id AND x.reaction::text='interested'))::int interested
+      FROM visits v WHERE v.sales_rep_id=$1 AND ${isDone()} AND ${visitDay()}=$2::date`, [u.id, today]).catch(() => ({ rows: [{ visits: 0, followups: 0, interested: 0 }] })),
+    query<{ day: string; n: number; first: string | null }>(`SELECT pi.planned_date::text AS day, count(*)::int n, min(d.name) AS first FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id
+      WHERE p.user_id=$1 AND ${countedPlan()} AND pi.planned_date > $2::date GROUP BY 1 ORDER BY 1 LIMIT 1`, [u.id, today]).catch(() => none),
+  ]);
   const req = request.rows[0];
   return NextResponse.json({
     today, name: (u.name || "").split(" ")[0],
     plan: plan.rows.map(p => ({ ...p, done: !!p.visit_id })),
     nextBrief,
     recentShown: shown.rows,
+    day: dayQ.rows[0] || { visits: 0, followups: 0, interested: 0 }, nextDay: nextQ.rows[0] || null,
     nextWeek: next.rows[0] || null,
     act: {
       tasks: tasks.rows[0] || { late: 0, today: 0, first: null },

@@ -48,7 +48,7 @@ describe("the step left on this device (rep home prompt)", () => {
     expect(setupStep({ platform: "desktop", installed: false, push: "denied" })).toBe("denied");
   });
   it("becomes a «مطلوب منك» row with its button, none when set up", () => {
-    expect(deviceNeed("install")).toMatchObject({ key: "device", label: "ثبّت الميدان على هاتفك", action: "device", cta: "ثبّت", tone: "warn" });
+    expect(deviceNeed("install")).toMatchObject({ key: "device", label: "ثبّت الميدان على جهازك", action: "device", cta: "ثبّت", tone: "warn" });
     expect(deviceNeed("enable")).toMatchObject({ label: "فعّل الإشعارات على هذا الجهاز", cta: "فعّل" });
     expect(deviceNeed(null)).toBeNull();
   });

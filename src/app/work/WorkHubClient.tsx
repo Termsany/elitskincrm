@@ -64,6 +64,7 @@ export default function WorkHubClient({ isAdmin }: { isAdmin: boolean }) {
     return true;
   }), [items, tab, chip, type, priority, search, today]);
 
+  const simple = !isAdmin && !!data && !items.some(i => i.type === "task");
   const selected = items.find((i) => i.key === selectedKey) || null;
   const summary = data?.summary;
   const chips: { id: Chip; label: string; value?: number; tone: string }[] = [
@@ -82,7 +83,9 @@ export default function WorkHubClient({ isAdmin }: { isAdmin: boolean }) {
       {!isAdmin && <Link href="/requests?view=full" className="es-btn-accent"><Icon name="new-visit" size={18} />طلب عام آخر</Link>}
       {isAdmin && <Link href="/tasks?view=full" className="es-btn-accent"><Icon name="new-visit" size={18} />مهمة جديدة وإدارة المهام</Link>}
     </div>
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    {/* a rep with no tasks sees his requests only: no task counters or filters */}
+    {simple && items.length > 0 && <h2 className="es-card-title px-1">متابعة طلباتي</h2>}
+    {!simple && <><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {chips.map((c) => <button key={c.id} type="button" onClick={() => { setChip(chip === c.id ? "all" : c.id); setTab("all"); setLimit(PAGE); }}
         aria-pressed={chip === c.id}
         className={`es-card min-h-[84px] !p-4 text-right transition hover:bg-[var(--surface-2)] ${chip === c.id ? "ring-2 ring-[var(--accent-strong)]" : ""}`}>
@@ -106,12 +109,12 @@ export default function WorkHubClient({ isAdmin }: { isAdmin: boolean }) {
         <option value="">كل الأولويات</option>{Object.entries(priorityLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
       </select>
       <button type="button" onClick={() => void load()} disabled={loading} className="es-btn-soft text-[13px]"><Icon name="repeat" size={16} />{loading ? "جارٍ التحديث…" : "تحديث"}</button>
-    </div>
+    </div></>}
     {error && data && <Note tone="bad">{error}. البيانات المعروضة قد لا تكون محدثة.</Note>}
 
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
       <section aria-label="قائمة العمل" className="space-y-2">
-        {!loading && visible.length === 0 && <div className="es-card"><Empty icon={items.length === 0 ? "check" : "filter"} title={items.length === 0 ? "لا يوجد عمل مفتوح. كل شيء منجز، ويمكنك متابعة الزيارات أو مراجعة الخطط." : "لا توجد بنود مطابقة. غيّر الفلاتر لعرض بنود أخرى."}>
+        {!loading && visible.length === 0 && !simple && <div className="es-card"><Empty icon={items.length === 0 ? "check" : "filter"} title={items.length === 0 ? "لا يوجد عمل مفتوح. كل شيء منجز، ويمكنك متابعة الزيارات أو مراجعة الخطط." : "لا توجد بنود مطابقة. غيّر الفلاتر لعرض بنود أخرى."}>
           {items.length === 0 && <Link href={isAdmin ? "/admin/reps" : "/doctors"} className="es-btn-soft text-[13px]">{isAdmin ? "مراجعة المناديب" : "فتح الأطباء والعيادات"}</Link>}
         </Empty></div>}
         {visible.slice(0, limit).map((item) => <button key={item.key} type="button" onClick={() => setSelectedKey(item.key)} aria-pressed={selectedKey === item.key}

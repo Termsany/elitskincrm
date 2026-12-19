@@ -1,6 +1,7 @@
 "use client";
 import { L } from "@/lib/fmt";
 import { useEffect, useRef, useState } from "react";
+import { saveUrl } from "@/lib/save-file";
 import { pdfjs } from "@/components/detailing/pdf";
 import { FIELD, SOFT_SM, TONE } from "@/components/ui";
 
@@ -9,6 +10,7 @@ export type Asset = { id: string; kind: "signature" | "stamp"; name: string; mim
 
 export const shortName = (n: string) => n.replace(/\.[a-z0-9]{2,5}$/i, "");
 export const fileUrl = (f: { src: string; id: string }, dl = false) => `/api/library/file/${f.src}/${f.id}${dl ? "?dl=1" : ""}`;
+export const saveFile = (f: { src: string; id: string; name: string }, ready?: File | null) => saveUrl(fileUrl(f), f.name, ready, fileUrl(f, true));
 export const assetUrl = (id: string) => `/api/library/assets/${id}`;
 export const canSign = (mime: string) => ["application/pdf", "image/png", "image/jpeg"].includes(mime);
 export function fmtSize(b: number | string | null) { const n = Number(b || 0); if (n < 1024) return `${n} B`; if (n < 1048576) return `${(n / 1024).toFixed(0)} KB`; return `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`; }

@@ -36,7 +36,7 @@ const fmtD = (s: string | null) => s ? new Intl.DateTimeFormat(L, { day: "numeri
 /** Tells the header badge and the bell to recount right away (instead of on their 1–5 minute timers). */
 /** Compact select / input in the toolbar. */
 const fieldSm = `${FIELD} !h-10 !w-auto !rounded-xl !px-2.5`;
-const seg = (on: boolean) => `es-tabpill shrink-0 !h-9 !px-3.5 !text-[13px] ${on ? "" : "!bg-[var(--surface-2)]"}`;
+const seg = (on: boolean) => `es-tabpill shrink-0 !h-11 !px-3.5 !text-[13px] ${on ? "" : "!bg-[var(--surface-2)]"}`;
 const alertsChanged = () => window.dispatchEvent(new Event("es:alerts-changed"));
 
 type Health = "never" | "overdue" | "soon" | "ok";
@@ -200,8 +200,8 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
         {(tab === "doctors" || tab === "clinics") && <>
           <div className="flex flex-wrap gap-2">
             <label className="relative min-w-[200px] flex-1"><span className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-[var(--muted)]"><Icon name="search" size={16} /></span><input value={q} onChange={e => setQ(e.target.value)} placeholder={tab === "doctors" ? "مثال: A متأخر الخبر، أو اسم، عيادة، هاتف" : "اسم، عيادة، مدينة"} className={`${FIELD} !h-10 !rounded-xl !pr-9`} /></label>
-            {mode === "phone" && <button onClick={() => setShowF(x => !x)} aria-pressed={showF} className={`es-btn-soft !min-h-10 !rounded-xl !px-3.5 !text-sm ${city || cls || clinic ? "!bg-[var(--accent-soft)] !text-[var(--accent-text)]" : ""}`}><Icon name="filter" size={16} />فلاتر{city || cls || clinic ? " •" : ""}</button>}
-            {(mode !== "phone" || showF) && <>
+            {mode !== "desktop" && <button onClick={() => setShowF(x => !x)} aria-pressed={showF} className={`es-btn-soft !min-h-10 !rounded-xl !px-3.5 !text-sm ${city || cls || clinic ? "!bg-[var(--accent-soft)] !text-[var(--accent-text)]" : ""} !min-h-11`}><Icon name="filter" size={16} />فلاتر{city || cls || clinic ? " •" : ""}</button>}
+            {(mode === "desktop" || showF) && <>
             <select value={city} onChange={e => setCity(e.target.value)} className={fieldSm}><option value="">كل المدن</option>{cities.map(c => <option key={c}>{c}</option>)}</select>
             <select value={cls} onChange={e => setCls(e.target.value)} className={fieldSm}><option value="">كل الفئات</option>{["A", "B", "C"].map(c => <option key={c} value={c}>فئة {c}</option>)}</select>
             {tab === "doctors" && <select value={clinic} onChange={e => setClinic(e.target.value)} className={`${fieldSm} max-w-[12rem]`}><option value="">كل العيادات</option>{clinics.map(c => <option key={c}>{c}</option>)}</select>}
@@ -227,15 +227,15 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
       {rows && tab === "doctors" && <>
         {canPause && mode !== "phone" && riyadhNow().day <= 7 && !counts.paused && <div className="dz-in flex flex-wrap items-center gap-2 rounded-2xl bg-[var(--accent-soft)] px-4 py-3 text-sm text-[var(--ink-soft)]"><Icon name="calendar" size={18} className="text-[var(--accent-text)]" /><span className="flex-1"><b className="text-[var(--ink)]">بداية شهر {monthName}:</b> حدد الأطباء الذين لن تزورهم هذا الشهر وأوقفهم.</span></div>}
         {checked.length > 0 && <BulkBar n={checked.length} onPlan={isAdmin ? undefined : d => void addToPlan(checked, d)} exportHref={isAdmin ? exportUrl(checked) : undefined} onClear={() => setChecked([])} onPause={canPause ? (p => void setPaused(checked, p)) : undefined} />}
-        <SmartTiles counts={tileCounts} active={pick} onPick={setPick} loading={!bal} />
+        <SmartTiles counts={tileCounts} active={pick} onPick={setPick} loading={!bal} compact={mode === "tablet"} />
         {effView === "table" ? <Table list={list} checked={checked} setChecked={setChecked} fav={fav} toggleFav={toggleFav} onOpen={setSel} sort={sort} setSort={setSort} />
           : <div className={mode === "desktop" ? "grid grid-cols-[minmax(0,1fr)_380px] items-start gap-4" : "space-y-3"}>
             <div className="min-w-0 space-y-3">
-              {mode !== "desktop" && !isAdmin && <PlanWeekCard list={all} prio={prio} />}
+              {mode !== "desktop" && !isAdmin && <PlanWeekCard list={all} prio={prio} row={mode === "tablet"} />}
               {list.length > 0 && <div className="flex items-baseline gap-2 px-1"><h2 className="es-card-title">{sort.k === "priority" ? "الأولوية للزيارة" : "الأطباء"}</h2><Pill>{list.length} من {all.length}</Pill></div>}
               <div className={mode === "desktop" ? "grid items-start gap-3 min-[1360px]:grid-cols-2" : mode === "tablet" ? "grid items-start gap-3 grid-cols-2" : "space-y-3"}>{list.slice(0, limit).map((d, i) => <div key={d.id} className="es-card-in" style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}><SmartCard d={d} p={prio.get(d.id)!} b={balOf(d)} months={months} today={todayStr} fav={fav.includes(d.id)} toggleFav={() => toggleFav(d.id)}
                 onOpen={() => setSel(d)} selected={mode === "desktop" && sel?.id === d.id} isAdmin={isAdmin} checked={checked.includes(d.id)} onCheck={() => setChecked(x => x.includes(d.id) ? x.filter(y => y !== d.id) : [...x, d.id])}
-                onTomorrow={isAdmin ? undefined : day => void tomorrow(d, day)} added={added.includes(d.id)} onPause={canPause ? (p => void setPaused([d.id], p)) : undefined} onEdit={() => openForm(d)} monthName={monthName} /></div>)}</div>
+                onTomorrow={isAdmin ? undefined : day => void tomorrow(d, day)} added={added.includes(d.id)} onPause={canPause ? (p => void setPaused([d.id], p)) : undefined} onEdit={() => openForm(d)} monthName={monthName} compact={mode !== "desktop"} /></div>)}</div>
             </div>
             {mode === "desktop" && <aside className="sticky top-[9.5rem] space-y-3">
               {sel ? <QuickView key={sel.id} inline d={sel} isAdmin={isAdmin} accounts={accounts} onClose={() => setSel(null)} onPlan={isAdmin ? undefined : date => { void addToPlan([sel.id], date); }} onEdit={() => openForm(sel)} fav={fav.includes(sel.id)} toggleFav={() => toggleFav(sel.id)} sheet={false} onPause={canPause ? (p => { void setPaused([sel.id], p); setSel({ ...sel, paused: p }); }) : undefined} monthName={monthName} />

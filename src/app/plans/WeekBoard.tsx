@@ -91,6 +91,7 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
   const move = (it: WeekItem, date: string) => send(`/api/agenda/plan-items/${it.id}`, "PATCH", { date }, `نُقلت إلى ${dayName(date)}`, it.id);
   const remove = (it: WeekItem, reason: string) => send(`/api/agenda/plan-items/${it.id}`, "DELETE", { reason }, "حُذفت من الخطة", it.id);
   const openDay = (date: string, on: boolean) => send("/api/plans/days", on ? "POST" : "DELETE", { date }, on ? `فُتح يوم ${dayName(date)} — أضف إليه زيارات` : `أُغلق يوم ${dayName(date)}`, date);
+  const withdraw = (id: string) => send(`/api/plans/${id}`, "PATCH", { withdraw: true }, "عادت الخطة مسودة — عدّلها ثم أرسلها", id);
   const submit = (id: string) => send(`/api/plans/${id}`, "PATCH", { submit: true }, "أُرسلت الخطة للاعتماد", id);
   const cancelReq = (id: string) => send(`/api/agenda/requests/${id}`, "DELETE", {}, "سُحب الطلب", id);
   async function build() {
@@ -122,6 +123,7 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
   const status = weekStatus(w.plans), k = w.kpi;
   const draft = w.plans.find(p => p.status === "draft" || p.status === "needs_revision");
   const revision = w.plans.find(p => p.status === "needs_revision");
+  const waiting = w.plans.find(p => p.status === "pending");
   const openDays = w.days.filter(d => !d.closed && d.date >= w.today).map(d => d.date);
   const live = w.end >= w.today, started = w.start <= w.today; // a week that has not started has nothing to record or count yet
   const sel = w.days.find(d => d.date === day) || w.days[0];
@@ -130,7 +132,7 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
   const shown = more || q || cls ? due : due.slice(0, 12);
 
   const picker = (dates: string[], pick: (d: string) => void, key: string) => <div className="es-pop mt-2 flex flex-wrap gap-1.5 rounded-2xl bg-[var(--surface)] p-2">
-    {dates.length ? dates.map(d => <button key={d} type="button" disabled={busy === key} onClick={() => pick(d)} className="rounded-xl bg-[var(--surface-2)] px-3 py-2 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-3)]">
+    {dates.length ? dates.map(d => <button key={d} type="button" disabled={busy === key} onClick={() => pick(d)} className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3.5 text-[13px] font-medium text-[var(--ink)] hover:bg-[var(--surface-3)]">
       {d === w.today ? "اليوم" : d === addDays(w.today, 1) ? "غدًا" : dayName(d)} <span className="text-[var(--muted)]">{dm(d)}</span></button>)
       : <span className="px-1 py-1 text-xs text-[var(--muted)]">لا توجد أيام متاحة في هذا الأسبوع</span>}
   </div>;
@@ -140,20 +142,20 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
     const targets = openDays.filter(d => d !== it.date);
     const actions = it.state !== "done" && live && <>
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        {started && (it.state === "today" || it.state === "upcoming") && <Link href={`/visits/new?doctorId=${it.doctor_id}`} className="es-btn-accent !min-h-9 !rounded-xl !px-3 !text-xs">تسجيل زيارة</Link>}
-        {it.state === "missed" && openDays.includes(w.today) && <button type="button" disabled={busy === it.id} onClick={() => void move(it, w.today)} className="es-btn-soft !min-h-9 !rounded-xl !bg-[var(--surface)] !px-3 !text-xs">نقلها إلى اليوم</button>}
-        {targets.length > 0 && <button type="button" aria-expanded={isOpen && open?.kind === "move"} onClick={() => setOpen(isOpen && open?.kind === "move" ? null : { id: it.id, kind: "move" })} className="es-btn-soft !min-h-9 !rounded-xl !bg-[var(--surface)] !px-3 !text-xs">نقل</button>}
-        {it.date >= w.today && <button type="button" aria-expanded={isOpen && open?.kind === "remove"} onClick={() => setOpen(isOpen && open?.kind === "remove" ? null : { id: it.id, kind: "remove" })} className="min-h-9 rounded-xl px-2 text-xs font-medium text-[var(--muted)] hover:text-[var(--danger)]">حذف</button>}
+        {started && (it.state === "today" || it.state === "upcoming") && <Link href={`/visits/new?doctorId=${it.doctor_id}`} className="es-btn-accent !min-h-11 !rounded-xl !px-3 !text-xs">تسجيل زيارة</Link>}
+        {it.state === "missed" && openDays.includes(w.today) && <button type="button" disabled={busy === it.id} onClick={() => void move(it, w.today)} className="es-btn-soft !min-h-11 !rounded-xl !bg-[var(--surface)] !px-3 !text-xs">نقلها إلى اليوم</button>}
+        {targets.length > 0 && <button type="button" aria-expanded={isOpen && open?.kind === "move"} onClick={() => setOpen(isOpen && open?.kind === "move" ? null : { id: it.id, kind: "move" })} className="es-btn-soft !min-h-11 !rounded-xl !bg-[var(--surface)] !px-3 !text-xs">نقل</button>}
+        {it.date >= w.today && <button type="button" aria-expanded={isOpen && open?.kind === "remove"} onClick={() => setOpen(isOpen && open?.kind === "remove" ? null : { id: it.id, kind: "remove" })} className="min-h-11 rounded-xl px-3 text-xs font-medium text-[var(--muted)] hover:text-[var(--danger)]">حذف</button>}
       </div>
       {isOpen && open?.kind === "move" && picker(targets, d => void move(it, d), it.id)}
-      {isOpen && open?.kind === "remove" && <div className="es-pop mt-2 flex flex-wrap gap-1.5 rounded-2xl bg-[var(--surface)] p-2">{REASONS.map(r => <button key={r} type="button" disabled={busy === it.id} onClick={() => void remove(it, r)} className="rounded-xl bg-[var(--surface-2)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-3)]">{r}</button>)}</div>}
+      {isOpen && open?.kind === "remove" && <div className="es-pop mt-2 flex flex-wrap gap-1.5 rounded-2xl bg-[var(--surface)] p-2">{REASONS.map(r => <button key={r} type="button" disabled={busy === it.id} onClick={() => void remove(it, r)} className="min-h-11 rounded-xl bg-[var(--surface-2)] px-3.5 text-[13px] font-medium hover:bg-[var(--surface-3)]">{r}</button>)}</div>}
     </>;
-    return <VisitRow key={it.id} it={it} actions={actions || undefined} suggested={it.suggested && it.plan_status === "draft"} />;
+    return <VisitRow key={it.id} it={it} actions={actions || undefined} suggested={it.suggested && (it.plan_status === "draft" || it.plan_status === "needs_revision")} />;
   };
 
   /* ── after «اقترح خطة»: what was added, and «تراجع» ── */
   // the suggested visits of the open draft (marked on the server, so «تراجع» works from any device)
-  const sugN = draft?.status === "draft" ? w.items.filter(i => i.plan_id === draft.id && i.suggested).length : 0;
+  const sugN = draft ? w.items.filter(i => i.plan_id === draft.id && i.suggested).length : 0;
   const banner = sugN > 0 && draft && <div role="status" className="es-card-in flex flex-wrap items-center gap-3 rounded-[20px] bg-[var(--gold-soft)] px-4 py-3.5">
     <div className="min-w-0 flex-1 text-[13.5px] leading-6 text-[var(--ink-soft)]"><b className="block text-[15px] font-semibold text-[var(--ink)]">{sugN} زيارة مقترحة في هذه المسودة</b>راجعها بالنقل أو الحذف أو الإضافة، ثم أرسل الخطة للاعتماد.</div>
     <button type="button" disabled={busy === "undo"} onClick={() => void undo(draft.id)} className="min-h-11 shrink-0 rounded-2xl bg-[var(--surface)] px-4 text-[14px] font-semibold text-[var(--ink)] hover:bg-[var(--field)] disabled:opacity-60">{busy === "undo" ? "جارٍ التراجع…" : "تراجع عن الاقتراح"}</button>
@@ -182,6 +184,7 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
       {status === "none" && <button type="button" onClick={startOwn} className="es-btn-accent min-h-12 flex-1 sm:flex-none">ابدأ بإضافة الأطباء</button>}
       {status === "none" && <button type="button" disabled={busy === "build"} onClick={() => void build()} className="es-btn-soft min-h-12 flex-1 sm:flex-none"><Icon name="sparkle" size={16} />{busy === "build" ? "جارٍ الاقتراح…" : "اقترح خطة"}</button>}
       {draft && <button type="button" disabled={busy === draft.id} onClick={() => void submit(draft.id)} className="es-btn-accent min-h-12 flex-1 sm:flex-none">{draft.status === "needs_revision" ? "إعادة الإرسال للاعتماد" : "إرسال للاعتماد"}</button>}
+      {!draft && waiting && <button type="button" disabled={busy === waiting.id} onClick={() => void withdraw(waiting.id)} className="es-btn-soft min-h-12 flex-1 sm:flex-none"><Icon name="edit" size={16} />سحب للتعديل</button>}
       {draft && <button type="button" disabled={busy === "build"} onClick={() => void build()} className="es-btn-soft min-h-12"><Icon name="sparkle" size={16} />{busy === "build" ? "جارٍ الاقتراح…" : "إكمال بالاقتراح"}</button>}
     </div>}
     {w.requests.length > 0 && <ul className="mt-4 space-y-1.5">{w.requests.map(r => <li key={r.id} className="flex items-center gap-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-[12.5px]">
@@ -217,7 +220,7 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
     <div className="mb-3 flex items-center gap-2"><h2 className="es-card-title flex-1">أطباء مستحقون</h2><span className="text-[12px] tabular-nums text-[var(--muted)]">{w.due.length}</span></div>
     <input ref={searchRef} type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="بحث بالاسم أو العيادة أو المدينة" aria-label="بحث في الأطباء المستحقين"
       className="h-11 w-full rounded-2xl bg-[var(--field)] px-3.5 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:ring-2 focus:ring-[var(--accent-strong)]" />
-    <div className="es-tabs mt-2.5">{["", "A", "B", "C"].map(c => <button key={c} type="button" aria-pressed={cls === c} onClick={() => setCls(c)} className="es-tabpill !h-9 !bg-[var(--surface-2)] aria-pressed:!bg-[var(--surface-3)]">{c ? `فئة ${c}` : "الكل"}</button>)}</div>
+    <div className="es-tabs mt-2.5">{["", "A", "B", "C"].map(c => <button key={c} type="button" aria-pressed={cls === c} onClick={() => setCls(c)} className="es-tabpill !h-11 !bg-[var(--surface-2)] aria-pressed:!bg-[var(--surface-3)]">{c ? `فئة ${c}` : "الكل"}</button>)}</div>
     <ul className="mt-3 space-y-1.5">{shown.map(d => {
       const isOpen = open?.kind === "add" && open.id === d.doctor_id;
       return <li key={d.doctor_id} draggable={live} onDragStart={e => e.dataTransfer.setData("text/doctor", d.doctor_id)} className="rounded-2xl bg-[var(--surface-2)] p-2.5">
@@ -229,13 +232,13 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
             <div className="mt-0.5 flex flex-wrap gap-x-2 text-[11.5px]"><span className="tabular-nums text-[var(--ink-soft)]">{d.done}/{d.required} هذا الشهر</span>{d.reason && <span className="truncate text-[var(--muted)]">{d.reason}</span>}</div>
           </div>
           {d.planned ? <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${TONE.ok}`}>{dayName(d.planned)}</span>
-            : live && <button type="button" aria-expanded={isOpen} aria-label={`أضف ${d.name} إلى يوم`} onClick={() => setOpen(isOpen ? null : { id: d.doctor_id, kind: "add" })} className="es-iconbtn es-iconbtn-sm !bg-[var(--surface)] text-lg">＋</button>}
+            : live && <button type="button" aria-expanded={isOpen} aria-label={`أضف ${d.name} إلى يوم`} onClick={() => setOpen(isOpen ? null : { id: d.doctor_id, kind: "add" })} className="es-iconbtn !bg-[var(--surface)] text-lg">＋</button>}
         </div>
         {isOpen && picker(openDays, date => void add(d.doctor_id, date), d.doctor_id)}
       </li>;
     })}</ul>
     {!shown.length && <p className="py-4 text-center text-sm text-[var(--muted)]">{w.due.length ? "لا توجد نتائج" : "أكملت زيارات هذا الشهر"}</p>}
-    {!more && !q && !cls && due.length > shown.length && <button type="button" onClick={() => setMore(true)} className="mt-2 w-full pt-2 text-center text-xs font-medium text-[var(--accent-text)]">عرض الكل ({due.length})</button>}
+    {!more && !q && !cls && due.length > shown.length && <button type="button" onClick={() => setMore(true)} className="mt-2 min-h-11 w-full text-center text-[13px] font-medium text-[var(--accent-text)]">عرض الكل ({due.length})</button>}
   </section>;
 
   return <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,1fr)]">

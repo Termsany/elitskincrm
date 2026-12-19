@@ -118,7 +118,7 @@ export async function buildAutoPlans(today: string, opts: { repId?: string; week
 
 /**
  * «تراجع عن الاقتراح»: remove the suggested visits from the rep's own draft (visits he added himself stay).
- * A plan the suggestion created is removed too once nothing is left in it. Only while the plan is a draft.
+ * A plan the suggestion created is removed too once nothing is left in it. Only while the plan is a draft or sent back for changes (a plan sent back is kept even when emptied).
  */
 export async function undoAutoPlan(repId: string, planId: string) {
   const client = await pool.connect();
@@ -127,10 +127,10 @@ export async function undoAutoPlan(repId: string, planId: string) {
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1::text))", [repId]);
     const p = (await client.query<{ status: string; suggested: boolean }>("SELECT status::text status, suggested FROM plans WHERE id=$1 AND user_id=$2 FOR UPDATE", [planId, repId])).rows[0];
     if (!p) { await client.query("ROLLBACK"); return { ok: false as const, error: "الخطة غير موجودة" }; }
-    if (p.status !== "draft") { await client.query("ROLLBACK"); return { ok: false as const, error: "أُرسلت الخطة للاعتماد، فلا يمكن التراجع عن الاقتراح" }; }
+    if (p.status !== "draft" && p.status !== "needs_revision") { await client.query("ROLLBACK"); return { ok: false as const, error: p.status === "pending" ? "الخطة بانتظار الاعتماد — اسحبها للتعديل أولًا" : "اعتُمدت الخطة، فلا يمكن التراجع عن الاقتراح" }; }
     const removed = (await client.query("DELETE FROM plan_items WHERE plan_id=$1 AND suggested", [planId])).rowCount || 0;
     let planRemoved = false;
-    if (p.suggested && !(await client.query("SELECT 1 FROM plan_items WHERE plan_id=$1 LIMIT 1", [planId])).rowCount) {
+    if (p.status === "draft" && p.suggested && !(await client.query("SELECT 1 FROM plan_items WHERE plan_id=$1 LIMIT 1", [planId])).rowCount) {
       await client.query("DELETE FROM plans WHERE id=$1", [planId]); planRemoved = true;
     }
     await client.query("COMMIT");

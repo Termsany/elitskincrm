@@ -41,8 +41,8 @@ function PushCard() {
   }
   return (
     <section className="es-card">
-      <Head className="mb-3" title="إشعارات الجوال"><Pill tone={state === "on" ? "ok" : "mute"}>{PUSH_LABEL[state]}</Pill></Head>
-      {state === "ios-install" && <div className="text-xs text-[var(--muted)]">على iPhone: أضف التطبيق إلى الشاشة الرئيسية أولًا من زر المشاركة</div>}
+      <Head className="mb-3" title="إشعارات الجهاز"><Pill tone={state === "on" ? "ok" : "mute"}>{PUSH_LABEL[state]}</Pill></Head>
+      {state === "ios-install" && <div className="text-xs text-[var(--muted)]">على iPad و iPhone: أضف التطبيق إلى الشاشة الرئيسية أولًا من زر المشاركة</div>}
       {state === "denied" && <div className="text-xs text-[var(--muted)]">الإشعارات محظورة لهذا الموقع في إعدادات المتصفح</div>}
       {(state === "off" || state === "on") && (
         <div className="flex flex-wrap gap-2">

@@ -35,14 +35,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
 /**
  * Admin: decide on a plan waiting for approval (a note is required to reject it or send it back).
- * Rep: send his own draft, or a plan sent back for changes, for approval. Visits themselves are edited through agenda/plan-items.
+ * Rep: send his own draft, or a plan sent back for changes, for approval; or take back a plan still waiting (withdraw). Visits themselves are edited through agenda/plan-items.
  */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!validIds(await params)) return badId();
   const { user, denied } = await requireUser();
   if (denied) return denied;
   const { id } = await params;
-  const body = await req.json().catch(() => null) as { status?: unknown; admin_note?: unknown; submit?: unknown } | null;
+  const body = await req.json().catch(() => null) as { status?: unknown; admin_note?: unknown; submit?: unknown; withdraw?: unknown } | null;
   if (!body) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
 
   if (user.role === "admin") {
@@ -70,6 +70,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     } catch (e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
   }
 
+  // the rep takes back a plan the manager has not decided on yet, to edit it
+  if (body.withdraw === true) {
+    const back = await query(`UPDATE plans SET status='draft', updated_at=now() WHERE id=$1 AND user_id=$2 AND status::text='pending' RETURNING id`, [id, user.id]);
+    if (!back.rowCount) return NextResponse.json({ error: "لا يمكن سحب هذه الخطة — ربما اعتُمدت بالفعل. حدّث الصفحة" }, { status: 409 });
+    await query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'withdrawn','plan',$2,$3)`, [user.id, id, JSON.stringify({ from: "pending", to: "draft" })]);
+    return NextResponse.json({ ok: true });
+  }
   if (body.submit !== true) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
   const sent = await query(`UPDATE plans SET status='pending', updated_at=now() WHERE id=$1 AND user_id=$2 AND status::text IN ('draft','needs_revision')
       AND EXISTS (SELECT 1 FROM plan_items pi WHERE pi.plan_id=plans.id) RETURNING period_start::text ps`, [id, user.id]);

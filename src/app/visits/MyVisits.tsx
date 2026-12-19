@@ -9,6 +9,7 @@ import type { OpenFollowup } from "@/lib/followups";
 import { FollowupRow } from "@/components/FollowupRow";
 import { Icon } from "@/components/Icon";
 import { AREA, Head, Empty, FIELD, Pill, type Tone, ClassMark } from "@/components/ui";
+import { saveUrl } from "@/lib/save-file";
 
 type Item = { id: string; product_id: string; product_name: string; kind: "sample" | "order"; quantity: number; approval_status: string | null };
 type V = { id: string; visited_at: string; created_at?: string; day: string; notes: string; status: string; sales_rep_id: string; doctor_id: string; doctor_name: string; clinic_name: string | null; city: string | null; cls: string | null;
@@ -102,7 +103,7 @@ export default function MyVisits({ initialVisit = "" }: { initialVisit?: string 
         {v.follow_up_open && v.follow_up_at ? <ul><FollowupRow f={{ id: v.id, source: "visit", due: v.follow_up_at, note: v.follow_up_note || "متابعة هذه الزيارة" }} today={today} onChanged={refresh} /></ul>
           : v.follow_up_note ? <p className="flex items-start gap-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-[12.5px] text-[var(--ink-soft)]" dir="auto"><Icon name="repeat" size={14} className="mt-1 shrink-0" />{v.follow_up_note}</p> : null}
         {noResult && editable && <button type="button" onClick={() => setEdit({ v, notes: v.notes, status: v.status, follow: v.follow_up_at || "" })} className="flex w-full items-center gap-2 rounded-2xl bg-[color-mix(in_oklab,var(--warn)_14%,var(--surface))] px-3 py-2.5 text-right text-[13px] font-medium text-[var(--warn)]"><Icon name="warn" size={16} className="shrink-0" />أكمل الزيارة: اكتب ما حدث أو أضف متابعة</button>}
-        {v.attachments.length > 0 && <div className="flex flex-wrap gap-1.5">{v.attachments.map(a => <a key={a.id} href={`/api/visits/${v.id}/attachments/${a.id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--surface-2)] px-2.5 py-1.5 text-[11.5px] font-medium text-[var(--ink)] hover:bg-[var(--surface-3)]"><Icon name="file" size={13} />{a.file_name}</a>)}</div>}
+        {v.attachments.length > 0 && <div className="flex flex-wrap gap-1.5">{v.attachments.map(a => <button key={a.id} type="button" onClick={() => void saveUrl(`/api/visits/${v.id}/attachments/${a.id}`, a.file_name).catch(() => {})} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--surface-2)] px-3 text-[12.5px] font-medium text-[var(--ink)] hover:bg-[var(--surface-3)]"><Icon name="file" size={14} />{a.file_name}</button>)}</div>}
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Link href={`/visits/new?doctorId=${v.doctor_id}${best ? `&productId=${best}` : ""}`} className="es-btn-accent">زيارة جديدة</Link>
           <Link href={`/doctors/${v.doctor_id}`} className="es-btn-soft">صفحة الطبيب</Link>
@@ -121,7 +122,7 @@ export default function MyVisits({ initialVisit = "" }: { initialVisit?: string 
         <div className="min-w-0"><div className="text-[12px] text-[var(--muted)]">زيارات الشهر</div><div className="es-num es-num-md">{stats?.visits ?? "—"}</div>
           <div className="mt-1 truncate text-[11.5px] tabular-nums text-[var(--muted)]">اليوم {stats?.today ? (rows.filter(r => r.day === stats.today && isDoneStatus(r.status)).length) : "—"}</div></div>
         <div className="min-w-0"><div className="text-[12px] text-[var(--muted)]">لها نتيجة</div><div className="flex items-baseline"><span className="es-num es-num-md">{resultPct ?? "—"}</span>{resultPct !== null && <span className="es-unit">%</span>}</div>
-          {stats && <button type="button" onClick={() => setFlag("noresult")} className="mt-1 truncate text-[11.5px] font-medium text-[var(--accent-text)]">{stats.visits - stats.result} بلا نتيجة</button>}</div>
+          {stats && <button type="button" onClick={() => setFlag("noresult")} className="-mb-2 flex min-h-11 items-start pt-1 text-[12.5px] font-medium text-[var(--accent-text)]">{stats.visits - stats.result} بلا نتيجة</button>}</div>
         <button type="button" onClick={() => setShowFu(x => !x)} aria-expanded={showFu} className="min-w-0 text-right"><div className="text-[12px] text-[var(--muted)]">متابعات مفتوحة</div>
           <div className={`es-num es-num-md ${overdue ? "!text-[var(--danger)]" : ""}`}>{fu.length}</div>
           <div className="mt-1 truncate text-[11.5px] font-medium text-[var(--accent-text)]">{overdue ? `${overdue} متأخرة` : dueNow ? `${dueNow} اليوم` : showFu ? "إخفاء" : "عرض"}</div></button>
@@ -138,10 +139,10 @@ export default function MyVisits({ initialVisit = "" }: { initialVisit?: string 
         <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="طبيب أو عيادة أو كلمة في الملاحظات" aria-label="بحث في الزيارات" className={`${FIELD} !pr-10`} /></div>
       {/* two separate groups: the period (one always on) and the visit status */}
       <div role="group" aria-label="الفترة" className="es-tabs">
-        {PERIODS.map(([k, l]) => <button key={k} type="button" aria-pressed={period === k} onClick={() => setPeriod(k)} className="es-tabpill !h-9 !bg-[var(--surface-2)] aria-pressed:!bg-[var(--accent)] aria-pressed:!text-[var(--accent-ink)]">{l}</button>)}
+        {PERIODS.map(([k, l]) => <button key={k} type="button" aria-pressed={period === k} onClick={() => setPeriod(k)} className="es-tabpill !h-11 !bg-[var(--surface-2)] aria-pressed:!bg-[var(--accent)] aria-pressed:!text-[var(--accent-ink)]">{l}</button>)}
       </div>
       <div role="group" aria-label="الحالة" className="es-tabs border-t border-[var(--border)] pt-2.5">
-        {FLAGS.map(([k, l]) => <button key={k || "all"} type="button" aria-pressed={flag === k} onClick={() => setFlag(k)} className="es-tabpill !h-9 !bg-[var(--surface-2)] aria-pressed:!bg-[var(--surface-3)]">{l}</button>)}
+        {FLAGS.map(([k, l]) => <button key={k || "all"} type="button" aria-pressed={flag === k} onClick={() => setFlag(k)} className="es-tabpill !h-11 !bg-[var(--surface-2)] aria-pressed:!bg-[var(--surface-3)]">{l}</button>)}
       </div>
     </div>
 
@@ -149,7 +150,7 @@ export default function MyVisits({ initialVisit = "" }: { initialVisit?: string 
       : !rows.length ? <div className="es-card"><Empty title="لا توجد زيارات"><Link href="/visits/new" className="es-btn-accent">تسجيل زيارة</Link></Empty></div>
       : groups.map(([day, vs]) => <section key={day}>
         <h3 className="mb-2 flex items-baseline gap-2 px-1 text-[13px] font-semibold text-[var(--ink)]">{dayTitle(day, today)}<span className="text-[11.5px] font-normal text-[var(--muted)]">{vs.filter(v => isDoneStatus(v.status)).length} زيارة</span></h3>
-        <ul className="space-y-2">{vs.map(card)}</ul>
+        <ul className="grid gap-2 md:grid-cols-2 md:items-start">{vs.map(card)}</ul>
       </section>)}
     {more && <button type="button" disabled={loading} onClick={() => void load(true)} className="es-btn-soft w-full !bg-[var(--surface)]">{loading ? "جارٍ التحميل…" : "زيارات أقدم"}</button>}
 

@@ -131,18 +131,13 @@ describe.skipIf(!reachable)("the morning screen against PostgreSQL (rolled back)
     } finally { await h.c!.query("ROLLBACK TO SAVEPOINT q"); }
   });
 
-  it("the rep home card is his own «المتابعة»: same target, sales and daily need; no target, no card; nobody else reads it", async () => {
+  it("the rep home carries no sales target (it lives in «مبيعاتي»), has the end-of-day numbers, and nobody else reads it", async () => {
     const route = await import("@/app/api/my/home/route");
     as("repA");
-    const goal = (await (await route.GET()).json()).goal;
-    const follow = await T.followView(ids.repA, { kind: "month", month: cur }, today);
-    expect(goal.target.amount).toBe(follow.summary.target.amount);
-    expect(goal.target.amount).toBeGreaterThan(0);
-    expect(goal.sales.amount).toBe(500);
-    expect(goal.per_day).toEqual(follow.summary.per_day);
-    expect(goal.products).toEqual([expect.objectContaining({ id: ids.product, sales: { amount: 500, units: 5 } })]);
-    as("repB");
-    expect((await (await route.GET()).json()).goal).toBeNull();
+    const home = await (await route.GET()).json();
+    expect(home).not.toHaveProperty("goal");
+    expect(home.day).toEqual({ visits: expect.any(Number), followups: expect.any(Number), interested: expect.any(Number) });
+    expect(home).toHaveProperty("nextDay");
     for (const k of ["owner", "manager"] as const) { as(k); expect((await route.GET()).status).toBe(403); }
   });
 

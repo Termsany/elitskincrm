@@ -1,5 +1,6 @@
 "use client";
-import { L } from "@/lib/fmt";
+import { L, addDays } from "@/lib/fmt";
+import { dayName } from "./plans/PlanParts";
 import { greeting } from "@/lib/riyadh-day";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,6 +16,7 @@ type Home = {
   today: string; name: string; plan: PlanItem[];
   nextBrief: { doctor_id: string; days: number | null; note: string | null; why: string | null } | null;
   recentShown?: { id: string; name: string; seconds: number }[];
+  day?: { visits: number; followups: number; interested: number }; nextDay?: { day: string; n: number; first: string | null } | null;
   nextWeek: NeedInput["nextWeek"];
   act: Pick<NeedInput, "tasks" | "followups" | "custody" | "request" | "coaching" | "lateA">;
 };
@@ -75,10 +77,24 @@ export default function RepHome() {
         <Icon name="map" size={19} />{c.busy === p.doctor_id ? "جارٍ تسجيل الحضور…" : "تسجيل حضور"}</button></div>
     </section>;
   } else if (hero.kind === "done") {
-    top = <section className={`${card} flex items-center gap-3`} aria-labelledby="top-h">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)]"><Icon name="check" size={20} /></span>
-      <div className="min-w-0 flex-1"><h2 id="top-h" className="text-[15px] font-semibold text-[var(--ink)]">أنجزت خطة اليوم</h2><div className="text-[12.5px] text-[var(--muted)]">{plan.length} من {plan.length} زيارات</div></div>
-      <button type="button" onClick={c.openPicker} className="es-btn-soft min-h-11 shrink-0">تسجيل حضور</button>
+    // the day is finished: what was done, and what comes next
+    const dy = d.day, nx = d.nextDay;
+    top = <section className={`${card} flex flex-col`} aria-labelledby="top-h">
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)]"><Icon name="check" size={20} /></span>
+        <div className="min-w-0 flex-1"><h2 id="top-h" className="text-[17px] font-semibold text-[var(--ink)]">أنجزت خطة اليوم</h2><div className="text-[12.5px] text-[var(--muted)]">{plan.length} من {plan.length} زيارات مخططة</div></div>
+      </div>
+      {dy && <div className="mt-4 grid grid-cols-3 gap-2">
+        {([[dy.visits, "زيارة اليوم"], [dy.interested, "طبيب مهتم"], [dy.followups, "متابعة فُتحت"]] as const).map(([n, l]) => <div key={l} className="rounded-2xl bg-[var(--surface-2)] px-3 py-2.5 text-center"><div className="es-num text-[22px] leading-tight">{n}</div><div className="text-[11.5px] text-[var(--muted)]">{l}</div></div>)}
+      </div>}
+      <div className="mt-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3 text-[13.5px] leading-6 text-[var(--ink-soft)]">
+        {nx ? <><b className="font-semibold text-[var(--ink)]">{nx.day === addDays(d.today, 1) ? "غدًا" : `${dayName(nx.day)} ${Number(nx.day.slice(8, 10))}/${Number(nx.day.slice(5, 7))}`}:</b> {nx.n} زيارة مخططة{nx.first ? <> — تبدأ بـ <bdi>{nx.first}</bdi></> : null}</>
+          : "لا توجد زيارات مخططة للأيام القادمة."}
+      </div>
+      <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
+        <Link href="/plans" className="es-btn-soft min-h-12">{nx ? "راجع خطة الغد" : "أعدّ الخطة"}</Link>
+        <button type="button" onClick={c.openPicker} className="es-btn-soft min-h-12">زيارة خارج الخطة</button>
+      </div>
     </section>;
   } else top = <button type="button" onClick={c.openPicker} className="es-btn-accent es-card-in min-h-16 w-full !text-lg"><Icon name="map" size={20} />تسجيل حضور</button>;
 

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { pdfjs, renderPage } from "@/components/detailing/pdf";
 import { useToast } from "@/components/Toast";
-import { SignaturePad, assetUrl, fileUrl, type Asset, type LFile } from "./ui";
+import { SignaturePad, assetUrl, fileUrl, saveFile, type Asset, type LFile } from "./ui";
 import { Icon } from "@/components/Icon";
 import { ACCENT_SM, Head, OVERLAY, Pill, SEG, SEG_BTN, SHEET, SOFT_SM, TONE } from "@/components/ui";
 
@@ -181,7 +181,7 @@ export default function SignStudio({ file, onClose, onDone, requestId, requestNo
       <div className="mt-1 text-sm text-[var(--muted)]" dir="auto">{done.name}</div>
       <div className="mt-2 inline-block rounded-full bg-[var(--surface-2)] px-3 py-1 font-mono text-xs text-[var(--ink)]">Ref {done.ref}</div>
       {requestId && <div className="mt-2 text-xs font-medium text-[var(--accent-text)]">أُرسلت النسخة الموقعة إلى المندوب صاحب الطلب</div>}
-      <div className="mt-5 grid grid-cols-2 gap-2"><a href={fileUrl({ src: "lib", id: done.id }, true)} className="es-btn-accent"><Icon name="download" size={16} />تنزيل</a><button type="button" onClick={onClose} className="es-btn-soft">العودة إلى المكتبة</button></div>
+      <div className="mt-5 grid grid-cols-2 gap-2"><button type="button" onClick={() => void saveFile({ src: "lib", id: done.id, name: done.name || file.name }).catch(() => {})} className="es-btn-accent"><Icon name="download" size={16} />حفظ أو مشاركة</button><button type="button" onClick={onClose} className="es-btn-soft">العودة إلى المكتبة</button></div>
     </div></div>}
   </div>;
 }

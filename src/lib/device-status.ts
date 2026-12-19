@@ -35,10 +35,10 @@ export function setupStep(d: DeviceSetup): SetupStep | null {
 
 /** The «مطلوب منك» row of each step: its label and its button. */
 export const STEP_TEXT: Record<SetupStep, { label: string; cta: string }> = {
-  install: { label: "ثبّت الميدان على هاتفك", cta: "ثبّت" },
+  install: { label: "ثبّت الميدان على جهازك", cta: "ثبّت" },
   enable: { label: "فعّل الإشعارات على هذا الجهاز", cta: "فعّل" },
   denied: { label: "الإشعارات محظورة على هذا الجهاز", cta: "طريقة السماح" },
-  "update-ios": { label: "حدّث iPhone لتصلك الإشعارات", cta: "الطريقة" },
+  "update-ios": { label: "حدّث الجهاز لتصلك الإشعارات", cta: "الطريقة" },
 };
 
 /** How to install, per phone; shown in the rep home sheet and in «دليل المندوب». */
@@ -48,7 +48,7 @@ export const INSTALL_STEPS: Record<Exclude<Platform, "desktop">, string[]> = {
 };
 /** How to allow blocked notifications again, per platform. */
 export const UNBLOCK_STEPS: Record<Platform, string[]> = {
-  ios: ["افتح «الإعدادات» في iPhone ثم «الإشعارات»", "اختر eliteSkin وفعّل «السماح بالإشعارات»", "عد إلى التطبيق"],
+  ios: ["افتح «الإعدادات» في الجهاز (iPad أو iPhone) ثم «الإشعارات»", "اختر eliteSkin وفعّل «السماح بالإشعارات»", "عد إلى التطبيق"],
   android: ["اضغط مطولًا على أيقونة eliteSkin ثم «معلومات التطبيق»", "اختر «الإشعارات» وفعّلها", "عد إلى التطبيق"],
   desktop: ["اضغط رمز القفل بجوار عنوان الموقع في المتصفح", "اجعل «الإشعارات» على «سماح»", "أعد تحميل الصفحة"],
 };

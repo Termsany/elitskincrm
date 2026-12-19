@@ -273,7 +273,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
     setErr(null);
     if (savedVisitId) { setLoading(true); try { await uploadPending(savedVisitId); } finally { setLoading(false); } return; }
     if (!doctorId) { setErr("اختر الطبيب والعيادة أولا"); return; }
-    if (effNotes.trim().length < 10) { setErr("الملاحظات مطلوبة (10 أحرف على الأقل) — اكتب نتيجة الزيارة"); return; }
+    if (effNotes.trim().length < 10) { setErr("اختر نتيجة الزيارة من الأزرار، أو اكتب ملاحظة قصيرة (10 أحرف على الأقل)"); return; }
     if (sampleState.error) { setErr(sampleState.error); return; }
     if (compState.error) { setMore(true); setCompOpen(true); setErr(compState.error); return; }
     setLoading(true);
@@ -435,8 +435,12 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
   );
 
   // ───────────── products + reaction + samples ─────────────
+  // «منتجات الزيارة السابقة نفسها»: what was presented last time and is not picked yet
+  const sameIds = (ctx?.history[0]?.presented || []).map(x => x.product_id).filter(id => products.some(p => p.id === id) && !presented.some(x => x.productId === id));
+  const addSame = () => { setPresented(prev => [...prev, ...sameIds.filter(id => !prev.some(x => x.productId === id)).map(productId => ({ productId, reaction: "neutral" as Reaction }))]); toast(`أُضيف ${sameIds.length} منتج كما في المرة السابقة`, "success"); };
   const productsSection = (status === "completed" || presented.length > 0) && <Card>
     <Title title="المنتجات وتفاعل الطبيب" icon="products" />
+    {sameIds.length > 0 && <button type="button" onClick={addSame} className="es-btn-soft mb-2 min-h-12 w-full"><Icon name="repeat" size={16} />منتجات الزيارة السابقة نفسها ({sameIds.length})</button>}
     <div className="space-y-2">{productsView.map(p => {
       const sel = presented.find(x => x.productId === p.id); const row = sampleRows.find(x => x.productId === p.id); const qty = row?.quantity || 0; const b = p.cat?.brochures?.[0];
       return <div key={p.id} className={`rounded-[20px] p-3 transition-all ${sel ? "bg-[var(--accent-soft)] ring-2 ring-[var(--accent-strong)]" : "bg-[var(--surface-2)]"}`}>
@@ -474,7 +478,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
       className={`flex min-h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition active:scale-95 ${outcome === o.id ? "bg-[var(--accent)] text-[var(--accent-ink)]" : o.tone}`}><Icon name={o.icon} size={14} />{o.label}</button>)}</div>
     <div className="mt-3 mb-2 flex items-center justify-between gap-2"><label htmlFor="visit-notes" className="text-sm font-medium text-[var(--ink)]">ملاحظات الزيارة <span className="text-[var(--danger)]">*</span></label>
       {!notesTouched && effNotes ? <span className="flex items-center gap-1 text-[11.5px] text-[var(--accent-text)]"><Icon name="sparkle" size={13} />كُتبت من إجاباتك</span>
-        : <Pill tone={notesOk ? "ok" : "bad"}>{notesOk ? <Icon name="check" size={12} /> : `متبقٍ ${Math.max(0, 10 - notesLen)} حرف`}</Pill>}</div>
+        : notesOk ? <Pill tone="ok"><Icon name="check" size={12} /></Pill> : notesTouched && notesLen > 0 ? <Pill tone="bad">{`متبقٍ ${Math.max(0, 10 - notesLen)} حرف`}</Pill> : <span className="text-[11.5px] text-[var(--muted)]">تُكتب تلقائيًا عند اختيار النتيجة</span>}</div>
     <div className="relative">
       <textarea id="visit-notes" value={effNotes} onChange={e => { setNotesTouched(true); setNotes(e.target.value); }} rows={4} placeholder="اكتب ما حدث باختصار… أو اضغط الميكروفون وتحدّث"
         className={`${AREA} min-h-28 resize-none !pl-16 !text-[15px] !leading-7`} dir="auto" />
@@ -570,18 +574,22 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
     {locked && <div role="status" className={`flex items-center gap-1.5 rounded-2xl p-3 text-sm font-medium ${TONE.ok}`}><Icon name="check" size={16} />حُفظت الزيارة — يتبقى رفع الملفات فقط</div>}
   </>;
 
-  const hint = !doctorId ? "اختر الطبيب" : !notesOk ? "اكتب ملاحظات الزيارة (10 أحرف على الأقل)" : sampleState.error || compState.error;
+  const hint = !doctorId ? "اختر الطبيب" : !notesOk ? "اختر النتيجة أو اكتب ملاحظة قصيرة" : sampleState.error || compState.error;
   return (
-    <form onSubmit={submit} className="mx-auto mt-1 max-w-2xl space-y-3 pb-6">
+    <form onSubmit={submit} className={`mx-auto mt-1 max-w-2xl space-y-3 pb-6 ${doctorId ? "md:max-w-5xl" : ""}`}>
       {role === "sales_rep" && <EntryTabs active="visit" />}
       <div>
         {todayPlan.length > 0 && <p className="text-xs font-medium text-[var(--accent-text)]">زيارات اليوم · {planDone} من {todayPlan.length}</p>}
         <h1 className="text-xl font-semibold text-[var(--ink)]">{checkin ? "إكمال الزيارة" : "تسجيل زيارة"}</h1>
       </div>
       {banners}
+      {/* iPad: products beside the result, notes and next step, so the visit is logged without scrolling */}
       <fieldset disabled={locked} className="m-0 min-w-0 space-y-3 border-0 p-0">
         {doctorSection}
-        {doctorId && <>{productsSection}{notesSection}{followSection}{fuAlert}</>}
+        {doctorId && <div className="space-y-3 md:grid md:grid-cols-2 md:items-start md:gap-3 md:space-y-0">
+          <div className="min-w-0 space-y-3">{productsSection}</div>
+          <div className="min-w-0 space-y-3">{notesSection}{followSection}{fuAlert}</div>
+        </div>}
       </fieldset>
       {doctorId && moreSection}
       {err && <div role="alert" className={`rounded-2xl p-3 text-sm ${TONE.bad}`}>{err}</div>}

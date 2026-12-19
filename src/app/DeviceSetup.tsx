@@ -15,7 +15,7 @@ export function Steps({ steps, icons }: { steps: string[]; icons?: (string | nul
     <span className="min-w-0 flex-1 pt-0.5">{s}{icons?.[i] && <Icon name={icons[i]!} size={16} className="ms-1.5 inline-block align-[-3px] text-[var(--accent-text)]" />}</span></li>)}</ol>;
 }
 
-const TITLE: Record<SetupStep, string> = { install: "تثبيت الميدان على هاتفك", enable: "تفعيل الإشعارات", denied: "السماح بالإشعارات", "update-ios": "تحديث iPhone" };
+const TITLE: Record<SetupStep, string> = { install: "تثبيت الميدان على جهازك", enable: "تفعيل الإشعارات", denied: "السماح بالإشعارات", "update-ios": "تحديث iPhone" };
 
 /**
  * The rep home's device row: what is left to set up on the phone in hand (lib/device-status.setupStep) as a «مطلوب منك»
@@ -53,7 +53,7 @@ export function useDeviceSetup() {
   const phone = setup?.platform === "desktop" ? "android" : setup?.platform ?? "android";
   const body = sheet === "install" ? <>
       <Steps steps={INSTALL_STEPS[phone]} icons={phone === "ios" ? ["share", "add-home", null] : undefined} />
-      {phone === "ios" && <p className={`mt-4 rounded-2xl p-3 text-[13px] leading-6 ${TONE.warn}`}>على iPhone لا تصل الإشعارات إلا من التطبيق المثبّت على الشاشة الرئيسية، ولا تصل من Safari.</p>}
+      {phone === "ios" && <p className={`mt-4 rounded-2xl p-3 text-[13px] leading-6 ${TONE.warn}`}>على iPad و iPhone لا تصل الإشعارات إلا من التطبيق المثبّت على الشاشة الرئيسية، ولا تصل من Safari.</p>}
     </>
     : sheet === "denied" && setup ? <><p className="mb-3 text-[13.5px] leading-6 text-[var(--ink-soft)]">رُفض إذن الإشعارات على هذا الجهاز، ولا يمكن طلبه مرة أخرى من داخل التطبيق. اسمح بها من الإعدادات:</p><Steps steps={UNBLOCK_STEPS[setup.platform]} /></>
     : sheet === "update-ios" ? <><p className="mb-3 text-[13.5px] leading-6 text-[var(--ink-soft)]">إشعارات التطبيق تتطلب iOS 16.4 أو أحدث.</p><Steps steps={UPDATE_IOS_STEPS} /></>

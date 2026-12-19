@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
+import { saveUrl } from "@/lib/save-file";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import type { Asset, AssetCategory, CashEntry, Condition, CustodyView as Data, ProductMove, ReturnCondition } from "@/lib/custody";
@@ -52,7 +53,7 @@ export default function CustodyView({ data, owner = false, onReturnAsset }: { da
               {e.type === "expense" && e.status === "pending" && <Pill tone="warn">معلّق</Pill>}
               {e.type === "issue" && <Receipt at={e.acknowledged_at} owner={owner} onAck={() => void ack("move", e.id)} />}</div>
             <div className="mt-0.5 truncate text-[11.5px] text-[var(--muted)]" dir="auto">{[day(e.date), e.note, e.by].filter(Boolean).join(" · ")}</div>
-            {e.file && <a href={`/api/custody/files/${e.id}`} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--accent-text)]"><Icon name="file" size={13} />الإيصال</a>}
+            {e.file && <button type="button" onClick={() => void saveUrl(`/api/custody/files/${e.id}`, "إيصال").catch(() => {})} className="mt-1 inline-flex min-h-11 items-center gap-1 text-[12.5px] font-medium text-[var(--accent-text)]"><Icon name="file" size={14} />الإيصال</button>}
           </div>
           <b className={`shrink-0 text-[14px] font-semibold tabular-nums ${e.type === "issue" ? INK.ok : "text-[var(--ink)]"}`}>{e.type === "issue" ? "+" : "−"}{sar(e.amount)}</b>
         </li>)}</ul> : <Empty icon="receipt" title="لا توجد عهدة نقدية" className="!py-6" />}
@@ -70,7 +71,7 @@ export default function CustodyView({ data, owner = false, onReturnAsset }: { da
         <ul className="mt-2 divide-y divide-[var(--border)]">{data.productMoves.map(m => <li key={m.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-[12px]">
           <b className="font-medium text-[var(--ink)]">{MOVE_LABEL[m.direction]}</b><span className="min-w-0 flex-1 truncate text-[var(--muted)]" dir="auto">{[m.product_name, day(m.date), m.note, m.by].filter(Boolean).join(" · ")}</span>
           {m.direction === "issue" && <Receipt at={m.acknowledged_at} owner={owner} onAck={() => void ack("move", m.id)} />}
-          {m.file && <a href={`/api/custody/files/${m.id}`} target="_blank" rel="noreferrer" className="text-[var(--accent-text)]"><Icon name="file" size={13} /></a>}
+          {m.file && <button type="button" aria-label="المرفق" onClick={() => void saveUrl(`/api/custody/files/${m.id}`, "مرفق").catch(() => {})} className="es-iconbtn es-iconbtn-sm text-[var(--accent-text)]"><Icon name="file" size={14} /></button>}
           <b className="tabular-nums text-[var(--ink)]">{m.direction === "settle" ? `المتبقي ${m.qty}` : `${m.direction === "return" || (m.direction === "adjust" && m.qty < 0) ? "−" : "+"}${Math.abs(m.qty)}`}</b>
         </li>)}</ul>
       </details>}

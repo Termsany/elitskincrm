@@ -1,5 +1,6 @@
 "use client";
 import { Icon } from "@/components/Icon";
+import { saveUrl } from "@/lib/save-file";
 import { sarExact } from "@/lib/fmt";
 import { Pill, TONE } from "@/components/ui";
 
@@ -30,7 +31,7 @@ export function CatIcon({ code, icon, size = 40 }: { code: string; icon: string;
 }
 export function Receipts({ e }: { e: Exp }) {
   if (!e.receipts.length) return null;
-  return <div className="flex flex-wrap gap-1.5">{e.receipts.map((r, i) => <a key={r.id} href={`/api/expenses/${e.id}/receipts/${r.id}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-[var(--surface-2)] px-2 py-1 text-[11.5px] font-medium text-[var(--ink)] hover:text-[var(--accent-text)]"><Icon name="file" size={13} />إيصال {i + 1}</a>)}</div>;
+  return <div className="flex flex-wrap gap-1.5">{e.receipts.map((r, i) => <button key={r.id} type="button" onClick={ev => { ev.stopPropagation(); void saveUrl(`/api/expenses/${e.id}/receipts/${r.id}`, `إيصال ${i + 1}`).catch(() => {}); }} className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-[var(--surface-2)] px-3 text-[12.5px] font-medium text-[var(--ink)] hover:text-[var(--accent-text)]"><Icon name="file" size={14} />إيصال {i + 1}</button>)}</div>;
 }
 export function Flags({ flags }: { flags: string[] }) {
   if (!flags.length) return null;
