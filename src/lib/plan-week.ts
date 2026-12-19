@@ -12,7 +12,7 @@ import { countedPlan, coverageRows, frequencies, isDone, itemDone, visitDay } fr
  * and the admin's team board built from the same numbers. "Done" everywhere = a completed or follow-up visit by that rep.
  */
 export type WeekItem = { id: string; date: string; plan_id: string; plan_status: string; doctor_id: string; doctor: string; clinic: string; city: string; cls: string | null; phone: string;
-  product: string | null; done_at: string | null; done: boolean; pending_change: boolean; state: ItemState; reason: string; tone: string; excused: boolean };
+  product: string | null; done_at: string | null; done: boolean; pending_change: boolean; suggested: boolean; state: ItemState; reason: string; tone: string; excused: boolean };
 
 /** Visits (completed / follow-up) the rep made to each doctor this month up to `today`. */
 export async function monthDone(repId: string, month: string, today: string): Promise<Map<string, number>> {
@@ -23,7 +23,7 @@ export async function monthDone(repId: string, month: string, today: string): Pr
 /** The month a week's requirement is counted in: this month, or the week's own month when it starts later. */
 const weekMonth = (start: string, today: string) => (start > today ? start : today).slice(0, 7);
 
-const ITEMS_SQL = `SELECT pi.id, pi.planned_date::text date, pi.plan_id, p.status::text plan_status, d.id doctor_id, d.name doctor, COALESCE(d.clinic_name,'') clinic, COALESCE(d.city,'') city,
+const ITEMS_SQL = `SELECT pi.id, pi.planned_date::text date, pi.plan_id, p.status::text plan_status, pi.suggested, d.id doctor_id, d.name doctor, COALESCE(d.clinic_name,'') clinic, COALESCE(d.city,'') city,
     NULLIF(upper(d.classification),'') cls, COALESCE(d.phone,'') phone, pr.name product,
     (SELECT to_char(min(v.visited_at) AT TIME ZONE 'Asia/Riyadh', 'HH24:MI') FROM visits v WHERE v.doctor_id=pi.doctor_id AND v.sales_rep_id=p.user_id AND ${isDone()}
       AND ${visitDay()}=pi.planned_date) done_at,

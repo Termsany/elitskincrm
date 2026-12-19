@@ -13,11 +13,6 @@ import { ClassMark, Shimmer, TONE, Track } from "@/components/ui";
 const REASONS = ["الطبيب مسافر", "العيادة مغلقة", "زرته في يوم آخر", "لا يحتاج زيارة الآن"];
 const STATE: Record<string, [string, string]> = { done: ["تمت", TONE.ok], missed: ["فائتة", TONE.bad], today: ["اليوم", TONE.warn], upcoming: ["مخططة", TONE.mute] };
 type Day = RepWeek["days"][number];
-/** The last «اقترح خطة» on this device for a week: what it added, so «تراجع» removes exactly that. */
-type Suggestion = { planId: string; itemIds: string[]; newPlan: boolean };
-const SUG_KEY = (start: string) => `elite-plan-suggestion:${start}`;
-const readSug = (start: string): Suggestion | null => { try { return JSON.parse(localStorage.getItem(SUG_KEY(start)) || "null"); } catch { return null; } };
-const writeSug = (start: string, s: Suggestion | null) => { try { if (s) localStorage.setItem(SUG_KEY(start), JSON.stringify(s)); else localStorage.removeItem(SUG_KEY(start)); } catch { /* private mode */ } };
 
 /** The plan's status for the week: the one that needs the rep's (or the manager's) attention first. */
 export const weekStatus = (plans: Array<{ status: string }>) => !plans.length ? "none" : ["needs_revision", "draft", "pending", "approved"].find(s => plans.some(p => p.status === s)) || "approved";
@@ -70,18 +65,12 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
   const [q, setQ] = useState("");
   const [cls, setCls] = useState("");
   const [more, setMore] = useState(false);
-  const [sug, setSug] = useState<Suggestion | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => {
     fetch(`/api/plans/week${start ? `?start=${start}` : ""}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).then((j: RepWeek | null) => {
       if (!j) { toast("تعذر تحميل الخطة", "error"); return; }
       setW(j);
-      // keep the suggestion only while its plan is still a draft
-      const g = readSug(j.start), p = g && j.plans.find(x => x.id === g.planId && x.status === "draft");
-      const left = p ? g!.itemIds.filter(id => j.items.some(i => i.id === id)) : [];
-      if (!left.length) writeSug(j.start, null);
-      setSug(left.length ? { ...g!, itemIds: left } : null);
       setDay(d => d && j.days.some(x => x.date === d) ? d : (j.days.find(x => x.date === j.today && !x.closed)?.date || j.days.find(x => x.count)?.date || j.days.find(x => !x.closed && x.date >= j.today)?.date || j.days[0].date));
     }).catch(() => toast("تعذر تحميل الخطة", "error"));
   }, [start, toast]);
@@ -108,23 +97,16 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
     if (!w) return;
     setBusy("build");
     const r = await fetch("/api/plans/auto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ start: w.start }) }).catch(() => null);
-    const j = r ? await r.json().catch(() => null) as { created?: Array<{ visits: number; plan_id: string; item_ids: string[]; new_plan: boolean }>; skipped?: Array<{ why: string }>; error?: string } | null : null; setBusy("");
+    const j = r ? await r.json().catch(() => null) as { created?: Array<{ visits: number }>; skipped?: Array<{ why: string }>; error?: string } | null : null; setBusy("");
     if (!r?.ok) { toast(j?.error || "تعذر اقتراح الخطة", "error"); return; }
     const c = j?.created?.[0];
-    if (c) {
-      const prev = readSug(w.start);
-      const next: Suggestion = prev && prev.planId === c.plan_id ? { ...prev, itemIds: [...prev.itemIds, ...c.item_ids] } : { planId: c.plan_id, itemIds: c.item_ids, newPlan: c.new_plan };
-      writeSug(w.start, next);
-      toast(`أُضيفت ${c.visits} زيارة مقترحة`, "success");
-    } else toast(j?.skipped?.[0]?.why || "لا يوجد ما يُضاف", "info");
+    if (c) toast(`أُضيفت ${c.visits} زيارة مقترحة`, "success"); else toast(j?.skipped?.[0]?.why || "لا يوجد ما يُضاف", "info");
     load();
   }
-  async function undo() {
-    if (!w || !sug) return;
+  async function undo(planId: string) {
     setBusy("undo");
-    const r = await api<{ removed: number; planRemoved: boolean }>("/api/plans/auto", { method: "DELETE", body: sug }); setBusy("");
+    const r = await api<{ removed: number; planRemoved: boolean }>("/api/plans/auto", { method: "DELETE", body: { planId } }); setBusy("");
     if (!r.ok) { toast(r.error, "error"); return; }
-    writeSug(w.start, null); setSug(null);
     toast(r.data?.planRemoved ? "تم التراجع — الأسبوع فارغ بانتظار خطتك" : `تم التراجع — أُزيلت ${r.data?.removed ?? 0} زيارة مقترحة`, "success");
     load();
   }
@@ -166,13 +148,15 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
       {isOpen && open?.kind === "move" && picker(targets, d => void move(it, d), it.id)}
       {isOpen && open?.kind === "remove" && <div className="es-pop mt-2 flex flex-wrap gap-1.5 rounded-2xl bg-[var(--surface)] p-2">{REASONS.map(r => <button key={r} type="button" disabled={busy === it.id} onClick={() => void remove(it, r)} className="rounded-xl bg-[var(--surface-2)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-3)]">{r}</button>)}</div>}
     </>;
-    return <VisitRow key={it.id} it={it} actions={actions || undefined} suggested={!!sug?.itemIds.includes(it.id)} />;
+    return <VisitRow key={it.id} it={it} actions={actions || undefined} suggested={it.suggested && it.plan_status === "draft"} />;
   };
 
   /* ── after «اقترح خطة»: what was added, and «تراجع» ── */
-  const banner = sug && draft?.id === sug.planId && <div role="status" className="es-card-in flex flex-wrap items-center gap-3 rounded-[20px] bg-[var(--gold-soft)] px-4 py-3.5">
-    <div className="min-w-0 flex-1 text-[13.5px] leading-6 text-[var(--ink-soft)]"><b className="block text-[15px] font-semibold text-[var(--ink)]">أُضيفت {sug.itemIds.length} زيارة مقترحة</b>راجعها بالنقل أو الحذف أو الإضافة، ثم أرسل الخطة للاعتماد.</div>
-    <button type="button" disabled={busy === "undo"} onClick={() => void undo()} className="min-h-11 shrink-0 rounded-2xl bg-[var(--surface)] px-4 text-[14px] font-semibold text-[var(--ink)] hover:bg-[var(--field)] disabled:opacity-60">{busy === "undo" ? "جارٍ التراجع…" : "تراجع عن الاقتراح"}</button>
+  // the suggested visits of the open draft (marked on the server, so «تراجع» works from any device)
+  const sugN = draft?.status === "draft" ? w.items.filter(i => i.plan_id === draft.id && i.suggested).length : 0;
+  const banner = sugN > 0 && draft && <div role="status" className="es-card-in flex flex-wrap items-center gap-3 rounded-[20px] bg-[var(--gold-soft)] px-4 py-3.5">
+    <div className="min-w-0 flex-1 text-[13.5px] leading-6 text-[var(--ink-soft)]"><b className="block text-[15px] font-semibold text-[var(--ink)]">{sugN} زيارة مقترحة في هذه المسودة</b>راجعها بالنقل أو الحذف أو الإضافة، ثم أرسل الخطة للاعتماد.</div>
+    <button type="button" disabled={busy === "undo"} onClick={() => void undo(draft.id)} className="min-h-11 shrink-0 rounded-2xl bg-[var(--surface)] px-4 text-[14px] font-semibold text-[var(--ink)] hover:bg-[var(--field)] disabled:opacity-60">{busy === "undo" ? "جارٍ التراجع…" : "تراجع عن الاقتراح"}</button>
   </div>;
 
   /* ── header + primary action ── */

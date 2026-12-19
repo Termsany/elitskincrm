@@ -29,10 +29,8 @@ export async function DELETE(req: Request) {
   const { user: u, denied } = await requireUser();
   if (denied) return denied;
   if (u.role !== "sales_rep") return NextResponse.json({ error: ADMIN_PLAN_EDIT_ERROR }, { status: 403 });
-  const b = await req.json().catch(() => ({})) as { planId?: unknown; itemIds?: unknown; newPlan?: unknown };
-  const uuid = /^[0-9a-f-]{36}$/i;
-  const ids = Array.isArray(b.itemIds) ? b.itemIds.filter((x): x is string => typeof x === "string" && uuid.test(x)).slice(0, 200) : [];
-  if (typeof b.planId !== "string" || !uuid.test(b.planId) || !ids.length) return NextResponse.json({ error: "طلب غير صالح" }, { status: 400 });
-  const r = await undoAutoPlan(u.id, b.planId, ids, b.newPlan === true);
+  const b = await req.json().catch(() => ({})) as { planId?: unknown };
+  if (typeof b.planId !== "string" || !/^[0-9a-f-]{36}$/i.test(b.planId)) return NextResponse.json({ error: "طلب غير صالح" }, { status: 400 });
+  const r = await undoAutoPlan(u.id, b.planId);
   return NextResponse.json(r, { status: r.ok ? 200 : 409 });
 }

@@ -76,7 +76,7 @@ export async function buildAutoPlans(today: string, opts: { repId?: string; week
   const ownerOf = new Map(owners.rows.map(r => [r.doctor_id, r.rep]));
   const mine = (doc: string, rep: string) => ![...(takenBy.get(doc) || [])].some(r => r !== rep) && (ownerOf.get(doc) ?? rep) === rep;
   const month = (weekStart > today ? weekStart : today).slice(0, 7);
-  const created: Array<{ rep: string; plan_id: string; visits: number; item_ids: string[]; new_plan: boolean }> = [], skipped: Array<{ rep: string; why: string }> = [];
+  const created: Array<{ rep: string; plan_id: string; visits: number }> = [], skipped: Array<{ rep: string; why: string }> = [];
   for (const rep of reps) {
     const client = await pool.connect();
     try {
@@ -103,35 +103,34 @@ export async function buildAutoPlans(today: string, opts: { repId?: string; week
         .map(d => ({ id: d.doctor_id, name: d.name, city: d.city || "", clinic: d.clinic, score: d.score, reason: d.reason }));
       const items = distribute(due.slice(0, room.reduce((a, b) => a + b, 0)), days, room);
       if (!items.length) { await client.query("ROLLBACK"); skipped.push({ rep: rep.name, why: draft ? "الخطة ممتلئة أو لا يوجد أطباء مستحقون" : "لا يوجد أطباء مستحقون" }); continue; }
-      const planId = draft?.id || (await client.query<{ id: string }>(`INSERT INTO plans(user_id, period, period_start, period_end, status) VALUES($1,'weekly',$2,$3,'draft') RETURNING id`, [rep.id, weekStart, weekEnd])).rows[0].id;
-      const itemIds: string[] = [];
-      for (const x of items) itemIds.push((await client.query<{ id: string }>(`INSERT INTO plan_items(plan_id, doctor_id, planned_date, note, priority, sort_order)
-        VALUES($1,$2,$3,$4,$5,COALESCE((SELECT max(sort_order)+1 FROM plan_items WHERE plan_id=$1),0)) RETURNING id::text id`, [planId, x.id, x.date, x.reason, x.score >= 80 ? "high" : "medium"])).rows[0].id);
+      const planId = draft?.id || (await client.query<{ id: string }>(`INSERT INTO plans(user_id, period, period_start, period_end, status, suggested) VALUES($1,'weekly',$2,$3,'draft',true) RETURNING id`, [rep.id, weekStart, weekEnd])).rows[0].id;
+      for (const x of items) await client.query(`INSERT INTO plan_items(plan_id, doctor_id, planned_date, note, priority, sort_order, suggested)
+        VALUES($1,$2,$3,$4,$5,COALESCE((SELECT max(sort_order)+1 FROM plan_items WHERE plan_id=$1),0),true)`, [planId, x.id, x.date, x.reason, x.score >= 80 ? "high" : "medium"]);
       await client.query("UPDATE plans SET period_start=LEAST(period_start,$2::date), period_end=GREATEST(period_end,$3::date), updated_at=now() WHERE id=$1", [planId, weekStart, weekEnd]);
       if (opts.notify) await notify({ kind: "plan_draft", to: rep.id, planId, once: true, message: `مسودة خطة الأسبوع القادم جاهزة: ${items.length} زيارة — راجعها وأرسلها للاعتماد` }, client);
       await client.query("COMMIT");
       for (const x of items) take(x.id, rep.id);
-      created.push({ rep: rep.name, plan_id: planId, visits: items.length, item_ids: itemIds, new_plan: !draft });
+      created.push({ rep: rep.name, plan_id: planId, visits: items.length });
     } catch (e) { await client.query("ROLLBACK").catch(() => {}); console.error("auto plan", rep.name, e); skipped.push({ rep: rep.name, why: "خطأ" }); } finally { client.release(); }
   }
   return { weekStart, weekEnd, created, skipped };
 }
 
 /**
- * «تراجع عن الاقتراح»: remove the visits a suggestion added to the rep's own draft (visits he added himself stay).
+ * «تراجع عن الاقتراح»: remove the suggested visits from the rep's own draft (visits he added himself stay).
  * A plan the suggestion created is removed too once nothing is left in it. Only while the plan is a draft.
  */
-export async function undoAutoPlan(repId: string, planId: string, itemIds: string[], newPlan: boolean) {
+export async function undoAutoPlan(repId: string, planId: string) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1::text))", [repId]);
-    const p = (await client.query<{ status: string }>("SELECT status::text status FROM plans WHERE id=$1 AND user_id=$2 FOR UPDATE", [planId, repId])).rows[0];
+    const p = (await client.query<{ status: string; suggested: boolean }>("SELECT status::text status, suggested FROM plans WHERE id=$1 AND user_id=$2 FOR UPDATE", [planId, repId])).rows[0];
     if (!p) { await client.query("ROLLBACK"); return { ok: false as const, error: "الخطة غير موجودة" }; }
     if (p.status !== "draft") { await client.query("ROLLBACK"); return { ok: false as const, error: "أُرسلت الخطة للاعتماد، فلا يمكن التراجع عن الاقتراح" }; }
-    const removed = (await client.query("DELETE FROM plan_items WHERE plan_id=$1 AND id = ANY($2::uuid[])", [planId, itemIds])).rowCount || 0;
+    const removed = (await client.query("DELETE FROM plan_items WHERE plan_id=$1 AND suggested", [planId])).rowCount || 0;
     let planRemoved = false;
-    if (newPlan && !(await client.query("SELECT 1 FROM plan_items WHERE plan_id=$1 LIMIT 1", [planId])).rowCount) {
+    if (p.suggested && !(await client.query("SELECT 1 FROM plan_items WHERE plan_id=$1 LIMIT 1", [planId])).rowCount) {
       await client.query("DELETE FROM plans WHERE id=$1", [planId]); planRemoved = true;
     }
     await client.query("COMMIT");
