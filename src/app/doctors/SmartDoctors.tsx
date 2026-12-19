@@ -1,6 +1,7 @@
 "use client";
 import { clinicLines, LINE_TEXT, LINE_TONE } from "@/lib/clinic-line";
-import { addDays, DAY_AR, planDays, weekday } from "@/lib/plan-week-core";
+import { addDays, DAY_AR, nextWeekStart, planDays, weekday } from "@/lib/plan-week-core";
+import { riyadhToday } from "@/lib/fmt";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { HubDoctor } from "@/lib/doctors-hub";
@@ -100,26 +101,17 @@ export function SmartCard({ d, p, b, months, today, fav, toggleFav, onOpen, sele
   );
 }
 
-/** Rep: how many good candidates there are per city, and one tap to draft next week's plan from them. */
+/** Rep: how many good candidates there are per city, and one tap to next week's plan (he builds it, or asks for a suggestion, there). */
 export function PlanWeekCard({ list, prio }: { list: HubDoctor[]; prio: Map<string, Prio> }) {
-  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   const cand = list.filter(d => !d.paused && !d.in_plan_next && (prio.get(d.id)?.score ?? 0) >= 20);
   const byCity = [...cand.reduce((m, d) => m.set(d.city || "غير محدد", (m.get(d.city || "غير محدد") || 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]).slice(0, 3);
   if (!cand.length) return null;
-  async function run() {
-    setBusy(true); setMsg("");
-    const r = await fetch("/api/plans/auto", { method: "POST" }); const j = await r.json().catch(() => null); setBusy(false);
-    if (!r.ok) { setMsg(j?.error || "تعذر إنشاء الخطة"); return; }
-    const made = Array.isArray(j?.created) ? j.created.length : Number(j?.created || 0);
-    setMsg(made ? "تم إنشاء مسودة خطة الأسبوع القادم. راجعها وأرسلها للاعتماد." : "لديك خطة للأسبوع القادم بالفعل. افتحها وعدّل عليها.");
-  }
   return (
     <section className="es-card es-card-in">
       <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-text)]"><Icon name="plans" size={20} /></span>
         <div className="min-w-0 flex-1"><div className="es-card-title">خطط أسبوعك</div>
           <div className="mt-0.5 text-xs leading-5 text-[var(--muted)]">لديك <b className="text-[var(--ink)]">{cand.length}</b> طبيب يحتاجون إلى زيارة وليسوا في خطتك: {byCity.map(([c, n]) => `${n} في ${c}`).join("، ")}</div></div></div>
-      {msg ? <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--ink)]">{msg}<Link href="/plans" className="es-btn-accent !min-h-9 !rounded-xl !px-3 !text-xs">فتح الخطة</Link></div>
-        : <button type="button" onClick={() => void run()} disabled={busy} className="es-btn-accent mt-3 w-full disabled:opacity-50">{busy ? "جارٍ الترتيب…" : "رتّبهم على أيام الأسبوع القادم"}</button>}
+      <Link href={`/plans?start=${nextWeekStart(riyadhToday())}`} className="es-btn-accent mt-3 w-full">افتح خطة الأسبوع القادم</Link>
     </section>
   );
 }

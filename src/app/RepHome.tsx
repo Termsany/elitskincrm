@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { useToast } from "@/components/Toast";
 import { heroOf, needsOf, type NeedInput } from "@/lib/rep-home";
+import { nextWeekStart } from "@/lib/plan-week-core";
 import { NeedsCard, PlanList, QuickTiles, RecentShown, card, type PlanItem } from "./RepParts";
 import { hm, useCheckins } from "./CheckinCard";
 import { useDeviceSetup } from "./DeviceSetup";
@@ -21,8 +21,8 @@ type Home = {
 
 /** Rep home: the next doctor with one-tap check-in, today's plan, and only what needs his action (setting up this phone included). */
 export default function RepHome() {
-  const toast = useToast(), router = useRouter();
-  const [d, setD] = useState<Home | null>(null); const [err, setErr] = useState(false); const [drafting, setDrafting] = useState(false);
+  const router = useRouter();
+  const [d, setD] = useState<Home | null>(null); const [err, setErr] = useState(false);
   const load = () => fetch("/api/my/home", { cache: "no-store" }).then(r => r.ok ? r.json() : Promise.reject()).then(setD).catch(() => setErr(true));
   useEffect(() => { void load(); }, []);
   const plan = useMemo(() => d?.plan || [], [d]);
@@ -37,10 +37,8 @@ export default function RepHome() {
   const hero = heroOf(plan, c.rows);
   const needs = needsOf({ ...d.act, weekday: new Date(`${d.today}T12:00:00Z`).getUTCDay(), waiting: c.rows, plan, nextWeek: d.nextWeek });
   if (device.need) needs.unshift(device.need);
-  async function draftWeek() {
-    setDrafting(true); const r = await fetch("/api/plans/auto", { method: "POST" }); const j = await r.json().catch(() => null); setDrafting(false);
-    const x = j?.created?.[0]; if (x) { toast(`جُهّزت مسودة ${x.visits} زيارة`, "success"); router.push(`/plans?planId=${x.plan_id}`); } else toast(j?.skipped?.[0]?.why || "تعذر تجهيز الخطة", "error");
-  }
+  // «جهّزها»: open next week's plan; the rep builds it (or asks for a suggestion) there
+  const draftWeek = () => router.push(`/plans?start=${nextWeekStart(d.today)}`);
   const checkIn = (p: PlanItem) => c.checkIn({ id: p.doctor_id, name: p.doctor_name, clinic_name: p.clinic_name });
 
   /* ───── top: the next doctor and «تسجيل حضور» ───── */
@@ -104,7 +102,7 @@ export default function RepHome() {
       {plan.length > 0 && <div className={`min-w-0 lg:order-4 [&>*]:h-full ${side ? "" : "lg:col-span-2"}`}>
         <PlanList plan={plan} waiting={waiting} skip={hero.kind === "next" ? hero.item.doctor_id : hero.kind === "complete" ? hero.w.doctor_id : null} busy={c.busy} onCheckIn={checkIn} present={present} /></div>}
       {side && <div className={`flex min-w-0 flex-col gap-4 lg:order-5 lg:gap-5 lg:[&>*:last-child]:flex-1 ${plan.length ? "" : "lg:col-span-2"}`}>
-        <NeedsCard items={needs} busy={drafting ? "draft-week" : device.busy ? "device" : null} onAction={a => a === "device" ? device.run() : void draftWeek()} />
+        <NeedsCard items={needs} busy={device.busy ? "device" : null} onAction={a => a === "device" ? device.run() : draftWeek()} />
         {!!d.recentShown?.length && <RecentShown items={d.recentShown} />}
       </div>}
     </div>

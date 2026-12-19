@@ -1,6 +1,6 @@
 "use client";
 import { Icon } from "@/components/Icon";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type ApiResult } from "@/lib/api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,6 +13,11 @@ import { ClassMark, Shimmer, TONE, Track } from "@/components/ui";
 const REASONS = ["الطبيب مسافر", "العيادة مغلقة", "زرته في يوم آخر", "لا يحتاج زيارة الآن"];
 const STATE: Record<string, [string, string]> = { done: ["تمت", TONE.ok], missed: ["فائتة", TONE.bad], today: ["اليوم", TONE.warn], upcoming: ["مخططة", TONE.mute] };
 type Day = RepWeek["days"][number];
+/** The last «اقترح خطة» on this device for a week: what it added, so «تراجع» removes exactly that. */
+type Suggestion = { planId: string; itemIds: string[]; newPlan: boolean };
+const SUG_KEY = (start: string) => `elite-plan-suggestion:${start}`;
+const readSug = (start: string): Suggestion | null => { try { return JSON.parse(localStorage.getItem(SUG_KEY(start)) || "null"); } catch { return null; } };
+const writeSug = (start: string, s: Suggestion | null) => { try { if (s) localStorage.setItem(SUG_KEY(start), JSON.stringify(s)); else localStorage.removeItem(SUG_KEY(start)); } catch { /* private mode */ } };
 
 /** The plan's status for the week: the one that needs the rep's (or the manager's) attention first. */
 export const weekStatus = (plans: Array<{ status: string }>) => !plans.length ? "none" : ["needs_revision", "draft", "pending", "approved"].find(s => plans.some(p => p.status === s)) || "approved";
@@ -35,7 +40,7 @@ export function DayStrip({ days, today, day, onPick, onDrop }: { days: Day[]; to
 }
 
 /** One planned visit; `actions` is the rep's row of buttons (the admin sees the row read-only). */
-export function VisitRow({ it, actions }: { it: WeekItem; actions?: React.ReactNode }) {
+export function VisitRow({ it, actions, suggested }: { it: WeekItem; actions?: React.ReactNode; suggested?: boolean }) {
   const [label, tone] = it.excused ? ["وقت مكتبي", TONE.warn] : STATE[it.state];
   return <li className="rounded-2xl bg-[var(--surface-2)] p-3">
     <div className="flex items-start gap-2.5">
@@ -46,6 +51,7 @@ export function VisitRow({ it, actions }: { it: WeekItem; actions?: React.ReactN
         {it.state !== "done" && it.reason && <div className="mt-1 truncate text-[11.5px] text-[var(--ink-soft)]">{it.reason}</div>}
         {it.pending_change && <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${TONE.warn}`}>بانتظار موافقة المدير</span>}
       </div>
+      {suggested && <span className="shrink-0 rounded-full bg-[var(--gold-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warn)]">مقترح</span>}
       <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{it.state === "done" && it.done_at ? `${label} ${it.done_at}` : label}</span>
     </div>
     {actions}
@@ -64,11 +70,18 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
   const [q, setQ] = useState("");
   const [cls, setCls] = useState("");
   const [more, setMore] = useState(false);
+  const [sug, setSug] = useState<Suggestion | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => {
     fetch(`/api/plans/week${start ? `?start=${start}` : ""}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).then((j: RepWeek | null) => {
       if (!j) { toast("تعذر تحميل الخطة", "error"); return; }
       setW(j);
+      // keep the suggestion only while its plan is still a draft
+      const g = readSug(j.start), p = g && j.plans.find(x => x.id === g.planId && x.status === "draft");
+      const left = p ? g!.itemIds.filter(id => j.items.some(i => i.id === id)) : [];
+      if (!left.length) writeSug(j.start, null);
+      setSug(left.length ? { ...g!, itemIds: left } : null);
       setDay(d => d && j.days.some(x => x.date === d) ? d : (j.days.find(x => x.date === j.today && !x.closed)?.date || j.days.find(x => x.count)?.date || j.days.find(x => !x.closed && x.date >= j.today)?.date || j.days[0].date));
     }).catch(() => toast("تعذر تحميل الخطة", "error"));
   }, [start, toast]);
@@ -95,12 +108,27 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
     if (!w) return;
     setBusy("build");
     const r = await fetch("/api/plans/auto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ start: w.start }) }).catch(() => null);
-    const j = r ? await r.json().catch(() => null) as { created?: Array<{ visits: number }>; skipped?: Array<{ why: string }>; error?: string } | null : null; setBusy("");
-    if (!r?.ok) { toast(j?.error || "تعذر إنشاء الخطة", "error"); return; }
+    const j = r ? await r.json().catch(() => null) as { created?: Array<{ visits: number; plan_id: string; item_ids: string[]; new_plan: boolean }>; skipped?: Array<{ why: string }>; error?: string } | null : null; setBusy("");
+    if (!r?.ok) { toast(j?.error || "تعذر اقتراح الخطة", "error"); return; }
     const c = j?.created?.[0];
-    if (c) toast(`أُضيفت ${c.visits} زيارة — راجعها ثم أرسلها للاعتماد`, "success"); else toast(j?.skipped?.[0]?.why || "لا يوجد ما يُضاف", "info");
+    if (c) {
+      const prev = readSug(w.start);
+      const next: Suggestion = prev && prev.planId === c.plan_id ? { ...prev, itemIds: [...prev.itemIds, ...c.item_ids] } : { planId: c.plan_id, itemIds: c.item_ids, newPlan: c.new_plan };
+      writeSug(w.start, next);
+      toast(`أُضيفت ${c.visits} زيارة مقترحة`, "success");
+    } else toast(j?.skipped?.[0]?.why || "لا يوجد ما يُضاف", "info");
     load();
   }
+  async function undo() {
+    if (!w || !sug) return;
+    setBusy("undo");
+    const r = await api<{ removed: number; planRemoved: boolean }>("/api/plans/auto", { method: "DELETE", body: sug }); setBusy("");
+    if (!r.ok) { toast(r.error, "error"); return; }
+    writeSug(w.start, null); setSug(null);
+    toast(r.data?.planRemoved ? "تم التراجع — الأسبوع فارغ بانتظار خطتك" : `تم التراجع — أُزيلت ${r.data?.removed ?? 0} زيارة مقترحة`, "success");
+    load();
+  }
+  const startOwn = () => { searchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => searchRef.current?.focus({ preventScroll: true }), 350); };
 
   const due = useMemo(() => {
     if (!w) return [];
@@ -138,8 +166,14 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
       {isOpen && open?.kind === "move" && picker(targets, d => void move(it, d), it.id)}
       {isOpen && open?.kind === "remove" && <div className="es-pop mt-2 flex flex-wrap gap-1.5 rounded-2xl bg-[var(--surface)] p-2">{REASONS.map(r => <button key={r} type="button" disabled={busy === it.id} onClick={() => void remove(it, r)} className="rounded-xl bg-[var(--surface-2)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-3)]">{r}</button>)}</div>}
     </>;
-    return <VisitRow key={it.id} it={it} actions={actions || undefined} />;
+    return <VisitRow key={it.id} it={it} actions={actions || undefined} suggested={!!sug?.itemIds.includes(it.id)} />;
   };
+
+  /* ── after «اقترح خطة»: what was added, and «تراجع» ── */
+  const banner = sug && draft?.id === sug.planId && <div role="status" className="es-card-in flex flex-wrap items-center gap-3 rounded-[20px] bg-[var(--gold-soft)] px-4 py-3.5">
+    <div className="min-w-0 flex-1 text-[13.5px] leading-6 text-[var(--ink-soft)]"><b className="block text-[15px] font-semibold text-[var(--ink)]">أُضيفت {sug.itemIds.length} زيارة مقترحة</b>راجعها بالنقل أو الحذف أو الإضافة، ثم أرسل الخطة للاعتماد.</div>
+    <button type="button" disabled={busy === "undo"} onClick={() => void undo()} className="min-h-11 shrink-0 rounded-2xl bg-[var(--surface)] px-4 text-[14px] font-semibold text-[var(--ink)] hover:bg-[var(--field)] disabled:opacity-60">{busy === "undo" ? "جارٍ التراجع…" : "تراجع عن الاقتراح"}</button>
+  </div>;
 
   /* ── header + primary action ── */
   const hero = <section className="es-card es-card-in">
@@ -153,6 +187,7 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
         <button type="button" aria-label="الأسبوع التالي" onClick={() => go(addDays(w.start, 7))} className="es-iconbtn"><Icon name="chevron-left" size={18} /></button>
       </div>
     </div>
+    {status === "none" && live && <p className="mt-3 text-[14px] leading-7 text-[var(--ink-soft)]">خطة هذا الأسبوع بانتظارك. اختر الأطباء لكل يوم من قائمة «أطباء مستحقون»، ثم أرسلها للاعتماد.</p>}
     {revision?.admin_note && <div className={`mt-4 rounded-2xl px-3.5 py-3 text-sm ${TONE.bad}`}><b className="font-semibold">ملاحظة المدير:</b> <span dir="auto">{revision.admin_note}</span></div>}
     <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-3">
       {started ? <div><div className="text-[12px] text-[var(--muted)]">نُفّذ هذا الأسبوع</div><div className="flex items-baseline"><span className="es-num es-num-md">{k.done}</span><span className="es-unit">من {k.planned} زيارة{weekPct !== null ? ` · ${weekPct}%` : ""}</span></div></div>
@@ -160,9 +195,10 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
       {k.missed > 0 && <div><div className="text-[12px] text-[var(--muted)]">فائتة</div><div className="flex items-baseline"><span className="es-num es-num-md text-[var(--danger)]">{k.missed}</span></div></div>}
     </div>
     {live && <div className="mt-5 flex flex-wrap gap-2">
-      {status === "none" && <button type="button" disabled={busy === "build"} onClick={() => void build()} className="es-btn-accent min-h-12 flex-1 sm:flex-none">{busy === "build" ? "جارٍ الإنشاء…" : "إنشاء خطة الأسبوع"}</button>}
+      {status === "none" && <button type="button" onClick={startOwn} className="es-btn-accent min-h-12 flex-1 sm:flex-none">ابدأ بإضافة الأطباء</button>}
+      {status === "none" && <button type="button" disabled={busy === "build"} onClick={() => void build()} className="es-btn-soft min-h-12 flex-1 sm:flex-none"><Icon name="sparkle" size={16} />{busy === "build" ? "جارٍ الاقتراح…" : "اقترح خطة"}</button>}
       {draft && <button type="button" disabled={busy === draft.id} onClick={() => void submit(draft.id)} className="es-btn-accent min-h-12 flex-1 sm:flex-none">{draft.status === "needs_revision" ? "إعادة الإرسال للاعتماد" : "إرسال للاعتماد"}</button>}
-      {draft && <button type="button" disabled={busy === "build"} onClick={() => void build()} className="es-btn-soft min-h-12">{busy === "build" ? "جارٍ الإضافة…" : "إكمال من المستحقين"}</button>}
+      {draft && <button type="button" disabled={busy === "build"} onClick={() => void build()} className="es-btn-soft min-h-12"><Icon name="sparkle" size={16} />{busy === "build" ? "جارٍ الاقتراح…" : "إكمال بالاقتراح"}</button>}
     </div>}
     {w.requests.length > 0 && <ul className="mt-4 space-y-1.5">{w.requests.map(r => <li key={r.id} className="flex items-center gap-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2 text-[12.5px]">
       <span className="min-w-0 flex-1 truncate" dir="auto">{r.what}</span>
@@ -195,7 +231,7 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
   /* ── doctors still due this month ── */
   const dueCard = <section className="es-card es-card-in" style={{ animationDelay: "120ms" }}>
     <div className="mb-3 flex items-center gap-2"><h2 className="es-card-title flex-1">أطباء مستحقون</h2><span className="text-[12px] tabular-nums text-[var(--muted)]">{w.due.length}</span></div>
-    <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="بحث بالاسم أو العيادة أو المدينة" aria-label="بحث في الأطباء المستحقين"
+    <input ref={searchRef} type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="بحث بالاسم أو العيادة أو المدينة" aria-label="بحث في الأطباء المستحقين"
       className="h-11 w-full rounded-2xl bg-[var(--field)] px-3.5 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:ring-2 focus:ring-[var(--accent-strong)]" />
     <div className="es-tabs mt-2.5">{["", "A", "B", "C"].map(c => <button key={c} type="button" aria-pressed={cls === c} onClick={() => setCls(c)} className="es-tabpill !h-9 !bg-[var(--surface-2)] aria-pressed:!bg-[var(--surface-3)]">{c ? `فئة ${c}` : "الكل"}</button>)}</div>
     <ul className="mt-3 space-y-1.5">{shown.map(d => {
@@ -219,7 +255,7 @@ export default function WeekBoard({ initialStart = "" }: { initialStart?: string
   </section>;
 
   return <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,1fr)]">
-    <div className="min-w-0 space-y-4">{hero}{dayCard}</div>
+    <div className="min-w-0 space-y-4">{banner}{hero}{dayCard}</div>
     <div className="min-w-0 space-y-4">{month}{dueCard}</div>
   </div>;
 }
