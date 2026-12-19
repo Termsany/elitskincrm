@@ -246,6 +246,8 @@ input[type="checkbox"] { transition: transform .15s var(--es-spring); } input[ty
   --ink: #14262a; --ink-soft: #3d4c4f; --muted: #627274;
   --border: #dce2e2; --border-strong: #c6cfcf;
   --danger: #c92f36; --warn: #845005;
+  /* Elite Skin gold: the «التالي» marker and the month-target bar */
+  --gold: #b0893a; --gold-soft: #f2e8d2; --navy: #16324a;
 }
 ::selection { background: var(--accent-soft); color: var(--ink); }
 
@@ -409,6 +411,9 @@ main .es-card-in.shadow-sm { --tw-shadow: 0 0 #0000; }
 .es-btn-accent:hover { filter: brightness(1.04) saturate(1.05); }
 .es-btn-soft { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 14px; background: var(--surface-2); color: var(--ink); font-size: 14px; font-weight: 500; transition: background .2s; }
 .es-btn-soft:hover { background: var(--surface-3); }
+/* navy: «اعرض المنتجات» beside the teal «تسجيل حضور» */
+.es-btn-navy { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 14px; background: var(--navy); color: #fff; font-size: 14px; font-weight: 600; transition: filter .2s; }
+.es-btn-navy:hover { filter: brightness(1.15); }
 .es-hero .es-btn-soft { background: color-mix(in oklab, var(--surface) 60%, transparent); }
 
 /* notifications bell: the panel (anchored under the bell on desktop, a sheet under the header on phones) */

@@ -12,7 +12,7 @@ export const card = "es-card es-card-in";
 export type PlanItem = { id: string; doctor_id: string; doctor_name: string; clinic_name: string | null; city: string | null; classification: string | null; note: string | null; visit_id: string | null; done_at: string | null; done: boolean };
 
 /** «خطة اليوم»: «3 من 8» with a slim bar, then each doctor except the one in the card above (`skip`): ✓ done (opens the visit) · checked in (opens the visit form) · not yet (checks in). */
-export function PlanList({ plan, waiting, skip, busy, onCheckIn }: { plan: PlanItem[]; waiting: Map<string, string>; skip: string | null; busy: string; onCheckIn: (p: PlanItem) => void }) {
+export function PlanList({ plan, waiting, skip, busy, onCheckIn, present }: { plan: PlanItem[]; waiting: Map<string, string>; skip: string | null; busy: string; onCheckIn: (p: PlanItem) => void; present?: (doctorId: string) => string }) {
   const ids = new Set(waiting.keys()), done = plan.filter(p => p.done).length, pct = Math.round(done / plan.length * 100);
   return <section className={card} aria-labelledby="plan-h" style={{ animationDelay: "60ms" }}>
     <div className="flex items-baseline justify-between gap-2"><h2 id="plan-h" className="es-card-title">خطة اليوم</h2><span className="text-[13px] tabular-nums text-[var(--muted)]">{done} من {plan.length}</span></div>
@@ -34,9 +34,11 @@ export function PlanList({ plan, waiting, skip, busy, onCheckIn }: { plan: PlanI
           : <Icon name="chevron-left" size={16} className="shrink-0 text-[var(--muted)]" />}
       </>;
       const cls = `flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 py-1.5 text-right transition hover:bg-[var(--surface-2)]`;
-      return <li key={p.id}>{st === "todo"
-        ? <button type="button" disabled={!!busy} onClick={() => onCheckIn(p)} aria-label={`تسجيل حضور عند ${p.doctor_name}`} className={`${cls} disabled:opacity-70`}>{body}</button>
-        : <Link href={st === "done" ? `/visits?visit=${p.visit_id}` : `/visits/new?doctorId=${p.doctor_id}`} className={cls}>{body}</Link>}</li>;
+      return <li key={p.id} className="flex items-center gap-1.5">{st === "todo"
+        ? <button type="button" disabled={!!busy} onClick={() => onCheckIn(p)} aria-label={`تسجيل حضور عند ${p.doctor_name}`} className={`${cls} min-w-0 flex-1 disabled:opacity-70`}>{body}</button>
+        : <Link href={st === "done" ? `/visits?visit=${p.visit_id}` : `/visits/new?doctorId=${p.doctor_id}`} className={`${cls} min-w-0 flex-1`}>{body}</Link>}
+        {present && st !== "done" && <Link href={present(p.doctor_id)} aria-label={`اعرض المنتجات على ${p.doctor_name}`} title="اعرض المنتجات"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--navy)] transition hover:bg-[var(--surface-3)]"><Icon name="products" size={18} /></Link>}</li>;
     })}</ul>
   </section>;
 }
@@ -94,5 +96,27 @@ export function NeedsCard({ items, busy, onAction }: { items: Need[]; busy: Acti
       return <li key={x.key}>{x.action
         ? <button type="button" disabled={!!busy} onClick={() => onAction(x.action!)} className={`${row} disabled:opacity-70`}>{body}</button>
         : <Link href={x.href!} className={row}>{body}</Link>}</li>; })}</ul>
+  </section>;
+}
+
+/** Three big shortcuts under the top card: present a product, log a visit, a doctor outside today's plan. */
+export function QuickTiles({ onOther }: { onOther: () => void }) {
+  const tile = "es-card es-card-in flex min-h-[64px] flex-col items-center justify-center gap-1.5 !p-3 text-center text-[13.5px] font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-2)] sm:flex-row sm:justify-start sm:gap-3 sm:text-right sm:text-[14.5px]";
+  const ic = "grid h-10 w-10 shrink-0 place-items-center rounded-2xl sm:h-11 sm:w-11";
+  return <nav aria-label="اختصارات" className="grid grid-cols-3 gap-2.5">
+    <Link href="/products" className={tile}><span className={`${ic} bg-[var(--gold-soft)] text-[var(--gold)]`}><Icon name="products" size={20} /></span><span className="min-w-0 leading-tight">عرض منتج</span></Link>
+    <Link href="/visits/new" className={tile}><span className={`${ic} bg-[var(--accent-soft)] text-[var(--accent-text)]`}><Icon name="new-visit" size={20} /></span><span className="min-w-0 leading-tight">تسجيل زيارة</span></Link>
+    <button type="button" onClick={onOther} className={tile}><span className={`${ic} bg-[var(--surface-2)] text-[var(--ink-soft)]`}><Icon name="doctors" size={20} /></span><span className="min-w-0 leading-tight">طبيب خارج الخطة</span></button>
+  </nav>;
+}
+
+/** «آخر ما عرضته»: the products he presented this week, one tap to present again. */
+export function RecentShown({ items }: { items: { id: string; name: string; seconds: number }[] }) {
+  return <section className={card} aria-labelledby="shown-h">
+    <h2 id="shown-h" className="es-card-title">آخر ما عرضته</h2>
+    <ul className="-mx-2 mt-2">{items.map(x => <li key={x.id}>
+      <Link href={`/products?present=${x.id}`} className="flex min-h-12 items-center gap-3 rounded-2xl px-2 text-[14px] transition hover:bg-[var(--surface-2)]">
+        <span className="min-w-0 flex-1 truncate text-[var(--ink)]" dir="auto">{x.name}<span className="text-[var(--muted)]"> · {Math.max(1, Math.round(x.seconds / 60))} دقيقة</span></span>
+        <span className="shrink-0 text-[13px] font-semibold text-[var(--accent-text)]">اعرض</span></Link></li>)}</ul>
   </section>;
 }

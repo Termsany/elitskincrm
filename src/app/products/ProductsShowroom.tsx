@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import DetailingPresenter from "@/components/detailing/DetailingPresenter";
 import { BrochureCover } from "@/components/detailing/BrochureViewer";
 import { brochureUrl } from "@/components/detailing/pdf";
-import { REACTIONS, imageUrl, type DetailProduct, type PresenterResult } from "@/components/detailing/types";
+import { imageUrl, type DetailProduct, type PresenterResult } from "@/components/detailing/types";
 import { Icon } from "@/components/Icon";
-import { Empty, FIELD, Note, OVERLAY, SHEET } from "@/components/ui";
+import { usePickDoctors } from "@/components/detailing/pick-doctors";
+import { Empty, FIELD, Note } from "@/components/ui";
 
 type Doctor = { id: string; name: string; clinic_name: string | null; city: string | null };
 const CACHE = "elite-product-detailing-v1";
@@ -22,7 +23,7 @@ export default function ProductsShowroom({ doctors, canVisit }: { doctors: Docto
   const [doctor, setDoctor] = useState<Doctor | null>(null);
   const [dq, setDq] = useState(""); const [dOpen, setDOpen] = useState(false);
   const [present, setPresent] = useState<{ id: string } | null>(null);
-  const [result, setResult] = useState<PresenterResult | null>(null);
+  const pick = usePickDoctors(canVisit);
   const [prep, setPrep] = useState<"idle" | "busy" | "done" | "error">("idle");
   const [prepMsg, setPrepMsg] = useState("");
 
@@ -57,14 +58,21 @@ export default function ProductsShowroom({ doctors, canVisit }: { doctors: Docto
     } catch { setPrep("error"); setPrepMsg("توقف التحميل. أعد المحاولة وأنت متصل بشبكة واي فاي."); }
   }
 
-  function closed(r: PresenterResult) {
-    setPresent(null);
-    if (canVisit && (doctor || Object.keys(r.reactions).length)) setResult(r);
-  }
-  function goVisit() {
-    if (!result) return;
-    const prods = result.shown.map(id => `${id}:${result.reactions[id] || "neutral"}`).join(",");
-    const qs = new URLSearchParams(); if (doctor) qs.set("doctorId", doctor.id); if (prods) qs.set("products", prods);
+  // «يومي» opens a presentation straight away: /products?present=1 (first product) or ?present=<productId>, optionally with ?doctorId=
+  useEffect(() => {
+    if (!products?.length) return;
+    const sp = new URLSearchParams(window.location.search), want = sp.get("present"), did = sp.get("doctorId");
+    if (!want) return;
+    const d = did ? doctors.find(x => x.id === did) : null; if (d) setDoctor(d);
+    const first = products.find(p => p.id === want) || [...products].sort((a, b) => Number(fav.includes(b.id)) - Number(fav.includes(a.id)))[0];
+    setPresent({ id: first.id });
+    window.history.replaceState(null, "", "/products");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [products]);
+
+  function visitWith(d: { id: string }, r: PresenterResult) {
+    const prods = r.shown.map(id => `${id}:${r.reactions[id] || "neutral"}`).join(",");
+    const qs = new URLSearchParams({ doctorId: d.id }); if (prods) qs.set("products", prods);
     router.push(`/visits/new?${qs}`);
   }
 
@@ -133,17 +141,9 @@ export default function ProductsShowroom({ doctors, canVisit }: { doctors: Docto
       </div>
       {products && !list.length && <div className="es-card"><Empty icon="products" title="لا توجد منتجات مطابقة" /></div>}
 
-      {present && products && <DetailingPresenter products={ordered} startId={present.id} doctor={doctor} onClose={closed} />}
+      {present && products && <DetailingPresenter products={ordered} startId={present.id} doctor={doctor} onClose={() => setPresent(null)}
+        endPick={canVisit ? { doctors: pick, search: doctors, onPick: visitWith } : undefined} />}
 
-      {/* After presenting: one tap to log the visit with what was shown */}
-      {result && <div className={`${OVERLAY} z-50`} onClick={() => setResult(null)}>
-        <div dir="rtl" role="dialog" aria-modal="true" aria-labelledby="sr-log-title" className={`${SHEET} sm:max-w-md`} onClick={e => e.stopPropagation()}>
-          <div id="sr-log-title" className="text-lg font-semibold text-[var(--ink)]">هل تريد تسجيل الزيارة الآن؟</div>
-          <div className="text-sm text-[var(--muted)] mt-1">{doctor ? `مع ${doctor.name} · ` : ""}عرضت {result.shown.length} منتج في {Math.max(1, Math.round(result.seconds / 60))} دقيقة</div>
-          <div className="mt-3 space-y-1.5">{result.shown.map(id => { const p = products?.find(x => x.id === id); const r = REACTIONS.find(x => x[0] === result.reactions[id]); return p && <div key={id} className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--surface)] px-3.5 py-2.5 text-sm"><span className="font-medium text-[var(--ink)]">{p.name}</span><span className="text-[var(--muted)]">{r ? r[1] : "بدون رد فعل"}</span></div>; })}</div>
-          <div className="mt-4 flex gap-2"><button onClick={goVisit} className="es-btn-accent flex-1">تسجيل الزيارة بهذه البيانات</button><button onClick={() => setResult(null)} className="es-btn-soft !bg-[var(--surface)]">لاحقًا</button></div>
-        </div>
-      </div>}
     </div>
   );
 }

@@ -46,11 +46,17 @@ export async function GET() {
   const lastV = nextItem ? (await query<{ days: number; note: string | null }>(`SELECT ($3::date - (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date)::int days, NULLIF(left(btrim(regexp_replace(COALESCE(v.notes,''), '\\s+', ' ', 'g')), 110),'') note
       FROM visits v WHERE v.sales_rep_id=$1 AND v.doctor_id=$2 AND ${isDone()} ORDER BY v.visited_at DESC LIMIT 1`, [u.id, nextItem.doctor_id, today]).catch(() => none)).rows[0] : undefined;
   const nextBrief = nextItem ? { doctor_id: nextItem.doctor_id, days: lastV?.days ?? null, note: lastV?.note ?? null, why: ranked.find(s => s.id === nextItem.doctor_id)?.prio.reason || null } : null;
+  // «آخر ما عرضته»: the products he presented in the last 7 days, latest first
+  const shown = await query<{ id: string; name: string; seconds: number }>(`SELECT pr.id::text id, pr.name, sum(v.seconds)::int seconds
+      FROM detailing_views v JOIN detailing_sessions s ON s.id=v.session_id JOIN products pr ON pr.id=v.product_id
+      WHERE s.rep_id=$1 AND s.started_at > now() - interval '7 days' AND pr.active
+      GROUP BY pr.id, pr.name ORDER BY max(s.started_at) DESC LIMIT 3`, [u.id]).catch(() => none);
   const req = request.rows[0];
   return NextResponse.json({
     goal, today, name: (u.name || "").split(" ")[0],
     plan: plan.rows.map(p => ({ ...p, done: !!p.visit_id })),
     nextBrief,
+    recentShown: shown.rows,
     nextWeek: next.rows[0] || null,
     act: {
       tasks: tasks.rows[0] || { late: 0, today: 0, first: null },

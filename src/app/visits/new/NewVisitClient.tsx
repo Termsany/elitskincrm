@@ -8,6 +8,7 @@ import DetailingPresenter from "@/components/detailing/DetailingPresenter";
 import type { DetailProduct, PresenterResult } from "@/components/detailing/types";
 import { BrochureCover } from "@/components/detailing/BrochureViewer";
 import { brochureUrl } from "@/components/detailing/pdf";
+import { usePickDoctors } from "@/components/detailing/pick-doctors";
 import ClinicHint from "./ClinicHint";
 import { FollowupRow } from "@/components/FollowupRow";
 import { UndoProvider, useUndo } from "@/components/UndoToast";
@@ -356,6 +357,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
   }
 
   const selectedDoctor = doctors.find(d => d.id === doctorId);
+  const pickList = usePickDoctors(!!presenting);
   const checkin = allCheckins.filter(c => c.doctor_id === doctorId).at(-1) || null;
   const pname = (id: string) => products.find(p => p.id === id)?.name || "";
   const sampleState = collectSampleItems(sampleRows.some(r => r.quantity > 0) ? "yes" : "no", sampleRows);
@@ -588,7 +590,8 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
         {!locked && !canSave && hint && <p className="mx-auto w-fit rounded-full bg-[var(--surface)] px-3 py-1 text-center text-xs font-medium text-[var(--muted)] shadow-sm">{hint}</p>}
         {locked && <button type="button" onClick={() => setDone(true)} className="es-btn-soft w-full !bg-[var(--surface)]">المتابعة دون الملفات</button>}
       </div>}
-      {presenting && catalog && <DetailingPresenter products={catalog} startId={presenting} doctor={selectedDoctor ? { id: selectedDoctor.id, name: selectedDoctor.name } : null} initialReactions={Object.fromEntries(presented.map(x => [x.productId, x.reaction]))} onClose={presenterClosed} />}
+      {presenting && catalog && <DetailingPresenter products={catalog} startId={presenting} doctor={selectedDoctor ? { id: selectedDoctor.id, name: selectedDoctor.name } : null} initialReactions={Object.fromEntries(presented.map(x => [x.productId, x.reaction]))} onClose={presenterClosed}
+        endPick={locked ? undefined : { doctors: pickList, search: doctors, onPick: d => { if (d.id !== doctorId) pickDoctor(d.id); } }} />}
     </form>
   );
 }

@@ -6,6 +6,8 @@ import { brochureUrl } from "./pdf";
 import { REACTIONS, imageUrl, lines, type DetailProduct, type PresenterResult, type Reaction } from "./types";
 import { Icon } from "@/components/Icon";
 import { TONE } from "@/components/ui";
+import EndSheet, { type SearchDoctor } from "./EndSheet";
+import type { PickDoctor } from "./pick-doctors";
 
 const RX_ICON: Record<Reaction, string> = { interested: "check", neutral: "dots", not_interested: "x" };
 /** Translucent white on the stage. */
@@ -18,9 +20,11 @@ type Pos = { brochureId: string | null; page: number };
  * Full-screen detailing mode: brochure pages, instant product switching, rep-only notes,
  * doctor reaction capture and time-per-page tracking.
  */
-export default function DetailingPresenter({ products, startId, startBrochureId, doctor, initialReactions = {}, admin = false, onClose }: {
+export default function DetailingPresenter({ products, startId, startBrochureId, doctor, initialReactions = {}, admin = false, onClose, endPick }: {
   products: DetailProduct[]; startId: string; startBrochureId?: string; doctor?: { id: string; name: string } | null;
   initialReactions?: Record<string, Reaction>; admin?: boolean; onClose: (r: PresenterResult) => void;
+  /** At the last page (and on «إنهاء العرض»): ask which doctor the visit was with, then hand back that doctor. */
+  endPick?: { doctors: PickDoctor[]; search?: SearchDoctor[]; onPick: (d: { id: string; name: string }, r: PresenterResult) => void };
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [pid, setPid] = useState(startId);
@@ -60,6 +64,16 @@ export default function DetailingPresenter({ products, startId, startBrochureId,
     return () => clearInterval(t);
   }, [product, brochure, cur.page]);
 
+  const [sheet, setSheet] = useState(false);
+  const asked = useRef(new Set<string>());
+  // the last page of the product's last brochure: offer to complete the visit (once per brochure, after a beat on the page)
+  const lastKey = brochure && brochure.mime === "application/pdf" && total > 1 && cur.page === total && brochures[brochures.length - 1]?.id === brochure.id ? `${pid}|${brochure.id}` : null;
+  useEffect(() => {
+    if (!endPick || !lastKey || asked.current.has(lastKey)) return;
+    const t = setTimeout(() => { asked.current.add(lastKey); setSheet(true); }, 1200);
+    return () => clearTimeout(t);
+  }, [!!endPick, lastKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const finish = useCallback(() => {
     if (!admin) {
       const views = [...track.current.values()].map(v => ({ ...v, page: Math.max(1, v.page) }));
@@ -67,8 +81,10 @@ export default function DetailingPresenter({ products, startId, startBrochureId,
       try { if (!navigator.sendBeacon?.("/api/detailing", new Blob([body], { type: "application/json" }))) fetch("/api/detailing", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive: true }); } catch { /* best effort */ }
     }
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    onClose({ reactions, shown, seconds: elapsed });
+    const r = { reactions, shown, seconds: elapsed };
+    onClose(r); return r;
   }, [admin, doctor?.id, reactions, shown, elapsed, onClose]);
+  const end = () => { if (endPick) setSheet(true); else finish(); };
 
   // keyboard + body lock
   useEffect(() => {
@@ -81,12 +97,13 @@ export default function DetailingPresenter({ products, startId, startBrochureId,
         const i = products.findIndex(p => p.id === pid); const n = products[(i + (e.key === "ArrowDown" ? 1 : -1) + products.length) % products.length];
         if (n) switchProduct(n.id);
       }
+      if (sheet) { if (e.key === "Escape") setSheet(false); return; }
       if (e.key === "Escape") { if (notes) setNotes(false); else if (thumbs) setThumbs(false); else finish(); }
     };
     window.addEventListener("keydown", onKey);
     return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", onKey); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cur.page, total, pid, notes, thumbs, finish, setPage]);
+  }, [cur.page, total, pid, notes, thumbs, sheet, finish, setPage]);
 
   const fullscreen = () => {
     const el = root.current as (HTMLElement & { webkitRequestFullscreen?: () => void }) | null;
@@ -107,7 +124,7 @@ export default function DetailingPresenter({ products, startId, startBrochureId,
       {/* Top: product switcher */}
       <div className={`shrink-0 transition-all duration-300 ${chrome ? "opacity-100" : "opacity-0 pointer-events-none -translate-y-2"}`}>
         <div className="flex items-center gap-2 px-3 pt-3">
-          <button onClick={finish} className={`flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold whitespace-nowrap ${glass}`}><Icon name="x" size={16} />{admin ? "إغلاق المعاينة" : "إنهاء العرض"}</button>
+          <button onClick={end} className={`flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold whitespace-nowrap ${glass}`}><Icon name="x" size={16} />{admin ? "إغلاق المعاينة" : "إنهاء العرض"}</button>
           <div className="flex-1 min-w-0 flex gap-2 overflow-x-auto no-scrollbar py-1">
             {products.map(p => {
               const on = p.id === pid, seen = shown.includes(p.id), r = reactions[p.id];
@@ -175,6 +192,9 @@ export default function DetailingPresenter({ products, startId, startBrochureId,
           {product.detailing_version && <div className="text-[11px] text-[var(--muted)]">نسخة المحتوى {product.detailing_version}</div>}
         </div>
       </div>
+      {sheet && endPick && <EndSheet products={products} shown={shown} reactions={reactions} seconds={elapsed} preset={doctor || null}
+        doctors={endPick.doctors} search={endPick.search} onContinue={() => setSheet(false)} onExit={() => { setSheet(false); finish(); }}
+        onPick={d => { setSheet(false); const r = finish(); endPick.onPick(d, r); }} />}
       <style>{`.no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{scrollbar-width:none}`}</style>
     </div>,
     document.body,
