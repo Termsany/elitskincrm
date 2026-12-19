@@ -6,21 +6,20 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
-import type { RepMonthShare } from "@/lib/targets";
 import { heroOf, needsOf, type NeedInput } from "@/lib/rep-home";
-import { GoalCard, NeedsCard, PlanList, QuickTiles, RecentShown, card, type PlanItem } from "./RepParts";
+import { NeedsCard, PlanList, QuickTiles, RecentShown, card, type PlanItem } from "./RepParts";
 import { hm, useCheckins } from "./CheckinCard";
 import { useDeviceSetup } from "./DeviceSetup";
 
 type Home = {
-  today: string; name: string; plan: PlanItem[]; goal: RepMonthShare | null;
+  today: string; name: string; plan: PlanItem[];
   nextBrief: { doctor_id: string; days: number | null; note: string | null; why: string | null } | null;
   recentShown?: { id: string; name: string; seconds: number }[];
   nextWeek: NeedInput["nextWeek"];
   act: Pick<NeedInput, "tasks" | "followups" | "custody" | "request" | "coaching" | "lateA">;
 };
 
-/** Rep home: the next doctor with one-tap check-in, today's plan, his month target, and only what needs his action (setting up this phone included). */
+/** Rep home: the next doctor with one-tap check-in, today's plan, and only what needs his action (setting up this phone included). */
 export default function RepHome() {
   const toast = useToast(), router = useRouter();
   const [d, setD] = useState<Home | null>(null); const [err, setErr] = useState(false); const [drafting, setDrafting] = useState(false);
@@ -48,10 +47,11 @@ export default function RepHome() {
   const big = "es-btn-accent min-h-14 whitespace-nowrap !px-3 !text-[15px] sm:!text-[16px]", navy = "es-btn-navy min-h-14 whitespace-nowrap !px-3 !text-[15px] sm:!text-[16px]";
   const present = (doctorId: string) => `/products?present=1&doctorId=${doctorId}`;
   const done = plan.filter(p => p.done).length;
+  const side = needs.length > 0 || !!d.recentShown?.length;
   let top: React.ReactNode;
   if (hero.kind === "complete") {
     const w = c.rows.find(r => r.key === hero.w.key)!;
-    top = <section className={`${card} es-hero`} aria-labelledby="top-h">
+    top = <section className={`${card} es-hero flex flex-col`} aria-labelledby="top-h">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0"><h2 id="top-h" className="es-card-sub">زيارة بانتظار الإكمال</h2>
           <div className="mt-1.5 truncate text-[26px] font-medium leading-tight text-[var(--ink)]" dir="auto">{w.doctor}</div>
@@ -59,20 +59,20 @@ export default function RepHome() {
           {!w.sent && <div className="mt-1 text-[12px] font-medium text-[var(--warn)]">محفوظ على الجهاز — يُرسل عند عودة الاتصال</div>}</div>
         <button type="button" onClick={() => void c.remove(w)} aria-label={`حذف حضور ${w.doctor}`} className="es-iconbtn"><Icon name="trash" size={16} /></button>
       </div>
-      <div className="mt-5 grid grid-cols-2 gap-2"><Link href={present(w.doctor_id)} className={navy}><Icon name="products" size={19} />اعرض المنتجات</Link>
+      <div className="mt-auto grid grid-cols-2 gap-2 pt-5"><Link href={present(w.doctor_id)} className={navy}><Icon name="products" size={19} />اعرض المنتجات</Link>
         <Link href={`/visits/new?doctorId=${w.doctor_id}`} className={big}>أكمل الزيارة</Link></div>
     </section>;
   } else if (hero.kind === "next") {
     const p = hero.item, b = d.nextBrief?.doctor_id === p.doctor_id ? d.nextBrief : null;
     const brief = p.note || b?.why || (b?.note ? `«${b.note}»` : null);
     const meta = [p.clinic_name, p.city, b?.days != null ? `آخر زيارة قبل ${b.days} يوم` : null].filter(Boolean).join(" · ");
-    top = <section className={`${card} es-hero`} aria-labelledby="top-h">
+    top = <section className={`${card} es-hero flex flex-col`} aria-labelledby="top-h">
       <h2 id="top-h" className="es-card-sub">الطبيب التالي</h2>
       <div className="mt-1.5 flex items-baseline gap-2"><span className="min-w-0 truncate text-[26px] font-medium leading-tight text-[var(--ink)]" dir="auto">{p.doctor_name}</span>
         {p.classification && <span className="shrink-0 rounded-lg bg-[color-mix(in_oklab,var(--surface)_60%,transparent)] px-2 py-0.5 text-[12px] font-semibold text-[var(--ink-soft)]">فئة {p.classification}</span>}</div>
       {meta && <div className="mt-1 truncate text-[13px] text-[var(--ink-soft)]" dir="auto">{meta}</div>}
       {brief && <div className="mt-2 truncate text-[13px] text-[var(--accent-text)]" dir="auto">{brief}</div>}
-      <div className="mt-5 grid grid-cols-2 gap-2"><Link href={present(p.doctor_id)} className={navy}><Icon name="products" size={19} />اعرض المنتجات</Link>
+      <div className="mt-auto grid grid-cols-2 gap-2 pt-5"><Link href={present(p.doctor_id)} className={navy}><Icon name="products" size={19} />اعرض المنتجات</Link>
         <button type="button" disabled={!!c.busy} onClick={() => checkIn(p)} className={`${big} disabled:opacity-70`}>
         <Icon name="map" size={19} />{c.busy === p.doctor_id ? "جارٍ تسجيل الحضور…" : "تسجيل حضور"}</button></div>
     </section>;
@@ -95,18 +95,18 @@ export default function RepHome() {
           <span className="block text-[12px] text-[var(--muted)]">{done < plan.length ? `باقي ${plan.length - done}` : "أنجزت الخطة"}</span></span>
       </div>}
     </header>
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start lg:gap-5">
-      <div className="min-w-0 space-y-4 lg:space-y-5">
-        {top}
-        <QuickTiles onOther={c.openPicker} />
-        {c.failedList}
-        {plan.length > 0 && <PlanList plan={plan} waiting={waiting} skip={hero.kind === "next" ? hero.item.doctor_id : hero.kind === "complete" ? hero.w.doctor_id : null} busy={c.busy} onCheckIn={checkIn} present={present} />}
-      </div>
-      <div className="min-w-0 space-y-4 lg:space-y-5">
-        {d.goal && <GoalCard g={d.goal} />}
+    {/* lg: one grid, rows of equal height — [next doctor | shortcuts] · [plan | needs + shown] — so no card leaves a gap.
+        Phone / iPad portrait: one column in reading order. */}
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-5">
+      <div className="min-w-0 lg:order-1 [&>*]:h-full">{top}</div>
+      <QuickTiles onOther={c.openPicker} className="lg:order-2 lg:grid-cols-1" />
+      {c.failedList && <div className="min-w-0 lg:order-3 lg:col-span-2 empty:hidden">{c.failedList}</div>}
+      {plan.length > 0 && <div className={`min-w-0 lg:order-4 [&>*]:h-full ${side ? "" : "lg:col-span-2"}`}>
+        <PlanList plan={plan} waiting={waiting} skip={hero.kind === "next" ? hero.item.doctor_id : hero.kind === "complete" ? hero.w.doctor_id : null} busy={c.busy} onCheckIn={checkIn} present={present} /></div>}
+      {side && <div className={`flex min-w-0 flex-col gap-4 lg:order-5 lg:gap-5 lg:[&>*:last-child]:flex-1 ${plan.length ? "" : "lg:col-span-2"}`}>
         <NeedsCard items={needs} busy={drafting ? "draft-week" : device.busy ? "device" : null} onAction={a => a === "device" ? device.run() : void draftWeek()} />
         {!!d.recentShown?.length && <RecentShown items={d.recentShown} />}
-      </div>
+      </div>}
     </div>
     {c.picker}
     {device.sheet}

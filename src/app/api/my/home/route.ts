@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { repMonthShare } from "@/lib/targets";
 import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { riyadhToday } from "@/lib/riyadh-day";
@@ -13,14 +12,14 @@ const none = { rows: [] };
 
 /**
  * Everything the rep home needs in one call: today's plan (every counted plan, with today's done visit), a brief for the next
- * doctor, the month target (lib/targets, as on /sales), next week's plan, and the counts behind «مطلوب منك» (lib/rep-home).
+ * doctor, next week's plan, and the counts behind «مطلوب منك» (lib/rep-home).
  */
 export async function GET() {
   const { user: u, denied } = await requireUser();
   if (denied) return denied;
   if (u.role !== "sales_rep") return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
   const today = riyadhToday(), ws = nextWeekStart(today), we = weekDays(ws)[4];
-  const [plan, fu, ranked, tasks, next, custody, request, coaching, goal] = await Promise.all([
+  const [plan, fu, ranked, tasks, next, custody, request, coaching] = await Promise.all([
     query<{ id: string; doctor_id: string; doctor_name: string; clinic_name: string | null; city: string | null; classification: string | null; note: string | null; visit_id: string | null; done_at: string | null }>(`
       SELECT pi.id, pi.doctor_id, d.name doctor_name, d.clinic_name, d.city, upper(d.classification) classification, NULLIF(btrim(pi.note),'') note, t.visit_id, t.done_at
       FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN doctors d ON d.id=pi.doctor_id
@@ -39,7 +38,6 @@ export async function GET() {
       + (SELECT count(*) FROM custody_assets WHERE rep_id=$1 AND returned_on IS NULL AND acknowledged_at IS NULL))::int n`, [u.id]).catch(() => ({ rows: [{ n: 0 }] })),
     query<{ id: string; kind: string }>(`SELECT id::text id, kind FROM service_requests WHERE requester_id=$1 AND status='needs_info' ORDER BY updated_at DESC LIMIT 1`, [u.id]).catch(() => none),
     query<{ id: string }>(`SELECT id::text id FROM coaching_rides WHERE rep_id=$1 AND status='shared' AND acknowledged_at IS NULL ORDER BY shared_at DESC LIMIT 1`, [u.id]).catch(() => none),
-    repMonthShare(u.id, today.slice(0, 7), today).catch(() => null),
   ]);
   // brief for the next planned doctor: how long since the last visit, what was noted, and why he matters now
   const nextItem = plan.rows.find(p => !p.visit_id);
@@ -53,7 +51,7 @@ export async function GET() {
       GROUP BY pr.id, pr.name ORDER BY max(s.started_at) DESC LIMIT 3`, [u.id]).catch(() => none);
   const req = request.rows[0];
   return NextResponse.json({
-    goal, today, name: (u.name || "").split(" ")[0],
+    today, name: (u.name || "").split(" ")[0],
     plan: plan.rows.map(p => ({ ...p, done: !!p.visit_id })),
     nextBrief,
     recentShown: shown.rows,

@@ -51,10 +51,10 @@ export function PlanList({ plan, waiting, skip, busy, onCheckIn, present }: { pl
 export function GoalCard({ g, mine = true }: { g: RepMonthShare; mine?: boolean }) {
   const t = targetRow(g.target, g.sales, g.target_to_date), color = PACE_COLOR[paceStatus(t.pace)];
   const left = Math.max(0, t.target - t.sold), pct = t.pct ?? 0, R = 42, C = 2 * Math.PI * R;
-  return <section className={card} aria-labelledby="goal-h" style={{ animationDelay: "120ms" }}>
+  return <section className={`${card} flex flex-col`} aria-labelledby="goal-h" style={{ animationDelay: "120ms" }}>
     <div className="flex items-baseline justify-between gap-2"><h2 id="goal-h" className="es-card-title">{mine ? "هدفي" : "الهدف هذا الشهر"}</h2>
       <Link href="/sales" className="flex min-h-11 items-center text-[12.5px] font-medium text-[var(--accent-text)]">التفاصيل</Link></div>
-    <div className="mt-1 flex items-center gap-5">
+    <div className="mt-1 flex flex-1 items-center gap-5">
       <div className="relative h-[104px] w-[104px] shrink-0" role="img" aria-label={`${mine ? "بلغت" : "بلغ"} ${pct}% من هدف الشهر`}>
         <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
           <circle cx="50" cy="50" r={R} fill="none" stroke="var(--surface-3)" strokeWidth="9" />
@@ -100,10 +100,10 @@ export function NeedsCard({ items, busy, onAction }: { items: Need[]; busy: Acti
 }
 
 /** Three big shortcuts under the top card: present a product, log a visit, a doctor outside today's plan. */
-export function QuickTiles({ onOther }: { onOther: () => void }) {
+export function QuickTiles({ onOther, className = "" }: { onOther: () => void; className?: string }) {
   const tile = "es-card es-card-in flex min-h-[64px] flex-col items-center justify-center gap-1.5 !p-3 text-center text-[13.5px] font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-2)] sm:flex-row sm:justify-start sm:gap-3 sm:text-right sm:text-[14.5px]";
   const ic = "grid h-10 w-10 shrink-0 place-items-center rounded-2xl sm:h-11 sm:w-11";
-  return <nav aria-label="اختصارات" className="grid grid-cols-3 gap-2.5">
+  return <nav aria-label="اختصارات" className={`grid grid-cols-3 gap-2.5 ${className}`}>
     <Link href="/products" className={tile}><span className={`${ic} bg-[var(--gold-soft)] text-[var(--gold)]`}><Icon name="products" size={20} /></span><span className="min-w-0 leading-tight">عرض منتج</span></Link>
     <Link href="/visits/new" className={tile}><span className={`${ic} bg-[var(--accent-soft)] text-[var(--accent-text)]`}><Icon name="new-visit" size={20} /></span><span className="min-w-0 leading-tight">تسجيل زيارة</span></Link>
     <button type="button" onClick={onOther} className={tile}><span className={`${ic} bg-[var(--surface-2)] text-[var(--ink-soft)]`}><Icon name="doctors" size={20} /></span><span className="min-w-0 leading-tight">طبيب خارج الخطة</span></button>
@@ -116,7 +116,7 @@ export function RecentShown({ items }: { items: { id: string; name: string; seco
     <h2 id="shown-h" className="es-card-title">آخر ما عرضته</h2>
     <ul className="-mx-2 mt-2">{items.map(x => <li key={x.id}>
       <Link href={`/products?present=${x.id}`} className="flex min-h-12 items-center gap-3 rounded-2xl px-2 text-[14px] transition hover:bg-[var(--surface-2)]">
-        <span className="min-w-0 flex-1 truncate text-[var(--ink)]" dir="auto">{x.name}<span className="text-[var(--muted)]"> · {Math.max(1, Math.round(x.seconds / 60))} دقيقة</span></span>
+        <span className="min-w-0 flex-1 truncate text-[var(--ink)]"><bdi>{x.name}</bdi><span className="text-[var(--muted)]"> · {Math.max(1, Math.round(x.seconds / 60))} دقيقة</span></span>
         <span className="shrink-0 text-[13px] font-semibold text-[var(--accent-text)]">اعرض</span></Link></li>)}</ul>
   </section>;
 }
