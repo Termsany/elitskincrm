@@ -66,7 +66,7 @@ describe("POST /api/visits links the check-in", () => {
       calls.push([sql, vals]);
       return sql.startsWith("INSERT INTO visits") ? { rows: [{ id: "v1" }] } : { rows: [], rowCount: 0 };
     }) });
-    const visitedAt = "2026-12-07T16:30:00.000Z";
+    const visitedAt = new Date(Date.now() - 2 * 3600_000).toISOString(); // recent: visits older than the back-date window are refused
     const r = await postVisit(new Request("http://localhost/api/visits", { method: "POST", body: JSON.stringify({ doctorId, notes: "زيارة مكتملة للطبيب", status: "completed", visitedAt, presentedProducts: [] }) }));
     expect(r.status).toBe(201);
     const link = calls.findIndex(([sql]) => sql.includes("UPDATE visit_checkins SET visit_id"));
