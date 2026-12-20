@@ -17,7 +17,7 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # one deploy at a time; a running deploy is never cancelled (a newer push waits, then deploys origin/main)
+    # one deploy at a time; a running deploy is never cancelled (a newer push waits, then deploys its own checked commit)
     concurrency:
       group: deploy-vps
       cancel-in-progress: false
@@ -33,6 +33,9 @@ jobs:
         env:
           DEPLOY_SSH_KEY_B64: ${{ secrets.DEPLOY_SSH_KEY_B64 }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          # the commit the `check` job just passed. The server deploys exactly this one, even if main has moved since
+          # (scripts/deploy-target.sh); with the key's forced command it arrives there as SSH_ORIGINAL_COMMAND.
+          CHECKED_SHA: ${{ github.sha }}
         run: |
           mkdir -p ~/.ssh
           printf '%s' "$DEPLOY_SSH_KEY_B64" | base64 -d > ~/.ssh/id_deploy
@@ -42,4 +45,4 @@ jobs:
             -o ConnectTimeout=15 \
             -o ServerAliveInterval=30 \
             -o BatchMode=yes \
-            "root@${DEPLOY_HOST}" "/opt/elite-crm/scripts/auto-deploy.sh"
+            "root@${DEPLOY_HOST}" "/opt/elite-crm/scripts/auto-deploy.sh ${CHECKED_SHA}"
