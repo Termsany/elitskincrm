@@ -63,7 +63,8 @@ export default function CustodyView({ data, owner = false, onReturnAsset }: { da
       {negative.length > 0 && <div className="mb-3"><Pill tone="bad"><Icon name="warn" size={12} />استُخدم أكثر من المُسلَّم في {negative.length} منتج</Pill></div>}
       {data.products.length ? <ul className="space-y-2">{data.products.map(p => <li key={p.product_id} className={`${ROW} flex items-center gap-3`}>
         <div className="min-w-0 flex-1"><b className="block truncate text-[13.5px] font-medium text-[var(--ink)]" dir="auto">{p.product_name}</b>
-          <div className="mt-0.5 text-[11.5px] tabular-nums text-[var(--muted)]">استلم {p.issued} · أرجع {p.returned}{p.adjusted ? ` · تعديل ${p.adjusted > 0 ? "+" : ""}${p.adjusted}` : ""} · استخدم {p.used}</div></div>
+          <div className="mt-0.5 text-[11.5px] tabular-nums text-[var(--muted)]">استلم {p.issued} · أرجع {p.returned}{p.adjusted ? ` · تعديل ${p.adjusted > 0 ? "+" : ""}${p.adjusted}` : ""} · استخدم {p.used}</div>
+          {!!p.unplaced && <div className="mt-0.5 text-[11.5px] text-[var(--warn)]">{p.unplaced} عينة سُجّلت بعد آخر تسوية بتاريخ يسبق التسليم الحالي — غير محسوبة في الرصيد</div>}</div>
         <div className="text-left"><span className={`es-num !text-[26px] ${p.balance < 0 ? INK.bad : ""}`}>{p.balance}</span><span className="es-unit">وحدة</span></div>
       </li>)}</ul> : <Empty icon="samples" title="لا توجد عهدة عينات" className="!py-6" />}
       {data.productMoves.length > 0 && <details className="mt-3 rounded-2xl bg-[var(--surface-2)] px-3 py-2">
