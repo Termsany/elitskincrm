@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { analyzeVisit } from "@/lib/visit-insights";
 import { query } from "@/lib/db";
 import { requireUser } from "@/lib/guard";
+import { accountMismatch } from "@/lib/account-check";
 import { visitSchema, visitedAtError } from "@/lib/validation";
 import { canCreateVisit } from "@/lib/permissions";
 import { validateVisitProducts } from "@/lib/visit-entry";
@@ -70,6 +71,8 @@ export async function POST(req: Request) {
   const { user, denied } = await requireUser();
   if (denied) return denied;
   if (!canCreateVisit(user.role)) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
+  const moved = accountMismatch(req, user.id);
+  if (moved) return moved;
   const body = await req.json().catch(()=>null);
   const parsed = visitSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });

@@ -21,7 +21,9 @@ export default function TopBar({ title, role, name, email, roleLabel, initials, 
   }, [open]);
   async function logout() {
     setBusy(true);
-    try { await signOut(); } finally { router.replace("/login"); router.refresh(); }
+    const r = await signOut().catch(() => ({ serverEnded: false, localCleared: false }));
+    // not ended on the server: stay here — the sign-out notice (SignOutPending) covers the app until it is
+    if (r.serverEnded) { router.replace("/login"); router.refresh(); } else setBusy(false);
   }
   const search = <><Icon name="search" size={18} /><span className="flex-1 truncate text-right">{palette ? "ابحث أو نفّذ إجراءً" : "ابحث عن طبيب أو عيادة"}</span>{palette && <kbd dir="ltr">Ctrl K</kbd>}</>;
 

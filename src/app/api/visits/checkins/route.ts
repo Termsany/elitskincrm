@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { requireUser } from "@/lib/guard";
+import { accountMismatch } from "@/lib/account-check";
 import { canCreateVisit } from "@/lib/permissions";
 import { checkinSchema } from "@/lib/validation";
 import { checkinTime, openCheckins, recordCheckin } from "@/lib/visit-checkins";
@@ -21,6 +22,8 @@ export async function POST(req: Request) {
   const { user, denied } = await requireUser();
   if (denied) return denied;
   if (!canCreateVisit(user.role)) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
+  const moved = accountMismatch(req, user.id);
+  if (moved) return moved;
   const parsed = checkinSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "بيانات الحضور غير صحيحة" }, { status: 400 });
   const { checkedInAt, ...x } = parsed.data;

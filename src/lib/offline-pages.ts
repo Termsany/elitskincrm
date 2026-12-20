@@ -15,10 +15,10 @@ function post(message: Record<string, unknown>) {
   navigator.serviceWorker?.ready.then(r => r.active?.postMessage(message)).catch(() => undefined);
 }
 
-export function ask<T>(message: Record<string, unknown>): Promise<T | null> {
+export function ask<T>(message: Record<string, unknown>, waitMs = 4000): Promise<T | null> {
   return new Promise((resolve) => {
-    if (!navigator.serviceWorker) return resolve(null);
-    const timer = setTimeout(() => resolve(null), 4000);
+    if (typeof navigator === "undefined" || !navigator.serviceWorker) return resolve(null);
+    const timer = setTimeout(() => resolve(null), waitMs);
     navigator.serviceWorker.ready.then((r) => {
       const ch = new MessageChannel();
       ch.port1.onmessage = (e) => { clearTimeout(timer); resolve(e.data as T); };
@@ -77,8 +77,22 @@ export function warmOfflinePages(paths: string[]) {
   setTimeout(() => { if (navigator.serviceWorker.controller) void frameMissing(paths); }, 8000);
 }
 
-/** At sign-in and sign-out: the next person on this device must not see the previous one's saved pages. */
-export function clearOfflinePages() {
+/** The page tells the service worker whose pages it may keep; pages saved for another account are dropped first. */
+export function bindOfflineAccount(account: string) {
+  return ask<{ account: string }>({ type: "offline-account", account });
+}
+
+/**
+ * At sign-in and sign-out: the next person on this device must not see the previous one's saved pages. Resolves true once the
+ * pages are gone — confirmed by the service worker, or deleted from here when it does not answer.
+ */
+export async function clearOfflinePages(): Promise<boolean> {
   try { localStorage.removeItem(WARM_KEY); localStorage.removeItem(FRAME_KEY); } catch { /* storage blocked */ }
-  if ("serviceWorker" in navigator) post({ type: "offline-clear" });
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator) || !navigator.serviceWorker) return true;
+  const answer = await ask<{ cleared: boolean }>({ type: "offline-clear" }, 2000);
+  if (answer?.cleared) return true;
+  try {
+    for (const name of await caches.keys()) if (name.startsWith("elite-pages-")) await caches.delete(name);
+    return true;
+  } catch { return false; }
 }

@@ -20,8 +20,12 @@ import type { CatalogOption } from "@/lib/competitors";
 import { OBJECTIONS, POSITIVES, ruleInsights } from "@/lib/visit-insights-rules";
 
 import { PURPOSE_LABELS, REACTION_LABELS, collectSampleItems, type Reaction, type SamplePurpose, type SampleRow } from "@/lib/visit-entry";
-import { ensureIdempotencyKey, flushVisits, queuedVisit, readList, QUEUE_KEY, FAILED_KEY, SESSION_EXPIRED, type QueuedVisit, type FailedVisit } from "@/lib/idempotency-queue";
+import { ensureIdempotencyKey, itemId, SESSION_EXPIRED, SESSION_MOVED } from "@/lib/idempotency-queue";
 import { queuedCheckins, syncCheckins } from "@/lib/checkin-sync";
+import { checkinWaiting, claimUnknownVisit, dropFailedVisit, dropUnknownVisit, queueVisit, retryFailedVisit, syncVisits, visitQueueState } from "@/lib/visit-sync";
+import { onOfflineChange, probeStorage, storageFailureText, unreadableCopies, type StoreFailure } from "@/lib/offline-store";
+import { currentAccount } from "@/lib/offline-account";
+import type { QueueState } from "@/lib/offline-sync";
 import { riyadhToday, addDays } from "@/lib/fmt";
 import { Icon } from "@/components/Icon";
 import { AREA, FIELD, Pill, TONE } from "@/components/ui";
@@ -134,9 +138,15 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
   const [gpsStatus,setGpsStatus]=useState("لم يتم التقاط الموقع بعد");
   const [gpsLoading,setGpsLoading]=useState(false);
   const [followUpAt,setFollowUpAt]=useState(""); const [followUpNote,setFollowUpNote]=useState(""); const [fuLabel, setFuLabel] = useState("");
-  const [offlineQueued,setOfflineQueued]=useState(0);
-  const [failedVisits,setFailedVisits]=useState<FailedVisit[]>([]);
+  const [local,setLocal]=useState<QueueState>({ mine: [], unknown: [], others: [], failed: [], storage: null });
+  const offlineQueued=local.mine.length, failedVisits=local.failed;
   const [queueNote,setQueueNote]=useState<string|null>(null);
+  // can this device keep a visit if the connection drops? told before the rep fills the form, not after
+  const [deviceStorage,setDeviceStorage]=useState<StoreFailure|null>(null);
+  const [unreadable,setUnreadable]=useState(0);
+  // a visit the device could not keep stays in this form: same key, and the time of the first attempt
+  const firstSaveAt=useRef<Date|null>(null);
+  const [unsavedLocally,setUnsavedLocally]=useState(false);
   const [files, setFiles] = useState<AttachItem[]>([]);
   const [savedVisitId, setSavedVisitId] = useState<string|null>(null);
   const [done, setDone] = useState(false);
@@ -147,7 +157,6 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
   const allCheckins = useMemo(() => [...checkins, ...localCheckins], [checkins, localCheckins]);
   const fileCounter = useRef(0);
   const filesRef = useRef<AttachItem[]>([]);
-  const syncingQueue=useRef(false);
 
   useEffect(() => { filesRef.current = files; }, [files]);
   useEffect(() => () => { filesRef.current.forEach((item) => { if (item.preview) URL.revokeObjectURL(item.preview); }); }, []);
@@ -171,52 +180,42 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
     }, (err)=> {setGpsStatus("فشل: " + err.message); setGpsLoading(false);}, { enableHighAccuracy:true, timeout:10000 });
   }
 
-  const readQueue=()=>readList<QueuedVisit>(localStorage.getItem(QUEUE_KEY));
-  const readFailed=()=>readList<FailedVisit>(localStorage.getItem(FAILED_KEY));
-  function queueOffline(payload:Record<string,unknown>){
-    const arr=readQueue();
-    arr.push(queuedVisit(payload, new Date(), doctors.find(d=>d.id===payload.doctorId)?.name));
-    localStorage.setItem(QUEUE_KEY, JSON.stringify(arr));
-    setOfflineQueued(arr.length);
-  }
+  const readLocal=useCallback(()=>{ setLocal(visitQueueState()); setUnreadable(unreadableCopies().length); },[]);
   const flushQueue=useCallback(async()=>{
-    if(syncingQueue.current)return;
-    const arr=readQueue();
-    if(!arr.length){setOfflineQueued(0);return;}
-    syncingQueue.current=true;
-    let result;
-    try{
-      // check-ins first, so each visit finds the check-in it completes
-      await syncCheckins().catch(()=>null);
-      result=await flushVisits(arr, async(payload)=>{
-        const r=await fetch("/api/visits",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
-        return { status:r.status, redirected:r.redirected, body:await r.json().catch(()=>null) };
-      });
-    }finally{syncingQueue.current=false;}
-    // re-read: a visit may have been queued while this round was running
-    const sent=arr.length-result.remaining.length;
-    const remaining=readQueue().slice(sent);
-    localStorage.setItem(QUEUE_KEY,JSON.stringify(remaining));
-    setOfflineQueued(remaining.length);
-    if(result.failed.length){ const failed=[...readFailed(),...result.failed].slice(-50); localStorage.setItem(FAILED_KEY,JSON.stringify(failed)); setFailedVisits(failed); }
-    setQueueNote(result.stopped==="auth"?SESSION_EXPIRED:null);
+    // check-ins go first (lib/visit-sync), and a visit waits while its check-in is still on the device
+    const result=await syncVisits().catch(()=>null);
+    readLocal();
+    if(!result)return;
+    const state=visitQueueState();
+    setQueueNote(result.stopped==="auth"?SESSION_EXPIRED:result.stopped==="account"?SESSION_MOVED:result.held?"زيارة تنتظر وصول تسجيل حضورها إلى الخادم أولًا":null);
     if(result.synced)toast(`تمت مزامنة ${result.synced} زيارة`,"success");
-    if(result.failed.length)toast(`تعذر رفع ${result.failed.length} زيارة — راجع القائمة أعلى الصفحة`,"error");
+    if(result.failed)toast(`تعذر رفع ${result.failed} زيارة — راجع القائمة أعلى الصفحة`,"error");
     if(result.stopped==="auth")toast(SESSION_EXPIRED,"error");
-    if(result.synced>0&&remaining.length===0&&!result.failed.length&&!readFailed().length){router.push("/visits");router.refresh();}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    },[router]);
-  function retryFailed(i:number){
-    const failed=readFailed(); const item=failed[i]; if(!item)return;
-    failed.splice(i,1); localStorage.setItem(FAILED_KEY,JSON.stringify(failed)); setFailedVisits(failed);
-    const q=readQueue(); q.push({ payload:item.payload, at:item.at, ...(item.doctor?{doctor:item.doctor}:{}) }); localStorage.setItem(QUEUE_KEY,JSON.stringify(q)); setOfflineQueued(q.length);
+    if(result.stopped==="account")toast(SESSION_MOVED,"error");
+    if(result.storage)toast(`تعذر تحديث قائمة الزيارات المحفوظة: ${storageFailureText(result.storage)}`,"error");
+    if(result.synced>0&&!state.mine.length&&!state.failed.length&&!state.unknown.length){router.push("/visits");router.refresh();}
+  },[router,toast,readLocal]);
+  async function retryFailed(id:string){
+    const w=await retryFailedVisit(id); readLocal();
+    if(!w.ok){ toast(`تعذرت إعادة المحاولة: ${storageFailureText(w.reason)}`,"error"); return; }
     void flushQueue();
   }
-  function dropFailed(i:number){
-    const failed=readFailed(); failed.splice(i,1); localStorage.setItem(FAILED_KEY,JSON.stringify(failed)); setFailedVisits(failed);
-  }
-  useEffect(()=>{ try{ setOfflineQueued(readQueue().length); setFailedVisits(readFailed()); }catch{} if(navigator.onLine) void flushQueue(); },[flushQueue]);
-  useEffect(()=>{const onOnline=()=>{void flushQueue()};window.addEventListener("online",onOnline);return()=>window.removeEventListener("online",onOnline)},[flushQueue]);
+  async function dropFailed(id:string){ const w=await dropFailedVisit(id); readLocal(); if(!w.ok)toast(`تعذر الحذف: ${storageFailureText(w.reason)}`,"error"); }
+  useEffect(()=>{
+    readLocal();
+    const probe=probeStorage(); setDeviceStorage(probe.ok?null:probe.reason);
+    if(navigator.onLine) void flushQueue();
+    const onOnline=()=>{void flushQueue()};
+    window.addEventListener("online",onOnline);
+    const off=onOfflineChange(readLocal); // another tab saved, sent or deleted a visit
+    return()=>{window.removeEventListener("online",onOnline);off();};
+  },[flushQueue,readLocal]);
+  // a visit neither the server nor the device has: warn before the page is closed
+  useEffect(()=>{
+    if(!unsavedLocally)return;
+    const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();};
+    window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);
+  },[unsavedLocally]);
 
   function togglePresented(productId: string) {
     setPresented((prev) => prev.some((x) => x.productId === productId) ? prev.filter((x) => x.productId !== productId) : [...prev, { productId, reaction: "neutral" }]);
@@ -291,10 +290,14 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
     payload = ensureIdempotencyKey(payload, () => crypto.randomUUID());
     let responseReceived = false;
     let serverRejected = false;
+    // the time of the first attempt is the visit's time, however many retries it takes
+    const savedAt = firstSaveAt.current ?? (firstSaveAt.current = new Date());
+    if (!payload.visitedAt && unsavedLocally) payload.visitedAt = savedAt.toISOString();
+    const me = currentAccount()?.id;
     try{
-      // a check-in made offline must reach the server before the visit that completes it
-      if (localCheckins.some(c => c.doctor_id === doctorId)) await syncCheckins().catch(() => null);
-      const res = await fetch("/api/visits", { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify(payload) });
+      // a check-in made offline must reach the server before the visit that completes it; while it has not, the visit waits with it
+      if (checkinWaiting(doctorId)) { await syncCheckins().catch(() => null); if (checkinWaiting(doctorId)) throw new Error("checkin-waiting"); }
+      const res = await fetch("/api/visits", { method:"POST", headers:{ "content-type":"application/json", ...(me ? { "x-es-account": me } : {}) }, body: JSON.stringify(payload) });
       responseReceived = true;
       let j: { id?: unknown; error?: unknown } | null = null;
       try { j = await res.json(); } catch { if (res.ok) throw new Error("تعذر قراءة استجابة الحفظ"); }
@@ -307,15 +310,26 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
         const r = await fetch("/api/followups", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "reopen", ids: closed }) }).catch(() => null);
         toast(r?.ok ? "أُعيد فتح المتابعة" : "تعذر إعادة فتح المتابعة", r?.ok ? "success" : "error");
       } });
-      setSavedVisitId(visitId);
+      setSavedVisitId(visitId); setUnsavedLocally(false);
       if (filesRef.current.length) await uploadPending(visitId);
       else { setDone(true); }
     }catch(err: unknown){
       if(!serverRejected && (!navigator.onLine || !responseReceived || String(err).includes("Failed to fetch") || String(err).includes("تعذر قراءة استجابة الحفظ") || String(err).includes("invalid save response"))){
-        queueOffline(payload);
-        setErr(filesRef.current.length
-          ? "لا يوجد اتصال — حُفظت الزيارة محليا وستُرفع تلقائيا عند عودة الاتصال. الملفات المرفقة لن تُرفع تلقائيا، أضفها لاحقا من صفحة الزيارات."
-          : "لا يوجد اتصال — تم حفظ الزيارة محليا وسيتم رفعها تلقائيا عند عودة الاتصال");
+        const waitsForCheckin = String(err).includes("checkin-waiting");
+        const saved = await queueVisit(payload, savedAt, doctors.find(d=>d.id===doctorId)?.name);
+        readLocal();
+        if (!saved.ok) {
+          // neither the server nor the device has it: the form, its key and its time stay as they are for another try
+          setUnsavedLocally(true); setDeviceStorage(saved.reason);
+          setErr(`لم تُحفظ الزيارة: لا يوجد اتصال، و${storageFailureText(saved.reason)}. أبقِ هذه الصفحة مفتوحة واضغط «إعادة المحاولة» عند عودة الاتصال أو بعد إفراغ مساحة — تُحفظ بالوقت نفسه ودون تكرار.`);
+        } else {
+          setUnsavedLocally(false);
+          setErr(waitsForCheckin
+            ? "تسجيل الحضور لهذا الطبيب لم يصل الخادم بعد — حُفظت الزيارة على الجهاز وستُرسل بعده تلقائيًا."
+            : filesRef.current.length
+            ? "لا يوجد اتصال — حُفظت الزيارة على الجهاز وستُرفع تلقائيًا عند عودة الاتصال. الملفات المرفقة لن تُرفع تلقائيًا، أضفها لاحقًا من صفحة الزيارات."
+            : "لا يوجد اتصال — حُفظت الزيارة على الجهاز وستُرفع تلقائيًا عند عودة الاتصال");
+        }
       } else {
         setErr(err instanceof Error? err.message: String(err));
       }
@@ -562,15 +576,26 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
 
   const banners = <>
     {!online && <div role="status" className={`flex items-center gap-1.5 rounded-2xl p-3 text-sm font-medium ${TONE.warn}`}><Icon name="warn" size={16} className="shrink-0" />لا يوجد اتصال — ستُحفظ الزيارة على الجهاز وتُرسل تلقائيًا عند عودة الاتصال</div>}
+    {deviceStorage && <div role="alert" className={`flex items-start gap-1.5 rounded-2xl p-3 text-sm font-medium ${TONE.bad}`}><Icon name="warn" size={16} className="mt-0.5 shrink-0" /><span>{storageFailureText(deviceStorage)} — لن تُحفظ الزيارة على هذا الجهاز إذا انقطع الاتصال. سجّلها والاتصال متاح، أو أفرغ مساحة ثم أعد فتح الصفحة.</span></div>}
+    {local.storage && local.storage !== deviceStorage && <div role="alert" className={`rounded-2xl p-3 text-sm font-medium ${TONE.bad}`}>تعذرت قراءة الزيارات المحفوظة على هذا الجهاز: {storageFailureText(local.storage)}.</div>}
     {offlineQueued > 0 && <div className={`rounded-2xl p-3 ${TONE.warn}`}><div className="flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-sm font-medium"><Icon name="warn" size={16} className="shrink-0" />{offlineQueued} زيارة محفوظة على الجهاز لم تُرسل بعد</span><button type="button" onClick={() => void flushQueue()} className="shrink-0 rounded-xl bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--ink)]">مزامنة الآن</button></div>
       {queueNote && <div role="alert" className="mt-2 text-xs font-medium text-[var(--danger)]">{queueNote}{queueNote === SESSION_EXPIRED && <> — <a href="/login" target="_blank" rel="noopener" className="underline">تسجيل الدخول</a></>}</div>}</div>}
+    {local.unknown.length > 0 && <div role="alert" className={`rounded-2xl p-3 ${TONE.warn}`}>
+      <div className="flex items-center gap-1.5 text-sm font-medium"><Icon name="warn" size={16} className="shrink-0" />{local.unknown.length} زيارة محفوظة على هذا الجهاز دون حساب معروف</div>
+      <p className="mt-1 text-xs">حُفظت قبل أن يُسجَّل صاحب كل زيارة على الجهاز. لن تُرسل إلا إذا أكدت أنها لك، ولن تُحذف إلا بطلبك.</p>
+      <ul className="mt-2 space-y-2">{local.unknown.map(x => <li key={itemId(x)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface)] p-2 text-xs">
+        <div className="min-w-0 font-medium text-[var(--ink)]" dir="auto">{x.doctor || doctors.find(d => d.id === x.payload.doctorId)?.name || "طبيب"} · {new Date(x.at).toLocaleString("ar-SA-u-nu-latn-ca-gregory", { timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short" })}</div>
+        <div className="flex gap-1.5"><button type="button" onClick={() => { if (confirm("تأكيد أن هذه الزيارة لك؟ ستُرسل باسم حسابك.")) void claimUnknownVisit(itemId(x)).then(() => flushQueue()); }} className="rounded-lg bg-[var(--surface-2)] px-2.5 py-1 font-medium text-[var(--ink)]">هذه لي</button>
+          <button type="button" onClick={() => { if (confirm("حذف هذه الزيارة من الجهاز نهائيًا؟")) void dropUnknownVisit(itemId(x)).then(readLocal); }} className="rounded-lg px-2.5 py-1 font-medium text-[var(--danger)]">حذف</button></div></li>)}</ul></div>}
+    {local.others.length > 0 && <div role="status" className={`rounded-2xl p-3 text-xs font-medium ${TONE.mute}`}>على هذا الجهاز {local.others.length} زيارة غير مرسلة تخص {[...new Set(local.others.map(x => x.ownerName || "حساب آخر"))].join("، ")}. تبقى محفوظة وتُرسل عند دخول صاحبها.</div>}
+    {unreadable > 0 && <div role="status" className={`rounded-2xl p-3 text-xs font-medium ${TONE.warn}`}>على هذا الجهاز {unreadable} نسخة من بيانات محفوظة تعذرت قراءتها. لم تُحذف — أبلغ المدير قبل مسح بيانات المتصفح.</div>}
     {failedVisits.length > 0 && <div role="alert" className={`rounded-2xl p-3 ${TONE.bad}`}>
       <div className="flex items-center gap-1.5 text-sm font-medium"><Icon name="warn" size={16} />{failedVisits.length} زيارة لم تُحفظ على الخادم</div>
-      <ul className="mt-2 space-y-2">{failedVisits.map((f, i) => <li key={`${f.at}-${i}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface)] p-2 text-xs">
+      <ul className="mt-2 space-y-2">{failedVisits.map(f => <li key={itemId(f)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface)] p-2 text-xs">
         <div className="min-w-0"><div className="font-medium text-[var(--ink)]" dir="auto">{f.doctor || doctors.find(d => d.id === f.payload.doctorId)?.name || "طبيب"} · {new Date(f.at).toLocaleString("ar-SA-u-nu-latn-ca-gregory", { timeZone: "Asia/Riyadh", dateStyle: "medium", timeStyle: "short" })}</div>
           <div className="mt-0.5 text-[var(--danger)]">{f.reason}</div></div>
-        <div className="flex gap-1.5"><button type="button" onClick={() => retryFailed(i)} className="rounded-lg bg-[var(--surface-2)] px-2.5 py-1 font-medium text-[var(--ink)]">إعادة المحاولة</button>
-          <button type="button" onClick={() => { if (confirm("حذف هذه الزيارة من الجهاز نهائيًا؟")) dropFailed(i); }} className="rounded-lg px-2.5 py-1 font-medium text-[var(--danger)]">حذف</button></div></li>)}</ul></div>}
+        <div className="flex gap-1.5"><button type="button" onClick={() => void retryFailed(itemId(f))} className="rounded-lg bg-[var(--surface-2)] px-2.5 py-1 font-medium text-[var(--ink)]">إعادة المحاولة</button>
+          <button type="button" onClick={() => { if (confirm("حذف هذه الزيارة من الجهاز نهائيًا؟")) void dropFailed(itemId(f)); }} className="rounded-lg px-2.5 py-1 font-medium text-[var(--danger)]">حذف</button></div></li>)}</ul></div>}
     {locked && <div role="status" className={`flex items-center gap-1.5 rounded-2xl p-3 text-sm font-medium ${TONE.ok}`}><Icon name="check" size={16} />حُفظت الزيارة — يتبقى رفع الملفات فقط</div>}
   </>;
 
@@ -594,7 +619,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
       {doctorId && moreSection}
       {err && <div role="alert" className={`rounded-2xl p-3 text-sm ${TONE.bad}`}>{err}</div>}
       {doctorId && <div className="sticky bottom-[4.75rem] z-30 space-y-2 lg:bottom-4">
-        <button type="submit" disabled={!canSave} className="es-btn-accent min-h-14 w-full !text-lg shadow-lg disabled:opacity-60">{loading ? "جارٍ الحفظ…" : locked ? "إعادة رفع الملفات" : "حفظ الزيارة"}</button>
+        <button type="submit" disabled={!canSave} className="es-btn-accent min-h-14 w-full !text-lg shadow-lg disabled:opacity-60">{loading ? "جارٍ الحفظ…" : locked ? "إعادة رفع الملفات" : unsavedLocally ? "إعادة المحاولة" : "حفظ الزيارة"}</button>
         {!locked && !canSave && hint && <p className="mx-auto w-fit rounded-full bg-[var(--surface)] px-3 py-1 text-center text-xs font-medium text-[var(--muted)] shadow-sm">{hint}</p>}
         {locked && <button type="button" onClick={() => setDone(true)} className="es-btn-soft w-full !bg-[var(--surface)]">المتابعة دون الملفات</button>}
       </div>}
