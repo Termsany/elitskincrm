@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({ session: vi.fn() }));
 vi.mock("@/lib/session", () => ({ getCurrentUser: mocks.session }));
 
 import { GET, POST, PUT } from "@/app/api/admin/merge/route";
+import { TEST_DB, dbSkipNote } from "./helpers/test-db";
 
 const A = "00000000-0000-4000-8000-0000000000a1", B = "00000000-0000-4000-8000-0000000000b1";
 const OWNER = { id: "o", role: "admin", name: "المالك" };
@@ -28,8 +29,9 @@ describe("«مراجعة التكرارات» is the owner's only (route level, 
   });
 });
 
-const LOCAL = !!process.env.DATABASE_URL?.includes("/crm2?host=/var/run/postgresql");
-describe.skipIf(!LOCAL)("reviewing and merging a duplicate doctor (local database)", async () => {
+// Against a disposable test database only (tests/helpers/test-db.ts decides; never a shared or production one).
+const LOCAL = TEST_DB.ok;
+describe.skipIf(!LOCAL)(`reviewing and merging a duplicate doctor (test database)${dbSkipNote}`, async () => {
   const { query } = await import("@/lib/db");
   let keep = "", drop = "", other = "", rep = "", owner = "";
   const name = `Dr. Merge Review ${Date.now() % 100000}`;

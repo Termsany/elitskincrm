@@ -1,9 +1,11 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/notifications/notify", () => ({ notify: vi.fn(async () => {}) }));
 import { areaOf, buildAutoPlans } from "@/lib/auto-plan";
+import { TEST_DB, dbSkipNote } from "./helpers/test-db";
 
-const LOCAL = !!process.env.DATABASE_URL?.includes("/crm2?host=/var/run/postgresql");
-describe.skipIf(!LOCAL)("week plan drafts (local database)", async () => {
+// Against a disposable test database only (tests/helpers/test-db.ts decides; never a shared or production one).
+const LOCAL = TEST_DB.ok;
+describe.skipIf(!LOCAL)(`week plan drafts (test database)${dbSkipNote}`, async () => {
   const { query } = await import("@/lib/db");
   const weekStart = "2027-01-03", weekEnd = "2027-01-09"; // a Sunday well ahead, so no real plan is touched
   afterAll(async () => {

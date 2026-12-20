@@ -11,6 +11,7 @@ import { DAILY_KINDS, kindDef } from "@/lib/notifications/registry";
 import { GET as systemWatch } from "@/app/api/admin/system-watch/route";
 import SystemHealthPage from "@/app/admin/system/page";
 import { HEALTH_FAILS_TO_ALERT, SCHEDULED_JOBS, appHealthy, nextHealthState, sendAppDown } from "../scripts/plan-reminder-worker.mjs";
+import { TEST_DB, dbSkipNote } from "./helpers/test-db";
 
 describe("error messages are stored without secrets or personal data", () => {
   it("masks credentials, tokens, e-mails, phone numbers, ids and PostgreSQL values", () => {
@@ -139,8 +140,9 @@ describe("«صحة النظام» is the owner's only", () => {
   });
 });
 
-const LOCAL = !!process.env.DATABASE_URL?.includes("/crm2?host=/var/run/postgresql");
-describe.skipIf(!LOCAL)("recording and the daily watch (local database)", async () => {
+// Against a disposable test database only (tests/helpers/test-db.ts decides; never a shared or production one).
+const LOCAL = TEST_DB.ok;
+describe.skipIf(!LOCAL)(`recording and the daily watch (test database)${dbSkipNote}`, async () => {
   const { query } = await import("@/lib/db");
   const { captureError, runSystemWatch, systemHealth, watchSlowRequests } = await import("@/lib/app-health");
   const DAY1 = "2099-01-01", DAY2 = "2099-01-02", DAY3 = "2099-01-03";

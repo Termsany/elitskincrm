@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({ session: vi.fn() }));
 vi.mock("@/lib/session", () => ({ getCurrentUser: mocks.session }));
 
 import { buildFeed, type LiveItem } from "@/lib/notifications/feed";
+import { TEST_DB, dbSkipNote } from "./helpers/test-db";
 
 const raw = (id: string, kind: string, read = false, at = "2026-12-05T08:00:00Z") =>
   ({ id, kind, message: `m-${id}`, is_read: read, at, action_url: null, plan_id: null, task_id: null, entity_id: null });
@@ -33,9 +34,9 @@ describe("bell feed (pure)", () => {
   });
 });
 
-// Against the local test database only (never a shared one).
-const LOCAL = !!process.env.DATABASE_URL?.includes("/crm2?host=/var/run/postgresql");
-describe.skipIf(!LOCAL)("notifications (local database)", async () => {
+// Against a disposable test database only (tests/helpers/test-db.ts decides; never a shared or production one).
+const LOCAL = TEST_DB.ok;
+describe.skipIf(!LOCAL)(`notifications (test database)${dbSkipNote}`, async () => {
   const { pool, query } = await import("@/lib/db");
   const { notify } = await import("@/lib/notifications/notify");
   const { autoResolve, markAllRead, bellFeed } = await import("@/lib/notifications/feed");

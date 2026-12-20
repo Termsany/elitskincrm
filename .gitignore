@@ -22,3 +22,4 @@ uploads/
 # logs & misc
 *.log
 .DS_Store
+test-results.json

@@ -1,7 +1,8 @@
 name: CI
 
 # Checks every pull request and work branch before it can reach main. The deploy workflow also calls
-# this (workflow_call) and only deploys main when these checks pass.
+# this (workflow_call) and only deploys main when these checks pass — both jobs: `check` (lint, types, unit tests,
+# build) and `database` (migrations and integration tests on a throwaway PostgreSQL 16).
 on:
   pull_request:
   push:
@@ -30,3 +31,59 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+
+  # The integration tests, on a PostgreSQL 16 that exists only for this job: migrations from zero, synthetic data,
+  # every database test, a report of anything skipped, and a backup → restore → compare drill.
+  # No secret is used here; the tests refuse any database that is not a local, test-named one (scripts/test-db-guard.mjs).
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: crm_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d crm_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/crm_ci
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: PostgreSQL 16 client tools (pg_dump, psql) for the restore drill
+        run: |
+          major() { pg_dump --version 2>/dev/null | grep -oE '[0-9]+' | head -n 1; }
+          if [ "$(major)" != "16" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client-16 || sudo apt-get install -y -qq postgresql-client
+          fi
+          pg_dump --version
+          psql --version
+      - name: Migrations on an empty database
+        run: npm run db:migrate
+      - name: Migrations are complete (a second run applies nothing)
+        run: |
+          out="$(npm run --silent db:migrate)"
+          echo "$out"
+          if echo "$out" | grep -q '^applied '; then echo "the first run left migrations unapplied"; exit 1; fi
+      - name: Synthetic test data
+        run: npm run test:seed
+      - name: Tests against the database
+        run: npm run test:ci
+      - name: Skipped tests, with reasons (none are expected here)
+        if: always()
+        run: node scripts/skipped-tests-report.mjs --fail-on-skip
+      - name: Restore drill (dump + attachments → scratch database → compare)
+        run: npm run test:restore-drill
