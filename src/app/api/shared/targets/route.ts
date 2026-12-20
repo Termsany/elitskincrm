@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sharedKeyOk } from "@/lib/shared-key";
-import { addMonths, productList, yearPlans } from "@/lib/targets";
+import { addMonths, productList, unpricedTargets, yearPlans } from "@/lib/targets";
 import { query } from "@/lib/db";
 import { ownerAt, ownerHistory } from "@/lib/owner-history";
 
@@ -33,5 +33,6 @@ export async function GET(req: Request) {
         rep_name: rep ? names.get(rep) ?? null : null, rep_id: rep, product_active: active.has(p.id), target: Math.round(c.amount * 100) / 100 });
     }
   }
-  return NextResponse.json({ targets: rows });
+  // months typed in units with no Daftra price: no money target, listed so «المالية» can say so instead of showing nothing
+  return NextResponse.json({ targets: rows, unpriced: await unpricedTargets(from, to, products) });
 }
