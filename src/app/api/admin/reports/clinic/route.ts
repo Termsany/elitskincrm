@@ -6,7 +6,7 @@ import { isDone, lastVisitSql } from "@/lib/rep-metrics";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const { user: u, denied } = await requireAdmin();
+  const { denied } = await requireAdmin();
   if (denied) return denied;
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "اختر العيادة" }, { status: 400 });

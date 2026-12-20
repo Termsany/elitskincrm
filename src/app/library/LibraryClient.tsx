@@ -5,7 +5,7 @@ import SignStudio, { AssetsManager } from "./SignStudio";
 import { Thumb, fileUrl, saveFile, shortName, fmtDate, fmtSize, typeMeta, canSign, SRC_META, type LFile, type Asset } from "./ui";
 import { Icon } from "@/components/Icon";
 import { ACCENT_SM, AREA, DANGER_SM, Empty, FIELD, Head, LABEL, Note, OVERLAY, Pill, SEG, SEG_BTN, SHEET, SOFT_SM, TH, TONE, Track, type Tone } from "@/components/ui";
-import { pdfjs } from "@/components/detailing/pdf";
+import { pdfjs, type PdfDoc } from "@/components/detailing/pdf";
 
 type Count = { src: string; n: number; signed: number; mine: number; bytes: string };
 type Folder = { folder: string; n: number };
@@ -22,7 +22,7 @@ const NAV = "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-right 
 function useDevice() { const [w, setW] = useState(1400); useEffect(() => { const f = () => setW(window.innerWidth); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []); return w < 768 ? "phone" : w < 1200 ? "tablet" : "desktop"; }
 
 function PdfPages({ f }: { f: LFile }) {
-  const box = useRef<HTMLDivElement>(null); const [pages, setPages] = useState(0); const [limit, setLimit] = useState(4); const docRef = useRef<any>(null);
+  const box = useRef<HTMLDivElement>(null); const [pages, setPages] = useState(0); const [limit, setLimit] = useState(4); const docRef = useRef<PdfDoc | null>(null);
   useEffect(() => { let dead = false; pdfjs().then(m => m.getDocument({ url: fileUrl(f), withCredentials: true }).promise).then(d => { if (dead) { d.loadingTask.destroy(); return; } docRef.current = d; setPages(d.numPages); }).catch(() => setPages(-1)); return () => { dead = true; docRef.current?.loadingTask?.destroy?.(); docRef.current = null; }; }, [f.src, f.id]);
   useEffect(() => {
     const d = docRef.current; const el = box.current; if (!d || !el) return;
@@ -92,7 +92,7 @@ export default function LibraryClient({ isAdmin, userId, initialFile, initialVie
   useEffect(() => { setPicked(new Set()); setSelecting(false); }, [coll]);
   const loadAssets = useCallback(async () => { const j = await fetch("/api/library/assets", { cache: "no-store" }).then(r => r.json()).catch(() => null); if (j) { setAssets(j.assets || []); setCanStamp(!!j.canStamp); } }, []);
   useEffect(() => { if (assetsOpen) void loadAssets(); }, [assetsOpen, loadAssets]);
-  useEffect(() => { if (initialFile) void fetch(`/api/library/${initialFile}`).then(r => r.ok ? r.json() : null).then(j => { if (j?.file) openFile({ ...j.file, src: "lib", size: j.file.size_bytes, ctx: j.file.signed ? "نسخة موقعة / مختومة" : `المكتبة · ${j.file.folder}`, ctx_url: null }); }); }, [initialFile]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (initialFile) void fetch(`/api/library/${initialFile}`).then(r => r.ok ? r.json() : null).then(j => { if (j?.file) openFile({ ...j.file, src: "lib", size: j.file.size_bytes, ctx: j.file.signed ? "نسخة موقعة / مختومة" : `المكتبة · ${j.file.folder}`, ctx_url: null }); }); }, [initialFile]);
   useEffect(() => { document.body.style.overflow = sel && device !== "desktop" ? "hidden" : ""; return () => { document.body.style.overflow = ""; }; }, [sel, device]);
 
   const readyRef = useRef<{ key: string; file: File } | null>(null);

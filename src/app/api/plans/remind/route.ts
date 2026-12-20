@@ -7,7 +7,7 @@ import { notify } from "@/lib/notifications/notify";
 
 /** Admin: remind every active rep with no plan for next week to send one (once a day per rep). The admin never builds the plan. */
 export async function POST() {
-  const { user: u, denied } = await requireAdmin();
+  const { denied } = await requireAdmin();
   if (denied) return denied;
   const today = riyadhToday(), ws = nextWeekStart(today), we = weekDays(ws)[4];
   const reps = (await query<{ id: string; name: string }>(`SELECT u.id, u.name FROM users u WHERE u.role='sales_rep' AND u.active

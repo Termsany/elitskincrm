@@ -83,7 +83,7 @@ export async function buildWorkbook(d: RangeReport) {
   const ExcelJS = await import("exceljs");
   const wb = new ExcelJS.Workbook(); wb.creator = "Elite Skin CRM"; wb.created = new Date();
   const NAVY = "FF10484F", LIGHT = "FFE8F4F3";
-  const head = (ws: any, cols: Array<[string, number]>) => {
+  const head = (ws: import("exceljs").Worksheet, cols: Array<[string, number]>) => {
     ws.columns = cols.map(([header, width]) => ({ header, width }));
     const r = ws.getRow(1); r.font = { bold: true, color: { argb: "FFFFFFFF" } }; r.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } }; r.alignment = { vertical: "middle", horizontal: "center", wrapText: true }; r.height = 22;
     ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };

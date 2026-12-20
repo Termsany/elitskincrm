@@ -9,7 +9,7 @@ import { visitStatusLabel } from "@/lib/visit-workflow";
 
 const APPROVAL: Record<string, string> = { pending: "بانتظار الموافقة", approved: "معتمد", rejected: "مرفوض" };
 const PURPOSE: Record<string, string> = PURPOSE_LABELS;
-const NAVY = "FF10484F", SOFT = "FFE6F4F2", BORDER = "FFDDE6E6";
+const NAVY = "FF10484F", BORDER = "FFDDE6E6";
 
 // Excel date serial in Riyadh local time (so Excel shows the same clock time people saw).
 function riyadhDate(v: unknown): Date | null {

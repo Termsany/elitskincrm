@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { loadPdf, pageBitmap } from "./pdf";
+import { loadPdf, pageBitmap, type PdfDoc, type PdfRenderTask } from "./pdf";
 import { Icon } from "@/components/Icon";
 
 /** One brochure page, fitted to the stage. Swipe / arrows / double-tap zoom. */
@@ -9,7 +9,7 @@ export default function BrochureViewer({ url, mime, page, onPage, onPages, dark 
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [doc, setDoc] = useState<any>(null);
+  const [doc, setDoc] = useState<PdfDoc | null>(null);
   const [pages, setPages] = useState(1);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [zoom, setZoom] = useState(1);
@@ -54,7 +54,7 @@ export default function BrochureViewer({ url, mime, page, onPage, onPages, dark 
       setBmp(b => ({ c: src, i: (b?.i || 0) + 1 })); setState("ready");
       // pre-render neighbours in the background
       if (zoom === 1) { if (n < doc.numPages) pageBitmap(url, doc, n + 1, W, H).catch(() => {}); if (n > 1) pageBitmap(url, doc, n - 1, W, H).catch(() => {}); }
-    }).catch((e: any) => { if (!dead && e?.name !== "RenderingCancelledException") { console.warn("brochure: page render failed", e); setState("error"); } });
+    }).catch((e: { name?: string } | null) => { if (!dead && e?.name !== "RenderingCancelledException") { console.warn("brochure: page render failed", e); setState("error"); } });
     return () => { dead = true; };
   }, [doc, url, page, size.w, size.h, zoom]);
 
@@ -117,8 +117,8 @@ export function PageThumb({ url, n, height = 96, active, onClick }: { url: strin
     io.observe(el); return () => io.disconnect();
   }, []);
   useEffect(() => {
-    if (!seen || !ref.current) return; let task: any = null, dead = false;
-    loadPdf(url).then(d => d.getPage(n)).then((p: any) => {
+    if (!seen || !ref.current) return; let task: PdfRenderTask | null = null, dead = false;
+    loadPdf(url).then(d => d.getPage(n)).then(p => {
       if (dead || !ref.current) return;
       const base = p.getViewport({ scale: 1 }); const s = (height * 2) / base.height; const vp = p.getViewport({ scale: s });
       ref.current.width = vp.width; ref.current.height = vp.height; ref.current.style.height = `${height}px`; ref.current.style.width = `${(vp.width / vp.height) * height}px`;
@@ -141,10 +141,10 @@ export function BrochureCover({ url, mime, className = "" }: { url: string; mime
   const [ok, setOk] = useState(false);
   useEffect(() => {
     if (mime !== "application/pdf") return; const el = box.current; if (!el) return;
-    let task: any = null, dead = false;
+    let task: PdfRenderTask | null = null, dead = false;
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return; io.disconnect();
-      loadPdf(url).then(d => d.getPage(1)).then((p: any) => {
+      loadPdf(url).then(d => d.getPage(1)).then(p => {
         if (dead || !ref.current) return;
         const base = p.getViewport({ scale: 1 }); const vp = p.getViewport({ scale: 520 / base.width });
         ref.current.width = vp.width; ref.current.height = vp.height;

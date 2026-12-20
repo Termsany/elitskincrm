@@ -10,7 +10,7 @@ const DECIDED = "تم اتخاذ قرار بشأن هذا الطلب بالفع�
 export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){
   const { user: u, denied } = await requireUser();
   if (denied) return denied;
-  const {id}=await params;if(!UUID_RE.test(id))return NextResponse.json({error:"بيانات غير صالحة"},{status:400});const b=await req.json().catch(()=>null) as any;
+  const {id}=await params;if(!UUID_RE.test(id))return NextResponse.json({error:"بيانات غير صالحة"},{status:400});const b=await req.json().catch(()=>null) as Record<string,unknown>|null;
   const x=await query(`SELECT * FROM collaboration_requests WHERE id=$1`,[id]);if(!x.rows[0])return NextResponse.json({error:"غير موجود"},{status:404});
   const cr=x.rows[0] as any;const allowed=u.role==="admin"||cr.target_user_id===u.id;if(!allowed)return NextResponse.json({error:"غير مسموح"},{status:403});
   const status=String(b?.status||"");if(!["accepted","rejected","cancelled"].includes(status))return NextResponse.json({error:"حالة غير صحيحة"},{status:400});

@@ -89,5 +89,5 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
   const root=process.env.UPLOAD_DIR||"/tmp/elite-crm-uploads";let filesDeleted=0;
   for(const file of files){if(!isSafeUpload(file,root))continue;try{await fs.unlink(file);filesDeleted++;}catch(error){if((error as NodeJS.ErrnoException).code!=="ENOENT")console.error("Rep reset: attachment cleanup failed");}}
   return NextResponse.json({ok:true,counts,filesDeleted});
- }catch(error){if(!committed)await client.query("ROLLBACK");console.error("Rep data reset failed");return NextResponse.json({error:"تعذر تصفير البيانات؛ لم يتم اعتماد المعاملة"},{status:500});}finally{client.release();}
+ }catch{if(!committed)await client.query("ROLLBACK");console.error("Rep data reset failed");return NextResponse.json({error:"تعذر تصفير البيانات؛ لم يتم اعتماد المعاملة"},{status:500});}finally{client.release();}
 }
