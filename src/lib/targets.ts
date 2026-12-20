@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { query, transaction } from "@/lib/db";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { paceStatus } from "@/lib/pace-rules";
+import { recordOwner } from "@/lib/owner-history";
 import {
   EPS, convert, gap, inBasis, isBasis, monthEnd, monthLockedFor, monthsOf, planYear, prevMonth, sumIn, workDays,
   type Basis, type Both, type Typed, type YearPlan,
@@ -39,12 +40,12 @@ const ZERO: Both = { amount: 0, units: 0 };
 /* ───────────────────────── products: owner and Daftra price ───────────────────────── */
 
 /** Active products with their owner rep and Daftra price (null = «بلا سعر في دفترة»). With repId: that rep's products. */
-export async function productList(repId: string | null = null): Promise<ProductInfo[]> {
+export async function productList(repId: string | null = null, opts: { inactive?: boolean } = {}): Promise<ProductInfo[]> {
   const r = await query<{ id: string; name: string; color: string; rep_id: string | null; rep_name: string | null; rep_active: boolean; price: number | null; daftra_product_id: string | null; daftra_name: string | null }>(`
     SELECT p.id::text id, p.name, p.color, p.rep_id::text rep_id, u.name rep_name, COALESCE(u.active AND u.role='sales_rep', false) rep_active,
       NULLIF(dp.list_price, 0)::float8 price, p.daftra_product_id::text daftra_product_id, dp.name daftra_name
     FROM products p LEFT JOIN users u ON u.id = p.rep_id LEFT JOIN daftra_products dp ON dp.id = p.daftra_product_id
-    WHERE p.active ${repId ? "AND p.rep_id = $1" : ""} ORDER BY p.sort_order, p.name`, repId ? [repId] : []);
+    WHERE ${opts.inactive ? "true" : "p.active"} ${repId ? "AND p.rep_id = $1" : ""} ORDER BY p.sort_order, p.name`, repId ? [repId] : []);
   return r.rows.map(x => ({ ...x, price: x.price === null ? null : Number(x.price), daftra_product_id: x.daftra_product_id ? Number(x.daftra_product_id) : null }));
 }
 
@@ -60,8 +61,12 @@ export async function repProductNames(ids: string[]): Promise<Map<string, string
 export async function setProductOwner(actor: Actor, productId: string, repId: string | null) {
   if (!isOwner(actor)) throw new TargetError("غير مسموح", 403);
   if (repId && !(await query("SELECT 1 FROM users WHERE id=$1 AND role='sales_rep' AND active", [repId])).rowCount) throw new TargetError("المندوب غير موجود", 404);
-  const r = await query("UPDATE products SET rep_id=$2 WHERE id=$1", [productId, repId]);
-  if (!r.rowCount) throw new TargetError("المنتج غير موجود", 404);
+  // the owner and its history change together: the months before this one keep their owner (targets for «المالية»)
+  await transaction(async c => {
+    const r = await c.query("UPDATE products SET rep_id=$2 WHERE id=$1", [productId, repId]);
+    if (!r.rowCount) throw new TargetError("المنتج غير موجود", 404);
+    await recordOwner(c, productId, repId, actor.id);
+  });
   await query("INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'owner','product',$2,$3)", [actor.id, productId, JSON.stringify({ rep_id: repId })]).catch(() => undefined);
 }
 /** «الربط»: which Daftra product gives this product its price (null = none). Owner only. */

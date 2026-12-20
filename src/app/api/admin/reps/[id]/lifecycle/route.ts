@@ -1,3 +1,4 @@
+import { riyadhMonth } from "@/lib/riyadh-day";
 import { UUID_RE } from "@/lib/fmt";
 import { NextResponse } from "next/server";
 import { promises as fs } from "node:fs";
@@ -82,6 +83,9 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
   await client.query("DELETE FROM visit_checkins WHERE rep_id=$1",[id]);
   await client.query("DELETE FROM visits WHERE sales_rep_id=$1",[id]);
   // his products lose their owner; their targets stay with the product for the next rep
+  // from this month on (the months before keep him as their owner: targets for «المالية»)
+  await client.query(`INSERT INTO product_owner_history(product_id,valid_from,rep_id,set_by) SELECT id,$2::date,NULL,$3 FROM products WHERE rep_id=$1
+    ON CONFLICT (product_id,valid_from) DO UPDATE SET rep_id=NULL,set_by=EXCLUDED.set_by,set_at=now()`,[id,`${riyadhMonth()}-01`,admin.id]);
   await client.query("UPDATE products SET rep_id=NULL WHERE rep_id=$1",[id]);
   await client.query("DELETE FROM sessions WHERE user_id=$1",[id]);
   await client.query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'reset_data','sales_rep',$2,$3)",[admin.id,id,JSON.stringify({rep_name:name,counts})]);
