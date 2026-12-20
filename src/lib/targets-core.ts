@@ -8,6 +8,10 @@
  *   current price, so a price change moves only the converted side.
  * - A product's annual target is split over 12 months by its rep. A month he left empty takes an equal share of what is
  *   left of the annual target after the months he typed ("auto"), so the year always adds up to the annual target.
+ *   The shares are whole halalas (hundredths of a unit on a units basis): 1,000 over 12 months is four months of 83.34
+ *   and eight of 83.33, the earlier months taking the extra halala — never 12 × 83.33 = 999.96.
+ * - A target in units without a Daftra price has no money side: its amount is null and the plan says `unpriced`.
+ *   Nothing may read that as a zero target.
  * - Months are never more than the annual target, and a month's clinics never more than the month (checked on save).
  * - A rep may change the current month and later ones; earlier months are locked for him (the owner can still edit).
  */
@@ -23,6 +27,10 @@ export type YearPlan = {
   /** annual − typed months, in the annual target's basis (negative = over) */
   remainder: number;
   over: boolean;
+  /** what is left of the annual target when every month is typed and they add up to less: no month carries it */
+  unallocated: number;
+  /** a money side is missing because the product has no Daftra price (a units target, or months that can't be converted) */
+  unpriced: boolean;
 };
 
 /** Money and unit tolerance on comparisons (a halala / a hundredth of a unit). */
@@ -60,19 +68,46 @@ export function workDays(from: string, to: string, off: Set<string> = new Set())
 /** Past months are the rep's history: he edits the current month and later ones; the owner edits any month. */
 export const monthLockedFor = (owner: boolean, month: string, today: string) => !owner && month < today.slice(0, 7);
 
-/** Splits a product's annual target over the year: typed months as typed, the rest share the remainder equally. */
+/**
+ * `total` in `n` parts of whole hundredths (halalas, or hundredths of a unit) that add up to it exactly: every part is
+ * the equal share rounded down, and the first parts take one more hundredth each until nothing is left.
+ */
+export function splitEven(total: number, n: number): number[] {
+  if (n <= 0) return [];
+  const c = Math.max(0, Math.round(total * 100)), base = Math.floor(c / n), extra = c - base * n;
+  return Array.from({ length: n }, (_, i) => (base + (i < extra ? 1 : 0)) / 100);
+}
+
+/**
+ * Splits a product's annual target over the year: typed months as typed, the rest share the remainder equally in whole
+ * hundredths (splitEven), so the months add up to the annual target to the halala. On a units basis the units are
+ * split that way and so is the money (the annual target at the price, less the typed months), each adding up on its own.
+ */
 export function planYear(year: number, annual: Typed | null, typed: Map<string, Typed>, price: number | null): YearPlan {
   const months = monthsOf(year);
   const b: Basis = annual?.basis ?? "amount";
-  let distributed = 0;
+  const p = price && price > 0 ? price : null;
+  let distributed = 0, typedMoney: number | null = 0, unpriced = !!annual && annual.basis === "units" && !p;
   const unset = months.filter(m => !typed.has(m));
-  for (const m of months) { const t = typed.get(m); if (t) distributed += inBasis(t, b, price) ?? 0; }
+  for (const m of months) {
+    const t = typed.get(m); if (!t) continue;
+    const v = inBasis(t, b, p), a = convert(t, p).amount;
+    if (v === null || a === null) unpriced = true;
+    distributed += v ?? 0;
+    typedMoney = typedMoney === null || a === null ? null : typedMoney + a;
+  }
   const remainder = (annual?.value ?? 0) - distributed;
-  const share = annual && unset.length ? Math.max(0, remainder) / unset.length : 0;
+  const open = annual && remainder > 0 ? remainder : 0;
+  const shares = splitEven(open, unset.length);
+  // the other side of the automatic months: derived from the money share, or (units basis) the money left split the same way
+  const annualMoney = annual ? convert(annual, p).amount : null;
+  const money = b === "units" ? (annualMoney === null || typedMoney === null ? null : splitEven(open > 0 ? annualMoney - typedMoney : 0, unset.length)) : shares;
+  const auto = new Map(unset.map((m, i): [string, Both] => [m, b === "amount" ? convert({ basis: b, value: shares[i] }, p) : { amount: money ? money[i] : null, units: shares[i] }]));
   return {
-    annual: annual ? { ...annual, ...convert(annual, price) } : null,
-    months: months.map(m => { const t = typed.get(m); return t ? { month: m, typed: t, auto: false, ...convert(t, price) } : { month: m, typed: null, auto: !!annual, ...convert({ basis: b, value: share }, price) }; }),
+    annual: annual ? { ...annual, ...convert(annual, p) } : null,
+    months: months.map(m => { const t = typed.get(m); return t ? { month: m, typed: t, auto: false, ...convert(t, p) } : { month: m, typed: null, auto: !!annual, ...auto.get(m)! }; }),
     distributed: r2(distributed), remainder: r2(remainder), over: remainder < -EPS,
+    unallocated: annual && !unset.length && remainder > EPS ? r2(remainder) : 0, unpriced,
   };
 }
 

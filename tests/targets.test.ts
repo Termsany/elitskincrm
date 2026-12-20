@@ -22,7 +22,9 @@ describe("target conversion and the basis rule", () => {
   it("the year split: typed months stay, empty months share what is left, over the target is flagged", () => {
     const p = planYear(2026, { basis: "amount", value: 12000 }, new Map([["2026-01", { basis: "amount", value: 2000 } as Typed]]), 100);
     expect(p.months[0]).toMatchObject({ amount: 2000, auto: false });
-    expect(p.months[1]).toMatchObject({ amount: 10000 / 11, auto: true });
+    // 10,000 over 11 months in whole halalas: the first takes the extra halala (was 10000 / 11 before the halala split)
+    expect(p.months[1]).toMatchObject({ amount: 909.1, auto: true });
+    expect(p.months[2]).toMatchObject({ amount: 909.09, auto: true });
     expect(p.remainder).toBe(10000); expect(p.over).toBe(false);
     const over = planYear(2026, { basis: "amount", value: 1000 }, new Map([["2026-03", { basis: "units", value: 11 } as Typed]]), 100);
     expect(over.over).toBe(true); expect(over.remainder).toBe(-100);

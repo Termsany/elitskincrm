@@ -15,7 +15,7 @@ type Summary = {
 type ProdLine = { product_id: string; name: string; target: Both; sales: Both; gap: number; pct: number | null };
 type ClinicRow = { clinic_id: string; clinic: string; city: string; target: Both; sales: Both; gap: number; pct: number | null; products: ProdLine[] };
 type Follow = {
-  today: string; from: string; to: string; summary: Summary; clinics: ClinicRow[];
+  today: string; from: string; to: string; summary: Summary; unpriced?: string[]; clinics: ClinicRow[];
   out: { amount: number; units: number; clinics: Array<{ clinic_id: string | null; clinic: string; city: string; sales: Both }> };
   products: Array<{ id: string; name: string; color: string; price: number | null; target: Both; sales: Both; gap: number; pct: number | null }>;
   rep: { id: string; name: string }; can_edit: boolean;
@@ -88,11 +88,13 @@ function SummaryBar({ d, period, setPeriod, today, rep, onBack }: { d: Follow | 
         <Fig label="المبيعات" v={s.sales} tone={toneOf(s.pct)} />
         <div className="min-w-0"><div className="text-[11px] text-[var(--muted)]">الإنجاز</div><div className={`text-[20px] font-semibold tabular-nums ${s.pct === null ? "text-[var(--muted)]" : toneOf(s.pct) === "bad" ? "text-[var(--danger)]" : toneOf(s.pct) === "warn" ? "text-[var(--warn)]" : "text-[var(--accent-text)]"}`}>{s.pct === null ? "—" : `${s.pct}%`}</div></div>
         <Fig label="المتبقي" v={pos(s.remaining)} />
-        <Fig label={`يوميًا · ${s.days_left} يوم عمل`} v={s.per_day} />
+        {s.days_left > 0 ? <Fig label={`يوميًا · ${s.days_left} يوم عمل`} v={s.per_day} />
+          : <div className="min-w-0"><div className="text-[11px] text-[var(--muted)]">يوميًا</div><div className="text-[12.5px] leading-6 text-[var(--muted)]">انتهت أيام العمل</div></div>}
       </div>
       <div className="mt-2.5"><Bar pct={s.pct} /></div>
       {s.projected && <div className="mt-2 text-[11.5px] text-[var(--muted)]">المتوقع آخر الشهر بالمعدل الحالي: <b className="font-semibold tabular-nums text-[var(--ink)]">{money(s.projected.amount)}</b>{s.projected_pct !== null && <> ({s.projected_pct}%)</>}</div>}
       {!s.target.amount && !s.target.units && <div className="mt-2 text-[11.5px] text-[var(--muted)]">لا يوجد هدف لهذه الفترة بعد.</div>}
+      {!!d?.unpriced?.length && <Note tone="warn" className="mt-2">هدف {d.unpriced.join("، ")} بالوحدات ولا يوجد له سعر في دفترة، فمبلغه غير محسوب ضمن الهدف أعلاه.</Note>}
     </>}
   </section>;
 }

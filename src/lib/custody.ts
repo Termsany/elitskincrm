@@ -17,6 +17,18 @@ import { UUID_RE } from "@/lib/ids";
  * Products, per product (current period = after the latest product settlement):
  *   balance = issued − returned + adjusted − used   (used = the rep's visit samples of that product since its first issue in the period)
  * Assets: open = not returned.
+ *
+ * Which date counts («تاريخ السريان») — one rule, also what /api/shared/custody tells «المالية»:
+ * - A period is cut by the moment a move was RECORDED (created_at), never by the date typed on it (move_date). A
+ *   settlement closes everything recorded before it; a move recorded after it belongs to the new period even when its
+ *   move_date is earlier. So a back-dated move never reopens a settled period.
+ * - Visit samples count as `used` from the moment the period's first issue of that product was recorded, by the
+ *   visit's own time (visited_at). The settlement row keeps the balance as it was settled (its qty); rejecting or
+ *   editing a sample of a settled period afterwards changes neither that row nor the new period.
+ * - Not counted anywhere, and shown apart as `unplaced` so the owner can settle it with an adjustment: samples of a
+ *   visit dated before the period's first issue but recorded after the last settlement (a visit synced late from a
+ *   phone that was offline, or a sample given between a settlement and the next handover).
+ * - move_date stays the business date shown on the move and used for the monthly sample budgets.
  */
 type Db = NotifyDb;
 export class CustodyError extends Error { constructor(message: string, public status = 400) { super(message); } }
@@ -25,7 +37,9 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export type CashSums = { issued: number; returned: number; spent: number; pending: number };
 export const cashBalance = (s: CashSums) => { const balance = r2(s.issued - s.returned - s.spent); return { ...s, balance, available: r2(balance - s.pending) }; };
-export type ProductSums = { product_id: string; product_name: string; issued: number; returned: number; adjusted: number; used: number };
+export type ProductSums = { product_id: string; product_name: string; issued: number; returned: number; adjusted: number; used: number;
+  /** samples no period counts (see «تاريخ السريان» above); not part of the balance */
+  unplaced?: number };
 export const productBalance = <T extends ProductSums>(l: T) => ({ ...l, balance: l.issued - l.returned + l.adjusted - l.used });
 export type Cash = ReturnType<typeof cashBalance> & { since: string | null; entries: number };
 export type ProductLine = ReturnType<typeof productBalance<ProductSums>>;
@@ -60,13 +74,16 @@ async function cashOf(db: Db, ids: string[]): Promise<Map<string, Cash>> {
 async function productsOf(db: Db, ids: string[]): Promise<Map<string, ProductLine[]>> {
   const r = await db.query(`
     WITH p AS (SELECT r.rep_id, ${since("product")} since FROM unnest($1::uuid[]) r(rep_id)),
-    m AS (SELECT cm.rep_id, cm.product_id, COALESCE(sum(qty) FILTER (WHERE direction='issue'),0) issued, COALESCE(sum(qty) FILTER (WHERE direction='return'),0) returned,
+    m AS (SELECT cm.rep_id, cm.product_id, max(p.since) since, COALESCE(sum(qty) FILTER (WHERE direction='issue'),0) issued, COALESCE(sum(qty) FILTER (WHERE direction='return'),0) returned,
         COALESCE(sum(qty) FILTER (WHERE direction='adjust'),0) adjusted, min(created_at) FILTER (WHERE direction='issue') first_issue
       FROM custody_moves cm JOIN p ON p.rep_id=cm.rep_id
       WHERE cm.kind='product' AND cm.direction<>'settle' AND (p.since IS NULL OR cm.created_at > p.since) GROUP BY 1, 2)
     SELECT m.rep_id::text rep_id, m.product_id::text product_id, pr.name product_name, m.issued::int issued, m.returned::int returned, m.adjusted::int adjusted,
       COALESCE((SELECT sum(vi.quantity) FROM visit_items vi JOIN visits v ON v.id=vi.visit_id
-        WHERE v.sales_rep_id=m.rep_id AND vi.product_id=m.product_id AND vi.kind='sample' AND vi.approval_status<>'rejected' AND v.visited_at >= m.first_issue),0)::int used
+        WHERE v.sales_rep_id=m.rep_id AND vi.product_id=m.product_id AND vi.kind='sample' AND vi.approval_status<>'rejected' AND v.visited_at >= m.first_issue),0)::int used,
+      COALESCE((SELECT sum(vi.quantity) FROM visit_items vi JOIN visits v ON v.id=vi.visit_id
+        WHERE v.sales_rep_id=m.rep_id AND vi.product_id=m.product_id AND vi.kind='sample' AND vi.approval_status<>'rejected'
+          AND m.since IS NOT NULL AND v.visited_at < m.first_issue AND v.created_at > m.since),0)::int unplaced
     FROM m JOIN products pr ON pr.id=m.product_id ORDER BY pr.name`, [ids]);
   const out = new Map<string, ProductLine[]>();
   for (const x of r.rows as Array<ProductSums & { rep_id: string }>) { const { rep_id, ...l } = x; out.set(rep_id, [...(out.get(rep_id) || []), productBalance(l)]); }

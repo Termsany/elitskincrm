@@ -4,7 +4,9 @@ import { api } from "@/lib/api";
 import { useToast } from "@/components/Toast";
 import { ACCENT_SM, Empty, FIELD_SM, Note, Pill, Shimmer } from "@/components/ui";
 import { convert, type Basis, type Typed } from "@/lib/targets-core";
-import { type Both, money, NO_PRICE, units } from "./sales-ui";
+import type { AnnualEffect } from "@/lib/targets";
+import Sheet, { btnGhost, btnPrimary } from "@/components/Sheet";
+import { type Both, mName, money, NO_PRICE, units } from "./sales-ui";
 import RepGoals from "./RepGoals";
 
 type Prod = { id: string; name: string; color: string; rep_id: string | null; rep_name: string | null; price: number | null; annual: (Typed & Both) | null; distributed: number; remainder: number; sales: Both };
@@ -61,14 +63,26 @@ function GoalRow({ p, year, canEdit, onSaved }: { p: Prod; year: number; canEdit
   const [busy, setBusy] = useState(false);
   const typed = Number(v) || 0;
   const other = typed ? convert({ basis, value: typed }, p.price) : null;
-  const dirty = basis !== (p.annual?.basis ?? "amount") || (Number(v) || 0) !== (p.annual?.value ?? 0);
-  async function save() {
+  const dirty = typed > 0 && (basis !== (p.annual?.basis ?? "amount") || typed !== (p.annual?.value ?? 0));
+  // nothing is saved before the owner has seen what the change does (`dry`), and a delete is its own button
+  const [ask, setAsk] = useState<AnnualEffect | null>(null);
+  const body = (del: boolean) => del ? { action: "annual", year, product_id: p.id, delete: true } : { action: "annual", year, product_id: p.id, basis, value: typed };
+  async function preview(del: boolean) {
     setBusy(true);
-    const r = await api("/api/sales", { body: { action: "annual", year, product_id: p.id, basis, value: v.trim() === "" ? null : Number(v) } });
+    const r = await api<AnnualEffect>("/api/sales", { body: { ...body(del), dry: true } });
+    setBusy(false);
+    if (r.ok) setAsk(r.data); else toast(r.error, "error");
+  }
+  async function confirm() {
+    if (!ask) return;
+    setBusy(true);
+    const r = await api("/api/sales", { body: body(ask.action === "delete") });
     setBusy(false);
     if (!r.ok) { toast(r.error, "error"); return; }
-    toast(`حُفظ هدف ${p.name}`, "success"); onSaved();
+    toast(ask.action === "delete" ? `حُذف هدف ${p.name}` : `حُفظ هدف ${p.name}`, "success"); setAsk(null); onSaved();
   }
+  const fmt = (x: number | null, b: Basis) => x === null ? NO_PRICE : b === "amount" ? money(x) : units(x);
+  const b0: Basis = ask?.annual_before?.basis ?? "amount", b1: Basis = ask?.annual_after?.basis ?? b0;
   return <div className="flex flex-wrap items-center gap-2 py-3">
     <div className="min-w-[9rem] flex-1">
       <div className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} /><b className="text-[13.5px] font-medium text-[var(--ink)]" dir="auto">{p.name}</b></div>
@@ -81,7 +95,24 @@ function GoalRow({ p, year, canEdit, onSaved }: { p: Prod; year: number; canEdit
       </div>
       <input inputMode="decimal" value={v} onChange={e => setV(e.target.value.replace(/[^\d.]/g, ""))} placeholder="الهدف السنوي" aria-label={`هدف ${p.name} ${basis === "amount" ? "بالريال" : "بالوحدات"}`} className={`${FIELD_SM} w-32 text-center tabular-nums`} />
       <span className="w-28 text-[11.5px] tabular-nums text-[var(--muted)]">{!other ? "" : basis === "amount" ? (other.units === null ? NO_PRICE : `= ${units(other.units)}`) : (other.amount === null ? NO_PRICE : `= ${money(other.amount)}`)}</span>
-      <button type="button" disabled={!dirty || busy} onClick={() => void save()} className={ACCENT_SM}>{busy ? "…" : "حفظ"}</button>
+      <button type="button" disabled={!dirty || busy} onClick={() => void preview(false)} className={ACCENT_SM}>{busy ? "…" : "حفظ"}</button>
+      {p.annual && <button type="button" disabled={busy} onClick={() => void preview(true)} className="min-h-9 rounded-xl px-2.5 text-[12px] font-medium text-[var(--danger)] hover:bg-[var(--surface-2)]">حذف الهدف</button>}
+      {ask && <Sheet title={`${ask.action === "delete" ? "حذف هدف" : "تعديل هدف"} ${p.name} · ${year}`} onClose={() => setAsk(null)} footer={<>
+        <button type="button" disabled={busy || !!ask.blocked} onClick={() => void confirm()} className={`${btnPrimary} flex-1`}>{busy ? "جارٍ الحفظ…" : ask.action === "delete" ? "تأكيد الحذف" : "تأكيد الحفظ"}</button>
+        <button type="button" onClick={() => setAsk(null)} className={btnGhost}>إلغاء</button></>}>
+        <div className="flex items-center justify-between gap-2 text-[13.5px]"><span className="text-[var(--muted)]">الهدف السنوي</span>
+          <span className="tabular-nums"><span className="text-[var(--muted)] line-through">{ask.annual_before ? fmt(ask.annual_before.value, b0) : "لا هدف"}</span> ← <b className="font-semibold text-[var(--ink)]">{ask.annual_after ? fmt(ask.annual_after.value, b1) : "لا هدف"}</b></span></div>
+        {ask.blocked && <Note tone="bad" className="mt-3">{ask.blocked}</Note>}
+        {ask.action === "delete" && <Note tone="warn" className="mt-3">يُحذف هدف السنة كلها مع توزيع الشهور والعيادات، فلا يبقى لهذا المنتج هدف في أي شهر من {year}.</Note>}
+        {ask.months.some(m => m.past) && <Note tone="warn" className="mt-3">يتغير هدف أشهر ماضية (المعلَّمة أدناه)، وهي الأشهر التي قد تكون عمولاتها احتُسبت في «المالية». راجعها قبل التأكيد.</Note>}
+        {ask.months.length > 0 ? <ul className="mt-3 divide-y divide-[var(--border)] rounded-2xl bg-[var(--surface-2)] px-3.5">{ask.months.map(m => <li key={m.month} className="flex items-center justify-between gap-2 py-2 text-[13px]">
+          <span className="text-[var(--ink)]">{mName(m.month)} <span className="text-[11.5px] text-[var(--muted)]">{[m.past ? "شهر ماضٍ" : "", m.now === "none" ? "يُلغى" : m.now === "auto" ? "تلقائي" : "محدد"].filter(Boolean).join(" · ")}</span></span>
+          <span className="tabular-nums"><span className="text-[var(--muted)] line-through">{fmt(m.before, b0)}</span> ← <b className="font-semibold text-[var(--ink)]">{fmt(m.after, b1)}</b></span>
+        </li>)}</ul> : <p className="mt-3 text-[13px] text-[var(--muted)]">لا يتغير هدف أي شهر.</p>}
+        {ask.clinics_cleared.length > 0 && <p className="mt-3 text-[12.5px] text-[var(--warn)]">يُلغى توزيع العيادات في: {ask.clinics_cleared.map(x => `${mName(x.month)} (${x.clinics} عيادة)`).join("، ")}.</p>}
+        {ask.unallocated > 0 && <p className="mt-3 text-[12.5px] text-[var(--warn)]">غير موزّع بعد التغيير: {fmt(ask.unallocated, b1)} — كل الشهور محددة ولا يحمله أي شهر.</p>}
+        <p className="mt-3 text-[12.5px] text-[var(--muted)]">تُحفظ نسخة من الهدف وتوزيعه قبل التغيير في سجل تغييرات الأهداف، ولا تُحذف.</p>
+      </Sheet>}
     </> : <div className="text-left text-[12.5px]">{p.annual ? <><b className="font-semibold tabular-nums text-[var(--ink)]">{money(p.annual.amount)}</b><div className="text-[11px] tabular-nums text-[var(--muted)]">{units(p.annual.units)} · الأساس {p.annual.basis === "amount" ? "مبلغ" : "وحدات"}</div></> : <span className="text-[var(--muted)]">لا هدف</span>}</div>}
   </div>;
 }
