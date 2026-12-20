@@ -7,6 +7,7 @@ import CommandPalette from "@/components/CommandPalette";
 import GlobalFx from "@/components/GlobalFx";
 import DeviceReport from "@/components/DeviceReport";
 import OfflineWarm from "@/components/OfflineWarm";
+import OfflineAccount from "@/components/OfflineAccount";
 import OfflineOutbox from "@/components/OfflineOutbox";
 import { getCurrentUser } from "@/lib/session";
 
@@ -14,7 +15,8 @@ type NavItem = { href: string; label: string; icon: string; show: boolean; group
 
 export async function AppShell({ role: role0, email, name, jobTitle, productName, children, active }: { role: string; email: string; name: string; jobTitle?: string; productName: string | null; children: React.ReactNode; active?: string }) {
   // sales manager: admin navigation for sales work, without company accounts (see lib/manager-scope)
-  const manager = !!(await getCurrentUser().catch(() => null))?.manager;
+  const me = await getCurrentUser().catch(() => null);
+  const manager = !!me?.manager;
   const role = manager ? "admin" : role0, isAdmin = role === "admin";
   const NAV: NavItem[] = [
     // ── primary: the field work (always visible) ──
@@ -50,7 +52,9 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
   const title = items.find((n) => isOn(n.href))?.label ?? "";
   const home = isAdmin ? "/admin" : "/";
 
-  return <div className="es-shell min-h-screen flex flex-col md:flex-row" dir="rtl">
+  // data-es-account: the account this page belongs to, read by the offline queues (lib/offline-account)
+  return <div className="es-shell min-h-screen flex flex-col md:flex-row" dir="rtl" data-es-account={me?.id} data-es-account-name={name}>
+    {me && <OfflineAccount account={me.id} />}
     <aside className="es-rail hidden md:flex" aria-label="القائمة الجانبية">
       <Link href={home} aria-label="eliteSkin — الرئيسية" className="es-rail-brand mb-2 mt-1 flex items-center gap-3 rounded-2xl px-2"><BrandMark size={42} /><span className="es-rail-name text-[17px] font-bold text-[var(--ink)]">الميدان</span></Link>
       <SidebarNav primary={primary} more={more} active={active} />

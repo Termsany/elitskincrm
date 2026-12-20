@@ -5,8 +5,10 @@ import { L } from "@/lib/fmt";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { FIELD, TONE } from "@/components/ui";
-import { classifyOfflineResponse, rejectionReason, SESSION_EXPIRED, type FailedVisit, type QueuedVisit } from "@/lib/idempotency-queue";
-import { dropFailedCheckin, dropQueuedCheckin, failedCheckins, postCheckin, queueCheckin, queuedCheckins, syncCheckins } from "@/lib/checkin-sync";
+import { classifyOfflineResponse, itemId, rejectionReason, SESSION_EXPIRED, SESSION_MOVED } from "@/lib/idempotency-queue";
+import { checkinQueueState, claimUnknownCheckin, dropFailedCheckin, dropQueuedCheckin, dropUnknownCheckin, postCheckin, queueCheckin, syncCheckins } from "@/lib/checkin-sync";
+import { onOfflineChange, storageFailureText, unreadableCopies, type StoreFailure } from "@/lib/offline-store";
+import type { QueueState } from "@/lib/offline-sync";
 import type { Waiting } from "@/lib/rep-home";
 
 type Doc = { id: string; name: string; clinic_name: string | null };
@@ -15,6 +17,9 @@ type ServerCheckin = { id: string; doctor_id: string; doctor_name: string; clini
 /** A check-in waiting for its visit: sent (on the server) or still on the phone. */
 export type CheckinRow = Waiting & { gps: boolean; sent: boolean; id?: string };
 type Pos = { lat: number; lng: number; accuracy_m: number } | null;
+/** A check-in the device could not keep: it lives in this page only, with its time and key, until a retry succeeds. */
+type Unsaved = { doctor: Doc; payload: { doctorId: string; clientKey: string; lat?: number; lng?: number; accuracy_m?: number }; at: Date; reason: StoreFailure };
+const EMPTY: QueueState = { mine: [], unknown: [], others: [], failed: [], storage: null };
 
 export const hm = (iso: string) => new Intl.DateTimeFormat(L, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" }).format(new Date(iso));
 const position = () => new Promise<Pos>(resolve => {
@@ -30,29 +35,41 @@ const position = () => new Promise<Pos>(resolve => {
 export function useCheckins(plan: PlanDoc[]) {
   const toast = useToast();
   const [server, setServer] = useState<ServerCheckin[]>([]);
-  const [queued, setQueued] = useState<QueuedVisit[]>([]);
-  const [failed, setFailed] = useState<FailedVisit[]>([]);
+  const [local, setLocal] = useState<QueueState>(EMPTY);
+  const [unsaved, setUnsaved] = useState<Unsaved[]>([]);
+  const [unreadable, setUnreadable] = useState(0);
+  const queued = local.mine, failed = local.failed;
   const [doctors, setDoctors] = useState<Doc[] | null>(null);
   const [open, setOpen] = useState(false); const [q, setQ] = useState(""); const [busy, setBusy] = useState("");
   const [pos, setPos] = useState<Pos | "wait">("wait");
   const posRef = useRef<Promise<Pos>>(Promise.resolve(null));
 
+  const readLocal = useCallback(() => { setLocal(checkinQueueState()); setUnreadable(unreadableCopies().length); }, []);
   const refresh = useCallback(async () => {
-    setQueued(queuedCheckins()); setFailed(failedCheckins());
+    readLocal();
     const j = await fetch("/api/visits/checkins", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
     if (j) setServer(j.checkins);
-  }, []);
+  }, [readLocal]);
   const sync = useCallback(async () => {
     const r = await syncCheckins().catch(() => null);
     if (r?.synced) toast(`أُرسل ${r.synced} حضور محفوظ على الجهاز`, "success");
     if (r?.failed) toast(`تعذر إرسال ${r.failed} حضور — راجع القائمة`, "error");
+    if (r?.stopped === "account") toast(SESSION_MOVED, "error");
     await refresh();
   }, [refresh, toast]);
   useEffect(() => {
     void sync();
     const on = () => { void sync(); };
-    window.addEventListener("online", on); return () => window.removeEventListener("online", on);
-  }, [sync]);
+    window.addEventListener("online", on);
+    const off = onOfflineChange(readLocal); // another tab saved, sent or deleted a check-in
+    return () => { window.removeEventListener("online", on); off(); };
+  }, [sync, readLocal]);
+  // a check-in the device could not keep exists only in this page: warn before it is closed
+  useEffect(() => {
+    if (!unsaved.length) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved.length]);
 
   const rows: CheckinRow[] = useMemo(() => [
     ...server.map(c => ({ key: c.id, id: c.id, doctor_id: c.doctor_id, doctor: c.doctor_name, at: c.checked_in_at, gps: c.lat !== null, sent: true })),
@@ -67,19 +84,35 @@ export function useCheckins(plan: PlanDoc[]) {
     const at = new Date(), clientKey = crypto.randomUUID();
     setBusy(d.id);
     const p = await posRef.current;
-    const payload = { doctorId: d.id, clientKey, ...(p || {}) };
+    await record(d, { doctorId: d.id, clientKey, ...(p || {}) }, at);
+    setBusy(""); setOpen(false); void refresh();
+  }
+  /** Sends the check-in; with no connection keeps it on the device. Says «حُفظ» only when the device really kept it. */
+  async function record(d: Doc, payload: Unsaved["payload"], at: Date) {
+    const settle = () => setUnsaved(u => u.filter(x => x.payload.clientKey !== payload.clientKey));
     try {
       const r = await postCheckin({ ...payload, checkedInAt: at.toISOString() });
-      const c = classifyOfflineResponse(r.status, r.redirected);
+      const c = classifyOfflineResponse(r.status, r.redirected, r.body);
+      if (c === "retry") throw new Error("retry");
+      settle();
       if (c === "success") toast(`سُجّل حضورك عند ${d.name}`, "success");
       else if (c === "quarantine") toast(rejectionReason(r.status, r.body), "error");
-      else if (c === "auth") toast(SESSION_EXPIRED, "error");
-      else throw new Error("retry");
+      else toast(c === "account" ? SESSION_MOVED : SESSION_EXPIRED, "error");
     } catch {
-      queueCheckin(payload, at, d.name);
-      toast("لا يوجد اتصال — حُفظ الحضور على الجهاز وسيُرسل تلقائيًا", "info");
+      const saved = await queueCheckin(payload, at, d.name);
+      if (saved.ok) { settle(); toast("لا يوجد اتصال — حُفظ الحضور على الجهاز وسيُرسل تلقائيًا", "info"); }
+      else {
+        setUnsaved(u => [...u.filter(x => x.payload.clientKey !== payload.clientKey), { doctor: d, payload, at, reason: saved.reason }]);
+        toast(`لم يُحفظ الحضور: لا يوجد اتصال، و${storageFailureText(saved.reason)}`, "error");
+      }
     }
-    setBusy(""); setOpen(false); void refresh();
+  }
+  /** Same check-in again — same time, same key — first to the server, then to the device. */
+  async function retryUnsaved(u: Unsaved) {
+    if (busy) return;
+    setBusy(u.doctor.id);
+    await record(u.doctor, u.payload, u.at);
+    setBusy(""); void refresh();
   }
   /** Check in at a doctor from today's plan without the picker (the location is taken now). */
   function checkIn(d: Doc) {
@@ -94,7 +127,7 @@ export function useCheckins(plan: PlanDoc[]) {
   }
   async function remove(r: CheckinRow) {
     if (!confirm(`حذف حضور ${r.doctor}؟`)) return;
-    if (!r.sent) { dropQueuedCheckin(r.key); void refresh(); return; }
+    if (!r.sent) { const w = await dropQueuedCheckin(r.key); if (!w.ok) toast(`تعذر الحذف: ${storageFailureText(w.reason)}`, "error"); void refresh(); return; }
     const res = await fetch(`/api/visits/checkins/${r.id}`, { method: "DELETE" }).catch(() => null);
     if (!res?.ok) toast("تعذر حذف الحضور", "error");
     void refresh();
@@ -105,9 +138,24 @@ export function useCheckins(plan: PlanDoc[]) {
   const fromPlan: Doc[] = plan.filter(p => !p.done).map(p => ({ id: p.doctor_id, name: p.doctor_name, clinic_name: p.clinic_name }));
   const list = s ? [...fromPlan, ...(doctors || []).filter(d => !planIds.has(d.id))].filter(d => `${d.name} ${d.clinic_name || ""}`.toLowerCase().includes(s)).slice(0, 30) : fromPlan;
 
-  const failedList = failed.length > 0 && <ul role="alert" className="space-y-1.5">{failed.map((f, i) => <li key={`${f.at}-${i}`} className={`flex items-center gap-2 rounded-2xl p-2.5 text-xs ${TONE.bad}`}>
-    <span className="min-w-0 flex-1">تعذر إرسال حضور <b dir="auto">{f.doctor}</b> ({hm(f.at)}): {f.reason}</span>
-    <button type="button" onClick={() => { dropFailedCheckin(i); setFailed(failedCheckins()); }} className="min-h-9 shrink-0 rounded-lg bg-[var(--surface)] px-2.5 font-medium text-[var(--ink)]">إخفاء</button></li>)}</ul>;
+  const act = "min-h-9 shrink-0 rounded-lg bg-[var(--surface)] px-2.5 font-medium text-[var(--ink)]";
+  const others = [...new Set(local.others.map(x => x.ownerName || "حساب آخر"))];
+  const notices = unsaved.length + failed.length + local.unknown.length + local.others.length + unreadable + (local.storage ? 1 : 0);
+  const failedList = notices > 0 && <ul role="alert" className="space-y-1.5">
+    {unsaved.map(u => <li key={u.payload.clientKey} className={`flex items-center gap-2 rounded-2xl p-2.5 text-xs ${TONE.bad}`}>
+      <span className="min-w-0 flex-1">حضورك عند <b dir="auto">{u.doctor.name}</b> ({hm(u.at.toISOString())}) <b>لم يُحفظ بعد</b>: لا يوجد اتصال، و{storageFailureText(u.reason)}. أبقِ هذه الصفحة مفتوحة ثم أعد المحاولة — يُحتفظ بالوقت نفسه.</span>
+      <button type="button" disabled={!!busy} onClick={() => void retryUnsaved(u)} className={act}>إعادة المحاولة</button></li>)}
+    {local.storage && <li className={`rounded-2xl p-2.5 text-xs ${TONE.bad}`}>تعذرت قراءة ما هو محفوظ على هذا الجهاز: {storageFailureText(local.storage)}. الحضور دون اتصال لن يُحفظ حتى يُحل ذلك.</li>}
+    {failed.map(f => <li key={itemId(f)} className={`flex items-center gap-2 rounded-2xl p-2.5 text-xs ${TONE.bad}`}>
+      <span className="min-w-0 flex-1">تعذر إرسال حضور <b dir="auto">{f.doctor}</b> ({hm(f.at)}): {f.reason}</span>
+      <button type="button" onClick={() => { void dropFailedCheckin(itemId(f)).then(readLocal); }} className={act}>إخفاء</button></li>)}
+    {local.unknown.map(x => <li key={itemId(x)} className={`flex flex-wrap items-center gap-2 rounded-2xl p-2.5 text-xs ${TONE.warn}`}>
+      <span className="min-w-0 flex-1">حضور محفوظ على هذا الجهاز دون حساب معروف: <b dir="auto">{x.doctor || "طبيب"}</b> ({hm(x.at)}). لن يُرسل إلا إذا أكدت أنه لك.</span>
+      <button type="button" onClick={() => { if (confirm("تأكيد أن هذا الحضور لك؟ سيُرسل باسم حسابك.")) void claimUnknownCheckin(itemId(x)).then(() => sync()); }} className={act}>هذا لي</button>
+      <button type="button" onClick={() => { if (confirm("حذف هذا الحضور من الجهاز نهائيًا؟")) void dropUnknownCheckin(itemId(x)).then(readLocal); }} className="min-h-9 shrink-0 rounded-lg px-2.5 font-medium text-[var(--danger)]">حذف</button></li>)}
+    {local.others.length > 0 && <li className={`rounded-2xl p-2.5 text-xs ${TONE.mute}`}>على هذا الجهاز {local.others.length} حضور غير مرسل يخص {others.join("، ")}. يبقى محفوظًا ويُرسل عند دخول صاحبه.</li>}
+    {unreadable > 0 && <li className={`rounded-2xl p-2.5 text-xs ${TONE.warn}`}>على هذا الجهاز {unreadable} نسخة من بيانات محفوظة تعذرت قراءتها. لم تُحذف — أبلغ المدير قبل مسح بيانات المتصفح.</li>}
+  </ul>;
 
   const picker = open && createPortal(<div dir="rtl" className="fixed inset-0 z-[70] flex items-end justify-center bg-[color-mix(in_oklab,var(--ink)_40%,transparent)] sm:items-center" onClick={() => !busy && setOpen(false)}>
     <div role="dialog" aria-modal="true" aria-label="تسجيل حضور" onClick={e => e.stopPropagation()} className="flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-[28px] bg-[var(--surface)] p-4 sm:rounded-[28px]">
