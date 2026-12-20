@@ -4,10 +4,12 @@ import { useToast } from "@/components/Toast";
 import { BAND, REACT, Ring, fd, secs, L } from "./viz";
 import { Icon } from "@/components/Icon";
 import { AREA, Pill, TONE } from "@/components/ui";
+import { FOLLOW_UP_LABEL, followUpState } from "@/lib/followup-state";
 
 type Detail = { visit: any; items: any[]; views: any[]; followups: any[]; followDone: boolean | null; previous: any[]; attachments: any[]; plan: any; review: any; day: any[] };
 const Section = ({ title, icon, children, right }: { title: string; icon: string; children: React.ReactNode; right?: React.ReactNode }) =>
   <section className="rounded-[20px] bg-[var(--surface-2)] p-3.5"><div className="mb-2.5 flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]"><Icon name={icon} size={16} className="text-[var(--ink-soft)]" />{title}</h3>{right}</div>{children}</section>;
+const FOLLOW_TONE = { done: "ok", missed: "bad", open: "mute" } as const;
 const chip = "rounded-full bg-[color-mix(in_oklab,var(--surface)_60%,transparent)] px-2.5 py-1 text-[11.5px] text-[var(--ink-soft)]";
 
 export default function VisitPanel({ id, canDelete = false, onClose, onOpen, onChanged }: { id: string; canDelete?: boolean; onClose: () => void; onOpen: (id: string) => void; onChanged?: () => void }) {
@@ -51,7 +53,8 @@ export default function VisitPanel({ id, canDelete = false, onClose, onOpen, onC
   };
   const parts: Array<[string, number, number]> = [["الموقع", v.parts.location, 25], ["المحتوى", v.parts.content, 45], ["النتيجة", v.parts.outcome, 15], ["الخطة", v.parts.plan, 15]];
   const pageSec = d.views.reduce((a: Record<string, number>, x: any) => { a[x.product_name || "—"] = (a[x.product_name || "—"] || 0) + x.seconds; return a; }, {});
-  const today = new Date().toISOString().slice(0, 10);
+  // the Riyadh business day decides «فائتة», never the UTC day (three hours behind after midnight)
+  const follow = followUpState(String(v.follow_up_at || ""), d.followDone);
   return <div className="space-y-2.5 rounded-[24px] bg-[var(--surface)] p-3">
     <div className="es-hero overflow-hidden rounded-[20px] p-4">
       <div className="flex items-start gap-3">
@@ -78,7 +81,7 @@ export default function VisitPanel({ id, canDelete = false, onClose, onOpen, onC
 
     {(d.items.length > 0 || v.follow_up_at || d.followups.length > 0) && <Section title="النتيجة" icon="sparkle">
       {d.items.length > 0 && <div className="space-y-1">{d.items.map((x: any, i: number) => <div key={i} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink-soft)]"><span><b className="font-medium text-[var(--ink)]">{x.kind === "sample" ? "عينة" : "طلب"}</b> · {x.product_name} × {x.quantity}</span><Pill tone={x.approval_status === "approved" ? "ok" : x.approval_status === "rejected" ? "bad" : "warn"}>{x.approval_status === "approved" ? "معتمد" : x.approval_status === "rejected" ? "مرفوض" : "قيد الانتظار"}</Pill></div>)}</div>}
-      {v.follow_up_at && <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink-soft)]"><span className="flex items-start gap-1.5"><Icon name="repeat" size={13} className="mt-0.5 shrink-0" /><span>متابعة يوم <b className="font-medium text-[var(--ink)]">{fd(v.follow_up_at)}</b>{v.follow_up_note ? ` — ${v.follow_up_note}` : ""}</span></span><Pill tone={d.followDone ? "ok" : v.follow_up_at < today ? "bad" : "mute"}>{d.followDone ? "تمت" : v.follow_up_at < today ? "فائتة" : "لم تتم بعد"}</Pill></div>}
+      {v.follow_up_at && <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink-soft)]"><span className="flex items-start gap-1.5"><Icon name="repeat" size={13} className="mt-0.5 shrink-0" /><span>متابعة يوم <b className="font-medium text-[var(--ink)]">{fd(v.follow_up_at)}</b>{v.follow_up_note ? ` — ${v.follow_up_note}` : ""}</span></span><Pill tone={FOLLOW_TONE[follow]}>{FOLLOW_UP_LABEL[follow]}</Pill></div>}
       {d.followups.map((x: any, i: number) => <div key={i} className="mt-1.5 rounded-xl bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink-soft)]">{x.title || x.note} · {x.due_at ? fd(x.due_at) : ""} <span className="text-[var(--muted)]">({x.completed_at ? "تمت" : x.status})</span></div>)}
     </Section>}
 

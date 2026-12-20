@@ -96,7 +96,7 @@ describe.skipIf(!TEST_DB.ok)(`withdrawing and sending a plan are all-or-nothing$
       const order = i % 2 ? ["withdraw", "approve"] as const : ["approve", "withdraw"] as const;
       for (const who of order) h.session.mockResolvedValueOnce(who === "approve" ? admin() : rep());
       const res = await Promise.all(order.map(who => patch(id, who === "approve" ? { status: "approved" } : { withdraw: true })));
-      const by = Object.fromEntries(order.map((who, n) => [who, res[n]])) as Record<"approve" | "withdraw", Response>;
+      const by = { approve: res[order.indexOf("approve")], withdraw: res[order.indexOf("withdraw")] };
       expect([by.approve.status, by.withdraw.status].sort()).toEqual([200, 409]);
       const final = await status(id), loser = by.approve.status === 409 ? by.approve : by.withdraw;
       expect((await loser.json()).error).toMatch(/حدّث الصفحة/);
