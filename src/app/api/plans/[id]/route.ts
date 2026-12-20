@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/guard";
-import { pool, query } from "@/lib/db";
+import { pool, query, transaction } from "@/lib/db";
 import { planItemsNow, planRequests } from "@/lib/plan-changes";
-import { notify } from "@/lib/notifications/notify";
+import { notify, pushSoon } from "@/lib/notifications/notify";
 import { ADMIN_PLAN_EDIT_ERROR } from "@/lib/agenda";
 import { planPeriodLabel } from "@/lib/plan-week-core";
 import { badId, validIds } from "@/lib/ids";
@@ -70,24 +70,36 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     } catch (e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
   }
 
-  // the rep takes back a plan the manager has not decided on yet, to edit it
+  // the rep takes back a plan the manager has not decided on yet, to edit it. The status change and its audit row are one
+  // transaction: a failed audit insert leaves the plan pending, and an approval racing this one makes exactly one of them win
+  // (the UPDATE waits for the other's row lock and re-checks status='pending').
   if (body.withdraw === true) {
-    const back = await query(`UPDATE plans SET status='draft', updated_at=now() WHERE id=$1 AND user_id=$2 AND status::text='pending' RETURNING id`, [id, user.id]);
-    if (!back.rowCount) return NextResponse.json({ error: "لا يمكن سحب هذه الخطة — ربما اعتُمدت بالفعل. حدّث الصفحة" }, { status: 409 });
-    await query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'withdrawn','plan',$2,$3)`, [user.id, id, JSON.stringify({ from: "pending", to: "draft" })]);
+    const done = await transaction(async c => {
+      const back = await c.query(`UPDATE plans SET status='draft', updated_at=now() WHERE id=$1 AND user_id=$2 AND status::text='pending' RETURNING id`, [id, user.id]);
+      if (!back.rowCount) return false;
+      await c.query(`INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'withdrawn','plan',$2,$3)`, [user.id, id, JSON.stringify({ from: "pending", to: "draft" })]);
+      return true;
+    });
+    if (!done) return NextResponse.json({ error: "لا يمكن سحب هذه الخطة — ربما اعتُمدت بالفعل. حدّث الصفحة" }, { status: 409 });
     return NextResponse.json({ ok: true });
   }
   if (body.submit !== true) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
-  const sent = await query(`UPDATE plans SET status='pending', updated_at=now() WHERE id=$1 AND user_id=$2 AND status::text IN ('draft','needs_revision')
-      AND EXISTS (SELECT 1 FROM plan_items pi WHERE pi.plan_id=plans.id) RETURNING period_start::text ps`, [id, user.id]);
-  if (!sent.rowCount) {
+  // sending the plan and recording the manager's notification are one transaction: no «pending» plan nobody was told about
+  const sent = await transaction(async c => {
+    const r = await c.query<{ ps: string }>(`UPDATE plans SET status='pending', updated_at=now() WHERE id=$1 AND user_id=$2 AND status::text IN ('draft','needs_revision')
+        AND EXISTS (SELECT 1 FROM plan_items pi WHERE pi.plan_id=plans.id) RETURNING period_start::text ps`, [id, user.id]);
+    if (!r.rowCount) return null;
+    await notify({ kind: "plan_pending", to: { group: "staff" }, planId: id, message: `${user.name} أرسل خطة أسبوع ${r.rows[0].ps} للاعتماد` }, c);
+    return r.rows[0];
+  });
+  if (!sent) {
     const cur = (await query<{ user_id: string; status: string; n: number }>(`SELECT user_id, status::text status, (SELECT count(*)::int FROM plan_items pi WHERE pi.plan_id=plans.id) n FROM plans WHERE id=$1`, [id])).rows[0];
     if (!cur) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
     if (cur.user_id !== user.id) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
     if (!cur.n) return NextResponse.json({ error: "أضف زيارة واحدة على الأقل قبل الإرسال" }, { status: 400 });
     return NextResponse.json({ error: "أُرسلت هذه الخطة بالفعل — حدّث الصفحة" }, { status: 409 });
   }
-  await notify({ kind: "plan_pending", to: { group: "staff" }, planId: id, message: `${user.name} أرسل خطة أسبوع ${sent.rows[0].ps} للاعتماد` });
+  pushSoon(); // the notification is committed: send it to phones now instead of on the worker's next minute
   return NextResponse.json({ ok: true });
 }
 

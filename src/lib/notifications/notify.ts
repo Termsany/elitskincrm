@@ -75,6 +75,8 @@ export async function notify(input: NotifyInput, db: NotifyDb = pool): Promise<{
 }
 
 let pending: ReturnType<typeof setTimeout> | null = null;
+/** For callers that wrote inside their own transaction: call after COMMIT to push now rather than on the worker's next round. */
+export function pushSoon() { kickPush(); }
 /** Sends new notifications to phones right away (coalesced); the worker's minute round covers anything this misses. */
 function kickPush() {
   if (pending || process.env.NODE_ENV === "test") return;
