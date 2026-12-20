@@ -2,10 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { Client } from 'pg';
 import { ACTION_CENTER_SQL, actionCenterValues, ACTION_CARDS } from '@/lib/admin-action-center';
 import { HR_KINDS } from '@/lib/hr';
+import { TEST_DB, dbSkipNote } from './helpers/test-db';
 
-// Run DB integration via builder with PGHOST/PGUSER/PGPASSWORD/PGDATABASE (or DATABASE_URL).
-// Plain unit-test runs without a configured DB explicitly skip this integration test.
-describe.skipIf(!process.env.PGHOST && !process.env.DATABASE_URL)('admin action center query', () => {
+// Needs a disposable test database (tests/helpers/test-db.ts); it only creates temporary tables inside a rolled-back transaction.
+describe.skipIf(!TEST_DB.ok)(`admin action center query${dbSkipNote}`, () => {
   it('counts exact workflow states, excludes terminal/archived/null/today tasks, keeps full counts separate from queue limits', async () => {
     const db = new Client({ connectionString: process.env.DATABASE_URL });
     await db.connect();

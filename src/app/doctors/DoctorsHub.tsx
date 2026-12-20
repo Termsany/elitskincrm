@@ -102,7 +102,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
   useEffect(() => { fetch("/api/doctor-requests", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => j && setPending((j.requests || []).filter((x: { status: string }) => x.status === "pending").length)).catch(() => {}); }, [reload, tab]);
   const toggleFav = (id: string) => setFav(f => { const n = f.includes(id) ? f.filter(x => x !== id) : [...f, id]; try { localStorage.setItem(FAV, JSON.stringify(n)); } catch { /* */ } return n; });
 
-  const all = rows || [];
+  const all = useMemo(() => rows || [], [rows]);
   const cities = useMemo(() => [...new Set(all.map(d => d.city).filter(Boolean) as string[])].sort(), [all]);
   const clinics = useMemo(() => [...new Set(all.map(d => d.clinic_name).filter(Boolean) as string[])].sort(), [all]);
   const todayStr = today();

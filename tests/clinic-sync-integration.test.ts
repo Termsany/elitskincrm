@@ -1,8 +1,11 @@
 import {describe,it,expect} from 'vitest';
 import {pool} from '@/lib/db';
 import {readFileSync} from 'node:fs';
+import {TEST_DB,dbSkipNote} from './helpers/test-db';
 
-describe.skipIf(!process.env.DATABASE_URL?.includes('@forecast-sync-test-pg'))('doctor clinic identity synchronization (disposable database)',()=>{
+// Disposable test database only (tests/helpers/test-db.ts); every case runs inside a transaction that is rolled back.
+
+describe.skipIf(!TEST_DB.ok)(`doctor clinic identity synchronization (disposable database)${dbSkipNote}`,()=>{
  it('shares identity by normalized clinic name and city but keeps different cities distinct',async()=>{
   const c=await pool.connect();try{await c.query('BEGIN');
    const a=await c.query("INSERT INTO doctors(name,clinic_name,city) VALUES('Test A','  Nile Clinic  ','Riyadh') RETURNING clinic_id");
@@ -25,7 +28,7 @@ describe.skipIf(!process.env.DATABASE_URL?.includes('@forecast-sync-test-pg'))('
 });
 
 
-describe.skipIf(!process.env.DATABASE_URL?.includes('@forecast-sync-test-pg'))('clinic migration against isolated disposable schema',()=>{
+describe.skipIf(!TEST_DB.ok)(`clinic migration against isolated disposable schema${dbSkipNote}`,()=>{
  it('preserves existing links and adopts a unique existing clinic for later inserts',async()=>{
   const c=await pool.connect();try{await c.query('BEGIN');
    await c.query('CREATE SCHEMA clinic_migration_probe');await c.query('SET LOCAL search_path TO clinic_migration_probe,public');

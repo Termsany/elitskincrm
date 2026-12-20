@@ -11,6 +11,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:ci": "vitest run --reporter=default --reporter=json --outputFile=test-results.json",
+    "test:skipped": "node scripts/skipped-tests-report.mjs",
+    "test:seed": "node scripts/test-seed.mjs",
+    "test:restore-drill": "bash scripts/restore-drill.sh --fixture",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs"
   },
   "dependencies": {

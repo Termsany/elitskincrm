@@ -1,11 +1,13 @@
 -- The migration runner wraps this file in BEGIN/COMMIT; block concurrent inserts, updates and deletes until the guarded reset commits.
 LOCK TABLE rep_monthly_sales, forecast_sales, forecast_targets IN ACCESS EXCLUSIVE MODE;
 -- Abort the legacy reset if any count changed after the approved backup.
+-- A database with no legacy rows at all (a fresh install, CI, a restore drill) has nothing to protect and goes through.
 DO $$ BEGIN
- IF (SELECT count(*) FROM rep_monthly_sales) <> 3 OR
+ IF ((SELECT count(*) FROM rep_monthly_sales) <> 3 OR
     (SELECT count(*) FROM forecast_sales) <> 3 OR
     (SELECT count(*) FROM forecast_sales WHERE status='approved') <> 3 OR
-    (SELECT count(*) FROM forecast_targets) <> 1 THEN
+    (SELECT count(*) FROM forecast_targets) <> 1)
+    AND ((SELECT count(*) FROM rep_monthly_sales) + (SELECT count(*) FROM forecast_sales) + (SELECT count(*) FROM forecast_targets)) > 0 THEN
   RAISE EXCEPTION 'Legacy sales/target counts changed; restore or review before migration';
  END IF;
 END $$;

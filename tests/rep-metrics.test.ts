@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { countedPlan, DONE, isDone, itemDone, monthDays, monthFrac, visitDay } from "@/lib/rep-metrics";
+import { TEST_DB, dbSkipNote } from "./helpers/test-db";
 
 describe("rep-metrics definitions", () => {
   it("a done visit is completed or follow-up, on its Riyadh day", () => {
@@ -22,8 +23,9 @@ describe("rep-metrics definitions", () => {
 });
 
 // One fixture, four screens: the admin home, team plans, the reps list/report hub and the score must agree. Local database only.
-const LOCAL = !!process.env.DATABASE_URL?.includes("/crm2?host=/var/run/postgresql");
-describe.skipIf(!LOCAL)("plan % agrees everywhere (local database)", async () => {
+// Against a disposable test database only (tests/helpers/test-db.ts decides; never a shared or production one).
+const LOCAL = TEST_DB.ok;
+describe.skipIf(!LOCAL)(`plan % agrees everywhere (test database)${dbSkipNote}`, async () => {
   const { pool, query } = await import("@/lib/db");
   const { planAdherence } = await import("@/lib/rep-metrics");
   const { todayBoard } = await import("@/lib/visit-intel");

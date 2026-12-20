@@ -6,6 +6,7 @@ vi.mock("@/lib/visit-insights", () => ({ analyzeVisit: vi.fn(async () => {}) }))
 
 import { POST as postVisit } from "@/app/api/visits/route";
 import { PATCH as patchFollowups } from "@/app/api/followups/route";
+import { TEST_DB, dbSkipNote } from "./helpers/test-db";
 
 const req = (method: string, body: unknown) => new Request("http://x", { method, body: JSON.stringify(body) });
 
@@ -19,8 +20,9 @@ describe("reopening follow-ups (route level, before the database)", () => {
   });
 });
 
-const LOCAL = !!process.env.DATABASE_URL?.includes("/crm2?host=/var/run/postgresql");
-describe.skipIf(!LOCAL)("a visit closes the doctor's open follow-up, with «تراجع» (local database)", async () => {
+// Against a disposable test database only (tests/helpers/test-db.ts decides; never a shared or production one).
+const LOCAL = TEST_DB.ok;
+describe.skipIf(!LOCAL)(`a visit closes the doctor's open follow-up, with «تراجع» (test database)${dbSkipNote}`, async () => {
   const { query } = await import("@/lib/db");
   let rep = "", doc = "", fu = "", other = "";
   beforeAll(async () => {

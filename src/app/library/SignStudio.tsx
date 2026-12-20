@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { pdfjs, renderPage } from "@/components/detailing/pdf";
+import { pdfjs, renderPage, type PdfDoc, type PdfRenderTask } from "@/components/detailing/pdf";
 import { useToast } from "@/components/Toast";
 import { SignaturePad, assetUrl, fileUrl, saveFile, type Asset, type LFile } from "./ui";
 import { Icon } from "@/components/Icon";
@@ -47,12 +47,12 @@ export default function SignStudio({ file, onClose, onDone, requestId, requestNo
   const toast = useToast();
   const [assets, setAssets] = useState<Asset[]>([]); const [canStamp, setCanStamp] = useState(false);
   const [ratio, setRatio] = useState<Record<string, number>>({});
-  const [doc, setDoc] = useState<any>(null); const [pages, setPages] = useState(1); const [n, setN] = useState(1);
+  const [doc, setDoc] = useState<PdfDoc | null>(null); const [pages, setPages] = useState(1); const [n, setN] = useState(1);
   const [err, setErr] = useState(""); const [pls, setPls] = useState<Pl[]>([]); const [sel, setSel] = useState<string | null>(null);
   const [armed, setArmed] = useState<string | null>(null); const [footer, setFooter] = useState(true); const [team, setTeam] = useState(false);
   const [saving, setSaving] = useState(false); const [done, setDone] = useState<{ id: string; ref: string; name: string } | null>(null);
   const [manage, setManage] = useState(false); const [size, setSize] = useState({ w: 0, h: 0 });
-  const task = useRef<any>(null);
+  const task = useRef<PdfRenderTask | null>(null);
   const stage = useRef<HTMLDivElement>(null); const canvas = useRef<HTMLCanvasElement>(null); const sheet = useRef<HTMLDivElement>(null);
   const isImg = file.mime !== "application/pdf";
   const [imgNat, setImgNat] = useState<{ w: number; h: number } | null>(null);
@@ -67,7 +67,7 @@ export default function SignStudio({ file, onClose, onDone, requestId, requestNo
   useEffect(() => { void loadAssets(); }, [loadAssets]);
   useEffect(() => {
     if (isImg) { const im = new Image(); im.onload = () => setImgNat({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => setErr("تعذر فتح الصورة"); im.src = fileUrl(file); return; }
-    let d: any = null; let dead = false;
+    let d: PdfDoc | null = null; let dead = false;
     pdfjs().then(m => m.getDocument({ url: fileUrl(file), withCredentials: true }).promise).then(x => { d = x; if (dead) { x.loadingTask.destroy(); return; } setDoc(x); setPages(x.numPages); }).catch(() => setErr("تعذر فتح الملف — قد يكون ملف PDF تالفًا أو محميًا بكلمة مرور"));
     return () => { dead = true; d?.loadingTask?.destroy?.(); };
   }, [file.src, file.id]); // eslint-disable-line react-hooks/exhaustive-deps

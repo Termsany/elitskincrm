@@ -363,7 +363,7 @@ function ImageTab({ p, onChanged }: { p: SP; onChanged: () => void }) {
     <div className="grid sm:grid-cols-2 gap-6 items-start">
       <div onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) void send(f); }} onClick={() => input.current?.click()}
         className={`grid aspect-square cursor-pointer place-items-center overflow-hidden rounded-[24px] border-2 border-dashed ${over ? "border-[var(--accent-strong)] bg-[var(--accent-soft)]" : "border-[var(--border)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)]"}`}>
-        {p.image_available ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={`/api/admin/products/${p.id}/image?v=${v}-${p.content_updated_at}`} alt="" className="h-full w-full object-contain" />
+        {p.image_available ? <img src={`/api/admin/products/${p.id}/image?v=${v}-${p.content_updated_at}`} alt="" className="h-full w-full object-contain" />
           : <div className="p-6 text-center"><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[var(--surface)] text-[var(--accent-text)]"><Icon name="upload" size={22} /></span><div className="mt-3 font-semibold text-[var(--ink)]">اسحب صورة المنتج هنا</div><div className="text-xs text-[var(--muted)]">JPG / PNG / WEBP</div></div>}
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) void send(f); e.target.value = ""; }} />
       </div>

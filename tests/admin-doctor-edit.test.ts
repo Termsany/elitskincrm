@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({ session: vi.fn() }));
 vi.mock("@/lib/session", () => ({ getCurrentUser: mocks.session }));
 
 import { doctorUpdateSchema } from "@/lib/validation";
+import { TEST_DB, dbSkipNote } from "./helpers/test-db";
 
 describe("admin doctor edit schema", () => {
   it("keeps e-mail, uppercases the class and rejects unknown classes and states", () => {
@@ -14,8 +15,9 @@ describe("admin doctor edit schema", () => {
   });
 });
 
-const LOCAL = !!process.env.DATABASE_URL?.includes("/crm2?host=/var/run/postgresql");
-describe.skipIf(!LOCAL)("PATCH /api/admin/doctors/[id] (local database)", async () => {
+// Against a disposable test database only (tests/helpers/test-db.ts decides; never a shared or production one).
+const LOCAL = TEST_DB.ok;
+describe.skipIf(!LOCAL)(`PATCH /api/admin/doctors/[id] (test database)${dbSkipNote}`, async () => {
   const { query } = await import("@/lib/db");
   const { PATCH } = await import("@/app/api/admin/doctors/[id]/route");
   let doctorId = "", adminId = "";

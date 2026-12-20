@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Brings the VPS to origin/main: fast-forwards the local checkout, rebuilds
-# the app image and redeploys. Run by the GitHub "Deploy to VPS" workflow
-# (and safe to run by hand or from cron).
+# Brings the VPS to a checked commit of origin/main: checks that commit out, rebuilds the app image and redeploys.
+# Run by the GitHub "Deploy to VPS" workflow as `auto-deploy.sh <sha>`, where <sha> is the commit whose checks
+# passed (see scripts/deploy-target.sh). Run by hand without a SHA it deploys origin/main's head and says so.
 #
 # What counts as "deployed" is the commit recorded in .git/deployed-sha,
 # written only after a build + health check succeeded — NOT the checkout's
 # HEAD. So a failed build is retried on the next run instead of being
 # reported as "up to date" while the old version keeps running.
 #
-# Safe by design: never force-resets over local history, refuses to touch a
-# dirty working tree, and only swaps containers after a successful build (a
-# failed build leaves the currently running app untouched).
+# Safe by design: never discards commits, refuses to touch a dirty working
+# tree, deploys only commits that are part of origin/main, never goes back to
+# an older commit than the one running, and only swaps containers after a
+# successful build (a failed build leaves the currently running app untouched).
 set -euo pipefail
 cd /opt/elite-crm
 
@@ -33,13 +34,28 @@ fi
 
 state_file=.git/deployed-sha
 self_sum="$(sha1sum < "$0")"
+remote_head=""
+
+# the commit to deploy: the one the workflow checked, never "whatever main is by now"
+. scripts/deploy-target.sh
+if ! requested="$(requested_sha "${1:-}")"; then
+  log "FAIL: the requested commit is not a full 40-character SHA — nothing deployed."
+  exit 2
+fi
 
 git fetch origin main --quiet
-remote_head="$(git rev-parse origin/main)"
+if ! remote_head="$(deploy_target "$requested")"; then
+  fail "requested commit $requested is not part of origin/main — nothing deployed." "طُلب نشر نسخة ليست ضمن الفرع الرئيسي، فلم يُنشر شيء. النسخة السابقة ما زالت تعمل."
+fi
 deployed="$(cat "$state_file" 2>/dev/null || echo none)"
+if [ -n "$requested" ]; then
+  log "requested $requested (origin/main is at $(git rev-parse origin/main))"
+else
+  log "WARN: no commit was requested — deploying origin/main's head $remote_head without knowing that its checks passed"
+fi
 
-if [ "$deployed" = "$remote_head" ]; then
-  log "up to date ($remote_head)"
+if already_deployed "$remote_head" "$deployed"; then
+  if [ "$deployed" = "$remote_head" ]; then log "up to date ($remote_head)"; else log "up to date: the running version $deployed already contains $remote_head"; fi
   exit 0
 fi
 
@@ -47,12 +63,19 @@ if [ -n "$(git status --porcelain)" ]; then
   fail "working tree has uncommitted changes — refusing to auto-deploy over them. Resolve manually." "توجد تعديلات يدوية على الخادم منعت التحديث. النسخة السابقة ما زالت تعمل."
 fi
 
-# Fast-forward only: never discards commits, never force-overwrites history.
-if ! git merge --ff-only origin/main --quiet; then
-  fail "local main has diverged from origin/main (not a fast-forward) — needs manual resolution." "نسخة الخادم تختلف عن GitHub وتحتاج إلى تدخل يدوي. النسخة السابقة ما زالت تعمل."
+# Check out exactly the commit to deploy (detached): the image is built from this tree and nothing else. No branch is
+# moved and no commit is discarded; local commits that are not on origin/main stop the deploy as before.
+if ! git merge-base --is-ancestor HEAD origin/main; then
+  fail "the server checkout has commits that are not on origin/main — needs manual resolution." "نسخة الخادم تختلف عن GitHub وتحتاج إلى تدخل يدوي. النسخة السابقة ما زالت تعمل."
+fi
+if ! git checkout --quiet --detach "$remote_head"; then
+  fail "could not check out $remote_head — needs manual resolution." "تعذر تجهيز النسخة الجديدة على الخادم. النسخة السابقة ما زالت تعمل."
+fi
+if [ "$(git rev-parse HEAD)" != "$remote_head" ]; then
+  fail "the checkout is not at $remote_head after checkout — nothing deployed." "تعذر تجهيز النسخة الجديدة على الخادم. النسخة السابقة ما زالت تعمل."
 fi
 
-# this script may have just been updated by the merge: run the new version (once) so fixes apply now
+# this script may have just been updated by the checkout: run the new version (once) so fixes apply now
 if [ -z "${DEPLOY_REEXEC:-}" ] && [ "$(sha1sum < "$0")" != "$self_sum" ]; then
   log "deploy script changed — running the new version"
   exec 9>&-

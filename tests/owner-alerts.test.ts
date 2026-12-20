@@ -10,6 +10,7 @@ import {
 import { notificationText, kindDef, DAILY_KINDS, notificationHref } from "@/lib/notifications/registry";
 import { payloadFor } from "@/lib/push";
 import { SCHEDULED_JOBS } from "../scripts/plan-reminder-worker.mjs";
+import { TEST_DB, dbSkipNote } from "./helpers/test-db";
 
 const session = vi.hoisted(() => ({ user: null as null | Record<string, unknown> }));
 vi.mock("@/lib/session", () => ({ getCurrentUser: async () => session.user }));
@@ -133,9 +134,9 @@ describe("schedule and endpoint", () => {
   });
 });
 
-// Against the local test database only (never a shared one).
-const LOCAL = !!process.env.DATABASE_URL?.includes("/crm2?host=/var/run/postgresql");
-describe.skipIf(!LOCAL)("owner alerts (local database)", async () => {
+// Against a disposable test database only (tests/helpers/test-db.ts decides; never a shared or production one).
+const LOCAL = TEST_DB.ok;
+describe.skipIf(!LOCAL)(`owner alerts (test database)${dbSkipNote}`, async () => {
   const { query, pool } = await import("@/lib/db");
   const { aDoctorRows, runOwnerAlerts, dueItems, markAlerted } = await import("@/lib/owner-alerts");
   const visits = await import("@/app/api/visits/route");

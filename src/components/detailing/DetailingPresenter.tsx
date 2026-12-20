@@ -131,7 +131,7 @@ export default function DetailingPresenter({ products, startId, startBrochureId,
               return <button key={p.id} onClick={() => switchProduct(p.id)}
                 className={`group flex items-center gap-2 shrink-0 rounded-2xl pl-3 pr-1.5 py-1.5 text-sm font-semibold transition ${on ? glassOn : glass}`}>
                 <span className="h-8 w-8 rounded-xl overflow-hidden grid place-items-center text-xs font-semibold text-[var(--on-stage)] shrink-0" style={{ background: p.color }}>
-                  {p.image_available ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={imageUrl(p.id, admin)} alt="" className="h-full w-full object-cover" /> : p.name.slice(0, 2)}
+                  {p.image_available ? <img src={imageUrl(p.id, admin)} alt="" className="h-full w-full object-cover" /> : p.name.slice(0, 2)}
                 </span>
                 <span className="whitespace-nowrap">{p.name}</span>
                 {r ? <span title={REACTIONS.find(x => x[0] === r)?.[1]}><Icon name={RX_ICON[r]} size={14} /></span> : seen && !on ? <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" /> : null}
@@ -206,7 +206,7 @@ function NoBrochure({ p, admin }: { p: DetailProduct; admin: boolean }) {
     <div className="h-full grid place-items-center p-6">
       <div className="max-w-xl w-full rounded-[24px] bg-[var(--surface)] text-[var(--ink)] overflow-hidden">
         <div className="h-48 grid place-items-center text-5xl font-semibold text-[var(--on-stage)]" style={{ background: p.color }}>
-          {p.image_available ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={imageUrl(p.id, admin)} alt="" className="h-full w-full object-contain bg-[var(--field)]" /> : p.name}
+          {p.image_available ? <img src={imageUrl(p.id, admin)} alt="" className="h-full w-full object-contain bg-[var(--field)]" /> : p.name}
         </div>
         <div className="p-6 space-y-2">
           <div className="es-card-title !text-2xl">{p.name}</div>

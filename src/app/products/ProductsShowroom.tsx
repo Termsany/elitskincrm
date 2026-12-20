@@ -119,7 +119,7 @@ export default function ProductsShowroom({ doctors, canVisit }: { doctors: Docto
               <button onClick={() => setPresent({ id: p.id })} className="block w-full text-right">
                 <div className="relative h-56" style={{ background: `linear-gradient(135deg, ${p.color}, ${p.color}cc)` }}>
                   {b ? <BrochureCover url={brochureUrl(b.id)} mime={b.mime} className="absolute inset-3 rounded-2xl es-paper" />
-                    : p.image_available ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={imageUrl(p.id)} alt="" className="absolute inset-3 h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] rounded-2xl es-paper object-contain" />
+                    : p.image_available ? <img src={imageUrl(p.id)} alt="" className="absolute inset-3 h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] rounded-2xl es-paper object-contain" />
                     : <div className="absolute inset-0 grid place-items-center px-4 text-center text-3xl font-semibold text-[white]">{p.name}</div>}
                   <div className="absolute inset-0 grid place-items-end p-4 opacity-0 transition group-hover:opacity-100"><span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--ink)]"><Icon name="expand" size={15} />ابدأ العرض</span></div>
                 </div>

@@ -14,6 +14,7 @@ import { POST as autoPlan } from "@/app/api/plans/auto/route";
 import { PATCH as decidePlan } from "@/app/api/plans/[id]/route";
 import { POST as saveFreq } from "@/app/api/plans/frequencies/route";
 import { GET as coverage } from "@/app/api/plans/coverage/route";
+import { TEST_DB, dbSkipNote } from "./helpers/test-db";
 
 const D = "00000000-0000-4000-8000-0000000000d1";
 const ADMIN = { id: "a", role: "admin", name: "المدير" };
@@ -85,9 +86,9 @@ describe("the admin reviews plans and never edits them (route level, before the 
   });
 });
 
-// Against the local test database only (never a shared one).
-const LOCAL = !!process.env.DATABASE_URL?.includes("/crm2?host=/var/run/postgresql");
-describe.skipIf(!LOCAL)("weekly plans (local database)", async () => {
+// Against a disposable test database only (tests/helpers/test-db.ts decides; never a shared or production one).
+const LOCAL = TEST_DB.ok;
+describe.skipIf(!LOCAL)(`weekly plans (test database)${dbSkipNote}`, async () => {
   const { pool, query } = await import("@/lib/db");
   const { addPlanItem, movePlanItem, removePlanItem, reviewChangeRequest } = await import("@/lib/agenda");
   const created: string[] = [];

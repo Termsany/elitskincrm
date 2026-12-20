@@ -6,7 +6,7 @@ import { isDone, lastVisitSql } from "@/lib/rep-metrics";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  const { user: u, denied } = await requireAdmin();
+  const { denied } = await requireAdmin();
   if (denied) return denied;
   const id = new URL(req.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "اختر العيادة" }, { status: 400 });
@@ -24,7 +24,7 @@ export async function GET(req: Request) {
         COALESCE((SELECT sum(vi.quantity)::int FROM visit_items vi JOIN visits v2 ON v2.id=vi.visit_id JOIN doctors d2 ON d2.id=v2.doctor_id WHERE d2.clinic_id=$1 AND vi.product_id=p.id AND vi.kind='sample' AND v2.visited_at > now()-interval '6 months'),0) sampled
       FROM visit_presented_products pp JOIN visits v ON v.id=pp.visit_id JOIN doctors d ON d.id=v.doctor_id JOIN products p ON p.id=pp.product_id
       WHERE d.clinic_id=$1 AND v.visited_at > now()-interval '6 months'
-      GROUP BY p.name ORDER BY presented DESC`, [id]),
+      GROUP BY p.id, p.name ORDER BY presented DESC, p.name`, [id]),
     query<{ date: string; doctor: string; rep: string; status: string; notes: string }>(
       `SELECT (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text date, d.name doctor, u.name rep, v.status::text status, COALESCE(v.notes,'') notes
       FROM visits v JOIN doctors d ON d.id=v.doctor_id JOIN users u ON u.id=v.sales_rep_id

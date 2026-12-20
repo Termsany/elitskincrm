@@ -9,7 +9,7 @@ const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 const newPassword = () => Array.from({ length: 12 }, () => CHARS[randomInt(CHARS.length)]).join("");
 
 export async function GET() {
-  const { user, denied } = await requireAdmin();
+  const { denied } = await requireAdmin();
   if (denied) return denied;
   const r = await query(`SELECT r.id, r.requested_at, u.name, u.email, u.role::text role FROM password_reset_requests r JOIN users u ON u.id=r.user_id WHERE r.handled_at IS NULL ORDER BY r.requested_at`);
   return NextResponse.json({ requests: r.rows });

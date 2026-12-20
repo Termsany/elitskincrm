@@ -564,7 +564,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
         </div>
         {files.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">{files.map(item => (
           <div key={item.id} className="relative overflow-hidden rounded-xl bg-[var(--surface-2)]">
-            <div className="aspect-square bg-[var(--surface-2)]">{item.preview ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={item.preview} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-xs font-semibold text-[var(--ink-soft)]">PDF</div>}</div>
+            <div className="aspect-square bg-[var(--surface-2)]">{item.preview ? <img src={item.preview} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-xs font-semibold text-[var(--ink-soft)]">PDF</div>}</div>
             {item.state === "uploading" && <div className="absolute inset-x-0 bottom-0 h-1.5 bg-[var(--surface-3)]"><div className="h-full bg-[var(--accent-strong)]" style={{ width: `${item.progress}%` }} /></div>}
             {item.state === "done" && <span className="absolute left-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-[var(--accent-strong)] text-[var(--surface)]"><Icon name="check" size={13} /></span>}
             {item.state === "error" && <div className="absolute inset-x-0 bottom-0 truncate bg-[var(--danger)] p-0.5 text-center text-[10px] text-[var(--surface)]">{item.error || "تعذر"}</div>}
