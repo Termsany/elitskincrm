@@ -15,7 +15,7 @@ import { addDays } from "@/lib/fmt";
  * The sales page's one API (lib/targets does the work).
  * GET ?view=follow|year|month|invoices|doctors[&rep=] — a rep sees only himself; the owner and the sales manager pick a rep.
  * GET ?view=team|products|targets|rep-goals|growth|movement|stages[&month=] · samples[&days=] — owner and sales manager.
- * POST {action:"annual"|"rep-month"} owner only · {action:"months"|"clinics"} the rep on his own products (current month on) or the owner.
+ * POST {action:"annual"|"rep-month"} owner only (annual: `dry` previews the effect, `delete: true` is the only way to remove a target) · {action:"months"|"clinics"} the rep on his own products (current month on) or the owner.
  * The sales manager reads everything here and writes nothing (403).
  */
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -94,7 +94,7 @@ export async function POST(req: Request) {
   if (!b) return bad("طلب غير صحيح");
   const today = riyadhToday();
   try {
-    if (b.action === "annual") return NextResponse.json({ ok: true, ...(await setAnnual(u, b as Parameters<typeof setAnnual>[1])) });
+    if (b.action === "annual") return NextResponse.json({ ok: true, ...(await setAnnual(u, b as Parameters<typeof setAnnual>[1], today)) });
     if (b.action === "months") return NextResponse.json({ ok: true, ...(await setMonths(u, b as Parameters<typeof setMonths>[1], today)) });
     if (b.action === "rep-month") return NextResponse.json({ ok: true, ...(await setRepMonth(u, b as Parameters<typeof setRepMonth>[1], today)) });
     if (b.action === "clinics") return NextResponse.json({ ok: true, ...(await setClinics(u, b as Parameters<typeof setClinics>[1], today)) });

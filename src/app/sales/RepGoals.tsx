@@ -76,7 +76,7 @@ export default function RepGoals({ today }: { today: string }) {
           <tbody>{d.reps.map(g => {
             const v = draft[g.rep_id] ?? "", n = Number(v) || 0, dirty = n > 0 && Math.round(n) !== Math.round(g.target);
             return <tr key={g.rep_id} className="border-b border-[var(--border)] last:border-0">
-              <th scope="row" className={`${td} text-right font-semibold text-[var(--ink)]`}>{g.name}</th>
+              <th scope="row" className={`${td} text-right font-semibold text-[var(--ink)]`}>{g.name}{g.unpriced.length > 0 && <div className="text-[11.5px] font-normal text-[var(--warn)]">بلا سعر في دفترة: {g.unpriced.join("، ")} — هدفه بالوحدات غير محسوب في المبلغ</div>}</th>
               <td className={td}>{g.products.length ? <span className="flex flex-wrap gap-1.5">{g.products.map(p => <span key={p.id} className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--ink-soft)]" dir="auto"><i className="h-2 w-2 rounded-full" style={{ background: p.color }} />{p.name}</span>)}</span>
                 : <span className="text-[12.5px] text-[var(--warn)]">بلا منتج — يُحدد في «الربط»</span>}</td>
               <td className={`${td} tabular-nums ${dirty ? "text-[var(--muted)] line-through" : "font-medium text-[var(--ink)]"}`}>{g.target ? money(g.target) : <span className="text-[var(--muted)]">لا هدف</span>}</td>
@@ -93,12 +93,13 @@ export default function RepGoals({ today }: { today: string }) {
       </div>}
     {d?.can_edit === false && <div className="mt-2 text-[12px] text-[var(--muted)]">عرض فقط — الأهداف يحددها المالك.</div>}
     {ask && <Sheet title={`هدف ${ask.name} · ${mName(ask.month)}`} onClose={() => setAsk(null)} footer={<>
-      <button type="button" disabled={busy === "save"} onClick={() => void save()} className={`${btnPrimary} flex-1`}>{busy === "save" ? "جارٍ الحفظ…" : `حفظ ${money(ask.amount)}`}</button>
+      <button type="button" disabled={busy === "save" || ask.changes.some(c => c.clinics_over.length > 0)} onClick={() => void save()} className={`${btnPrimary} flex-1`}>{busy === "save" ? "جارٍ الحفظ…" : `حفظ ${money(ask.amount)}`}</button>
       <button type="button" onClick={() => setAsk(null)} className={btnGhost}>إلغاء</button></>}>
       <p className="text-[13.5px] leading-6 text-[var(--ink-soft)]">{ask.changes.length > 1 ? "يتوزع الهدف على منتجاته بنسب الشهر الحالي:" : "يُحفظ هدفًا لمنتجه:"}</p>
       <ul className="mt-2 divide-y divide-[var(--border)] rounded-2xl bg-[var(--surface-2)] px-3.5">{ask.changes.map(c => <li key={c.product_id} className="py-2.5 text-[13.5px]">
         <div className="flex items-center justify-between gap-2"><span className="font-medium text-[var(--ink)]" dir="auto">{c.name}</span>
           <span className="tabular-nums"><span className="text-[var(--muted)] line-through">{money(c.before)}</span> ← <b className="font-semibold text-[var(--ink)]">{money(c.after)}</b></span></div>
+        {c.clinics_over.length > 0 && <div className="mt-1 text-[12.5px] text-[var(--danger)]">لن يُحفظ: توزيع العيادات يتجاوز الهدف الجديد في {c.clinics_over.map(o => `${mName(o.month)} (${o.split.toLocaleString("en-US")} مقابل ${o.limit.toLocaleString("en-US")})`).join("، ")}. عدّل توزيع العيادات أولًا.</div>}
         {c.annual_before !== c.annual_after && <div className="mt-1 text-[12.5px] text-[var(--warn)]">{c.annual_before === null ? `لا يوجد هدف سنوي؛ يُنشأ بـ ${money(c.annual_after)}` : `الهدف السنوي يزيد من ${money(c.annual_before)} إلى ${money(c.annual_after)} ليتسع للشهر`}</div>}
       </li>)}</ul>
       <p className="mt-3 text-[12.5px] text-[var(--muted)]">أهداف الشهور السابقة تبقى كما هي. يظهر الهدف الجديد في كارت «المبيعات مقابل الهدف» في الرئيسية.</p>

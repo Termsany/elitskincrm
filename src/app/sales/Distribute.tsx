@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { useToast } from "@/components/Toast";
 import { ACCENT_SM, Empty, FIELD_SM, Note, OVERLAY, Pill, SHEET, Shimmer, SOFT_SM, TONE } from "@/components/ui";
-import { convert, monthLockedFor, monthsOf, planYear, type Basis, type Typed } from "@/lib/targets-core";
+import { convert, monthLockedFor, monthsOf, planYear, splitEven, type Basis, type Typed } from "@/lib/targets-core";
 import { type Both, MONTHS, mName, money, NO_PRICE, units } from "./sales-ui";
 
 type Cell = { month: string; typed: Typed | null; auto: boolean; amount: number | null; units: number | null; sales: Both };
@@ -72,9 +72,10 @@ function ProductYear({ p, year, today, owner, canEdit, onSaved, onMonth }: { p: 
     // locked months keep what they have; the open months share the rest equally
     const open = monthsOf(year).filter(m => !locked(m));
     const kept = monthsOf(year).filter(m => locked(m)).reduce((s, m) => { const c = p.months.find(x => x.month === m)!; return s + ((basis === "amount" ? c.amount : c.units) ?? 0); }, 0);
-    const share = open.length ? Math.max(0, p.annual.value - kept) / open.length : 0;
+    // whole halalas that add up to the rest exactly, as the automatic split does (lib/targets-core splitEven)
+    const shares = splitEven(Math.max(0, p.annual.value - kept), open.length);
     const next = { ...vals };
-    open.forEach((m, i) => { next[m] = String(i === open.length - 1 ? r2(Math.max(0, p.annual!.value - kept) - r2(share) * (open.length - 1)) : r2(share)); });
+    open.forEach((m, i) => { next[m] = String(shares[i]); });
     setVals(next);
   }
   async function save() {
@@ -101,7 +102,7 @@ function ProductYear({ p, year, today, owner, canEdit, onSaved, onMonth }: { p: 
     </div>
     {p.annual && <>
       <div className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] ${plan.over ? TONE.bad : plan.remainder > 0.01 ? TONE.warn : TONE.ok}`}>
-        <span>{plan.over ? `التوزيع يتجاوز الهدف بـ ${fmtB(-plan.remainder, basis)} — لن يُحفظ` : plan.remainder > 0.01 ? `غير موزّع: ${fmtB(plan.remainder, basis)} (يُقسم تلقائيًا على الشهور الفارغة)` : "الهدف موزّع بالكامل"}</span>
+        <span>{plan.over ? `التوزيع يتجاوز الهدف بـ ${fmtB(-plan.remainder, basis)} — لن يُحفظ` : plan.unallocated > 0 ? `غير موزّع: ${fmtB(plan.unallocated, basis)} — كل الشهور محددة ومجموعها أقل من الهدف السنوي، فلا يحمل هذا المبلغ أي شهر` : plan.remainder > 0.01 ? `غير موزّع: ${fmtB(plan.remainder, basis)} (يُقسم تلقائيًا على الشهور الفارغة)` : "الهدف موزّع بالكامل"}</span>
         <span className="text-[11px] text-[var(--muted)]">موزّع {fmtB(plan.distributed, basis)}</span>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">{plan.months.map((c, i) => {
