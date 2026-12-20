@@ -18,7 +18,9 @@ export async function sendPaceNudge(today: string, force = false) {
     // every rep with a target and at least one work day passed
     for (const r of p.reps) {
       if (!r.target || r.days_passed < 3) continue;
-      const msg = r.status === "bad" ? `⚠ متابعة اليوم: المطلوب ${sar(r.required_per_day)} في اليوم × ${r.days_left} يوم متبقٍ · حتى اليوم ${sar(r.actual)} من ${sar(r.target)} (${r.pct}%)`
+      // after the month's last working day there is no daily need: say what is still missing instead of «× 0 يوم»
+      const msg = !r.days_left ? (r.remaining > 0 && r.status !== "good" ? `📊 انتهت أيام العمل هذا الشهر: ${sar(r.actual)} من ${sar(r.target)} · المتبقي على الهدف ${sar(r.remaining)}` : null)
+        : r.status === "bad" ? `⚠ متابعة اليوم: المطلوب ${sar(r.required_per_day)} في اليوم × ${r.days_left} يوم متبقٍ · حتى اليوم ${sar(r.actual)} من ${sar(r.target)} (${r.pct}%)`
         : r.status === "warn" ? `📊 متابعة اليوم: ${sar(r.actual)} من ${sar(r.target)} (${r.pct}%) · ${sar(r.required_per_day)} في اليوم × ${r.days_left} يوم متبقٍ`
         : null;
       if (msg) sent += (await notify({ kind: "sales_pace", to: r.rep_id, message: msg, url: "/sales", day: today, refresh: force })).written;

@@ -1,12 +1,21 @@
 import { query } from "@/lib/db";
 import { activeReps } from "@/lib/reps";
-import { PACE_BEHIND_PCT, paceStatus } from "@/lib/pace-rules";
+import { PACE_BEHIND_PCT, paceFigures, paceStatus } from "@/lib/pace-rules";
 import { daysInMonth, isWork, lastWorkDay, leaveDays, monthTargets, productList, yearPlans } from "@/lib/targets";
 
 /**
  * Day-by-day sales tracker for a month. For each active rep: target (lib/targets), actuals so far, expected end-of-month,
  * required per working day, status; plus a daily series and where the gap could come from
  * (clinics due to reorder, clinics of his split still short this month, open visit orders, stopped clients).
+ *
+ * One formula for the rep and the team (pace-rules.paceFigures), on unrounded money; figures are rounded once, for display.
+ * - Sales are daftra_sales_v.value, the figure /sales shows (lib/targets): net of VAT, a refunded part of an invoice
+ *   already taken out by the view, a cancelled or fully refunded invoice not counted.
+ * - A rep's working days are Sun–Thu minus his approved leave; the team's are the calendar's Sun–Thu (one rep's leave
+ *   does not shorten the team's month).
+ * - After the month's last working day `days_left` is 0 and `required_per_day` is 0 (not applicable); the shortfall is `remaining`.
+ * - The team target is the active reps' targets. The team's sales also include what was sold this month by reps
+ *   deactivated since (their sales stay credited to them) — that part is shown apart as `former_actual`.
  */
 
 const SIGN = "(CASE WHEN fs.kind='return' THEN -1 ELSE fs.direction END)";
@@ -17,6 +26,8 @@ export { isWork, lastWorkDay };
 type GapSource = { kind: "reorder" | "split" | "order" | "declining"; label: string; value: number; n: number };
 export type PaceRep = {
   rep_id: string; name: string; target: number; actual: number; expected_today: number; projected: number; gap: number; pct: number | null;
+  /** target − actual, never negative: what is still missing, also after the last working day */
+  remaining: number;
   daily_avg: number; required_per_day: number; work_days: number; days_passed: number; days_left: number; leave_days: number; last_sale_day: string | null; idle_days: number;
   status: "good" | "warn" | "bad" | "none";
   daily: Array<{ day: string; v: number; work: boolean; leave: boolean }>;
@@ -26,7 +37,7 @@ export type PaceRep = {
 };
 export type PaceOut = {
   today: string; month: string; days: number; work_days: number; days_passed: number; days_left: number;
-  team: { target: number; actual: number; expected_today: number; projected: number; gap: number; pct: number | null; required_per_day: number; daily: number[] };
+  team: { target: number; actual: number; expected_today: number; projected: number; gap: number; pct: number | null; required_per_day: number; remaining: number; former_actual: number; daily: number[] };
   reps: PaceRep[];
 };
 
@@ -64,18 +75,18 @@ export async function salesPace(today: string, repId: string | null = null, opts
   const none = Promise.resolve({ rows: [] as never[] });
   const month = today.slice(0, 7), m1 = `${month}-01`, mEnd = `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
   const reps = await listReps(repId);
-  if (!reps.length) return { today, month, days: daysInMonth(month), work_days: 0, days_passed: 0, days_left: 0, team: { target: 0, actual: 0, expected_today: 0, projected: 0, gap: 0, pct: null, required_per_day: 0, daily: [] }, reps: [] };
+  if (!reps.length) return { today, month, days: daysInMonth(month), work_days: 0, days_passed: 0, days_left: 0, team: { target: 0, actual: 0, expected_today: 0, projected: 0, gap: 0, pct: null, required_per_day: 0, remaining: 0, former_actual: 0, daily: [] }, reps: [] };
   const ids = reps.map(r => r.id);
   const [monthMap, former, sales, daily, lastSale, byProduct, byProdTarget, reorderSales, forecasts, openOrders, declining] = await Promise.all([
     monthTargets(ids, month),
     repId ? Promise.resolve({ total: 0, daily: new Map<string, number>() }) : formerRepSales(m1, today),
-    query<{ rep_id: string; v: string }>(`SELECT fs.rep_id, sum(${SIGN}*fs.quantity*fs.unit_price) v FROM daftra_sales_v fs
+    query<{ rep_id: string; v: string }>(`SELECT fs.rep_id, sum(${SIGN}*fs.value) v FROM daftra_sales_v fs
       WHERE fs.status='approved' AND fs.rep_id = ANY($1::uuid[]) AND fs.invoice_date BETWEEN $2::date AND $3::date GROUP BY 1`, [ids, m1, today]),
-    query<{ rep_id: string; day: string; v: string }>(`SELECT fs.rep_id, fs.invoice_date::text AS day, sum(${SIGN}*fs.quantity*fs.unit_price) v FROM daftra_sales_v fs
+    query<{ rep_id: string; day: string; v: string }>(`SELECT fs.rep_id, fs.invoice_date::text AS day, sum(${SIGN}*fs.value) v FROM daftra_sales_v fs
       WHERE fs.status='approved' AND fs.rep_id = ANY($1::uuid[]) AND fs.invoice_date BETWEEN $2::date AND $3::date GROUP BY 1, 2`, [ids, m1, today]),
     query<{ rep_id: string; last: string }>(`SELECT fs.rep_id, max(fs.invoice_date)::text last FROM daftra_sales_v fs
       WHERE fs.status='approved' AND fs.rep_id = ANY($1::uuid[]) AND fs.invoice_date <= $2::date GROUP BY 1`, [ids, today]),
-    query<{ rep_id: string; product: string; v: string }>(`SELECT fs.rep_id, COALESCE(p.name, fs.item) product, sum(${SIGN}*fs.quantity*fs.unit_price) v FROM daftra_sales_v fs LEFT JOIN products p ON p.id=fs.product_id
+    query<{ rep_id: string; product: string; v: string }>(`SELECT fs.rep_id, COALESCE(p.name, fs.item) product, sum(${SIGN}*fs.value) v FROM daftra_sales_v fs LEFT JOIN products p ON p.id=fs.product_id
       WHERE fs.status='approved' AND fs.rep_id = ANY($1::uuid[]) AND fs.invoice_date BETWEEN $2::date AND $3::date GROUP BY 1, 2 ORDER BY 3 DESC`, [ids, m1, today]),
     productTargets(ids, month),
     !withSources ? none : query<{ rep_id: string; monthly_avg: string; n: number; clients: string }>(`
@@ -123,19 +134,16 @@ export async function salesPace(today: string, repId: string | null = null, opts
   const orderMap = new Map(openOrders.rows.map(r => [r.rep_id, { v: Number(r.v), n: r.n }]));
   const declMap = new Map(declining.rows.map(r => [r.rep_id, { v: Number(r.v), n: r.n }]));
 
+  const raw = new Map<string, { target: number; actual: number }>();
   const repsOut: PaceRep[] = reps.map(r => {
     const target = monthMap.get(r.id) || 0;
     const actual = salesMap.get(r.id) || 0;
     const leaveSet = leaves.get(r.id) || new Set<string>();
     const workDays = days.filter(d => isWork(d) && !leaveSet.has(d));
     const workPassed = workDays.filter(d => d <= today);
-    const workLeft = workDays.filter(d => d > today);
-    const dailyAvg = workPassed.length ? actual / workPassed.length : 0;
-    const expectedToday = workDays.length ? target * workPassed.length / workDays.length : 0;
-    const projected = workDays.length ? dailyAvg * workDays.length : 0;
-    const gap = Math.max(0, target - projected);
-    const required = workLeft.length ? Math.max(0, (target - actual) / workLeft.length) : 0;
-    const pct = target > 0 ? Math.round(projected / target * 100) : null;
+    const f = paceFigures(target, actual, workDays.length, workPassed.length);
+    const { pct } = f;
+    raw.set(r.id, { target, actual });
     const dailyMap = dailyByRep.get(r.id) || new Map<string, number>();
     const dailyOut = days.map(d => ({ day: d, v: Math.round(dailyMap.get(d) || 0), work: isWork(d), leave: leaveSet.has(d) }));
     const last = lastSaleMap.get(r.id) || null;
@@ -152,24 +160,22 @@ export async function salesPace(today: string, repId: string | null = null, opts
     if (dec && dec.v > 0) sources.push({ kind: "declining", label: "عيادات توقفت أو انخفضت طلباتها", value: r0(dec.v), n: dec.n });
     const sources_total = sources.reduce((a, s) => a + s.value, 0);
     const status: PaceRep["status"] = target === 0 ? "none" : paceStatus(pct);
-    return { rep_id: r.id, name: r.name, target: r0(target), actual: r0(actual), expected_today: r0(expectedToday), projected: r0(projected), gap: r0(gap), pct,
-      daily_avg: r0(dailyAvg), required_per_day: r0(required), work_days: workDays.length, days_passed: workPassed.length, days_left: workLeft.length, leave_days: leaveSet.size, last_sale_day: last, idle_days: idleDays,
+    return { rep_id: r.id, name: r.name, target: r0(target), actual: r0(actual), expected_today: r0(f.expected_today), projected: r0(f.projected), gap: r0(f.gap), pct, remaining: r0(f.remaining),
+      daily_avg: r0(f.daily_avg), required_per_day: r0(f.required_per_day), work_days: workDays.length, days_passed: workPassed.length, days_left: f.days_left, leave_days: leaveSet.size, last_sale_day: last, idle_days: idleDays,
       status, daily: dailyOut, byProduct: byProductOut, sources, sources_total };
   }).sort((a, b) => { const o = { bad: 0, warn: 1, none: 2, good: 3 }; return o[a.status] - o[b.status] || (a.pct ?? 999) - (b.pct ?? 999); });
 
-  const totTarget = repsOut.reduce((a, r) => a + r.target, 0);
+  // the team: money summed before it is rounded, over the calendar's working days
+  const totTarget = [...raw.values()].reduce((a, r) => a + r.target, 0);
   // the team includes reps deactivated this month (their sales stay credited to them)
-  const totActual = repsOut.reduce((a, r) => a + r.actual, 0) + former.total;
-  const totWork = Math.max(...repsOut.map(r => r.work_days), days.filter(isWork).length);
-  const totPassed = Math.max(...repsOut.map(r => r.days_passed), dayPassed.filter(isWork).length);
-  const totLeft = Math.max(1, totWork - totPassed);
-  const totExpected = totWork ? totTarget * totPassed / totWork : 0;
-  const totProj = totPassed ? totActual / totPassed * totWork : 0;
-  const teamDaily = days.map(d => repsOut.reduce((a, r) => a + (r.daily.find(x => x.day === d)?.v || 0), 0) + Math.round(former.daily.get(d) || 0));
+  const totActual = [...raw.values()].reduce((a, r) => a + r.actual, 0) + former.total;
+  const totWork = days.filter(isWork).length, totPassed = dayPassed.filter(isWork).length;
+  const t = paceFigures(totTarget, totActual, totWork, totPassed);
+  const teamDaily = days.map(d => Math.round(ids.reduce((a, id) => a + (dailyByRep.get(id)?.get(d) || 0), 0) + (former.daily.get(d) || 0)));
   return {
-    today, month, days: days.length, work_days: totWork, days_passed: totPassed, days_left: totLeft,
-    team: { target: r0(totTarget), actual: r0(totActual), expected_today: r0(totExpected), projected: r0(totProj), gap: Math.max(0, r0(totTarget - totProj)), pct: totTarget ? Math.round(totProj / totTarget * 100) : null,
-      required_per_day: Math.max(0, r0((totTarget - totActual) / totLeft)), daily: teamDaily },
+    today, month, days: days.length, work_days: totWork, days_passed: totPassed, days_left: t.days_left,
+    team: { target: r0(totTarget), actual: r0(totActual), expected_today: r0(t.expected_today), projected: r0(t.projected), gap: r0(t.gap), pct: t.pct,
+      required_per_day: r0(t.required_per_day), remaining: r0(t.remaining), former_actual: r0(former.total), daily: teamDaily },
     reps: repsOut,
   };
 }
