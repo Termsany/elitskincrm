@@ -21,12 +21,9 @@ export default function MobileNav({ items, active, name, role }: { items: Item[]
 
   async function logout() {
     setLoggingOut(true);
-    try {
-      await signOut();
-    } finally {
-      router.replace("/login");
-      router.refresh();
-    }
+    const r = await signOut().catch(() => ({ serverEnded: false, localCleared: false }));
+    // not ended on the server: stay here — the sign-out notice (SignOutPending) covers the app until it is
+    if (r.serverEnded) { router.replace("/login"); router.refresh(); } else { setLoggingOut(false); setOpen(false); }
   }
 
   return <>

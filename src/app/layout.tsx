@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import OfflineServiceWorker from "@/components/OfflineServiceWorker";
+import SignOutPending from "@/components/SignOutPending";
 import { ToastProvider } from "@/components/Toast";
 import "./globals.css";
 import { THEME_BOOT } from "@/lib/theme-boot";
@@ -28,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
-      <body style={{ fontFamily: "var(--font-plex), system-ui, -apple-system, sans-serif" }} className="min-h-screen antialiased"><OfflineServiceWorker />
+      <body style={{ fontFamily: "var(--font-plex), system-ui, -apple-system, sans-serif" }} className="min-h-screen antialiased"><OfflineServiceWorker /><SignOutPending />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FIELD, LABEL, Note } from "@/components/ui";
 import { Logo } from "@/components/Logo";
-import { clearOfflinePages } from "@/lib/offline-pages";
+import { signedIn } from "@/lib/sign-out";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -21,7 +21,8 @@ export default function LoginPage() {
     const j = await res.json().catch(()=>null);
     setLoading(false);
     if (!res.ok) { setErr(j?.error ? (typeof j.error==="string"? j.error : "البريد الإلكتروني أو كلمة المرور غير صحيحة") : "خطأ في تسجيل الدخول"); return; }
-    clearOfflinePages();
+    // the device now belongs to this session: the previous one's saved pages and pending sign-out are dropped first
+    await signedIn();
     router.push("/"); router.refresh();
   }
 
