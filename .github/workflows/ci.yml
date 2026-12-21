@@ -67,10 +67,16 @@ jobs:
           major() { pg_dump --version 2>/dev/null | grep -oE '[0-9]+' | head -n 1; }
           if [ "$(major)" != "16" ]; then
             sudo apt-get update -qq
-            sudo apt-get install -y -qq postgresql-client-16 || sudo apt-get install -y -qq postgresql-client
+            sudo apt-get install -y -qq postgresql-client-16
+          fi
+          # the runner's default pg_dump can be newer (18 writes settings a 16 server rejects); use the 16 tools first
+          if [ -x /usr/lib/postgresql/16/bin/pg_dump ]; then
+            export PATH="/usr/lib/postgresql/16/bin:$PATH"
+            echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
           fi
           pg_dump --version
           psql --version
+          [ "$(major)" = "16" ] || { echo "pg_dump is not version 16"; exit 1; }
       - name: Migrations on an empty database
         run: npm run db:migrate
       - name: Migrations are complete (a second run applies nothing)
