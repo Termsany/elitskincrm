@@ -98,12 +98,18 @@ export function syncDaftra() {
 }
 
 const T = { list: "invoices", key: "Invoice", table: "daftra_invoices", items: "daftra_invoice_items", fk: "invoice_id" };
-async function syncInvoices() {
-  const listed = (await listAll(T.list, T.key)).filter(x => String(x.type) === "0" && String(x.draft) !== "1")
+/** One pass over Daftra's invoice list: new, changed and still-open invoices are read in full. Exported for tests. */
+export async function syncInvoices() {
+  const all = await listAll(T.list, T.key);
+  const listed = all.filter(x => String(x.type) === "0" && String(x.draft) !== "1")
     .map(x => ({ id: num(x.id), modified: String(x.modified || ""), date: isoDate(x.date) }));
-  const known = new Map((await query<{ id: string; modified: string }>(`SELECT id, modified FROM ${T.table}`)).rows.map(r => [Number(r.id), r.modified] as [number, string]));
+  const rows = (await query<{ id: string; modified: string; open: boolean }>(`SELECT id, modified, payment_status IN (0, 1) AS open FROM ${T.table}`)).rows;
+  const known = new Map(rows.map(r => [Number(r.id), r.modified] as [number, string]));
+  // an open invoice (unpaid or partly paid) is read again on every sync: a payment recorded in Daftra may not move
+  // `modified`, and collections would keep showing a settled invoice as outstanding. Same pass, no extra list call.
+  const open = new Set(rows.filter(r => r.open).map(r => Number(r.id)));
   let updated = 0, failed = 0;
-  for (const x of listed.filter(l => known.get(l.id) !== l.modified)) {
+  for (const x of listed.filter(l => known.get(l.id) !== l.modified || open.has(l.id))) {
     // one bad invoice (4xx, timeout, odd payload) must not stop the rest of the sync; its stored copy stays as it was
     try { if (await saveInvoice(x)) updated++; }
     catch (e) { failed++; console.error(`daftra ${T.list}/${x.id}`, e); }
@@ -112,7 +118,53 @@ async function syncInvoices() {
   const blocked = pruneBlocked(listed.length, known.size);
   if (!blocked) await query(`DELETE FROM ${T.table} WHERE NOT (id = ANY($1::bigint[]))`, [listed.map(x => x.id)]);
   else console.error(`daftra ${T.table}: prune skipped (${blocked}) — listed ${listed.length}, stored ${known.size}`);
-  return { count: listed.length, updated, failed, pruneSkipped: blocked ? { listed: listed.length, stored: known.size } : null };
+  // the return documents come in the same list; whatever goes wrong with them never stops the sync
+  const returnsFailed = await syncReturns(all.filter(x => RETURN_TYPES.has(String(x.type)) && String(x.draft) !== "1"), !blocked)
+    .catch(e => { console.error("daftra returns", e); return 0; });
+  return { count: listed.length, updated, failed, returnsFailed, pruneSkipped: blocked ? { listed: listed.length, stored: known.size } : null };
+}
+
+/** Daftra document types that return goods: credit note and refund receipt (the same two «المالية» reads). */
+const RETURN_TYPES = new Set(["5", "6"]);
+/**
+ * Stores the return documents with their lines, so daftra_sales_v takes a return off the product that was returned
+ * (migration 108). A document is read in full only when new or changed. One whose detail Daftra won't give is logged and
+ * skipped (and tried again next time): the view then keeps the refund share of its invoice, as before. Returns the
+ * number skipped. `prune` is false when the listing looks cut short, so nothing stored is dropped on a bad answer.
+ */
+async function syncReturns(docs: Json[], prune: boolean) {
+  const known = new Map((await query<{ id: string; modified: string }>("SELECT id, modified FROM daftra_returns")).rows.map(r => [Number(r.id), r.modified] as [number, string]));
+  let failed = 0;
+  for (const x of docs) {
+    const id = num(x.id), modified = String(x.modified || "");
+    if (known.get(id) === modified) continue;
+    try { await saveReturn(id, modified, isoDate(x.date)); }
+    catch (e) { failed++; console.error(`daftra returns ${T.list}/${id}`, e); }
+  }
+  // a return Daftra no longer lists (deleted, or turned into a draft) stops counting; its lines go with it
+  if (prune) await query("DELETE FROM daftra_returns WHERE NOT (id = ANY($1::bigint[]))", [docs.map(x => num(x.id))]);
+  return failed;
+}
+async function saveReturn(id: number, modified: string, listDate: string) {
+  const j = await get(`${T.list}/${id}.json`);
+  const data = (j.data ?? {}) as Json, doc = data[T.key] as Json | undefined;
+  if (!doc) throw new Error(`no "${T.key}" in the detail`);
+  // the lines may sit beside the document instead of inside it
+  const { row, lines } = mapInvoice({ ...doc, ...Object.fromEntries(Object.entries(data).filter(([k]) => k !== T.key)) });
+  const date = listDate || row.invoice_date;
+  if (!date) throw new Error("no date");
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    // Daftra writes a return's figures as negatives or positives; stored positive. orig_id: the invoice it returns, when linked.
+    await c.query(`INSERT INTO daftra_returns(id,doc_date,client_id,client_name,orig_id,net,tax,total,modified,synced_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,now())
+      ON CONFLICT(id) DO UPDATE SET doc_date=$2,client_id=$3,client_name=$4,orig_id=$5,net=$6,tax=$7,total=$8,modified=$9,synced_at=now()`,
+      [id, date, row.party_id, row.party_name, num(doc.subscription_id) || null, Math.abs(row.net), Math.abs(row.tax), Math.abs(row.total), modified]);
+    await c.query("DELETE FROM daftra_return_items WHERE return_id=$1", [id]);
+    for (const l of lines) await c.query("INSERT INTO daftra_return_items(return_id,line,product_id,item,quantity,net,tax) VALUES($1,$2,$3,$4,$5,$6,$7)",
+      [id, l.line, l.product_id, l.item, Math.abs(l.quantity), Math.abs(l.net), Math.abs(l.tax)]);
+    await c.query("COMMIT");
+  } catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; } finally { c.release(); }
 }
 
 async function saveInvoice(x: { id: number; modified: string; date: string }) {
@@ -159,9 +211,10 @@ async function replaceAll(table: string, cols: string[], rows: unknown[][]) {
 }
 
 /** Summary stored in daftra_sync.message, including any invoice that failed and a skipped clean-up. Exported for tests. */
-export function syncMessage(sales: { count: number; failed: number; pruneSkipped: { listed: number; stored: number } | null }) {
+export function syncMessage(sales: { count: number; failed: number; returnsFailed?: number; pruneSkipped: { listed: number; stored: number } | null }) {
   const parts = [`تمت المزامنة — ${sales.count} فاتورة بيع`];
   if (sales.failed) parts.push(`تعذّر جلب ${sales.failed} فاتورة وستُعاد محاولتها في المزامنة القادمة`);
+  if (sales.returnsFailed) parts.push(`تعذّر جلب تفاصيل ${sales.returnsFailed} مستند مرتجع؛ يُخصم مرتجعه بالنسبة من فاتورته إلى أن تُجلب تفاصيله`);
   if (sales.pruneSkipped) parts.push(`تنبيه: لم تُحذف الفواتير غير الموجودة في دفترة لأن القائمة الواردة (${sales.pruneSkipped.listed}) أقل بكثير من المخزّن (${sales.pruneSkipped.stored})`);
   return parts.join(" · ");
 }

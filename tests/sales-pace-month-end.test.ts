@@ -16,7 +16,7 @@ vi.mock("@/lib/targets", async () => {
   return {
     ...core,
     monthTargets: async () => new Map(h.reps.map(r => [r.id, r.target])),
-    productList: async () => [], yearPlans: async () => new Map(),
+    productList: async () => [], yearPlans: async () => new Map(), ownersByMonth: async () => () => null,
     leaveDays: async (_ids: string[], from: string, to: string) => new Map(h.reps.filter(r => r.leave).map(r => [r.id, new Set(core.workDays(r.leave![0] > from ? r.leave![0] : from, r.leave![1] < to ? r.leave![1] : to))])),
   };
 });
