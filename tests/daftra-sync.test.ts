@@ -64,4 +64,55 @@ describe.skipIf(!TEST_DB.ok)(`Daftra invoice sync (stubbed Daftra, rolled back)$
     await D.syncInvoices();
     expect(detailsRead()).toEqual([98200004]);
   });
+
+  /** A return document (credit note / refund receipt) of PRODTWO as Daftra's detail gives it: negative figures, linked to its invoice. */
+  const returnDoc = (id: number, orig: number | null, qty: number): Json => ({ id, no: `R-${id}`, date: "05/12/2026", client_id: 98201, client_business_name: "ClinicOne", subscription_id: orig,
+    summary_total: -qty * 1150, InvoiceTax: { 1: { invoice_value: -qty * 150 } },
+    InvoiceItem: [{ item: "PRODTWO item", product_id: 9822, quantity: -qty, unit_price: 1000, subtotal: -qty * 1150, summary_tax1: -qty * 150 }] });
+  const returns = async () => (await db.query(`SELECT r.id::int id, r.doc_date::text date, r.orig_id::int orig, r.total::float8 total, r.modified,
+      (SELECT json_agg(json_build_object('product', i.product_id::int, 'item', i.item, 'qty', i.quantity::float8, 'net', i.net::float8, 'tax', i.tax::float8) ORDER BY i.line) FROM daftra_return_items i WHERE i.return_id = r.id) lines
+    FROM daftra_returns r WHERE r.id BETWEEN 98290000 AND 98299999 ORDER BY r.id`)).rows;
+
+  it("return documents are stored with their lines from the same list; a failed detail is skipped and the invoices still sync", async () => {
+    daftra.list = [98200001, 98200002, 98200003].map(id => listed(id, "m1")).concat(
+      listed(98200004, "m2"),
+      listed(98290001, "r1", { type: "6", date: "2026-12-05" }),   // credit note with lines
+      listed(98290002, "r1", { type: "5", date: "2026-12-06" }),   // refund receipt whose detail Daftra refuses
+      listed(98290003, "r1", { type: "6", draft: "1" }),           // a draft is not a return
+      listed(98290004, "r1", { type: "3" }));                      // some other document type
+    daftra.detail.set(98200004, { Invoice: invoice(98200004, 4000, { payment_status: 2, summary_paid: 2300, summary_unpaid: 0, summary_refund: 2300 }) });
+    daftra.detail.set(98290001, { Invoice: returnDoc(98290001, 98200004, 2) });
+    daftra.detail.set(98290002, 404);
+    const r = await D.syncInvoices();
+    expect(await returns()).toEqual([{ id: 98290001, date: "2026-12-05", orig: 98200004, total: 2300, modified: "r1",
+      lines: [{ product: 9822, item: "PRODTWO item", qty: 2, net: 2000, tax: 300 }] }]);
+    expect(r).toMatchObject({ count: 4, updated: 1, failed: 0, returnsFailed: 1 });
+    expect((await stored(98200004)).modified).toBe("m2");
+    expect(detailsRead()).toEqual([98200004, 98290001, 98290002]);
+    expect(daftra.calls.filter(c => c.startsWith("invoices.json")).length).toBe(1);
+    // a return is never stored as a sale
+    expect((await db.query("SELECT count(*)::int n FROM daftra_invoices WHERE id >= 98290000 AND id <= 98299999")).rows[0].n).toBe(0);
+    expect(D.syncMessage({ count: 4, failed: 0, pruneSkipped: null, returnsFailed: 1 })).toContain("مرتجع");
+  });
+
+  it("an unchanged return is not read again, the failed one is retried, and a return Daftra no longer lists is removed", async () => {
+    daftra.list = [98200001, 98200002, 98200003, 98200004].map((id, i) => listed(id, i === 3 ? "m2" : "m1")).concat(
+      listed(98290001, "r1", { type: "6", date: "2026-12-05" }), listed(98290002, "r1", { type: "5", date: "2026-12-06" }));
+    daftra.detail.set(98290002, { Invoice: returnDoc(98290002, null, 1) });
+    await D.syncInvoices();
+    expect(detailsRead()).toEqual([98290002]);
+    expect((await returns()).map(x => [x.id, x.orig, x.total])).toEqual([[98290001, 98200004, 2300], [98290002, null, 1150]]);
+    daftra.list = daftra.list.filter(x => x.id !== 98290001);
+    daftra.calls = [];
+    await D.syncInvoices();
+    expect((await returns()).map(x => x.id)).toEqual([98290002]);
+    expect((await db.query("SELECT count(*)::int n FROM daftra_return_items WHERE return_id=98290001")).rows[0].n).toBe(0);
+  });
+
+  it("an empty listing removes neither invoices nor returns", async () => {
+    daftra.list = [];
+    await D.syncInvoices();
+    expect((await returns()).map(x => x.id)).toEqual([98290002]);
+    expect(await stored(98200001)).toBeTruthy();
+  });
 });
