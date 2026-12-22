@@ -6,8 +6,11 @@ import { ACCENT_SM, Empty, FIELD_SM, Note, OVERLAY, Pill, SHEET, Shimmer, SOFT_S
 import { convert, monthLockedFor, monthsOf, planYear, splitEven, type Basis, type Typed } from "@/lib/targets-core";
 import { type Both, MONTHS, mName, money, NO_PRICE, units } from "./sales-ui";
 
-type Cell = { month: string; typed: Typed | null; auto: boolean; amount: number | null; units: number | null; sales: Both };
-type Prod = { id: string; name: string; color: string; price: number | null; annual: (Typed & Both) | null; months: Cell[]; distributed: number; remainder: number; over: boolean; sales: Both };
+/** `mine`: the rep owned the product in that month (a product that moved keeps its earlier months with its earlier rep) */
+type Cell = { month: string; typed: Typed | null; auto: boolean; amount: number | null; units: number | null; sales: Both; mine: boolean };
+type Prod = { id: string; name: string; color: string; price: number | null; annual: (Typed & Both) | null; months: Cell[]; distributed: number; remainder: number; over: boolean; sales: Both;
+  /** false: the product has moved to another rep — shown for the months that were his, never edited from his page */
+  current: boolean };
 type YearData = { year: number; today: string; current: string; products: Prod[]; can_edit: boolean; owner: boolean };
 
 const fmtB = (v: number | null, b: Basis) => b === "amount" ? money(v) : units(v);
@@ -44,7 +47,7 @@ export default function Distribute({ rep, year: y0, today, owner, readOnly, onSa
     </div>
     {err && <Note tone="bad">{err}</Note>}
     {!d ? <Shimmer n={2} h="h-48" /> : !d.products.length ? <Empty icon="products" title="لا يوجد منتج مسؤول عنه بعد" >يحدد المالك منتجاتك في «الربط».</Empty>
-      : d.products.map(p => <ProductYear key={p.id} p={p} year={year} today={today} owner={owner} canEdit={canEdit} onSaved={reload} onMonth={setMonth} />)}
+      : d.products.map(p => <ProductYear key={p.id} p={p} year={year} today={today} owner={owner} canEdit={canEdit && p.current} onSaved={reload} onMonth={setMonth} />)}
     {month && <MonthEditor rep={rep} month={month} today={today} canEdit={canEdit} onClose={close} onSaved={reload} />}
   </div>;
 }
@@ -90,7 +93,7 @@ function ProductYear({ p, year, today, owner, canEdit, onSaved, onMonth }: { p: 
   return <section className="es-card !p-4">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0">
-        <div className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} /><b className="truncate text-[14px] font-semibold text-[var(--ink)]" dir="auto">{p.name}</b></div>
+        <div className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} /><b className="truncate text-[14px] font-semibold text-[var(--ink)]" dir="auto">{p.name}</b>{!p.current && <Pill>انتقل إلى مندوب آخر — للعرض فقط</Pill>}</div>
         <div className="mt-0.5 text-[11.5px] text-[var(--muted)]">{p.price ? `سعر دفترة ${money(p.price)} قبل الضريبة` : NO_PRICE}</div>
       </div>
       <div className="text-left text-[12px]">
@@ -115,7 +118,7 @@ function ProductYear({ p, year, today, owner, canEdit, onSaved, onMonth }: { p: 
           {canEdit && !lock ? <input inputMode="decimal" value={vals[c.month]} onChange={e => setVals({ ...vals, [c.month]: e.target.value.replace(/[^\d.]/g, "") })}
             placeholder={tgt === null ? "—" : String(Math.round(tgt))} aria-label={`${MONTHS[i]} ${basis === "amount" ? "ريال" : "وحدة"}`} className={`${FIELD_SM} mt-1 w-full text-center tabular-nums`} />
             : <div className="mt-1 h-9 truncate text-center text-[13px] font-semibold leading-9 tabular-nums text-[var(--ink)]">{tgt === null ? "—" : Math.round(tgt).toLocaleString("en-US")}</div>}
-          <div className="mt-1 flex items-center justify-between text-[10.5px] text-[var(--muted)]"><span>{c.auto ? "تلقائي" : "محدد"}</span><span className="tabular-nums">بيع {got === null ? "—" : Math.round(got).toLocaleString("en-US")}</span></div>
+          <div className="mt-1 flex items-center justify-between text-[10.5px] text-[var(--muted)]"><span>{!p.months[i].mine ? "لمندوب آخر" : c.auto ? "تلقائي" : "محدد"}</span><span className="tabular-nums">بيع {got === null ? "—" : Math.round(got).toLocaleString("en-US")}</span></div>
         </div>; })}</div>
       {canEdit && <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={equal} className={SOFT_SM}>وزّع بالتساوي</button>

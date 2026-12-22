@@ -2,7 +2,7 @@ import type { PoolClient } from "pg";
 import { query, transaction } from "@/lib/db";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { paceStatus } from "@/lib/pace-rules";
-import { recordOwner } from "@/lib/owner-history";
+import { ownerAt, ownerHistory, recordOwner } from "@/lib/owner-history";
 import {
   EPS, convert, gap, inBasis, isBasis, monthEnd, monthLockedFor, monthsOf, planYear, prevMonth, sumIn, workDays,
   type Basis, type Both, type Typed, type YearPlan,
@@ -15,6 +15,8 @@ import {
  *
  * - price      : products.daftra_product_id → daftra_products.list_price (Daftra selling price, net of VAT)
  * - owner      : products.rep_id, one rep per product; daftra_sales_v credits him every sale of the product
+ * - past owner : product_owner_history — a month's target belongs to the rep who owned the product in that month, as its
+ *                frozen sales do (daftra_sales_attrib) and as the targets sent to «المالية» say
  * - annual     : sales_targets (year, product) — typed by the owner in money or units
  * - months     : sales_target_months (month, product) — the rep's split; empty months share the remainder
  * - clinics    : sales_target_clinics (month, product, clinic) — the rep's split of a month
@@ -47,6 +49,15 @@ export async function productList(repId: string | null = null, opts: { inactive?
     FROM products p LEFT JOIN users u ON u.id = p.rep_id LEFT JOIN daftra_products dp ON dp.id = p.daftra_product_id
     WHERE ${opts.inactive ? "true" : "p.active"} ${repId ? "AND p.rep_id = $1" : ""} ORDER BY p.sort_order, p.name`, repId ? [repId] : []);
   return r.rows.map(x => ({ ...x, price: x.price === null ? null : Number(x.price), daftra_product_id: x.daftra_product_id ? Number(x.daftra_product_id) : null }));
+}
+
+/**
+ * Who owned each product in each month: (product, month YYYY-MM) → rep id. Read from the owner history in one query
+ * (lib/owner-history, the rule /api/shared/targets uses); a product with no history belongs to its current owner.
+ */
+export async function ownersByMonth(products: ProductInfo[]): Promise<(p: ProductInfo, month: string) => string | null> {
+  const history = await ownerHistory(products.map(p => p.id));
+  return (p, month) => ownerAt(history.get(p.id) || [], month, p.rep_id);
 }
 
 /** Names of a rep's products, for labels («المنتج» under his name). */
@@ -121,12 +132,13 @@ export async function unpricedTargets(from: string, to: string, products?: Produ
 export async function repTargets(ids: string[], months: string[]): Promise<Map<string, Map<string, Both>>> {
   const out = new Map(months.map(m => [m, new Map(ids.map(id => [id, { ...ZERO }]))]));
   if (!ids.length || !months.length) return out;
-  const products = (await productList()).filter(p => p.rep_id && ids.includes(p.rep_id));
+  // a month's target goes to the rep who owned the product in that month, not to today's owner
+  const products = await productList(), ownerOf = await ownersByMonth(products);
   for (const y of [...new Set(months.map(m => Number(m.slice(0, 4))))]) {
     const plans = await yearPlans(y, products);
     for (const p of products) for (const c of plans.get(p.id)!.months) {
-      const row = out.get(c.month); if (!row) continue;
-      row.set(p.rep_id!, add(row.get(p.rep_id!)!, c));
+      const row = out.get(c.month), rep = ownerOf(p, c.month); if (!row || !rep || !row.has(rep)) continue;
+      row.set(rep, add(row.get(rep)!, c));
     }
   }
   return out;
@@ -140,22 +152,29 @@ export async function targetsByMonth(ids: string[], months: string[]): Promise<M
 export async function monthTargets(ids: string[], month: string): Promise<Map<string, number>> {
   return (await targetsByMonth(ids, [month])).get(month)!;
 }
-/** Annual targets per rep (money and units) for a year: the sum of his products' annual targets. */
+/**
+ * Annual targets per rep (money and units) for a year: the sum of his products' annual targets. A product that moved
+ * to another rep during the year gives each of them the months he owned it.
+ */
 export async function annualByRep(year: number, ids: string[] | null = null): Promise<Map<string, Both>> {
-  const products = (await productList()).filter(p => p.rep_id && (!ids || ids.includes(p.rep_id)));
+  const products = await productList(), ownerOf = await ownersByMonth(products);
   const plans = await yearPlans(year, products);
   const out = new Map<string, Both>();
-  for (const p of products) { const a = plans.get(p.id)!.annual; if (a) out.set(p.rep_id!, add(out.get(p.rep_id!) ?? ZERO, a)); }
+  const give = (rep: string | null, b: Both) => { if (rep && (!ids || ids.includes(rep))) out.set(rep, add(out.get(rep) ?? ZERO, b)); };
+  for (const p of products) {
+    const plan = plans.get(p.id)!; if (!plan.annual) continue;
+    const owners = plan.months.map(c => ownerOf(p, c.month));
+    if (owners.every(o => o === owners[0])) give(owners[0], plan.annual);
+    else plan.months.forEach((c, i) => give(owners[i], c));
+  }
   return out;
 }
 
 /** The team's month targets of a year in money: month (YYYY-MM) → the sum of the active reps' month targets, as on /sales. */
 export async function companyMonthTargets(year: number): Promise<Map<string, number>> {
-  const products = (await productList()).filter(p => p.rep_id && p.rep_active);
-  const plans = await yearPlans(year, products);
-  const out = new Map(monthsOf(year).map(m => [m, 0]));
-  for (const p of products) for (const c of plans.get(p.id)!.months) out.set(c.month, out.get(c.month)! + (c.amount ?? 0));
-  return new Map([...out].map(([m, v]) => [m, Math.round(v)]));
+  const reps = (await query<{ id: string }>("SELECT id::text id FROM users WHERE role='sales_rep' AND active")).rows.map(r => r.id);
+  const t = await repTargets(reps, monthsOf(year));
+  return new Map([...t].map(([m, byRep]) => [m, Math.round([...byRep.values()].reduce((s, b) => s + (b.amount ?? 0), 0))]));
 }
 /** The team's month target in money (admin home tile). */
 export async function companyMonthTarget(month: string): Promise<number> {
@@ -257,14 +276,17 @@ const cap = (to: string, today: string) => to < today ? to : today;
 
 /** The rep's (or with null every product's) year: annual targets, the month split and the month's sales per product. */
 export async function yearView(year: number, repId: string | null, today = riyadhToday()) {
-  const products = await productList(repId);
+  const all = await productList(), ownerOf = await ownersByMonth(all);
+  // a rep's year: his products, and those he owned in some month of it (`mine` says which months, `current` whether it is still his)
+  const products = repId ? all.filter(p => p.rep_id === repId || monthsOf(year).some(m => ownerOf(p, m) === repId)) : all;
   const [plans, sales] = await Promise.all([yearPlans(year, products), salesRows(`${year}-01-01`, cap(`${year}-12-31`, today), repId ? [repId] : null)]);
   return {
     year, today, current: today.slice(0, 7),
     products: products.map(p => {
       const plan = plans.get(p.id)!;
       const mine = sales.filter(s => s.product_id === p.id && (!repId || s.rep_id === repId));
-      return { ...p, ...plan, months: plan.months.map(c => ({ ...c, sales: sumRows(mine.filter(s => s.month === c.month)) })), sales: sumRows(mine) };
+      return { ...p, ...plan, current: !repId || p.rep_id === repId,
+        months: plan.months.map(c => ({ ...c, mine: !repId || ownerOf(p, c.month) === repId, sales: sumRows(mine.filter(s => s.month === c.month)) })), sales: sumRows(mine) };
     }),
   };
 }
@@ -282,7 +304,9 @@ async function clinicTargets(months: string[], productIds: string[]): Promise<Cl
 /** The clinics × products editor of one month: each product's month target, its clinic split, last month's split and sales. */
 export async function monthView(repId: string, month: string, owner: boolean, today = riyadhToday()) {
   const year = Number(month.slice(0, 4)), prev = prevMonth(month);
-  const products = await productList(repId);
+  // the products he owned in that month (today's products for the current month and later)
+  const all = await productList(), ownerOf = await ownersByMonth(all);
+  const products = all.filter(p => ownerOf(p, month) === repId);
   const ids = products.map(p => p.id);
   const [plans, rows, sales, clinics] = await Promise.all([
     yearPlans(year, products), clinicTargets([month, prev], ids),
@@ -319,20 +343,23 @@ export async function monthView(repId: string, month: string, owner: boolean, to
 /** «المتابعة»: the summary bar, clinics (target, sales, gap — biggest shortfall first) with «خارج التوزيع», and products. */
 export async function followView(repId: string, period: Period, today = riyadhToday()) {
   const months = periodMonths(period), [from, to] = periodRange(period);
-  const products = await productList(repId);
-  const ids = products.map(p => p.id);
+  // his products today, and those he owned in a month of the period: each month's target counts for its owner of the time
+  const all = await productList(), ownerOf = await ownersByMonth(all);
+  const products = all.filter(p => p.rep_id === repId || months.some(m => ownerOf(p, m) === repId));
+  const ids = products.map(p => p.id), byId = new Map(products.map(p => [p.id, p]));
   const years = [...new Set(months.map(m => Number(m.slice(0, 4))))];
-  const [plansByYear, ctargets, sales, off] = await Promise.all([
+  const [plansByYear, allClinicTargets, sales, off] = await Promise.all([
     Promise.all(years.map(y => yearPlans(y, products))), clinicTargets(months, ids),
     salesRows(from, cap(to, today), [repId]), leaveDays([repId], from, to),
   ]);
+  const ctargets = allClinicTargets.filter(t => ownerOf(byId.get(t.product_id)!, t.month) === repId);
   const price = new Map(products.map(p => [p.id, p.price]));
   const name = new Map(products.map(p => [p.id, p.name]));
   // product targets for the period
   const prodTarget = new Map<string, Both>();
   // a units target without a Daftra price has no money side: it is named, never counted as zero money in silence
   const unpriced = new Set<string>();
-  for (const plans of plansByYear) for (const p of products) for (const c of plans.get(p.id)!.months) if (months.includes(c.month)) {
+  for (const plans of plansByYear) for (const p of products) for (const c of plans.get(p.id)!.months) if (months.includes(c.month) && ownerOf(p, c.month) === repId) {
     prodTarget.set(p.id, add(prodTarget.get(p.id) ?? ZERO, c));
     if (c.amount === null && (c.units ?? 0) > 0) unpriced.add(p.name);
   }

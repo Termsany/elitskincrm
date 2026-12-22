@@ -1,7 +1,7 @@
 import { query } from "@/lib/db";
 import { activeReps } from "@/lib/reps";
 import { PACE_BEHIND_PCT, paceFigures, paceStatus } from "@/lib/pace-rules";
-import { daysInMonth, isWork, lastWorkDay, leaveDays, monthTargets, productList, yearPlans } from "@/lib/targets";
+import { daysInMonth, isWork, lastWorkDay, leaveDays, monthTargets, ownersByMonth, productList, yearPlans } from "@/lib/targets";
 
 /**
  * Day-by-day sales tracker for a month. For each active rep: target (lib/targets), actuals so far, expected end-of-month,
@@ -47,13 +47,14 @@ async function listReps(repId: string | null): Promise<Array<{ id: string; name:
 
 /** Each rep's month target per product name (money), from lib/targets. */
 async function productTargets(ids: string[], month: string): Promise<Map<string, Map<string, number>>> {
-  const products = (await productList()).filter(p => p.rep_id && ids.includes(p.rep_id));
+  const products = await productList(), ownerOf = await ownersByMonth(products);
   const plans = await yearPlans(Number(month.slice(0, 4)), products);
   const out = new Map<string, Map<string, number>>();
   for (const p of products) {
-    const amount = plans.get(p.id)!.months.find(c => c.month === month)?.amount ?? 0;
-    if (!amount) continue;
-    const m = out.get(p.rep_id!) || new Map<string, number>(); m.set(p.name, amount); out.set(p.rep_id!, m);
+    // the rep who owned the product in that month, as lib/targets counts his month target
+    const rep = ownerOf(p, month), amount = plans.get(p.id)!.months.find(c => c.month === month)?.amount ?? 0;
+    if (!rep || !ids.includes(rep) || !amount) continue;
+    const m = out.get(rep) || new Map<string, number>(); m.set(p.name, amount); out.set(rep, m);
   }
   return out;
 }
