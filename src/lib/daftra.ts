@@ -98,12 +98,17 @@ export function syncDaftra() {
 }
 
 const T = { list: "invoices", key: "Invoice", table: "daftra_invoices", items: "daftra_invoice_items", fk: "invoice_id" };
-async function syncInvoices() {
+/** One pass over Daftra's invoice list: new, changed and still-open invoices are read in full. Exported for tests. */
+export async function syncInvoices() {
   const listed = (await listAll(T.list, T.key)).filter(x => String(x.type) === "0" && String(x.draft) !== "1")
     .map(x => ({ id: num(x.id), modified: String(x.modified || ""), date: isoDate(x.date) }));
-  const known = new Map((await query<{ id: string; modified: string }>(`SELECT id, modified FROM ${T.table}`)).rows.map(r => [Number(r.id), r.modified] as [number, string]));
+  const rows = (await query<{ id: string; modified: string; open: boolean }>(`SELECT id, modified, payment_status IN (0, 1) AS open FROM ${T.table}`)).rows;
+  const known = new Map(rows.map(r => [Number(r.id), r.modified] as [number, string]));
+  // an open invoice (unpaid or partly paid) is read again on every sync: a payment recorded in Daftra may not move
+  // `modified`, and collections would keep showing a settled invoice as outstanding. Same pass, no extra list call.
+  const open = new Set(rows.filter(r => r.open).map(r => Number(r.id)));
   let updated = 0, failed = 0;
-  for (const x of listed.filter(l => known.get(l.id) !== l.modified)) {
+  for (const x of listed.filter(l => known.get(l.id) !== l.modified || open.has(l.id))) {
     // one bad invoice (4xx, timeout, odd payload) must not stop the rest of the sync; its stored copy stays as it was
     try { if (await saveInvoice(x)) updated++; }
     catch (e) { failed++; console.error(`daftra ${T.list}/${x.id}`, e); }
