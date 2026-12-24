@@ -23,7 +23,7 @@ export default async function SystemHealthPage() {
   const daily = h.backups.find(b => b.kind === "backup_daily")?.run ?? null;
   const late = (kind: string, hours: number) => kind !== "backup_predeploy" && hours > BACKUP_MAX_AGE_H;
   return <AppShell role={user.role} email={user.email} name={user.name} jobTitle={user.job_title} productName={user.product_name} active="/admin/system">
-    <PageTitle sub="الأخطاء والطلبات البطيئة والنسخ الاحتياطية وآخر تحديث للبرنامج">صحة النظام</PageTitle>
+    <PageTitle sub="الأخطاء والطلبات البطيئة والنسخ الاحتياطية وآخر تحديث للبرنامج" actions={<Link href="/admin/system/audit" className="es-btn-soft">سجل التغييرات</Link>}>صحة النظام</PageTitle>
     <div className="space-y-4">
       <section className="es-card es-card-in grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Stat label="آخر تحديث" value={h.deploy ? h.deploy.detail.slice(0, 7) : "—"} sub={h.deploy ? when(h.deploy.at) : "لم يُسجَّل بعد"} tone={h.deployFailed ? "bad" : undefined} size="fit" />
