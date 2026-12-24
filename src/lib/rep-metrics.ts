@@ -28,13 +28,15 @@ export async function planAdherence(from: string, to: string, repIds?: string[])
     WHERE ${countedPlan()} AND pi.planned_date BETWEEN $1::date AND $2::date ${repIds ? "AND p.user_id = ANY($3::uuid[])" : ""} GROUP BY 1`, repIds ? [from, to, repIds] : [from, to])).rows;
 }
 
+/** SQL boolean: visit `v` has a result — a follow-up date, a real note, an item or a presented product. The one «زيارة لها نتيجة» rule. */
+export const hasResult = (v = "v") => `(${v}.follow_up_at IS NOT NULL OR length(btrim(COALESCE(${v}.notes,''))) >= 20
+        OR EXISTS (SELECT 1 FROM visit_items i WHERE i.visit_id=${v}.id) OR EXISTS (SELECT 1 FROM visit_presented_products pp WHERE pp.visit_id=${v}.id))`;
 /** Visits per rep in [from, to]: all, done, cancelled, productive (done with a result) and field days (days with a done visit). */
 export async function visitCounts(repIds: string[], from: string, to: string) {
   if (!repIds.length) return [];
   return (await query<{ rep_id: string; total: number; done: number; cancelled: number; productive: number; days: number }>(`SELECT v.sales_rep_id::text rep_id, count(*)::int total,
       count(*) FILTER (WHERE ${isDone()})::int done, count(*) FILTER (WHERE v.status::text='cancelled')::int cancelled,
-      count(*) FILTER (WHERE ${isDone()} AND (v.follow_up_at IS NOT NULL OR length(btrim(COALESCE(v.notes,''))) >= 20
-        OR EXISTS (SELECT 1 FROM visit_items i WHERE i.visit_id=v.id) OR EXISTS (SELECT 1 FROM visit_presented_products pp WHERE pp.visit_id=v.id)))::int productive,
+      count(*) FILTER (WHERE ${isDone()} AND ${hasResult()})::int productive,
       count(DISTINCT ${visitDay()}) FILTER (WHERE ${isDone()})::int days
     FROM visits v WHERE v.sales_rep_id = ANY($1::uuid[]) AND ${visitDay()} BETWEEN $2::date AND $3::date GROUP BY 1`, [repIds, from, to])).rows;
 }

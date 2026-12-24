@@ -4,13 +4,14 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import VisitPanel from "./VisitPanel";
+import ReconcileTab from "./ReconcileTab";
 import { BAND, REACT, Ring, DayStrip, Bars, fd, ago, secs, L } from "./viz";
 import { isDoneStatus } from "@/lib/visit-workflow";
 import { Icon } from "@/components/Icon";
 import ReportLink from "@/components/ReportLink";
 import { Empty, FIELD, Pill, TONE } from "@/components/ui";
 
-type Tab = "today" | "visits" | "insights" | "reports";
+type Tab = "today" | "visits" | "insights" | "match" | "reports";
 type Opt = { id: string; name: string };
 type V = { id: string; visited_at: string; day: string; hm: string; status: string; notes: string; rep_id: string; rep_name: string; doctor_id: string; doctor_name: string; clinic_name: string; city: string; classification: string | null; presented: Array<{ product_id: string; name: string; reaction: string }>; samples: number; orders: number; detail_sec: number; planned: boolean; rating: number | null; score: number | null; band: string | null; flags: Array<{ code: string; label: string; tone: string }>; burst_size: number; burst_clinics: number; distance_m: number | null; follow_up_at: string | null; attachments: number };
 type Sum = { kpi: Record<string, number>; bands: Record<string, number>; reps: Array<Record<string, any>>; products: Array<Record<string, any>>; days: Array<{ day: string; visits: number; avgQuality: number }>; classes: Record<string, number> };
@@ -38,7 +39,7 @@ const initials = (n: string) => n.split(/\s+/).map(x => x[0]).slice(0, 2).join("
 
 export default function VisitsHub({ owner = false, reps, products, initialTab, initialVisit, initialRepId, initialDay, initialFlag = "", initialPeriod = "" }: { owner?: boolean; initialFlag?: string; initialPeriod?: string; reps: Opt[]; products: Opt[]; initialTab?: string; initialVisit?: string; initialRepId?: string; initialDay?: string }) {
   const toast = useToast(); const router = useRouter(); const device = useDevice();
-  const [tab, setTab] = useState<Tab>((["today", "visits", "insights", "reports"].includes(initialTab || "") ? initialTab : initialRepId || initialVisit ? "visits" : "today") as Tab);
+  const [tab, setTab] = useState<Tab>((["today", "visits", "insights", "match", "reports"].includes(initialTab || "") ? initialTab : initialRepId || initialVisit ? "visits" : "today") as Tab);
   const [sel, setSel] = useState<string | null>(initialVisit || null);
   // today
   const [board, setBoard] = useState<Board | null>(null);
@@ -254,12 +255,13 @@ export default function VisitsHub({ owner = false, reps, products, initialTab, i
 
   return <div className="space-y-3 pb-20 lg:pb-0">
     <div className="flex flex-wrap items-center gap-2">
-      <nav aria-label="الزيارات" className="es-tabs min-w-0">{([["today", "اليوم"], ["visits", "الزيارات"], ["insights", "التحليلات"], ["reports", "التقارير"]] as Array<[Tab, string]>).map(([k2, l]) => <button key={k2} type="button" aria-pressed={tab === k2} onClick={() => { setTab(k2); if (k2 !== "visits") setSel(null); }} className="es-tabpill">{l}{k2 === "today" && board?.summary.redFlags ? <span className="rounded-full bg-[var(--danger)] px-1.5 text-[10px] font-semibold text-[var(--surface)]">{board.summary.redFlags}</span> : null}</button>)}</nav>
+      <nav aria-label="الزيارات" className="es-tabs min-w-0">{([["today", "اليوم"], ["visits", "الزيارات"], ["insights", "التحليلات"], ["match", "المطابقة"], ["reports", "التقارير"]] as Array<[Tab, string]>).map(([k2, l]) => <button key={k2} type="button" aria-pressed={tab === k2} onClick={() => { setTab(k2); if (k2 !== "visits") setSel(null); }} className="es-tabpill">{l}{k2 === "today" && board?.summary.redFlags ? <span className="rounded-full bg-[var(--danger)] px-1.5 text-[10px] font-semibold text-[var(--surface)]">{board.summary.redFlags}</span> : null}</button>)}</nav>
       <div className="mr-auto flex items-center gap-2"><ReportLink href="/admin/reports?view=reps" label="تقارير المناديب" /><button type="button" onClick={() => { void loadToday(); void load(); }} className="es-iconbtn es-iconbtn-sm !bg-[var(--surface)] max-sm:hidden" aria-label="تحديث" title="تحديث"><Icon name="repeat" size={16} /></button></div>
     </div>
     {tab === "today" && today}
     {tab === "visits" && visitsTab}
     {tab === "insights" && insights}
+    {tab === "match" && <ReconcileTab reps={reps} />}
     {tab === "reports" && reportsTab}
     {sel && (device !== "desktop" || tab !== "visits") && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[color-mix(in_oklab,var(--ink)_40%,transparent)] backdrop-blur-[2px] sm:items-center sm:p-4" onClick={() => setSel(null)}><div onClick={e => e.stopPropagation()} className="max-h-[94vh] w-full overflow-auto rounded-t-[24px] bg-[var(--surface)] sm:max-w-xl sm:rounded-[24px]"><VisitPanel id={sel} canDelete={owner} onClose={() => setSel(null)} onOpen={setSel} onChanged={() => { void load(); void loadToday(); }} /></div></div>}
   </div>;

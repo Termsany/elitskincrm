@@ -15,6 +15,7 @@ import { alertCompetitorUse } from "@/lib/owner-alerts";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { isDoneStatus } from "@/lib/visit-workflow";
 import { inScope, SCOPE_ERROR } from "@/lib/product-scope";
+import { autoLink } from "@/lib/plan-links";
 
 export async function GET(req: Request) {
   const { user, denied } = await requireUser();
@@ -115,6 +116,8 @@ export async function POST(req: Request) {
       const order = await client.query("INSERT INTO visit_items(visit_id, product_id, kind, quantity, approval_status) VALUES($1,$2,'order',$3,'pending') RETURNING id", [visitId, it.productId, it.quantity]);
       await notify({ kind: "order_pending", to: { group: "staff" }, orderItemId: order.rows[0].id, message: `${user.name} أرسل طلبية جديدة تحتاج إلى اعتماد` }, client);
     }
+    // the plan item this visit answers, when there is exactly one planned for that doctor on that day (lib/plan-links)
+    if (isDoneStatus(status)) await autoLink(client, visitId);
     await saveVisitCompetitors(client, visitId, competitors ?? []);
     if (competitors?.some(c => c.usage === "current")) await alertCompetitorUse(client, visitId, riyadhToday());
     // a done visit closes the doctor's follow-up tasks the rep ticked (only theirs, for this doctor, still open)

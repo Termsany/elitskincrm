@@ -46,7 +46,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
     "GET /api/admin/dashboard", "GET /api/admin/decisions", "POST /api/admin/doctors", "PATCH /api/admin/doctors/[id]", "PATCH /api/admin/orders/[id]",
     "POST /api/admin/reports/ai", "GET /api/admin/reports/clinic", "GET /api/admin/reports/hub", "GET /api/admin/reports/product-voice",
     "POST /api/admin/reports/product-voice", "GET /api/admin/reports/visit-sales", "GET /api/admin/reports/workbook", "GET /api/admin/sales/clinics-report",
-    "GET /api/admin/sales/items", "GET /api/admin/search", "GET /api/admin/visits/intel", "GET /api/admin/visits/report", "POST /api/admin/visits/report",
+    "GET /api/admin/sales/items", "GET /api/admin/search", "GET /api/admin/visits/intel", "GET /api/admin/visits/reconcile", "POST /api/admin/visits/reconcile", "GET /api/admin/visits/report", "POST /api/admin/visits/report",
     "GET /api/admin/visits/today", "GET /api/admin/visits/v/[id]", "DELETE /api/admin/visits/v/[id]/pin", "POST /api/admin/visits/v/[id]/pin",
     "POST /api/admin/visits/v/[id]/review", "PATCH /api/agenda/requests/[id]", "POST /api/coaching", "GET /api/competitors", "POST /api/competitors",
     "GET /api/competitors/profiles", "GET /api/competitors/proposals", "PATCH /api/doctor-requests/[id]", "GET /api/doctors/hub/export", "GET /api/exports/tasks",

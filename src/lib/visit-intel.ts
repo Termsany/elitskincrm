@@ -83,6 +83,8 @@ async function clinicLocations(keys: string[], hist: Pt[], bursts: Map<string, {
   return res;
 }
 
+/** The version of the visit quality rules below; raise it whenever a weight or a threshold changes, so a score names its rules. */
+export const QUALITY_RULES_VERSION = 1;
 function scoreVisit(v: EVisit) {
   const flags: Flag[] = [];
   if (!isDoneStatus(v.status)) return { score: null, band: null, parts: { location: 0, content: 0, outcome: 0, plan: 0 }, flags };
