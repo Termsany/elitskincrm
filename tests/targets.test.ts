@@ -111,11 +111,11 @@ describe.skipIf(!reachable)("targets against PostgreSQL (rolled back)", async ()
 
   it("the annual target keeps the owner's basis; a Daftra price change recomputes the other side", async () => {
     const plan = async () => (await T.yearPlans(year, (await T.productList()).filter(p => p.id === ids.product))).get(ids.product)!;
-    await T.setAnnual(owner(), { year, product_id: ids.product, basis: "units", value: 120 });
+    await T.setAnnual(owner(), { year, product_id: ids.product, reason: "سبب للاختبار", basis: "units", value: 120 });
     expect((await plan()).annual).toMatchObject({ basis: "units", value: 120, amount: 12000, units: 120 });
     await h.c!.query("UPDATE daftra_products SET list_price=150 WHERE id=990001");
     expect((await plan()).annual).toMatchObject({ basis: "units", value: 120, amount: 18000 });
-    await T.setAnnual(owner(), { year, product_id: ids.product, basis: "amount", value: 12000 });
+    await T.setAnnual(owner(), { year, product_id: ids.product, reason: "سبب للاختبار", basis: "amount", value: 12000 });
     expect((await plan()).annual).toMatchObject({ basis: "amount", value: 12000, units: 80 });
     await h.c!.query("UPDATE daftra_products SET list_price=100 WHERE id=990001");
     expect((await plan()).annual).toMatchObject({ basis: "amount", value: 12000, units: 120 });
@@ -125,7 +125,7 @@ describe.skipIf(!reachable)("targets against PostgreSQL (rolled back)", async ()
   });
 
   it("distribution: over the target is refused, under it is allowed; past months are locked for the rep only", async () => {
-    await T.setAnnual(owner(), { year, product_id: ids.product, basis: "amount", value: 12000 });
+    await T.setAnnual(owner(), { year, product_id: ids.product, reason: "سبب للاختبار", basis: "amount", value: 12000 });
     // all 12 months automatic (1000 each); the rep's save writes his past months down at 1000 so they never move
     const pastN = Number(cur.slice(5, 7)) - 1;
     expect(await T.setMonths(repA(), { year, product_id: ids.product, months: [{ month: cur, basis: "amount", value: 1000 }] }, today)).toMatchObject({ remainder: 12000 - 1000 * (pastN + 1) });
@@ -178,13 +178,13 @@ describe.skipIf(!reachable)("targets against PostgreSQL (rolled back)", async ()
     h.user = { id: ids.repA, role: "sales_rep", name: "A", email: "a" };
     expect((await post({ action: "months", year, product_id: ids.product, months: [{ month: cur, basis: "amount", value: 1000 }] })).status).toBe(200);
     h.user = { id: ids.owner, role: "admin", name: "O", email: "o" };
-    expect((await post({ action: "annual", year, product_id: ids.product, basis: "amount", value: 12000 })).status).toBe(200);
+    expect((await post({ action: "annual", year, product_id: ids.product, basis: "amount", value: 12000, reason: "سبب للاختبار" })).status).toBe(200);
     h.user = null;
   });
 
   it("every surface shows the same month target and sales for a rep", async () => {
     // the owner raises the year and gives this month 2000 (the past months stay as written)
-    await T.setAnnual(owner(), { year, product_id: ids.product, basis: "amount", value: 13000 });
+    await T.setAnnual(owner(), { year, product_id: ids.product, reason: "سبب للاختبار", basis: "amount", value: 13000 });
     await T.setMonths(owner(), { year, product_id: ids.product, months: [{ month: cur, basis: "amount", value: 2000 }] }, today);
     const { salesPace } = await import("@/lib/sales-pace");
     const [mt, follow, team, share, pace, annual] = await Promise.all([
@@ -232,8 +232,8 @@ describe.skipIf(!reachable)("targets against PostgreSQL (rolled back)", async ()
     await h.c!.query("INSERT INTO daftra_products(id,name,list_price) VALUES(990002,'ZZTEST Beta',100),(990003,'ZZTEST Gamma',50)");
     const p2 = await q("INSERT INTO products(name,daftra_product_id,rep_id) VALUES('ZZTEST-BETA',990002,$1) RETURNING id", [ids.repB]);
     const p3 = await q("INSERT INTO products(name,daftra_product_id,rep_id) VALUES('ZZTEST-GAMMA',990003,$1) RETURNING id", [ids.repB]);
-    await T.setAnnual(owner(), { year, product_id: p2, basis: "amount", value: 1200 }); // 100 a month
-    await T.setAnnual(owner(), { year, product_id: p3, basis: "units", value: 12 }); // 1 unit = 50 a month
+    await T.setAnnual(owner(), { year, product_id: p2, reason: "سبب للاختبار", basis: "amount", value: 1200 }); // 100 a month
+    await T.setAnnual(owner(), { year, product_id: p3, reason: "سبب للاختبار", basis: "units", value: 12 }); // 1 unit = 50 a month
     const pastN = Number(cur.slice(5, 7)) - 1;
     const dry = await T.setRepMonth(owner(), { rep_id: ids.repB, month: cur, amount: 3000, dry: true }, today);
     expect(dry.saved).toBe(false);
@@ -266,5 +266,23 @@ describe.skipIf(!reachable)("targets against PostgreSQL (rolled back)", async ()
     expect(follow.summary.target.by?.map(x => x.name).sort()).toEqual(["ZZTEST-BETA", "ZZTEST-GAMMA"]);
     const row = (await T.teamView({ kind: "month", month: cur }, today)).reps.find(r => r.rep_id === ids.repB)!;
     expect(row.target.by?.reduce((a, x) => a + x.units, 0)).toBeCloseTo(row.target.units ?? 0, 1);
+  });
+  it("every approved change of an annual target is a numbered version with its reason; a change without one is refused", async () => {
+    const before = await T.targetVersions(year, ids.product);
+    const dry = await T.setAnnual(owner(), { year, product_id: ids.product, basis: "amount", value: 14000, dry: true }, today);
+    expect(dry).toMatchObject({ saved: false, needs_reason: true });
+    await expect(T.setAnnual(owner(), { year, product_id: ids.product, basis: "amount", value: 14000 }, today)).rejects.toMatchObject({ status: 400 });
+    await expect(T.setAnnual(owner(), { year, product_id: ids.product, basis: "amount", value: 14000, reason: "  ؟ " }, today)).rejects.toMatchObject({ status: 400 });
+    expect(await T.targetVersions(year, ids.product)).toHaveLength(before.length);   // nothing was saved by the refusals
+    const saved = await T.setAnnual(owner(), { year, product_id: ids.product, basis: "amount", value: 14000, reason: "رفع الهدف بعد عيادات جديدة" }, today);
+    const after = await T.targetVersions(year, ids.product);
+    expect(saved.version).toBe(before[0].version + 1);
+    expect(after[0]).toMatchObject({ version: saved.version, reason: "رفع الهدف بعد عيادات جديدة", by: "T Owner", after: { basis: "amount", value: 14000 } });
+    expect(after[0].before).toMatchObject(before[0].after!);
+    expect(after.map(v => v.version)).toEqual([...after.map(v => v.version)].sort((a, b) => b - a));
+    const view = await T.yearView(year, null, today);
+    expect(view.products.find(p => p.id === ids.product)?.version?.version).toBe(saved.version);
+    // the sales manager reads the versions and cannot make one
+    await expect(T.setAnnual(manager(), { year, product_id: ids.product, basis: "amount", value: 1, reason: "محاولة المدير" }, today)).rejects.toMatchObject({ status: 403 });
   });
 });

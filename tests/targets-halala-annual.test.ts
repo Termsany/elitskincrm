@@ -119,7 +119,7 @@ describe.skipIf(!reachable)("targets against PostgreSQL (rolled back)", async ()
     await h.c!.query("SAVEPOINT one_test");
     try { await fn(); } finally { await h.c!.query("ROLLBACK TO SAVEPOINT one_test"); }
   };
-  const setAnnual = (b: Record<string, unknown>) => T.setAnnual(owner(), { year: YEAR, product_id: ids.priced, ...b } as Parameters<typeof T.setAnnual>[1], TODAY) as Promise<Record<string, unknown>>;
+  const setAnnual = (b: Record<string, unknown>) => T.setAnnual(owner(), { year: YEAR, product_id: ids.priced, reason: "سبب للاختبار", ...b } as Parameters<typeof T.setAnnual>[1], TODAY) as Promise<Record<string, unknown>>;
   const month = (m: string, value: number | null) => T.setMonths(owner(), { year: YEAR, product_id: ids.priced, months: [{ month: m, basis: "amount", value }] }, TODAY);
   const clinics = (m: string, list: Array<[string, number]>) => T.setClinics(owner(), { month: m, product_id: ids.priced, rows: list.map(([clinic_id, value]) => ({ clinic_id, basis: "amount", value })) }, TODAY);
 

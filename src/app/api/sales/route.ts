@@ -5,7 +5,7 @@ import { riyadhToday } from "@/lib/riyadh-day";
 import { UUID_RE } from "@/lib/fmt";
 import {
   TargetError, clinicInvoices, followView, isOwner, monthView, parsePeriod, periodRange, productsView, repMonthGoals,
-  setAnnual, setClinics, setMonths, setRepMonth, teamView, yearView,
+  setAnnual, setClinics, setMonths, setRepMonth, targetVersions, teamView, yearView,
 } from "@/lib/targets";
 import { growthView, movementView } from "@/lib/growth";
 import { repFollowDoctors, teamSamples, teamStages } from "@/lib/doctor-stages";
@@ -49,6 +49,11 @@ export async function GET(req: Request) {
       const m = sp.get("month") || today.slice(0, 7);
       if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(m)) return bad("شهر غير صحيح");
       return NextResponse.json({ ...(await repMonthGoals(m, today)), can_edit: isOwner(u) });
+    }
+    if (view === "target-versions") {
+      // the versions of a product's annual target: the owner and the sales manager, who already read the targets
+      if (!admin) return bad("غير مسموح", 403);
+      return NextResponse.json({ versions: await targetVersions(Number(sp.get("year")) || Number(today.slice(0, 4)), String(sp.get("product") || "")) });
     }
     if (view === "team" || view === "products" || view === "targets") {
       if (!admin) return bad("غير مسموح", 403);

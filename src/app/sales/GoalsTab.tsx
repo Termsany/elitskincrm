@@ -9,7 +9,8 @@ import Sheet, { btnGhost, btnPrimary } from "@/components/Sheet";
 import { type Both, mName, money, NO_PRICE, units } from "./sales-ui";
 import RepGoals from "./RepGoals";
 
-type Prod = { id: string; name: string; color: string; rep_id: string | null; rep_name: string | null; price: number | null; annual: (Typed & Both) | null; distributed: number; remainder: number; sales: Both };
+type Prod = { id: string; name: string; color: string; rep_id: string | null; rep_name: string | null; price: number | null; annual: (Typed & Both) | null; distributed: number; remainder: number; sales: Both; version: { version: number; at: string; by: string | null } | null };
+type Version = { version: number; at: string; by: string | null; action: "set_annual" | "delete_annual"; reason: string; before: Typed | null; after: Typed | null; months_changed: number };
 type Data = { year: number; products: Prod[]; reps: Array<{ id: string; name: string }>; can_edit: boolean };
 
 /**
@@ -66,20 +67,27 @@ function GoalRow({ p, year, canEdit, onSaved }: { p: Prod; year: number; canEdit
   const dirty = typed > 0 && (basis !== (p.annual?.basis ?? "amount") || typed !== (p.annual?.value ?? 0));
   // nothing is saved before the owner has seen what the change does (`dry`), and a delete is its own button
   const [ask, setAsk] = useState<AnnualEffect | null>(null);
+  const [reason, setReason] = useState("");
+  const [log, setLog] = useState<Version[] | null | "loading">(null);
+  async function openLog() {
+    setLog("loading");
+    const r = await api<{ versions: Version[] }>(`/api/sales?view=target-versions&year=${year}&product=${p.id}`);
+    if (r.ok) setLog(r.data.versions); else { setLog(null); toast(r.error, "error"); }
+  }
   const body = (del: boolean) => del ? { action: "annual", year, product_id: p.id, delete: true } : { action: "annual", year, product_id: p.id, basis, value: typed };
   async function preview(del: boolean) {
     setBusy(true);
     const r = await api<AnnualEffect>("/api/sales", { body: { ...body(del), dry: true } });
     setBusy(false);
-    if (r.ok) setAsk(r.data); else toast(r.error, "error");
+    if (r.ok) { setReason(""); setAsk(r.data); } else toast(r.error, "error");
   }
   async function confirm() {
     if (!ask) return;
     setBusy(true);
-    const r = await api("/api/sales", { body: body(ask.action === "delete") });
+    const r = await api<{ version?: number }>("/api/sales", { body: { ...body(ask.action === "delete"), reason } });
     setBusy(false);
     if (!r.ok) { toast(r.error, "error"); return; }
-    toast(ask.action === "delete" ? `حُذف هدف ${p.name}` : `حُفظ هدف ${p.name}`, "success"); setAsk(null); onSaved();
+    toast(`${ask.action === "delete" ? `حُذف هدف ${p.name}` : `اعتُمد هدف ${p.name}`}${r.data?.version ? ` · النسخة ${r.data.version}` : ""}`, "success"); setAsk(null); onSaved();
   }
   const fmt = (x: number | null, b: Basis) => x === null ? NO_PRICE : b === "amount" ? money(x) : units(x);
   const b0: Basis = ask?.annual_before?.basis ?? "amount", b1: Basis = ask?.annual_after?.basis ?? b0;
@@ -87,6 +95,15 @@ function GoalRow({ p, year, canEdit, onSaved }: { p: Prod; year: number; canEdit
     <div className="min-w-[9rem] flex-1">
       <div className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} /><b className="text-[13.5px] font-medium text-[var(--ink)]" dir="auto">{p.name}</b></div>
       <div className="text-[11px] text-[var(--muted)]">{p.price ? `سعر دفترة ${money(p.price)}` : <span className="text-[var(--warn)]">{NO_PRICE}</span>}{p.annual && Math.abs(p.remainder) > 0.01 ? ` · غير موزّع ${p.annual.basis === "amount" ? money(p.remainder) : units(p.remainder)}` : ""}</div>
+      {p.version && <button type="button" onClick={() => void openLog()} className="mt-0.5 text-[11px] text-[var(--accent-text)] underline-offset-2 hover:underline">النسخة {p.version.version} · سارية من {p.version.at}{p.version.by ? ` · ${p.version.by}` : ""}</button>}
+      {log && <Sheet title={`نسخ هدف ${p.name} · ${year}`} onClose={() => setLog(null)} footer={<button type="button" onClick={() => setLog(null)} className={`${btnGhost} flex-1`}>إغلاق</button>}>
+        {log === "loading" ? <p className="text-[13px] text-[var(--muted)]">جارٍ التحميل…</p> : !log.length ? <p className="text-[13px] text-[var(--muted)]">لا توجد نسخ مسجّلة.</p>
+          : <ul className="divide-y divide-[var(--border)]">{log.map(x => <li key={x.version} className="py-2.5 text-[13px]">
+            <div className="flex items-center justify-between gap-2"><b className="font-semibold text-[var(--ink)]">النسخة {x.version}{x.action === "delete_annual" ? " · حذف" : ""}</b><span className="text-[11.5px] tabular-nums text-[var(--muted)]" dir="ltr">{x.at}</span></div>
+            <div className="mt-0.5 tabular-nums"><span className="text-[var(--muted)] line-through">{x.before ? fmt(x.before.value, x.before.basis) : "لا هدف"}</span> ← <b className="font-semibold text-[var(--ink)]">{x.after ? fmt(x.after.value, x.after.basis) : "لا هدف"}</b>{x.months_changed > 0 && <span className="text-[11.5px] text-[var(--muted)]"> · تغيّر تحديد {x.months_changed} شهر</span>}</div>
+            <div className="mt-0.5 text-[11.5px] text-[var(--muted)]" dir="auto">{x.by ? `اعتمدها ${x.by}` : "بلا اسم معتمِد"}{x.reason ? ` · ${x.reason}` : ""}</div>
+          </li>)}</ul>}
+      </Sheet>}
     </div>
     {canEdit ? <>
       <div className="flex h-9 rounded-xl bg-[var(--surface-2)] p-0.5 text-[12px] font-medium">
@@ -98,7 +115,7 @@ function GoalRow({ p, year, canEdit, onSaved }: { p: Prod; year: number; canEdit
       <button type="button" disabled={!dirty || busy} onClick={() => void preview(false)} className={ACCENT_SM}>{busy ? "…" : "حفظ"}</button>
       {p.annual && <button type="button" disabled={busy} onClick={() => void preview(true)} className="min-h-9 rounded-xl px-2.5 text-[12px] font-medium text-[var(--danger)] hover:bg-[var(--surface-2)]">حذف الهدف</button>}
       {ask && <Sheet title={`${ask.action === "delete" ? "حذف هدف" : "تعديل هدف"} ${p.name} · ${year}`} onClose={() => setAsk(null)} footer={<>
-        <button type="button" disabled={busy || !!ask.blocked} onClick={() => void confirm()} className={`${btnPrimary} flex-1`}>{busy ? "جارٍ الحفظ…" : ask.action === "delete" ? "تأكيد الحذف" : "تأكيد الحفظ"}</button>
+        <button type="button" disabled={busy || !!ask.blocked || (!!ask.needs_reason && reason.trim().length < 5)} onClick={() => void confirm()} className={`${btnPrimary} flex-1`}>{busy ? "جارٍ الحفظ…" : ask.action === "delete" ? "تأكيد الحذف" : "اعتماد الهدف"}</button>
         <button type="button" onClick={() => setAsk(null)} className={btnGhost}>إلغاء</button></>}>
         <div className="flex items-center justify-between gap-2 text-[13.5px]"><span className="text-[var(--muted)]">الهدف السنوي</span>
           <span className="tabular-nums"><span className="text-[var(--muted)] line-through">{ask.annual_before ? fmt(ask.annual_before.value, b0) : "لا هدف"}</span> ← <b className="font-semibold text-[var(--ink)]">{ask.annual_after ? fmt(ask.annual_after.value, b1) : "لا هدف"}</b></span></div>
@@ -111,7 +128,9 @@ function GoalRow({ p, year, canEdit, onSaved }: { p: Prod; year: number; canEdit
         </li>)}</ul> : <p className="mt-3 text-[13px] text-[var(--muted)]">لا يتغير هدف أي شهر.</p>}
         {ask.clinics_cleared.length > 0 && <p className="mt-3 text-[12.5px] text-[var(--warn)]">يُلغى توزيع العيادات في: {ask.clinics_cleared.map(x => `${mName(x.month)} (${x.clinics} عيادة)`).join("، ")}.</p>}
         {ask.unallocated > 0 && <p className="mt-3 text-[12.5px] text-[var(--warn)]">غير موزّع بعد التغيير: {fmt(ask.unallocated, b1)} — كل الشهور محددة ولا يحمله أي شهر.</p>}
-        <p className="mt-3 text-[12.5px] text-[var(--muted)]">تُحفظ نسخة من الهدف وتوزيعه قبل التغيير في سجل تغييرات الأهداف، ولا تُحذف.</p>
+        {ask.needs_reason && !ask.blocked && <label className="mt-3 block text-[12.5px] font-medium text-[var(--ink)]">سبب التعديل <span className="text-[var(--danger)]">*</span>
+          <textarea value={reason} onChange={e => setReason(e.target.value)} rows={2} maxLength={500} placeholder="مثال: رفع الهدف بعد إضافة عيادات جديدة" className={`${FIELD_SM} mt-1 !h-auto w-full py-2`} dir="auto" /></label>}
+        <p className="mt-3 text-[12.5px] text-[var(--muted)]">يُحفظ الاعتماد نسخةً جديدة مرقّمة تسري من الآن، وتبقى النسخ السابقة في سجل النسخ ولا تُحذف.</p>
       </Sheet>}
     </> : <div className="text-left text-[12.5px]">{p.annual ? <><b className="font-semibold tabular-nums text-[var(--ink)]">{money(p.annual.amount)}</b><div className="text-[11px] tabular-nums text-[var(--muted)]">{units(p.annual.units)} · الأساس {p.annual.basis === "amount" ? "مبلغ" : "وحدات"}</div></> : <span className="text-[var(--muted)]">لا هدف</span>}</div>}
   </div>;

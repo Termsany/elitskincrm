@@ -307,13 +307,13 @@ export async function yearView(year: number, repId: string | null, today = riyad
   const all = await productList(), ownerOf = await ownersByMonth(all);
   // a rep's year: his products, and those he owned in some month of it (`mine` says which months, `current` whether it is still his)
   const products = repId ? all.filter(p => p.rep_id === repId || monthsOf(year).some(m => ownerOf(p, m) === repId)) : all;
-  const [plans, sales] = await Promise.all([yearPlans(year, products), salesRows(`${year}-01-01`, cap(`${year}-12-31`, today), repId ? [repId] : null)]);
+  const [plans, sales, versions] = await Promise.all([yearPlans(year, products), salesRows(`${year}-01-01`, cap(`${year}-12-31`, today), repId ? [repId] : null), currentVersions(year)]);
   return {
     year, today, current: today.slice(0, 7),
     products: products.map(p => {
       const plan = plans.get(p.id)!;
       const mine = sales.filter(s => s.product_id === p.id && (!repId || s.rep_id === repId));
-      return { ...p, ...plan, current: !repId || p.rep_id === repId,
+      return { ...p, ...plan, version: versions.get(p.id) ?? null, current: !repId || p.rep_id === repId,
         months: plan.months.map(c => ({ ...c, mine: !repId || ownerOf(p, c.month) === repId, sales: sumRows(mine.filter(s => s.month === c.month)) })), sales: sumRows(mine) };
     }),
   };
@@ -588,6 +588,8 @@ export type AnnualEffect = {
   action: "set" | "delete"; saved: boolean; year: number; product_id: string;
   /** why the change cannot be saved as asked (typed months above the new target, clinics above a lowered month); null = it can */
   blocked: string | null;
+  /** an approved target is being changed or deleted: the save needs a reason; `version` is the number the save was given */
+  needs_reason?: boolean; version?: number;
   annual_before: Typed | null; annual_after: Typed | null;
   /** the months this change moves: `before` in annual_before's basis, `after` in annual_after's (money when there is none); `past` = before the current month */
   months: Array<{ month: string; before: number | null; after: number | null; was: "auto" | "typed" | "none"; now: "auto" | "typed" | "none"; past: boolean }>;
@@ -611,7 +613,7 @@ export type AnnualEffect = {
  *   the owner deleted.
  * - Every saved change keeps the year as it was in sales_target_changes (append-only) and in the audit log.
  */
-export async function setAnnual(actor: Actor, b: { year: unknown; product_id: unknown; basis?: unknown; value?: unknown; delete?: unknown; dry?: unknown }, today = riyadhToday()): Promise<AnnualEffect> {
+export async function setAnnual(actor: Actor, b: { year: unknown; product_id: unknown; basis?: unknown; value?: unknown; delete?: unknown; dry?: unknown; reason?: unknown }, today = riyadhToday()): Promise<AnnualEffect> {
   if (!isOwner(actor)) throw new TargetError("الأهداف يحددها المالك فقط", 403);
   const year = yearKey(b.year), pid = uuid(b.product_id), del = b.delete === true, dry = b.dry === true;
   const empty = b.value === null || b.value === undefined || b.value === "";
@@ -642,8 +644,12 @@ export async function setAnnual(actor: Actor, b: { year: unknown; product_id: un
       action: want ? "set" : "delete", saved: false, year, product_id: pid, blocked, annual_before: annual, annual_after: want, months, clinics_over: over,
       clinics_cleared: [...goneBy].map(([month, clinics]) => ({ month, clinics })), typed_sum: plan.distributed, unallocated: plan.unallocated,
     };
+    // a first target needs no reason; changing or deleting an approved one does, and it is kept with the version
+    const reason = String(b.reason ?? "").trim().slice(0, 500);
+    effect.needs_reason = !!annual;
     if (dry) return effect;
     if (blocked) throw new TargetError(blocked, 409);
+    if (annual && reason.length < REASON_MIN) throw new TargetError("اكتب سبب تعديل الهدف المعتمد (5 أحرف على الأقل)");
     if (want) await c.query(`INSERT INTO sales_targets(year, product_id, basis, value, set_by) VALUES($1,$2,$3,$4,$5)
       ON CONFLICT (year, product_id) DO UPDATE SET basis=EXCLUDED.basis, value=EXCLUDED.value, set_by=EXCLUDED.set_by, updated_at=now()`, [year, pid, want.basis, want.value, actor.id]);
     else {
@@ -652,16 +658,42 @@ export async function setAnnual(actor: Actor, b: { year: unknown; product_id: un
       await c.query("DELETE FROM sales_targets WHERE year=$1 AND product_id=$2", [year, pid]);
     }
     // the year as it was and as it is now: the only copy of what an explicit delete removes
-    const snap = (a: Typed | null, rows: Map<string, Typed>, clinics: ClinicRow[]) => JSON.stringify({
-      annual: a, months: [...rows].sort(([x], [y]) => x.localeCompare(y)).map(([month, t]) => ({ month, ...t })),
-      clinics: clinics.map(x => ({ month: x.m, clinic_id: x.clinic_id, basis: x.basis, value: n(x.value) })),
-    });
-    await c.query("INSERT INTO sales_target_changes(changed_by, action, year, product_id, before, after) VALUES($1,$2,$3,$4,$5,$6)",
-      [actor.id, want ? "set_annual" : "delete_annual", year, pid, snap(annual, had, cr), snap(want, next, want ? cr : [])]);
+    const version = await recordVersion(c, actor.id, want ? "set_annual" : "delete_annual", year, pid, yearSnap(annual, had, cr), yearSnap(want, next, want ? cr : []), reason);
     await c.query("INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,$2,'product',$3,$4)",
-      [actor.id, want ? "set_target" : "delete_target", pid, JSON.stringify({ year, before: annual, after: want, months_removed: want ? 0 : mr.length, clinics_removed: gone.length })]);
-    return { ...effect, saved: true };
+      [actor.id, want ? "set_target" : "delete_target", pid, JSON.stringify({ year, version, reason, before: annual, after: want, months_removed: want ? 0 : mr.length, clinics_removed: gone.length })]);
+    return { ...effect, saved: true, version };
   });
+}
+
+/** Each confirmed change of a product's year is a numbered version: the year before and after it, who approved it, when and why. Append-only. */
+async function recordVersion(c: PoolClient, actorId: string, action: "set_annual" | "delete_annual", year: number, pid: string, before: string, after: string, reason: string): Promise<number> {
+  const r = await c.query<{ version: number }>(`INSERT INTO sales_target_changes(changed_by, action, year, product_id, before, after, reason, version)
+    VALUES($1,$2,$3,$4,$5,$6,$7,(SELECT COALESCE(max(version),0)+1 FROM sales_target_changes WHERE product_id=$4 AND year=$3)) RETURNING version`, [actorId, action, year, pid, before, after, reason]);
+  return r.rows[0].version;
+}
+const yearSnap = (a: Typed | null, rows: Map<string, Typed>, clinics: ClinicRow[]) => JSON.stringify({
+  annual: a, months: [...rows].sort(([x], [y]) => x.localeCompare(y)).map(([month, t]) => ({ month, ...t })),
+  clinics: clinics.map(x => ({ month: x.m, clinic_id: x.clinic_id, basis: x.basis, value: n(x.value) })),
+});
+export const REASON_MIN = 5;
+
+export type TargetVersion = { version: number; at: string; by: string | null; action: "set_annual" | "delete_annual"; reason: string; before: Typed | null; after: Typed | null; months_changed: number };
+/** The versions of a product's year, newest first, and the current one of every product of a year. */
+export async function targetVersions(year: number, productId: string): Promise<TargetVersion[]> {
+  const r = await query<{ version: number; at: string; by: string | null; action: TargetVersion["action"]; reason: string; before: { annual: Typed | null; months: Array<{ month: string; value: number }> }; after: { annual: Typed | null; months: Array<{ month: string; value: number }> } }>(`
+    SELECT c.version, to_char(c.changed_at AT TIME ZONE 'Asia/Riyadh','YYYY-MM-DD HH24:MI') AS at, u.name AS by, c.action, c.reason, c.before, c.after
+    FROM sales_target_changes c LEFT JOIN users u ON u.id = c.changed_by WHERE c.year=$1 AND c.product_id=$2 ORDER BY c.version DESC`, [yearKey(year), uuid(productId)]);
+  return r.rows.map(x => {
+    const b = new Map((x.before.months ?? []).map(m => [m.month, m.value])), a = new Map((x.after.months ?? []).map(m => [m.month, m.value]));
+    const moved = [...new Set([...b.keys(), ...a.keys()])].filter(m => b.get(m) !== a.get(m)).length;
+    return { version: x.version, at: x.at, by: x.by, action: x.action, reason: x.reason, before: x.before.annual ?? null, after: x.after.annual ?? null, months_changed: moved };
+  });
+}
+export async function currentVersions(year: number): Promise<Map<string, { version: number; at: string; by: string | null }>> {
+  const r = await query<{ product_id: string; version: number; at: string; by: string | null }>(`
+    SELECT DISTINCT ON (c.product_id) c.product_id::text product_id, c.version, to_char(c.changed_at AT TIME ZONE 'Asia/Riyadh','YYYY-MM-DD') AS at, u.name AS by
+    FROM sales_target_changes c LEFT JOIN users u ON u.id = c.changed_by WHERE c.year=$1 ORDER BY c.product_id, c.version DESC`, [year]).catch(() => ({ rows: [] }));
+  return new Map(r.rows.map(x => [x.product_id, { version: x.version, at: x.at, by: x.by }]));
 }
 
 /** The rep (or the owner) sets some months of a product's split; value null clears a month back to «تلقائي». */
@@ -810,8 +842,12 @@ export async function setRepMonth(actor: Actor, b: { rep_id: unknown; month: unk
       if (over.length) throw new TargetError(`${x.p.name}: ${clinicsOverMsg(over, annual.basis)}`, 409);
       for (const r of [...frozen, { month, t }]) await c.query(`INSERT INTO sales_target_months(month, product_id, basis, value, set_by) VALUES($1,$2,$3,$4,$5)
         ON CONFLICT (month, product_id) DO UPDATE SET basis=EXCLUDED.basis, value=EXCLUDED.value, set_by=EXCLUDED.set_by, updated_at=now()`, [`${r.month}-01`, x.p.id, r.t.basis, r.t.value, actor.id]);
-      if (annual !== x.annual) await c.query(`INSERT INTO sales_targets(year, product_id, basis, value, set_by) VALUES($1,$2,$3,$4,$5)
-        ON CONFLICT (year, product_id) DO UPDATE SET basis=EXCLUDED.basis, value=EXCLUDED.value, set_by=EXCLUDED.set_by, updated_at=now()`, [year, x.p.id, annual.basis, annual.value, actor.id]);
+      if (annual !== x.annual) {
+        await c.query(`INSERT INTO sales_targets(year, product_id, basis, value, set_by) VALUES($1,$2,$3,$4,$5)
+          ON CONFLICT (year, product_id) DO UPDATE SET basis=EXCLUDED.basis, value=EXCLUDED.value, set_by=EXCLUDED.set_by, updated_at=now()`, [year, x.p.id, annual.basis, annual.value, actor.id]);
+        // the annual target moved with the month: that is a new version of the year too
+        await recordVersion(c, actor.id, "set_annual", year, x.p.id, yearSnap(x.annual, x.months, x.clinics), yearSnap(annual, next, x.clinics), `هدف ${who.name} لشهر ${month}: ارتفع الهدف السنوي ليستوعبه`);
+      }
     }
     if (!dry) await c.query("INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'set_rep_month_target','user',$2,$3)", [actor.id, rep, JSON.stringify({ month, amount, changes })]);
     return { rep_id: rep, name: who.name, month, amount, changes, saved: !dry };
