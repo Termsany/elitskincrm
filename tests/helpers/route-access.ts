@@ -39,7 +39,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
     "POST /api/admin/reps/[id]/lifecycle", "PUT /api/admin/sales/items", "POST /api/admin/sales/pace-notify", "POST /api/admin/users", "DELETE /api/admin/users/[id]",
     "PATCH /api/admin/users/[id]", "POST /api/admin/visits/daily-report", "GET /api/admin/visits/pdf", "POST /api/competitors/profiles",
     "POST /api/competitors/proposals", "POST /api/competitors/research", "PUT /api/hr-requests", "PATCH /api/hr-requests/[id]", "PATCH /api/library/[id]",
-    "PUT /api/plans/score", "PUT /api/plans/score/card", "PATCH /api/requests/[id]", "PUT /api/smart", "DELETE /api/visits/[id]",
+    "PUT /api/plans/score", "PUT /api/plans/score/card", "GET /api/admin/sales/compare", "PATCH /api/requests/[id]", "PUT /api/smart", "DELETE /api/visits/[id]",
   ],
   // The owner and the sales manager (sales work). A rep is refused.
   "staff": [
