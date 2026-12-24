@@ -8,6 +8,7 @@ import RepsList from "./RepsList";
 import ManagersCard from "./ManagersCard";
 import ResetRequestsCard from "./ResetRequestsCard";
 import ScoreWeights from "./ScoreWeights";
+import ScoreCards from "@/components/ScoreCards";
 import { coachingCoverage } from "@/lib/coaching";
 import CoverageCard from "@/components/coaching/CoverageCard";
 import { deviceStatuses } from "@/lib/devices";
@@ -28,6 +29,7 @@ export default async function RepsPage() {
     <div className="space-y-4">
       {owner && <ResetRequestsCard />}
       <RepsList rows={board.rows} canAdd={owner} devices={devices} />
+      <ScoreCards />
       <CoverageCard rows={coverage} />
       {owner && <div className="grid gap-4 lg:grid-cols-2"><ScoreWeights />{managers && <ManagersCard initial={managers} />}</div>}
     </div>

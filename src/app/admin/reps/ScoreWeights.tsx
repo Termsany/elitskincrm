@@ -26,7 +26,7 @@ export default function ScoreWeights() {
     setSaved(w); if (j?.history) setHistory(j.history); toast(j?.from ? `تم حفظ الأوزان، وتسري من ${monthAr(j.from)}` : "تم حفظ الأوزان", "success");
   }
   return <section className="es-card es-card-in">
-    <h2 className="es-card-title">أوزان التقييم</h2>
+    <h2 className="es-card-title">أوزان التقييم السابق</h2>
     <p className="es-card-sub">نصيب كل جزء من تقييم المندوب الشهري. أي تغيير يسري من {from ? monthAr(from) : "الشهر الحالي"}، والشهور السابقة تبقى بأوزانها.</p>
     {!w ? <div className="es-shimmer mt-4 h-24 rounded-2xl" /> : <>
       <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">{PARTS.map(k => <label key={k} className="min-w-0 text-[12px] text-[var(--muted)]">{PART_AR[k]}

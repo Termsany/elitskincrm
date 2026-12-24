@@ -50,7 +50,7 @@ export default function ScoreBoard() {
   const r = s.rows[0];
   return <section className="es-card es-card-in">
     <div className="flex flex-wrap items-center gap-2">
-      <h1 className="es-card-title flex-1">تقييمي</h1>
+      <h1 className="es-card-title flex-1">التقييم السابق</h1>
       <div className="flex items-center gap-1.5">
         <button type="button" aria-label="الشهر السابق" onClick={() => setMonth(shiftM(s.month, -1))} className="es-iconbtn"><Icon name="chevron-right" size={18} /></button>
         <span className="min-w-[5.5rem] text-center text-[12.5px] text-[var(--ink-soft)]">{mName(s.month)}</span>

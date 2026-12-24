@@ -10,6 +10,7 @@ import TeamBoard from "./TeamBoard";
 import CoverageBoard from "./CoverageBoard";
 import PlanHistory from "./PlanHistory";
 import ScoreBoard from "./ScoreBoard";
+import ScoreCards from "@/components/ScoreCards";
 
 type SP = { planId?: string; repId?: string; start?: string; view?: string; tab?: string };
 const DAY = /^20\d\d-\d\d-\d\d$/;
@@ -28,7 +29,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
   if (sp.view === "list") return shell("history", <PlanHistory isAdmin={isAdmin} />);
   if (isAdmin && (sp.tab === "coverage" || sp.tab === "map")) return shell("coverage", <CoverageBoard />);
   // the admin ranks the reps in Reports → المناديب
-  if (sp.tab === "score") { if (isAdmin) redirect("/admin/reports?view=reps"); return shell("score", <ScoreBoard />); }
+  if (sp.tab === "score") { if (isAdmin) redirect("/admin/reports?view=reps"); return shell("score", <div className="space-y-4"><ScoreCards mine /><ScoreBoard /></div>); }
 
   // a link to one plan (notifications) opens its week: for the admin on that rep, for the rep in his own plan
   let start = sp.start && DAY.test(sp.start) && weekday(sp.start) === 0 ? sp.start : "";
