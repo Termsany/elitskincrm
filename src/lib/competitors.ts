@@ -8,10 +8,16 @@ import { competitorKey, rankCompetitors, topCounts, type CompetitorEntry, type M
 
 export class CompetitorError extends Error { constructor(message: string, public status = 400) { super(message); } }
 
-/** Active catalog products for the visit form (name, company), by company then name. */
-export async function activeCatalog() {
+/**
+ * Active catalog products for the visit form (name, company), by company then name. With `ids` (a rep's products,
+ * lib/product-scope): the competitors of those products, and the ones not tied to any of our products.
+ */
+export async function activeCatalog(ids: string[] | null = null) {
   return (await query<{ id: string; name: string; company: string }>(`SELECT p.id::text id, p.name, c.name company FROM competitor_products p
-    JOIN competitor_companies c ON c.id=p.company_id WHERE p.active AND c.active ORDER BY c.name, p.name`)).rows;
+    JOIN competitor_companies c ON c.id=p.company_id WHERE p.active AND c.active
+      AND ($1::uuid[] IS NULL OR NOT EXISTS (SELECT 1 FROM competitor_product_targets t WHERE t.competitor_product_id=p.id)
+        OR EXISTS (SELECT 1 FROM competitor_product_targets t WHERE t.competitor_product_id=p.id AND t.product_id = ANY($1::uuid[])))
+    ORDER BY c.name, p.name`, [ids])).rows;
 }
 export type CatalogOption = Awaited<ReturnType<typeof activeCatalog>>[number];
 

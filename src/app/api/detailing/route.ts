@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/guard";
 import { pool } from "@/lib/db";
 import { UUID_RE } from "@/lib/product-studio";
+import { scopeIds, scopeSql } from "@/lib/product-scope";
 
 type View = { productId: string; brochureId?: string | null; page: number; seconds: number };
 const REACTIONS = new Set(["interested", "neutral", "not_interested"]);
@@ -29,8 +30,8 @@ export async function POST(req: Request) {
       const reaction = body.reactions?.[v.productId];
       await client.query(
         `INSERT INTO detailing_views(session_id, product_id, brochure_id, page, seconds, reaction)
-         SELECT $1, p.id, (SELECT b.id FROM product_brochures b WHERE b.id=$3::uuid AND b.product_id=p.id), $4, $5, $6 FROM products p WHERE p.id=$2`,
-        [sid, v.productId, v.brochureId && UUID_RE.test(v.brochureId) ? v.brochureId : null, v.page, v.seconds, reaction && REACTIONS.has(reaction) ? reaction : null]);
+         SELECT $1, p.id, (SELECT b.id FROM product_brochures b WHERE b.id=$3::uuid AND b.product_id=p.id), $4, $5, $6 FROM products p WHERE p.id=$2 AND ${scopeSql("p.id", 7)}`,
+        [sid, v.productId, v.brochureId && UUID_RE.test(v.brochureId) ? v.brochureId : null, v.page, v.seconds, reaction && REACTIONS.has(reaction) ? reaction : null, scopeIds(u)]);
     }
     await client.query("COMMIT");
     return NextResponse.json({ ok: true, id: sid });

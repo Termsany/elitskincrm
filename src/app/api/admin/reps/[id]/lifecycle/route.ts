@@ -86,6 +86,7 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
   // from this month on (the months before keep him as their owner: targets for «المالية»)
   await client.query(`INSERT INTO product_owner_history(product_id,valid_from,rep_id,set_by) SELECT id,$2::date,NULL,$3 FROM products WHERE rep_id=$1
     ON CONFLICT (product_id,valid_from) DO UPDATE SET rep_id=NULL,set_by=EXCLUDED.set_by,set_at=now()`,[id,`${riyadhMonth()}-01`,admin.id]);
+  await client.query("UPDATE products SET shared_rep_id=NULL, shared_pct=NULL WHERE shared_rep_id=$1 OR rep_id=$1",[id]);
   await client.query("UPDATE products SET rep_id=NULL WHERE rep_id=$1",[id]);
   await client.query("DELETE FROM sessions WHERE user_id=$1",[id]);
   await client.query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'reset_data','sales_rep',$2,$3)",[admin.id,id,JSON.stringify({rep_name:name,counts})]);

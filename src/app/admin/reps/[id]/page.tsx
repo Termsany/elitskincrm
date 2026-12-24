@@ -16,6 +16,7 @@ import { pickTab } from "./tabs";
 import { viewerOf } from "@/lib/coaching-core";
 import { repCoaching } from "@/lib/coaching";
 import { deviceStatuses } from "@/lib/devices";
+import { clinicBalances } from "@/lib/clinic-balances";
 
 const PAGE = 25;
 type SP = { tab?: string; page?: string; month?: string };
@@ -45,7 +46,9 @@ export default async function RepPage({ params, searchParams }: { params: Promis
     const [visits, total] = await Promise.all([repVisits(id, PAGE, (page - 1) * PAGE), query<{ n: number }>("SELECT count(*)::int n FROM visits WHERE sales_rep_id=$1", [id])]);
     body = { tab, page, pages: Math.max(1, Math.ceil(total.rows[0].n / PAGE)), total: total.rows[0].n, visits };
   } else if (tab === "plans") {
-    const [week, plans] = await Promise.all([repWeek(id, weekStartOf(today), today), query<{ id: string; period: string; start: string; end: string; status: string; planned: number; done: number }>(`
+    // the sales manager never sees clinic balances: the ranking keeps «حان موعد الطلب» (a sales fact) without the payment line
+    const noPayment = owner ? undefined : (await clinicBalances(today, id).catch(() => [])).map(b => ({ ...b, unpaid: 0, overdue: 0 }));
+    const [week, plans] = await Promise.all([repWeek(id, weekStartOf(today), today, { balances: noPayment }), query<{ id: string; period: string; start: string; end: string; status: string; planned: number; done: number }>(`
       SELECT p.id::text id, p.period::text period, p.period_start::text start, p.period_end::text "end", p.status::text status,
         (SELECT count(*)::int FROM plan_items pi WHERE pi.plan_id=p.id) planned,
         (SELECT count(*) FILTER (WHERE ${itemDone()})::int FROM plan_items pi WHERE pi.plan_id=p.id) done

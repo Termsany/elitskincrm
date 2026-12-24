@@ -5,12 +5,15 @@ import { requireUser } from "@/lib/guard";
 import { defaultRequestDueAt, REQUEST_CATEGORIES, REQUEST_PRIORITY_LABEL } from "@/lib/request-workflow";
 import { sniffDocUpload } from "@/lib/upload-sniff";
 import { notify } from "@/lib/notifications/notify";
+import { scopeIds } from "@/lib/product-scope";
 
 const priorities = new Set(Object.keys(REQUEST_PRIORITY_LABEL));
 const categories = new Set(Object.keys(REQUEST_CATEGORIES));
 const references = new Set(["doctor", "visit", "plan", "product", "task"]);
 
-async function referenceIsAccessible(type: string, id: string, userId: string) {
+async function referenceIsAccessible(type: string, id: string, userId: string, productIds: string[] | null) {
+  // a rep refers only to a product he owns or shares
+  if (type === "product" && productIds && !productIds.includes(id)) return false;
   const sql: Record<string, string> = {
     doctor: "SELECT 1 FROM doctors WHERE id=$1 AND status='active' AND $2::uuid IS NOT NULL",
     product: "SELECT 1 FROM products WHERE id=$1 AND active=true AND $2::uuid IS NOT NULL",
@@ -69,7 +72,7 @@ export async function POST(req: Request) {
   if (referenceTypeValue && !referenceType) {
     return NextResponse.json({ error: "نوع السجل المرتبط غير صالح" }, { status: 400 });
   }
-  if (referenceType && (!referenceId || !UUID_RE.test(referenceId) || !await referenceIsAccessible(referenceType, referenceId, user.id))) {
+  if (referenceType && (!referenceId || !UUID_RE.test(referenceId) || !await referenceIsAccessible(referenceType, referenceId, user.id, scopeIds(user)))) {
     return NextResponse.json({ error: "السجل المرتبط غير موجود أو غير متاح لك" }, { status: 400 });
   }
 

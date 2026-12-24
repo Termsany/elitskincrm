@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { UUID_RE } from "@/lib/product-studio";
+import { scopeIds, scopeSql } from "@/lib/product-scope";
 import { htmlServeHeaders, withSandboxShim } from "@/lib/product-html";
 
 // Brochure file for presenting. Admins may also preview inactive brochures/products.
@@ -13,7 +14,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ bid: str
   const admin = u.role === "admin";
   const r = await query<{ data: Buffer; mime: string; file_name: string; updated_at: string }>(
     `SELECT b.data, b.mime, b.file_name, b.updated_at FROM product_brochures b JOIN products p ON p.id=b.product_id
-     WHERE b.id=$1 ${admin ? "" : "AND b.active AND p.active"}`, [bid]);
+     WHERE b.id=$1 ${admin ? "" : "AND b.active AND p.active"} AND ${scopeSql("p.id", 2)}`, [bid, scopeIds(u)]);
   const b = r.rows[0];
   if (!b) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
   if (b.mime === "text/html") {

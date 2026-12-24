@@ -14,6 +14,7 @@ import { linkCheckin } from "@/lib/visit-checkins";
 import { alertCompetitorUse } from "@/lib/owner-alerts";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { isDoneStatus } from "@/lib/visit-workflow";
+import { inScope, SCOPE_ERROR } from "@/lib/product-scope";
 
 export async function GET(req: Request) {
   const { user, denied } = await requireUser();
@@ -88,6 +89,8 @@ export async function POST(req: Request) {
       if ((active.rows[0]?.n ?? 0) !== ids.length) return NextResponse.json({ error: "منتج غير متاح أو غير نشط" }, { status: 400 });
     }
   }
+  // a rep records only the products he owns or shares: presented, samples and orders alike
+  if (!inScope(user, [...(presentedProducts ?? []), ...sampleItems, ...orderItems].map((x) => x.productId))) return NextResponse.json({ error: SCOPE_ERROR }, { status: 403 });
   const client = await (await import("@/lib/db")).pool.connect();
   try {
     await client.query("BEGIN");

@@ -27,6 +27,8 @@ export * from "@/lib/targets-core";
 
 export type ProductInfo = {
   id: string; name: string; color: string; rep_id: string | null; rep_name: string | null; rep_active: boolean;
+  /** the shared product's second rep (he sees and presents it; its sales stay with the owner) and his recorded share %, not applied yet */
+  shared_rep_id: string | null; shared_rep_name: string | null; shared_pct: number | null;
   price: number | null; daftra_product_id: number | null; daftra_name: string | null;
 };
 export type Actor = { id: string; role: string; manager?: boolean };
@@ -43,8 +45,9 @@ const ZERO: Both = { amount: 0, units: 0 };
 
 /** Active products with their owner rep and Daftra price (null = «بلا سعر في دفترة»). With repId: that rep's products. */
 export async function productList(repId: string | null = null, opts: { inactive?: boolean } = {}): Promise<ProductInfo[]> {
-  const r = await query<{ id: string; name: string; color: string; rep_id: string | null; rep_name: string | null; rep_active: boolean; price: number | null; daftra_product_id: string | null; daftra_name: string | null }>(`
+  const r = await query<{ id: string; name: string; color: string; rep_id: string | null; rep_name: string | null; rep_active: boolean; price: number | null; daftra_product_id: string | null; daftra_name: string | null; shared_rep_id: string | null; shared_rep_name: string | null; shared_pct: number | null }>(`
     SELECT p.id::text id, p.name, p.color, p.rep_id::text rep_id, u.name rep_name, COALESCE(u.active AND u.role='sales_rep', false) rep_active,
+      p.shared_rep_id::text shared_rep_id, (SELECT s.name FROM users s WHERE s.id = p.shared_rep_id) shared_rep_name, p.shared_pct::float8 shared_pct,
       NULLIF(dp.list_price, 0)::float8 price, p.daftra_product_id::text daftra_product_id, dp.name daftra_name
     FROM products p LEFT JOIN users u ON u.id = p.rep_id LEFT JOIN daftra_products dp ON dp.id = p.daftra_product_id
     WHERE ${opts.inactive ? "true" : "p.active"} ${repId ? "AND p.rep_id = $1" : ""} ORDER BY p.sort_order, p.name`, repId ? [repId] : []);
@@ -74,11 +77,31 @@ export async function setProductOwner(actor: Actor, productId: string, repId: st
   if (repId && !(await query("SELECT 1 FROM users WHERE id=$1 AND role='sales_rep' AND active", [repId])).rowCount) throw new TargetError("المندوب غير موجود", 404);
   // the owner and its history change together: the months before this one keep their owner (targets for «المالية»)
   await transaction(async c => {
-    const r = await c.query("UPDATE products SET rep_id=$2 WHERE id=$1", [productId, repId]);
+    // a share needs an owner, and the owner cannot also be the second rep
+    const r = await c.query(`UPDATE products SET rep_id=$2,
+        shared_pct = CASE WHEN $2::uuid IS NULL OR shared_rep_id = $2 THEN NULL ELSE shared_pct END,
+        shared_rep_id = CASE WHEN $2::uuid IS NULL OR shared_rep_id = $2 THEN NULL ELSE shared_rep_id END WHERE id=$1`, [productId, repId]);
     if (!r.rowCount) throw new TargetError("المنتج غير موجود", 404);
     await recordOwner(c, productId, repId, actor.id);
   });
   await query("INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'owner','product',$2,$3)", [actor.id, productId, JSON.stringify({ rep_id: repId })]).catch(() => undefined);
+}
+/**
+ * «الربط»: a shared product (GRO) gets a second rep, who sees and presents it like its owner (lib/product-scope).
+ * Its sales and its targets stay with the owner. `pct` (1–99, optional) records the second rep's agreed share for the
+ * day sales and targets are split by it; nothing reads it yet. null rep = not shared. Owner only.
+ */
+export async function setProductShare(actor: Actor, productId: string, repId: string | null, pct: number | null = null) {
+  if (!isOwner(actor)) throw new TargetError("غير مسموح", 403);
+  if (repId && pct !== null && !(Number.isFinite(pct) && pct >= 1 && pct <= 99)) throw new TargetError("أدخل نسبة المندوب الثاني بين 1 و99");
+  if (repId && !(await query("SELECT 1 FROM users WHERE id=$1 AND role='sales_rep' AND active", [repId])).rowCount) throw new TargetError("المندوب غير موجود", 404);
+  const p = (await query<{ rep_id: string | null }>("SELECT rep_id::text rep_id FROM products WHERE id=$1", [productId])).rows[0];
+  if (!p) throw new TargetError("المنتج غير موجود", 404);
+  if (repId && !p.rep_id) throw new TargetError("اختر مندوب المنتج أولًا ثم المندوب الثاني");
+  if (repId && repId === p.rep_id) throw new TargetError("المندوب الثاني هو مندوب المنتج نفسه");
+  const share = repId && pct !== null ? Math.round(pct * 100) / 100 : null;
+  await query("UPDATE products SET shared_rep_id=$2, shared_pct=$3 WHERE id=$1", [productId, repId, share]);
+  await query("INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'share','product',$2,$3)", [actor.id, productId, JSON.stringify({ shared_rep_id: repId, shared_pct: share })]).catch(() => undefined);
 }
 /** «الربط»: which Daftra product gives this product its price (null = none). Owner only. */
 export async function setDaftraLink(actor: Actor, productId: string, daftraId: number | null) {

@@ -22,7 +22,7 @@ describe.skipIf(!reachable)("concurrent custody settlement (local database, comm
     const one = async (sql: string, v: unknown[]) => (await db!.query(sql, v)).rows[0].id as string;
     const owner = await one("INSERT INTO users(name,email,password_hash,role) VALUES('Race Owner',$1,'x','admin') RETURNING id", [`${tag}-o@test.local`]);
     const rep = await one("INSERT INTO users(name,email,password_hash,role) VALUES('Race Rep',$1,'x','sales_rep') RETURNING id", [`${tag}-r@test.local`]);
-    const product = await one("INSERT INTO products(name) VALUES($1) RETURNING id", [tag]);
+    const product = await one("INSERT INTO products(name, rep_id) VALUES($1, $2) RETURNING id", [tag, rep]);
     try {
       await recordCustody(owner, { kind: "cash", action: "issue", repId: rep, amount: 1000 });
       await recordCustody(owner, { kind: "product", action: "issue", repId: rep, productId: product, qty: 10 });

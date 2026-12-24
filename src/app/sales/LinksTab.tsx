@@ -8,7 +8,7 @@ import { money, NO_PRICE } from "./sales-ui";
 import { ClientLinks } from "./guard";
 import { BranchLinks } from "./branches";
 
-type Product = { id: string; name: string; color: string; rep_id: string | null; rep_name: string | null; rep_active: boolean; price: number | null; daftra_product_id: number | null; daftra_name: string | null };
+type Product = { id: string; name: string; color: string; rep_id: string | null; rep_name: string | null; rep_active: boolean; price: number | null; daftra_product_id: number | null; daftra_name: string | null; shared_rep_id: string | null; shared_rep_name: string | null; shared_pct: number | null };
 type Item = { item: string; value: number; lines: number; product_id: string | null; mapped: boolean; rep: string | null };
 type Data = { year: number; items: Item[]; products: Product[]; reps: Array<{ id: string; name: string }>; daftra: Array<{ id: number; name: string; price: number | null; lines: number }>; unassigned: number };
 
@@ -24,6 +24,30 @@ function Later({ title, hint, children }: { title: string; hint: string; childre
     <span className="min-w-0 flex-1"><span className="block font-semibold text-[var(--ink)]">{title}</span><span className="block text-xs text-[var(--muted)]">{hint}</span></span>
     <span className="shrink-0 text-sm font-semibold text-[var(--accent-text)]">فتح ‹</span>
   </button>;
+}
+
+/**
+ * A shared product: a second rep sees and presents it beside its owner; its sales and targets stay with the owner.
+ * Closed until the owner opens it, so the table stays one line per product; the sales manager reads it without changing it.
+ */
+function Share({ p, reps, owner, onSave }: { p: Product; reps: Data["reps"]; owner: boolean; onSave: (rep: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const [rep, setRep] = useState(p.shared_rep_id || "");
+  const others = reps.filter(r => r.id !== p.rep_id);
+  if (!p.rep_id || (!owner && !p.shared_rep_id)) return null;
+  if (!open) return <div className="flex flex-wrap items-center gap-x-2 text-[11.5px] text-[var(--muted)] sm:col-span-3">
+    {p.shared_rep_id && <span>منتج مشترك: يعرضه أيضًا {p.shared_rep_name || "—"}، ومبيعاته وهدفه لمندوب المنتج.</span>}
+    {owner && <button type="button" onClick={() => setOpen(true)} className="min-h-11 px-1 font-semibold text-[var(--accent-text)]">{p.shared_rep_id ? "تعديل" : "إضافة مندوب ثانٍ يعرض المنتج"}</button>}
+  </div>;
+  return <div className="flex flex-wrap items-end gap-2 rounded-xl bg-[var(--surface-2)] p-2.5 sm:col-span-3">
+    <label className="min-w-48 flex-1 text-[11px] text-[var(--muted)]">المندوب الثاني (يرى المنتج ويعرضه، والمبيعات والهدف لمندوب المنتج)
+      <select value={rep} onChange={e => setRep(e.target.value)} className={`${FIELD_SM} mt-1 w-full`}>
+        <option value="">— بلا مندوب ثانٍ —</option>
+        {others.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+      </select></label>
+    <button type="button" disabled={rep === (p.shared_rep_id || "")} onClick={() => { onSave(rep || null); setOpen(false); }} className={ACCENT_SM}>حفظ</button>
+    <button type="button" onClick={() => setOpen(false)} className="min-h-11 px-2 text-sm text-[var(--muted)]">إلغاء</button>
+  </div>;
 }
 
 export default function LinksTab({ today, owner }: { today: string; owner: boolean }) {
@@ -51,7 +75,7 @@ export default function LinksTab({ today, owner }: { today: string; owner: boole
   return <div className="space-y-3">
     <section className="es-card !p-4">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div><h3 className="text-[14px] font-semibold text-[var(--ink)]">المنتجات: المندوب والسعر</h3><p className="text-[11.5px] text-[var(--muted)]">لكل منتج مندوب واحد تُحتسب له كل مبيعاته، وسعره من صنف دفترة (قبل الضريبة).</p></div>
+        <div><h3 className="text-[14px] font-semibold text-[var(--ink)]">المنتجات: المندوب والسعر</h3><p className="text-[11.5px] text-[var(--muted)]">لكل منتج مندوب واحد تُحتسب له كل مبيعاته، وسعره من صنف دفترة (قبل الضريبة). المنتج المشترك يُضاف له مندوب ثانٍ يعرضه.</p></div>
         {owner && <button type="button" disabled={syncing} onClick={() => void sync()} className={ACCENT_SM}><span className={syncing ? "animate-spin" : ""}><Icon name="repeat" size={15} /></span>{syncing ? "جارٍ التحديث…" : "تحديث من دفترة"}</button>}
       </div>
       <div className="divide-y divide-[var(--border)]">{d.products.map(p => <div key={p.id} className="grid gap-2 py-3 sm:grid-cols-[1fr_12rem_16rem] sm:items-center">
@@ -68,6 +92,7 @@ export default function LinksTab({ today, owner }: { today: string; owner: boole
             <option value="">— بلا ربط —</option>
             {d.daftra.map(x => <option key={x.id} value={x.id}>{x.name} · {x.price ? money(x.price) : "بلا سعر"}</option>)}
           </select></label>
+        <Share key={`${p.id}:${p.rep_id}:${p.shared_rep_id}`} p={p} reps={d.reps} owner={owner} onSave={rep => void put({ action: "share", product_id: p.id, rep_id: rep }, rep ? `${p.name}: أُضيف مندوب ثانٍ` : `${p.name}: أُلغي المندوب الثاني`)} />
       </div>)}</div>
     </section>
 

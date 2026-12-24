@@ -5,6 +5,7 @@ import { query, pool } from "@/lib/db";
 import { isIsoDate } from "@/lib/validation";
 import { ENTRY_STATUSES, entryStatus } from "@/lib/visit-workflow";
 import { notify } from "@/lib/notifications/notify";
+import { inScope, SCOPE_ERROR } from "@/lib/product-scope";
 
 type Item = { productId: string; quantity: number; purpose?: string };
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status });
@@ -80,6 +81,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const samples = items(body.sampleItems), orders = items(body.orderItems);
   if (samples === null || orders === null) return json({ error: "عناصر غير صحيحة" }, 400);
   if (!sets.length && samples === undefined && orders === undefined) return json({ ok: true });
+  // a rep keeps the products already on his visit and may add only the ones he owns or shares
+  if (user.role === "sales_rep" && (samples?.length || orders?.length)) {
+    const kept = (await query<{ id: string }>(`SELECT product_id::text id FROM visit_items WHERE visit_id=$1 UNION SELECT product_id::text FROM visit_presented_products WHERE visit_id=$1`, [id])).rows.map(r => r.id);
+    if (!inScope(user, [...(samples ?? []), ...(orders ?? [])].map(x => x.productId), kept)) return json({ error: SCOPE_ERROR }, 403);
+  }
 
   const client = await pool.connect();
   try {

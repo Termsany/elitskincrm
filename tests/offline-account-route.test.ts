@@ -16,7 +16,7 @@ const db = url ? new pg.Pool({ connectionString: url, max: 2 }) : null;
 const reachable = db ? await db.query("SELECT 1 FROM visit_checkins LIMIT 0").then(() => true, () => false) : false;
 const tag = `offline-acct-${randomUUID().slice(0, 8)}`;
 let repA = "", repB = "", doctor = "", product = "";
-const as = (id: string, name: string) => { state.user = { id, name, email: `${name}@t.test`, role: "sales_rep", product_ids: [], product_name: null, job_title: "" }; };
+const as = (id: string, name: string) => { state.user = { id, name, email: `${name}@t.test`, role: "sales_rep", product_ids: [product], product_name: null, job_title: "" }; };
 const post = async (path: "visits" | "checkins", body: unknown, account?: string) => {
   const mod = path === "visits" ? await import("../src/app/api/visits/route") : await import("../src/app/api/visits/checkins/route");
   const res = await mod.POST(new Request(`http://localhost/api/${path}`, { method: "POST", headers: { "content-type": "application/json", ...(account ? { "x-es-account": account } : {}) }, body: JSON.stringify(body) }));

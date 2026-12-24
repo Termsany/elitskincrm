@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { UUID_RE } from "@/lib/ids";
 import { riyadhToday } from "@/lib/fmt";
-import { TargetError, isOwner, productList, setDaftraLink, setProductOwner } from "@/lib/targets";
+import { TargetError, isOwner, productList, setDaftraLink, setProductOwner, setProductShare } from "@/lib/targets";
 
 /**
  * «الربط» — the one place where the owner sets, per product: its one rep (products.rep_id, who daftra_sales_v credits),
@@ -36,20 +36,25 @@ export async function GET(req: Request) {
  * PUT {item, product_id|null}                       — a Daftra item counts as this product (null = automatic name match)
  * PUT {action:"owner", product_id, rep_id|null}      — the product's one rep
  * PUT {action:"price", product_id, daftra_product_id|null} — where the product's price comes from
+ * PUT {action:"share", product_id, rep_id|null, pct}   — the shared product's second rep (pct optional, recorded only)
  */
 export async function PUT(req: Request) {
   const { user: u, denied } = await requireAdmin();
   if (denied) return denied;
   if (!isOwner(u)) return NextResponse.json({ error: "غير مسموح" }, { status: 403 });
-  const b = await req.json().catch(() => null) as { item?: unknown; product_id?: unknown; action?: unknown; rep_id?: unknown; daftra_product_id?: unknown } | null;
+  const b = await req.json().catch(() => null) as { item?: unknown; product_id?: unknown; action?: unknown; rep_id?: unknown; daftra_product_id?: unknown; pct?: unknown } | null;
   try {
-    if (b?.action === "owner" || b?.action === "price") {
+    if (b?.action === "owner" || b?.action === "price" || b?.action === "share") {
       const pid = String(b.product_id || "");
       if (!UUID_RE.test(pid)) return NextResponse.json({ error: "طلب غير صحيح" }, { status: 400 });
       if (b.action === "owner") {
         const rep = b.rep_id ? String(b.rep_id) : null;
         if (rep && !UUID_RE.test(rep)) return NextResponse.json({ error: "طلب غير صحيح" }, { status: 400 });
         await setProductOwner(u, pid, rep);
+      } else if (b.action === "share") {
+        const rep = b.rep_id ? String(b.rep_id) : null;
+        if (rep && !UUID_RE.test(rep)) return NextResponse.json({ error: "طلب غير صحيح" }, { status: 400 });
+        await setProductShare(u, pid, rep, rep && b.pct !== undefined && b.pct !== null && b.pct !== "" ? Number(b.pct) : null);
       } else {
         const d = b.daftra_product_id === null || b.daftra_product_id === "" ? null : Number(b.daftra_product_id);
         if (d !== null && !(Number.isSafeInteger(d) && d > 0)) return NextResponse.json({ error: "طلب غير صحيح" }, { status: 400 });

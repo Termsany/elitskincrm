@@ -4,12 +4,14 @@ import { query } from "@/lib/db";
 import { sniffUpload } from "@/lib/upload-sniff";
 import { UUID_RE } from "@/lib/fmt";
 
-export type Who = { id: string; role: string; name: string };
+export type Who = { id: string; role: string; name: string; product_ids?: string[] };
+/** A rep sees the brochures of his own products only (lib/product-scope); a rep with no list sees none. */
+const brochureScope = (u: Who) => u.role === "sales_rep" ? (u.product_ids ?? []) : null;
 const SOURCES = ["lib", "brochure", "visit", "task", "request", "request_signed"] as const;
 export { UUID_RE };
 export const MAX_UPLOAD = 15 * 1024 * 1024;
 
-/** Every file in the app the user is allowed to see, as one virtual table. $1 = user id, $2 = is admin. */
+/** Every file in the app the user is allowed to see, as one virtual table. $1 = user id, $2 = is admin, $3 = the rep's product ids (null = all). */
 const UNION = `
   SELECT 'lib'::text src, l.id::text id, l.name, l.mime, l.size_bytes::bigint size, l.created_at, l.owner_id::text owner_id, u.name owner_name,
     l.folder, l.description, l.visibility, l.signed, l.source_kind, l.source_id,
@@ -21,7 +23,7 @@ const UNION = `
     'بروشورات المنتجات', COALESCE(NULLIF(b.title,''), p.name), 'team', false, NULL, NULL,
     'بروشور · ' || p.name, CASE WHEN $2::boolean THEN '/admin/products' ELSE '/products' END
   FROM product_brochures b JOIN products p ON p.id=b.product_id
-  WHERE ($2::boolean OR (b.active AND p.active))
+  WHERE ($2::boolean OR (b.active AND p.active)) AND ($3::uuid[] IS NULL OR p.id = ANY($3::uuid[]))
   UNION ALL
   SELECT 'visit', a.id::text, a.file_name, a.mime_type, a.size_bytes::bigint, a.created_at, v.sales_rep_id::text, u.name,
     'مرفقات الزيارات', '', 'private', false, 'visit', v.id::text,
@@ -49,7 +51,7 @@ const UNION = `
 type LibFilter = { q?: string; src?: string; type?: string; folder?: string; scope?: string; sort?: string };
 
 export async function listLibrary(u: Who, f: LibFilter) {
-  const vals: unknown[] = [u.id, u.role === "admin"];
+  const vals: unknown[] = [u.id, u.role === "admin", brochureScope(u)];
   const w: string[] = [];
   const add = (sql: string, v: unknown) => { vals.push(v); w.push(sql.replaceAll("$?", `$${vals.length}`)); };
   if (f.q?.trim()) add(`(x.name || ' ' || COALESCE(x.description,'') || ' ' || x.ctx || ' ' || COALESCE(x.owner_name,'')) ILIKE $?`, `%${f.q.trim()}%`);
@@ -63,7 +65,7 @@ export async function listLibrary(u: Who, f: LibFilter) {
   else if (f.type === "office") w.push("(x.mime LIKE '%officedocument%' OR x.mime IN ('application/msword','application/vnd.ms-excel','application/vnd.ms-powerpoint','text/csv'))");
   const order = f.sort === "name" ? "x.name" : f.sort === "size" ? "x.size DESC NULLS LAST" : f.sort === "old" ? "x.created_at" : "x.created_at DESC";
   const rows = (await query(`SELECT * FROM (${UNION}) x ${w.length ? "WHERE " + w.join(" AND ") : ""} ORDER BY ${order} LIMIT 400`, vals)).rows;
-  const counts = (await query(`SELECT x.src, count(*)::int n, count(*) FILTER (WHERE x.signed)::int signed, count(*) FILTER (WHERE x.owner_id=$1::uuid::text)::int mine, COALESCE(sum(x.size),0)::bigint bytes FROM (${UNION}) x GROUP BY x.src`, [u.id, u.role === "admin"])).rows;
+  const counts = (await query(`SELECT x.src, count(*)::int n, count(*) FILTER (WHERE x.signed)::int signed, count(*) FILTER (WHERE x.owner_id=$1::uuid::text)::int mine, COALESCE(sum(x.size),0)::bigint bytes FROM (${UNION}) x GROUP BY x.src`, [u.id, u.role === "admin", brochureScope(u)])).rows;
   const folders = (await query(`SELECT folder, count(*)::int n FROM library_files WHERE deleted_at IS NULL AND NOT signed AND ($2::boolean OR visibility='team' OR owner_id=$1::uuid) GROUP BY folder ORDER BY folder`, [u.id, u.role === "admin"])).rows;
   return { files: rows, counts, folders };
 }
@@ -80,7 +82,7 @@ export async function readLibraryFile(u: Who, src: string, id: string): Promise<
     return { name: r.name, mime: r.mime, data: r.data, ownerId: r.owner_id, libVisibility: r.visibility };
   }
   if (src === "brochure") {
-    const r = (await query(`SELECT b.file_name, b.mime, b.data FROM product_brochures b JOIN products p ON p.id=b.product_id WHERE b.id=$1 AND ($2::boolean OR (b.active AND p.active))`, [id, admin])).rows[0];
+    const r = (await query(`SELECT b.file_name, b.mime, b.data FROM product_brochures b JOIN products p ON p.id=b.product_id WHERE b.id=$1 AND ($2::boolean OR (b.active AND p.active)) AND ($3::uuid[] IS NULL OR p.id = ANY($3::uuid[]))`, [id, admin, brochureScope(u)])).rows[0];
     return r ? { name: r.file_name, mime: r.mime, data: r.data, ownerId: null } : null;
   }
   if (src === "visit" || src === "task") {

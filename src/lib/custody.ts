@@ -246,6 +246,9 @@ export async function recordCustody(actor: string, input: CustodyInput, file: Fi
         if (!product) throw new CustodyError("المنتج غير موجود", 404);
         if (!Number.isInteger(qty) || qty === 0 || Math.abs(qty) > MAX_QTY || (action !== "adjust" && qty < 0)) throw new CustodyError("أدخل كمية صحيحة");
         if (action === "issue" && !product.active) throw new CustodyError("المنتج غير مفعّل");
+        // a rep carries samples of the products he owns or shares only
+        if (action === "issue" && !(await client.query("SELECT 1 FROM products WHERE id=$1 AND (rep_id=$2 OR shared_rep_id=$2)", [productId, repId])).rowCount)
+          throw new CustodyError(`${product.name} غير مسند إلى هذا المندوب`, 409);
         if (action === "adjust" && note.length < 3) throw new CustodyError("اكتب سبب التعديل");
         const line = state.products.find(l => l.product_id === productId);
         if (action === "return" && qty > Math.max(0, line?.balance ?? 0)) throw new CustodyError(`الكمية أكبر من رصيد المندوب من هذا المنتج (${Math.max(0, line?.balance ?? 0)})`, 409);

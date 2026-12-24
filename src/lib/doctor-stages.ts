@@ -20,7 +20,9 @@ import { freshInterest, sampleNearing, type Opportunity } from "@/lib/owner-aler
  */
 export const VISITED_DAYS = 180;
 
-type Product = { id: string; name: string; rep_id: string | null; active: boolean };
+type Product = { id: string; name: string; rep_id: string | null; shared_rep_id: string | null; active: boolean };
+/** A rep works with the products he owns or shares (the shared product's second rep). */
+const worksWith = (p: Product, rep: string) => p.rep_id === rep || p.shared_rep_id === rep;
 type Doc = { id: string; name: string; clinic_id: string | null; clinic: string | null; city: string; cls: string | null; active: boolean };
 type Ev = { k: "p" | "s"; doctor_id: string; product_id: string; day: string; reaction: Reaction | null; units: number };
 type Opts = { today: string; buysFrom: string; owner?: string | null; doctor?: string; visitsFrom?: string };
@@ -31,15 +33,15 @@ function push<K, V>(m: Map<K, V[]>, k: K, v: V) { const a = m.get(k); if (a) a.p
 async function loadFacts(o: Opts) {
   const ev: unknown[] = [], evW: string[] = [];
   if (o.doctor) { ev.push(o.doctor); evW.push(`v.doctor_id=$${ev.length}::uuid`); }
-  if (o.owner) { ev.push(o.owner); evW.push(`x.product_id IN (SELECT p.id FROM products p WHERE p.rep_id=$${ev.length}::uuid)`); }
+  if (o.owner) { ev.push(o.owner); evW.push(`x.product_id IN (SELECT p.id FROM products p WHERE p.rep_id=$${ev.length}::uuid OR p.shared_rep_id=$${ev.length}::uuid)`); }
   const w = evW.map(x => ` AND ${x}`).join("");
   const buy: unknown[] = [o.buysFrom, o.today];
   let buyW = "";
   if (o.doctor) { buy.push(o.doctor); buyW += ` AND c.id=(SELECT d.clinic_id FROM doctors d WHERE d.id=$${buy.length}::uuid)`; }
   let own = "";
-  if (o.owner) { buy.push(o.owner); own = ` AND s.product_id IN (SELECT p.id FROM products p WHERE p.rep_id=$${buy.length}::uuid)`; }
+  if (o.owner) { buy.push(o.owner); own = ` AND s.product_id IN (SELECT p.id FROM products p WHERE p.rep_id=$${buy.length}::uuid OR p.shared_rep_id=$${buy.length}::uuid)`; }
   const [products, doctors, events, buys, visits] = await Promise.all([
-    query<Product>("SELECT id::text id, name, rep_id::text rep_id, active FROM products ORDER BY sort_order, name"),
+    query<Product>("SELECT id::text id, name, rep_id::text rep_id, shared_rep_id::text shared_rep_id, active FROM products ORDER BY sort_order, name"),
     query<Doc>(`SELECT d.id::text id, d.name, d.clinic_id::text clinic_id, COALESCE(c.name, NULLIF(btrim(d.clinic_name), '')) clinic,
         COALESCE(NULLIF(btrim(d.city), ''), NULLIF(btrim(c.city), ''), '') city, NULLIF(upper(btrim(d.classification)), '') cls, COALESCE(d.status, 'active')='active' active
       FROM doctors d LEFT JOIN clinics c ON c.id=d.clinic_id ${o.doctor ? "WHERE d.id=$1::uuid" : ""}`, o.doctor ? [o.doctor] : []),
@@ -95,7 +97,7 @@ async function loadFacts(o: Opts) {
 type Facts = Awaited<ReturnType<typeof loadFacts>>;
 
 const STAGE_ZERO = () => Object.fromEntries(STAGES.map(s => [s, 0])) as Record<Stage, number>;
-const activeProducts = (f: Facts, owner?: string | null) => [...f.products.values()].filter(p => p.active && (!owner || p.rep_id === owner));
+const activeProducts = (f: Facts, owner?: string | null) => [...f.products.values()].filter(p => p.active && (!owner || worksWith(p, owner)));
 
 /* ───────────────────────── one doctor ───────────────────────── */
 
@@ -159,7 +161,7 @@ export async function repFollowDoctors(rep: string, today: string) {
   const products = activeProducts(f, rep), rows = new Map<string, FollowItem[]>();
   for (const a of f.attempts(today).list) {
     const p = f.products.get(a.product_id), d = f.docs.get(a.doctor_id);
-    if (a.status !== "pending" || !p || p.rep_id !== rep || !d?.active) continue;
+    if (a.status !== "pending" || !p || !worksWith(p, rep) || !d?.active) continue;
     push(rows, a.doctor_id, { product: p.name, action: "pending", label: "في المهلة", since: a.first, days_left: a.days_left, units: a.units });
   }
   for (const id of f.doctorsOf(rep, today)) for (const p of products) {

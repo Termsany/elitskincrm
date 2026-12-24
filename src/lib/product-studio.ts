@@ -21,12 +21,12 @@ const BROCHURES_JSON = (where: string) => `COALESCE((SELECT json_agg(json_build_
   'pages',b.pages,'sort_order',b.sort_order,'active',b.active,'updated_at',b.updated_at) ORDER BY b.sort_order, b.created_at)
   FROM product_brochures b WHERE b.product_id=p.id ${where}),'[]'::json)`;
 
-/** Products a rep can present (active products, active brochures). */
-export async function repCatalog(): Promise<CatalogProduct[]> {
+/** Products a user can present (active products, active brochures); `ids` limits a rep to his products (lib/product-scope), null = all. */
+export async function repCatalog(ids: string[] | null = null): Promise<CatalogProduct[]> {
   const r = await query<CatalogProduct>(`SELECT p.id,p.name,p.tagline,p.category,p.color,COALESCE(p.description,'') description,
       COALESCE(p.detailing_points,'') detailing_points,COALESCE(p.key_questions,'') key_questions,COALESCE(p.detailing_version,'') detailing_version,
       p.content_updated_at,(p.image_data IS NOT NULL) image_available, ${BROCHURES_JSON("AND b.active")} brochures
-    FROM products p WHERE p.active=true ORDER BY p.sort_order, p.name`);
+    FROM products p WHERE p.active=true AND ($1::uuid[] IS NULL OR p.id = ANY($1::uuid[])) ORDER BY p.sort_order, p.name`, [ids]);
   return r.rows;
 }
 

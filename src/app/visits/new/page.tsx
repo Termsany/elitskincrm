@@ -5,6 +5,7 @@ import NewVisitClient from "./NewVisitClient";
 import { activeCatalog } from "@/lib/competitors";
 import { openCheckins } from "@/lib/visit-checkins";
 import { riyadhToday } from "@/lib/riyadh-day";
+import { scopeIds, scopeSql } from "@/lib/product-scope";
 
 export default async function NewVisitPage({searchParams}:{searchParams:Promise<{doctorId?:string;productId?:string;products?:string}>}) {
   const user = await getCurrentUser();
@@ -12,8 +13,9 @@ export default async function NewVisitPage({searchParams}:{searchParams:Promise<
   if (user.role === "admin") redirect("/visits");
   const { query } = await import("@/lib/db");
   const doctors = await query("SELECT id, name, clinic_name, city, upper(classification) classification FROM doctors WHERE status='active' ORDER BY name ASC");
-  const products = await query("SELECT id, name FROM products WHERE active=true ORDER BY sort_order, name");
-  const competitorCatalog = await activeCatalog();
+  // a rep presents only the products he owns or shares (lib/product-scope)
+  const products = await query(`SELECT p.id, p.name FROM products p WHERE p.active=true AND ${scopeSql("p.id", 1)} ORDER BY p.sort_order, p.name`, [scopeIds(user)]);
+  const competitorCatalog = await activeCatalog(scopeIds(user));
   const checkins = (await openCheckins({ query }, user.id, riyadhToday())).map(c => ({ doctor_id: c.doctor_id, doctor_name: c.doctor_name, clinic_name: c.clinic_name, at: c.checked_in_at.toISOString() }));
   const params=await searchParams;
   const requestedDoctorId=params.doctorId||"";
@@ -28,7 +30,7 @@ export default async function NewVisitPage({searchParams}:{searchParams:Promise<
  WHERE pl.user_id=$1 AND pi.doctor_id=$2 AND pl.status::text<>'rejected' AND pi.planned_date >= (now() AT TIME ZONE 'Asia/Riyadh')::date - 7 ORDER BY abs(pi.planned_date - (now() AT TIME ZONE 'Asia/Riyadh')::date) LIMIT 1),
  (SELECT pp.product_id FROM visit_presented_products pp JOIN visits v ON v.id=pp.visit_id JOIN products pr ON pr.id=pp.product_id AND pr.active
  WHERE v.sales_rep_id=$1 AND v.doctor_id=$2 ORDER BY v.visited_at DESC, (pp.reaction='interested') DESC LIMIT 1))::text p`,[user.id,initialDoctorId]).catch(()=>({rows:[]}));
-    if(r.rows[0]?.p) initialProductId=r.rows[0].p;
+    if(r.rows[0]?.p && products.rows.some((p:Record<string,unknown>)=>String(p.id)===r.rows[0].p)) initialProductId=r.rows[0].p;
   }
   const validIds=new Set(products.rows.map((p:Record<string,unknown>)=>String(p.id)));
   const initialPresented=(params.products||"").split(",").map(x=>x.split(":")).filter(([id,r])=>validIds.has(id)&&["interested","neutral","not_interested"].includes(r||"neutral")).slice(0,20).map(([id,r])=>({productId:id,reaction:(r||"neutral") as "interested"|"neutral"|"not_interested"}));
