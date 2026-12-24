@@ -1,4 +1,5 @@
 import { entryStatus } from "@/lib/visit-workflow";
+import { OUTCOME_IDS } from "@/lib/visit-outcome";
 import { z } from 'zod';
 import { competitorEntrySchema } from '@/lib/competitors-core';
 /** A calendar date YYYY-MM-DD that exists (e.g. not 2026-02-30). */
@@ -28,6 +29,8 @@ export const visitSchema = z.object({
   accuracy_m: z.coerce.number().min(0).max(100000).optional(),
   follow_up_at: z.string().refine(isIsoDate, 'تاريخ المتابعة غير صحيح').optional().or(z.literal("")),
   follow_up_note: z.string().max(1000, 'ملاحظة المتابعة 1000 حرف كحد أقصى').optional(),
+  // the result tapped on the form; older app builds and queued offline visits send none
+  outcome: z.enum(OUTCOME_IDS).optional(),
   competitors: z.array(competitorEntrySchema).max(10).optional(),
   // the doctor's open follow-up tasks the rep chose to close with this visit (only a done visit closes them)
   closeFollowups: z.array(z.string().uuid()).max(20).optional(),

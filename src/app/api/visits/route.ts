@@ -4,6 +4,7 @@ import { query } from "@/lib/db";
 import { requireUser } from "@/lib/guard";
 import { accountMismatch } from "@/lib/account-check";
 import { visitSchema, visitedAtError } from "@/lib/validation";
+import { nextStepError } from "@/lib/visit-outcome";
 import { canCreateVisit } from "@/lib/permissions";
 import { validateVisitProducts } from "@/lib/visit-entry";
 import { isDone } from "@/lib/rep-metrics";
@@ -79,6 +80,8 @@ export async function POST(req: Request) {
   const parsed = visitSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   const { doctorId, notes, status, sampleItems, orderItems, visitedAt, presentedProducts, idempotencyKey, competitors, closeFollowups } = parsed.data;
+  // a result that promises something needs the next step and its date (only a visit that took place)
+  if (status === "completed") { const owed = nextStepError(parsed.data.outcome, parsed.data.follow_up_at, parsed.data.follow_up_note); if (owed) return NextResponse.json({ error: owed }, { status: 400 }); }
   if (visitedAt) { const err = visitedAtError(visitedAt); if (err) return NextResponse.json({ error: err }, { status: 400 }); }
 
   if (presentedProducts !== undefined) {
@@ -97,10 +100,10 @@ export async function POST(req: Request) {
     await client.query("BEGIN");
     const { lat, lng, accuracy_m, follow_up_at, follow_up_note } = parsed.data as Record<string,unknown>;
     const key = idempotencyKey || null;
-    const v = await client.query("INSERT INTO visits(doctor_id, sales_rep_id, visited_at, notes, status, lat, lng, accuracy_m, follow_up_at, follow_up_note, idempotency_key) VALUES($1,$2,COALESCE($3, now()),$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (sales_rep_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id",
+    const v = await client.query("INSERT INTO visits(doctor_id, sales_rep_id, visited_at, notes, status, lat, lng, accuracy_m, follow_up_at, follow_up_note, idempotency_key, outcome) VALUES($1,$2,COALESCE($3, now()),$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (sales_rep_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id",
       [doctorId, user.id, visitedAt ? new Date(visitedAt as unknown as string) : null, notes, status,
        (lat as number) ?? null, (lng as number) ?? null, (accuracy_m as number) ?? null,
-       follow_up_at ? String(follow_up_at) || null : null, String(follow_up_note||""), key]);
+       follow_up_at ? String(follow_up_at) || null : null, String(follow_up_note||""), key, parsed.data.outcome ?? null]);
     if (!v.rows[0] && key) {
       const existing = await client.query("SELECT id FROM visits WHERE sales_rep_id=$1 AND idempotency_key=$2", [user.id, key]);
       if (existing.rows[0]) { await client.query("COMMIT"); return NextResponse.json({ id: existing.rows[0].id, duplicate: true }, { status: 200 }); }

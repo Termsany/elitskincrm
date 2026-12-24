@@ -1,5 +1,6 @@
 "use client";
 import { A_UNVISITED_DAYS } from "@/lib/owner-alerts-core";
+import { NEXT_STEP, needsNextStep, nextStepError, type OutcomeId } from "@/lib/visit-outcome";
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -266,6 +267,8 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
     setErr(`تم حفظ الزيارة، لكن تعذر رفع ${failed} ملف. أعد المحاولة أو تابع دون الملفات.`);
   }
 
+  const stepNeeded = status === "completed" && needsNextStep(outcome);
+  const stepOwed = status === "completed" ? nextStepError(outcome, followUpAt, followUpNote) : null;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (loading) return;
@@ -274,6 +277,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
     if (!doctorId) { setErr("اختر الطبيب والعيادة أولا"); return; }
     if (effNotes.trim().length < 10) { setErr("اختر نتيجة الزيارة من الأزرار، أو اكتب ملاحظة قصيرة (10 أحرف على الأقل)"); return; }
     if (sampleState.error) { setErr(sampleState.error); return; }
+    if (stepOwed) { setErr(stepOwed); document.getElementById("next-step")?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     if (compState.error) { setMore(true); setCompOpen(true); setErr(compState.error); return; }
     setLoading(true);
     let payload: Record<string,unknown> = {
@@ -283,6 +287,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
       sampleItems: sampleState.items,
     };
     if(gps){ payload.lat=gps.lat; payload.lng=gps.lng; payload.accuracy_m=gps.accuracy_m; }
+    if(outcome) payload.outcome=outcome;
     if(followUpAt) payload.follow_up_at=followUpAt;
     if(followUpNote) payload.follow_up_note=followUpNote;
     if(compState.items.length) payload.competitors=compState.items;
@@ -483,6 +488,9 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
     if (outcome === o.id) { setOutcome(""); setStatus("completed"); return; }
     if (o.id === "competitor") openCompetitors();
     setOutcome(o.id); setStatus(o.status); if (o.status !== "completed") setSampleRows([]);
+    // the next step this result usually means, unless the rep already wrote his own
+    const step = NEXT_STEP[o.id as OutcomeId];
+    if (step && (!followUpNote.trim() || Object.values(NEXT_STEP).includes(followUpNote))) setFollowUpNote(step);
   };
   const found = detect ? [...detect.objections.map(k => `اعتراض: ${OBJECTIONS[k]}`), ...detect.positives.map(k => POSITIVES[k])] : [];
   const fuSuggest = detect?.follow_up && detect.follow_up.date !== followUpAt && detectOff !== detect.follow_up.date ? detect.follow_up : null;
@@ -509,13 +517,15 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
   // ───────────── next step ─────────────
   const custom = !!followUpAt && !fuLabel;
   const followSection = <Card>
+    <div id="next-step" />
     <Title title="الخطوة التالية" icon="repeat" />
+    {stepNeeded && <p className={`mb-2 rounded-xl p-2 text-xs font-medium ${stepOwed ? TONE.warn : "bg-[var(--surface-2)] text-[var(--muted)]"}`}>{stepOwed ? `${stepOwed}: اختر موعدًا.` : "الخطوة التالية وموعدها مسجّلان لهذه النتيجة."}</p>}
     <div className="flex flex-wrap gap-1.5">
       {FU.map(([l, d]) => { const v = fuDate(d), on = followUpAt === v && fuLabel === l; return <button key={l} type="button" onClick={() => { setFollowUpAt(on ? "" : v); setFuLabel(on ? "" : l); }} aria-pressed={on}
         className={`min-h-11 rounded-full px-4 text-sm font-medium transition ${on ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--surface-3)]"}`}>{l}</button>; })}
     </div>
     <input type="date" min={riyadhDay} value={custom ? followUpAt : ""} onChange={e => { setFollowUpAt(e.target.value); setFuLabel(""); }} aria-label="تاريخ متابعة آخر" className={`${FIELD} mt-3 !min-h-12 ${custom ? "" : "text-[var(--muted)]"}`} />
-    {followUpAt && <input value={followUpNote} onChange={e => setFollowUpNote(e.target.value)} placeholder="المطلوب في المتابعة (مثال: توصيل عينات)" aria-label="المطلوب في المتابعة" className={`${FIELD} mt-3 !min-h-12`} />}
+    {(followUpAt || stepNeeded) && <input value={followUpNote} onChange={e => setFollowUpNote(e.target.value)} placeholder="المطلوب في المتابعة (مثال: توصيل عينات)" aria-label="المطلوب في المتابعة" className={`${FIELD} mt-3 !min-h-12`} />}
   </Card>;
 
   // ───────────── the doctor's open follow-ups close with this visit ─────────────
