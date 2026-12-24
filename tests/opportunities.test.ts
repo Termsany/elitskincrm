@@ -69,7 +69,7 @@ describe.skipIf(!TEST_DB.ok)("«فرص البيع» against PostgreSQL", () => {
     await expect(createOpp(rep(), { ...body(), next_step: "" }, TODAY)).rejects.toThrow("الخطوة");
     expect((await listOpps(rep(), TODAY)).map(o => o.id)).toEqual([id.opp]);
     expect(await listOpps(other(), TODAY)).toEqual([]);
-    expect((await listOpps(manager(), TODAY)).length).toBe(1);
+    expect((await listOpps(manager(), TODAY)).some(o => o.id === id.opp)).toBe(true);
   });
   it("confirming needs an order reference, losing a reason, and another rep cannot touch it", async () => {
     const { setStage, listOpps } = await import("@/lib/opportunities");

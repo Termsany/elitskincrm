@@ -75,7 +75,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
     "PATCH /api/my/followups", "GET /api/my/home", "GET /api/my/next-doctor", "DELETE /api/my/office-time", "GET /api/my/office-time", "POST /api/my/office-time",
     "GET /api/my/visit-stats", "GET /api/notifications", "PATCH /api/notifications", "GET /api/plans", "DELETE /api/plans/[id]", "GET /api/plans/[id]",
     "PATCH /api/plans/[id]", "POST /api/plans/[id]/comments", "DELETE /api/plans/auto", "POST /api/plans/auto", "DELETE /api/plans/days", "POST /api/plans/days",
-    "GET /api/plans/score", "GET /api/plans/score/card", "GET /api/opportunities", "POST /api/opportunities", "PUT /api/opportunities", "GET /api/opportunities/[id]", "PATCH /api/opportunities/[id]", "GET /api/plans/week", "GET /api/products/[id]/image", "GET /api/products/brochures/[bid]", "GET /api/products/catalog", "GET /api/push/key",
+    "GET /api/plans/score", "GET /api/plans/score/card", "GET /api/forecast", "POST /api/forecast", "GET /api/opportunities", "POST /api/opportunities", "PUT /api/opportunities", "GET /api/opportunities/[id]", "PATCH /api/opportunities/[id]", "GET /api/plans/week", "GET /api/products/[id]/image", "GET /api/products/brochures/[bid]", "GET /api/products/catalog", "GET /api/push/key",
     "DELETE /api/push/subscribe", "POST /api/push/subscribe", "POST /api/push/test", "POST /api/reports/monthly/summary", "GET /api/sales", "GET /api/tasks",
     "GET /api/tasks/[id]", "PATCH /api/tasks/[id]", "POST /api/tasks/[id]/attachments", "GET /api/tasks/[id]/attachments/[attachmentId]",
     "PATCH /api/tasks/[id]/checklist", "POST /api/tasks/[id]/checklist", "POST /api/tasks/[id]/comments", "GET /api/visits", "POST /api/visits", "PATCH /api/visits/[id]",

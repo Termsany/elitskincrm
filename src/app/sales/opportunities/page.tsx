@@ -11,7 +11,7 @@ export default async function OpportunitiesPage() {
   if (!user) redirect("/login");
   if (user.role !== "sales_rep" && user.role !== "admin") redirect("/");
   return <AppShell role={user.role} email={user.email} name={user.name} jobTitle={user.job_title} productName={user.product_name} active="/sales">
-    <PageTitle sub="ما يُنتظر أن تطلبه العيادات، مفصولًا عمّا صدر به فواتير في دفترة" actions={<Link href="/sales" className="es-btn-soft">المبيعات</Link>}>فرص البيع</PageTitle>
+    <PageTitle sub="ما يُنتظر أن تطلبه العيادات، مفصولًا عمّا صدر به فواتير في دفترة" actions={<><Link href="/sales/forecast" className="es-btn-soft">التوقعات</Link><Link href="/sales" className="es-btn-soft">المبيعات</Link></>}>فرص البيع</PageTitle>
     <Opportunities />
   </AppShell>;
 }
