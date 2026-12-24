@@ -8,6 +8,7 @@ export const ENTITY_AR: Record<string, string> = {
   library_file: "ملف في المكتبة", sign_request: "طلب توقيع", task: "مهمة", calendar_event: "موعد", coaching_ride: "زيارة مزدوجة", ai_settings: "إعدادات المساعد",
 };
 export const ACTION_AR: Record<string, string> = {
+  review: "مراجعة", object: "اعتراض", recommend: "توصية", objection_accept: "قبول اعتراض", objection_reject: "رفض اعتراض",
   close_period: "إقفال شهر", reopen_period: "إعادة فتح شهر",
   create: "إضافة", update: "تعديل", delete: "حذف", remove: "إزالة", move: "نقل", approve: "اعتماد", reject: "رفض", withdrawn: "سحب", restore: "استرجاع", purge: "حذف نهائي",
   upload: "رفع", sign: "توقيع", request_sign: "طلب توقيع", import: "استيراد", import_undo: "تراجع عن استيراد", reset_data: "تصفير بيانات", password_change: "تغيير كلمة المرور",

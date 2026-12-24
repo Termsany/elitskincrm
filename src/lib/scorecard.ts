@@ -1,4 +1,5 @@
 import { query, transaction } from "@/lib/db";
+import { reviewsOf } from "@/lib/scorecard-review";
 import { riyadhMonth } from "@/lib/riyadh-day";
 import { activeReps } from "@/lib/reps";
 import { salesPace } from "@/lib/smart";
@@ -55,7 +56,9 @@ export async function collectionRows(month: string, repIds: string[]) {
 }
 
 export type RepCard = Card & { rep_id: string; name: string; month: string; running: boolean; rules: Rules;
-  approved: { at: string; by: string | null; cutoff_at: string } | null };
+  approved: { at: string; by: string | null; cutoff_at: string } | null;
+  /** the sales manager's review of the card before approval, if he made one */
+  review?: { at: string; by: string | null; note: string } | null };
 
 /** The cards of a month for every active rep (or one). An approved card is returned as it was frozen. */
 export async function scorecards(month: string, today: string, repId?: string): Promise<{ month: string; rules: Rules; running: boolean; cards: RepCard[] }> {
@@ -69,16 +72,17 @@ export async function scorecards(month: string, today: string, repId?: string): 
     query<{ rep_id: string; card: RepCard; approved_at: string; cutoff_at: string; by: string | null }>(`SELECT c.rep_id::text rep_id, c.card, c.approved_at, c.cutoff_at, u.name by
       FROM rep_scorecards c LEFT JOIN users u ON u.id = c.approved_by WHERE c.month = $1::date AND c.rep_id = ANY($2::uuid[])`, [`${month}-01`, ids]),
   ]);
+  const reviews = await reviewsOf(month, ids), reviewOf = (id: string) => { const r = reviews.find(x => x.rep_id === id); return r ? { at: r.at, by: r.by, note: r.note } : null; };
   const cards = reps.map(r => {
     const f = frozen.rows.find(x => x.rep_id === r.id);
-    if (f) return { ...f.card, rep_id: r.id, name: r.name, month, running: false, approved: { at: f.approved_at, by: f.by, cutoff_at: f.cutoff_at } };
+    if (f) return { ...f.card, rep_id: r.id, name: r.name, month, running: false, approved: { at: f.approved_at, by: f.by, cutoff_at: f.cutoff_at }, review: reviewOf(r.id) };
     const s = pace.find(x => x.rep_id === r.id), v = vis.find(x => x.rep_id === r.id), d = days.find(x => x.rep_id === r.id), c = coll.find(x => x.rep_id === r.id);
     const built = card({
       sales: { actual: s ? Math.round(s.mtd) : 0, target: s?.target ? Math.round(s.target) : null },
       visits: { actual: v?.done ?? 0, target: d?.work ? d.work * rules.daily_visits : null },
       collection: { actual: c ? Math.round(c.collected) : null, target: c && c.due > 0 ? Math.round(c.due) : null },
     }, rules);
-    return { ...built, rep_id: r.id, name: r.name, month, running, rules, approved: null };
+    return { ...built, rep_id: r.id, name: r.name, month, running, rules, approved: null, review: reviewOf(r.id) };
   }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
   return { month, rules, running, cards };
 }
@@ -92,7 +96,7 @@ type Actor = { id: string; role: string; manager?: boolean };
 const owner = (a: Actor) => { if (a.role !== "admin" || a.manager) throw new ScorecardError("غير مسموح", 403); };
 
 /** The owner approves a finished month's complete card: its figures, rules and the moment they were read are frozen. */
-export async function approveCard(actor: Actor, repId: string, month: string, today: string) {
+export async function approveCard(actor: Actor, repId: string, month: string, today: string, opts: { withoutReview?: boolean } = {}) {
   owner(actor);
   if (!UUID_RE.test(repId) || !/^20\d\d-(0[1-9]|1[0-2])$/.test(month)) throw new ScorecardError("طلب غير صحيح");
   if (month >= today.slice(0, 7)) throw new ScorecardError("لا تُعتمد بطاقة شهر لم ينتهِ");
@@ -100,9 +104,12 @@ export async function approveCard(actor: Actor, repId: string, month: string, to
   if (!c) throw new ScorecardError("المندوب غير موجود", 404);
   if (c.approved) throw new ScorecardError("البطاقة معتمدة بالفعل", 409);
   if (!c.complete || c.score === null) throw new ScorecardError(`البطاقة غير مكتملة: لا يوجد هدف ${c.missing.map(k => ({ sales: "للمبيعات", visits: "للزيارات", collection: "للتحصيل" })[k]).join(" ولا ")}`);
+  // the card goes to the owner after the sales manager reviewed it; approving without that is the owner's explicit choice
+  if (!c.review && !opts.withoutReview) throw new ScorecardError("لم يراجع مدير المبيعات هذه البطاقة بعد. انتظر مراجعته أو اختر «اعتماد دون مراجعة المدير»", 409);
+  if ((await query("SELECT 1 FROM rep_scorecard_objections WHERE rep_id=$1 AND month=$2::date AND status='open'", [repId, `${month}-01`]).catch(() => ({ rowCount: 0 }))).rowCount) throw new ScorecardError("على هذه البطاقة اعتراض مفتوح من المندوب. احسمه قبل الاعتماد", 409);
   await transaction(async db => {
     await db.query("INSERT INTO rep_scorecards(rep_id, month, score, card, approved_by) VALUES($1,$2::date,$3,$4,$5)", [repId, `${month}-01`, c.score, JSON.stringify({ lines: c.lines, score: c.score, complete: true, missing: [], rules: c.rules }), actor.id]);
-    await db.query("INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'approve','scorecard',$2,$3)", [actor.id, repId, JSON.stringify({ month, score: c.score })]);
+    await db.query("INSERT INTO audit_logs(actor_id, action, entity, entity_id, details) VALUES($1,'approve','scorecard',$2,$3)", [actor.id, repId, JSON.stringify({ month, score: c.score, reviewed_by: c.review?.by ?? null, without_review: !c.review })]);
   });
   return c.score;
 }
