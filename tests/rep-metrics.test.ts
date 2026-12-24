@@ -8,9 +8,10 @@ describe("rep-metrics definitions", () => {
     expect(isDone("dv")).toBe("dv.status::text IN ('completed','follow_up')");
     expect(visitDay()).toBe("(v.visited_at AT TIME ZONE 'Asia/Riyadh')::date");
   });
-  it("a planned visit counts unless its plan was rejected, and is done by a done visit to that doctor in the item's Sun–Sat week", () => {
+  it("a planned visit counts unless its plan was rejected, and is done by its linked visit or a free done visit to that doctor in the item's Sun–Sat week", () => {
     expect(countedPlan()).toBe("p.status::text <> 'rejected'");
     const sql = itemDone();
+    expect(sql).toContain("il.plan_item_id=pi.id");
     expect(sql).toContain("dv.doctor_id=pi.doctor_id AND dv.sales_rep_id=p.user_id");
     expect(sql).toContain("pi.planned_date - extract(dow FROM pi.planned_date)::int + 6");
   });

@@ -17,13 +17,30 @@ export const visitDay = (v = "v") => `(${v}.visited_at AT TIME ZONE 'Asia/Riyadh
 export const lastVisitSql = (doctor: string, rep?: string) =>
   `(SELECT max(lv.visited_at) FROM visits lv WHERE lv.doctor_id=${doctor} AND ${isDone("lv")}${rep ? ` AND lv.sales_rep_id=${rep}` : ""})`;
 export const countedPlan = (p = "p") => `${p}.status::text <> 'rejected'`;
-/** SQL boolean: plan item `pi` (of plan `p`) is done. */
-export const itemDone = (pi = "pi", p = "p") => `EXISTS (SELECT 1 FROM visits dv WHERE dv.doctor_id=${pi}.doctor_id AND dv.sales_rep_id=${p}.user_id AND ${isDone("dv")}
-    AND ${visitDay("dv")} BETWEEN ${pi}.planned_date - extract(dow FROM ${pi}.planned_date)::int AND ${pi}.planned_date - extract(dow FROM ${pi}.planned_date)::int + 6)`;
+const weekOf = (d: string) => `${d} - extract(dow FROM ${d})::int AND ${d} - extract(dow FROM ${d})::int + 6`;
+/** SQL boolean, the rule before plan_item_visits: any done visit to the doctor in the item's Sun–Sat week (one visit could count for two items). Kept to show how much the figure moved. */
+export const itemDoneLegacy = (pi = "pi", p = "p") => `EXISTS (SELECT 1 FROM visits dv WHERE dv.doctor_id=${pi}.doctor_id AND dv.sales_rep_id=${p}.user_id AND ${isDone("dv")}
+    AND ${visitDay("dv")} BETWEEN ${weekOf(`${pi}.planned_date`)})`;
+/** SQL: a done visit nobody linked to an item, and that no person unlinked (such a visit counts only when linked by hand). */
+const freeVisit = (v: string) => `${isDone(v)} AND NOT EXISTS (SELECT 1 FROM plan_item_visits fl WHERE fl.visit_id=${v}.id)
+      AND NOT EXISTS (SELECT 1 FROM plan_item_visit_log fg WHERE fg.visit_id=${v}.id AND fg.action='unlink')`;
+/**
+ * SQL boolean: plan item `pi` (of plan `p`) is done. Every visit counts for one item only:
+ *   - an item linked to a done visit (plan_item_visits, «المطابقة») is done;
+ *   - an item with no link is done when a free done visit to the doctor exists in its Sun–Sat week, the free visits of
+ *     that week answering the free items for that doctor in date order — two items need two visits.
+ */
+export const itemDone = (pi = "pi", p = "p") => `(EXISTS (SELECT 1 FROM plan_item_visits il JOIN visits iv ON iv.id=il.visit_id WHERE il.plan_item_id=${pi}.id AND ${isDone("iv")})
+    OR (NOT EXISTS (SELECT 1 FROM plan_item_visits il WHERE il.plan_item_id=${pi}.id)
+      AND (SELECT count(*) FROM visits dv WHERE dv.doctor_id=${pi}.doctor_id AND dv.sales_rep_id=${p}.user_id AND ${visitDay("dv")} BETWEEN ${weekOf(`${pi}.planned_date`)} AND ${freeVisit("dv")})
+        > (SELECT count(*) FROM plan_items oi JOIN plans op ON op.id=oi.plan_id WHERE op.user_id=${p}.user_id AND ${countedPlan("op")} AND oi.doctor_id=${pi}.doctor_id AND oi.id<>${pi}.id
+            AND oi.planned_date BETWEEN ${weekOf(`${pi}.planned_date`)} AND (oi.planned_date, oi.id) < (${pi}.planned_date, ${pi}.id)
+            AND NOT EXISTS (SELECT 1 FROM plan_item_visits ol WHERE ol.plan_item_id=oi.id))))`;
 
 /** Planned and done visits per rep for plan items dated in [from, to]. */
 export async function planAdherence(from: string, to: string, repIds?: string[]) {
-  return (await query<{ rep_id: string; planned: number; done: number }>(`SELECT p.user_id::text rep_id, count(*)::int planned, count(*) FILTER (WHERE ${itemDone()})::int done
+  return (await query<{ rep_id: string; planned: number; done: number; done_before: number }>(`SELECT p.user_id::text rep_id, count(*)::int planned, count(*) FILTER (WHERE ${itemDone()})::int done,
+      count(*) FILTER (WHERE ${itemDoneLegacy()})::int done_before
     FROM plan_items pi JOIN plans p ON p.id=pi.plan_id
     WHERE ${countedPlan()} AND pi.planned_date BETWEEN $1::date AND $2::date ${repIds ? "AND p.user_id = ANY($3::uuid[])" : ""} GROUP BY 1`, repIds ? [from, to, repIds] : [from, to])).rows;
 }

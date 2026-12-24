@@ -9,7 +9,7 @@ export { UUID_RE };
 export const DAY_RE = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 import { riyadhToday } from "@/lib/riyadh-day";
 import { followupClosedSql } from "@/lib/followups-sql";
-import { isDone, visitDay } from "@/lib/rep-metrics";
+import { isDone, itemDone, visitDay } from "@/lib/rep-metrics";
 export { riyadhToday };
 type Who = { id: string; role: string; name: string };
 
@@ -22,10 +22,13 @@ export async function agenda(u: Who, from: string, to: string, repId: string | n
   const plan = await query(`SELECT pi.id, pi.planned_date::text AS date, pi.priority, COALESCE(pi.note,'') note, p.id plan_id, p.status::text plan_status,
       p.period::text period, p.period_start::text period_start, p.period_end::text period_end, p.user_id rep_id, u.name rep_name,
       d.id doctor_id, d.name doctor_name, d.clinic_name, d.city, d.classification, d.phone, pr.id product_id, pr.name product_name,
-      -- done as in rep-metrics.itemDone: a done visit to the doctor in the item's Sun–Sat week (the same day first)
-      (SELECT v.id FROM visits v WHERE v.doctor_id=pi.doctor_id AND v.sales_rep_id=p.user_id AND ${isDone()}
-        AND ${visitDay()} BETWEEN pi.planned_date - extract(dow FROM pi.planned_date)::int AND pi.planned_date - extract(dow FROM pi.planned_date)::int + 6
-        ORDER BY (${visitDay()} = pi.planned_date) DESC, v.visited_at LIMIT 1) visit_id,
+      -- done as in rep-metrics.itemDone; the visit shown is the linked one, else the nearest free visit of the item's week
+      CASE WHEN ${itemDone()} THEN COALESCE(
+        (SELECT il.visit_id FROM plan_item_visits il WHERE il.plan_item_id=pi.id),
+        (SELECT v.id FROM visits v WHERE v.doctor_id=pi.doctor_id AND v.sales_rep_id=p.user_id AND ${isDone()}
+          AND NOT EXISTS (SELECT 1 FROM plan_item_visits xl WHERE xl.visit_id=v.id)
+          AND ${visitDay()} BETWEEN pi.planned_date - extract(dow FROM pi.planned_date)::int AND pi.planned_date - extract(dow FROM pi.planned_date)::int + 6
+          ORDER BY (${visitDay()} = pi.planned_date) DESC, v.visited_at LIMIT 1)) END visit_id,
       EXISTS(SELECT 1 FROM plan_edit_requests r WHERE r.plan_id=p.id AND r.status='pending' AND (r.proposed_items @> jsonb_build_array(jsonb_build_object('item_id', pi.id::text)) OR r.proposed_items @> '[{"op":"replace"}]'::jsonb)) change_pending
     FROM plan_items pi JOIN plans p ON p.id=pi.plan_id JOIN users u ON u.id=p.user_id JOIN doctors d ON d.id=pi.doctor_id LEFT JOIN products pr ON pr.id=pi.product_id
     WHERE p.status::text NOT IN ('rejected') AND pi.planned_date BETWEEN $1::date AND $2::date ${ownerSql("p.user_id", v1)}

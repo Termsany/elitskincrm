@@ -11,7 +11,8 @@ type Row = {
   item: { id: string; day: string; source: "auto" | "manual"; reason: string } | null;
   candidates: Array<{ id: string; day: string; same_day: boolean; rivals: number }>;
 };
-type Data = { from: string; to: string; rules: number; counts: Record<Status, number>; visits: number; withResult: number; completeness: number | null; quality: number | null; rows: Row[] };
+type Data = { from: string; to: string; rules: number; counts: Record<Status, number>; visits: number; withResult: number; completeness: number | null; quality: number | null; rows: Row[];
+  adherence: { planned: number; done: number; before: number; pct: number | null; pct_before: number | null } };
 type Opt = { id: string; name: string };
 
 const LABEL: Record<Status, { text: string; tone: Tone }> = {
@@ -59,6 +60,10 @@ export default function ReconcileTab({ reps }: { reps: Opt[] }) {
     {failed ? <Empty title="تعذر تحميل المطابقة"><button type="button" onClick={() => void load()} className="es-btn-soft mt-3">إعادة المحاولة</button></Empty>
       : !data ? <Shimmer n={3} />
       : <>
+        {data.adherence.planned > 0 && <p className="text-[12.5px] leading-6 text-[var(--muted)]">
+          الالتزام بالخطة في الفترة: <b className="tabular-nums text-[var(--ink)]">{data.adherence.pct}%</b> ({data.adherence.done} من {data.adherence.planned} بندًا مستحقًا). كل زيارة تُحسب لبند واحد.
+          {data.adherence.before !== data.adherence.done && <> بالقاعدة السابقة كانت <span className="tabular-nums">{data.adherence.pct_before}%</span> ({data.adherence.before} بندًا)، والفرق زيارات كانت تُحسب لأكثر من بند أو فُكّ ربطها.</>}
+        </p>}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div className="es-card es-card-in"><Stat label="اكتمال النتيجة" value={data.completeness === null ? "—" : `${data.completeness}%`} sub={`${data.withResult} من ${data.visits} زيارة لها نتيجة`} /></div>
           <div className="es-card es-card-in"><Stat label="جودة الزيارة" value={data.quality === null ? "—" : `${data.quality}/100`} sub={`متوسط الزيارات · قواعد التقييم نسخة ${data.rules}`} /></div>

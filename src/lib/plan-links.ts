@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { query, transaction } from "@/lib/db";
-import { countedPlan, hasResult, isDone, visitDay } from "@/lib/rep-metrics";
+import { countedPlan, hasResult, isDone, planAdherence, visitDay } from "@/lib/rep-metrics";
 import { enrichedVisits, QUALITY_RULES_VERSION } from "@/lib/visit-intel";
 import { UUID_RE } from "@/lib/fmt";
 
@@ -13,7 +13,7 @@ import { UUID_RE } from "@/lib/fmt";
  *   conflict  — more than one free item could take the visit, or two visits compete for one item
  *   unplanned — no item at all
  *   missed    — an item whose day has passed with no visit that could take it
- * The plan adherence figures (rep-metrics.itemDone) do not read the link yet.
+ * Plan adherence (rep-metrics.itemDone) reads the link: a linked item is done, and a free visit answers one free item only.
  */
 export class LinkError extends Error { constructor(message: string, public status = 400) { super(message); } }
 type Db = Pick<PoolClient, "query">;
@@ -124,6 +124,8 @@ export async function reconciliation(f: RecFilter, today: string) {
       ORDER BY pi.planned_date DESC LIMIT 2000`, [f.from, f.to, rep, today]),
     enrichedVisits({ from: f.from, to: f.to, repId: rep ?? undefined, status: "active" }).catch(() => []),
   ]);
+  // plan adherence of the items due in the period, and what the rule before the link gave (one visit could count for two items)
+  const adh = (await planAdherence(f.from, f.to < today ? f.to : today, rep ? [rep] : undefined)).reduce((t, r) => ({ planned: t.planned + r.planned, done: t.done + r.done, before: t.before + r.done_before }), { planned: 0, done: 0, before: 0 });
   const quality = new Map(scored.map(v => [v.id, v.score]));
   const rows: RecRow[] = [
     ...visits.rows.map(v => ({
@@ -140,6 +142,7 @@ export async function reconciliation(f: RecFilter, today: string) {
   for (const r of rows) counts[r.status]++;
   return {
     from: f.from, to: f.to, rules: QUALITY_RULES_VERSION, counts,
+    adherence: { ...adh, pct: adh.planned ? Math.round(adh.done / adh.planned * 100) : null, pct_before: adh.planned ? Math.round(adh.before / adh.planned * 100) : null },
     // two separate figures: how many visits have a result, and how good the visits are
     visits: done, withResult, completeness: done ? Math.round(withResult / done * 100) : null,
     quality: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,

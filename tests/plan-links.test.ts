@@ -112,3 +112,42 @@ describe.skipIf(!TEST_DB.ok)("plan item ↔ visit links (PostgreSQL)", () => {
     expect(r.rows.some(x => x.doctor_id === id.f && x.status === "missed")).toBe(false);
   });
 });
+
+describe.skipIf(!TEST_DB.ok)("plan adherence reads the link (PostgreSQL)", () => {
+  let c: Awaited<ReturnType<typeof openTx>>; const id: Record<string, string> = {};
+  const SUN = "2026-10-04", MON = "2026-10-05", WED = "2026-10-07";
+  const visit = async (doctor: string, day: string) => (await c.query("INSERT INTO visits(doctor_id, sales_rep_id, visited_at, notes, status) VALUES($1,$2,($3::date + time '10:00') AT TIME ZONE 'Asia/Riyadh','ملاحظة كافية عن الزيارة','completed') RETURNING id", [id[doctor], id.rep, day])).rows[0].id as string;
+  const item = async (doctor: string, day: string) => (await c.query("INSERT INTO plan_items(plan_id, doctor_id, planned_date) VALUES($1,$2,$3) RETURNING id", [id.plan, id[doctor], day])).rows[0].id as string;
+  const adherence = async () => { const { planAdherence } = await import("@/lib/rep-metrics"); return (await planAdherence(SUN, "2026-10-10", [id.rep]))[0]; };
+  beforeAll(async () => {
+    c = await openTx();
+    id.admin = (await c.query("INSERT INTO users(name,email,password_hash,role) VALUES('Adh Admin','adh-admin@test.local','x','admin') RETURNING id")).rows[0].id;
+    id.rep = (await c.query("INSERT INTO users(name,email,password_hash,role) VALUES('Adh Rep','adh-rep@test.local','x','sales_rep') RETURNING id")).rows[0].id;
+    for (const d of ["a", "b"]) id[d] = (await c.query("INSERT INTO doctors(name) VALUES($1) RETURNING id", [`Adh Doctor ${d}`])).rows[0].id;
+    id.plan = (await c.query("INSERT INTO plans(user_id, period, period_start, period_end, status) VALUES($1,'weekly','2026-10-04','2026-10-10','approved') RETURNING id", [id.rep])).rows[0].id;
+  });
+  afterAll(async () => { await closeTx(); });
+
+  it("two items of one doctor in a week need two visits: one visit no longer counts twice", async () => {
+    await item("a", SUN); await item("a", WED); id.v1 = await visit("a", MON);
+    expect(await adherence()).toMatchObject({ planned: 2, done: 1, done_before: 2 });
+    id.v2 = await visit("a", WED);
+    expect(await adherence()).toMatchObject({ planned: 2, done: 2 });
+  });
+  it("a visit on another day of the week still answers its one item, without anybody linking it", async () => {
+    await item("b", SUN); id.vb = await visit("b", WED);
+    expect(await adherence()).toMatchObject({ planned: 3, done: 3 });
+  });
+  it("a visit a person unlinked counts only when linked by hand again", async () => {
+    const { autoLink, linkVisit, unlinkVisit } = await import("@/lib/plan-links");
+    const admin = { id: id.admin, role: "admin" };
+    const ib = (await c.query("SELECT id::text id FROM plan_items WHERE plan_id=$1 AND doctor_id=$2", [id.plan, id.b])).rows[0].id as string;
+    await linkVisit(admin, id.vb, ib, "زيارة البند نفسه");
+    expect(await adherence()).toMatchObject({ done: 3 });
+    await unlinkVisit(admin, id.vb, "الزيارة كانت لغرض آخر");
+    await autoLink(c);
+    expect(await adherence()).toMatchObject({ planned: 3, done: 2, done_before: 3 });
+    await linkVisit(admin, id.vb, ib, "تأكدت من المندوب");
+    expect(await adherence()).toMatchObject({ done: 3 });
+  });
+});
