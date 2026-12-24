@@ -17,7 +17,22 @@
  */
 export type Basis = "amount" | "units";
 export type Typed = { basis: Basis; value: number };
-export type Both = { amount: number | null; units: number | null };
+/** Units of each product behind a figure that covers more than one product: a box and a kit are not one unit. */
+export type UnitMix = Array<{ name: string; units: number }>;
+/** `by` is set only when the figure covers more than one product; then `units` (their sum) is not to be shown. */
+export type Both = { amount: number | null; units: number | null; by?: UnitMix };
+/** Units per product name, summed, without the empty ones, largest first. */
+export function unitMix(parts: Array<{ name: string; units: number | null }>): UnitMix {
+  const m = new Map<string, number>();
+  for (const x of parts) m.set(x.name, (m.get(x.name) ?? 0) + (x.units ?? 0));
+  return [...m].map(([name, units]) => ({ name, units: Math.round(units * 100) / 100 })).filter(x => Math.abs(x.units) > 0.004).sort((a, b) => b.units - a.units || a.name.localeCompare(b.name));
+}
+/** The figure with its per-product units when it covers more than one product, else as it is. */
+export function withMix(b: Both, parts: Array<{ name: string; units: number | null }>): Both {
+  const by = unitMix(parts), out: Both = { amount: b.amount, units: b.units };
+  if (by.length > 1) out.by = by;
+  return out;
+}
 export type MonthCell = { month: string; typed: Typed | null; auto: boolean } & Both;
 export type YearPlan = {
   annual: (Typed & Both) | null;

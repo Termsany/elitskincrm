@@ -5,7 +5,7 @@ import { paceStatus } from "@/lib/pace-rules";
 import { ownerAt, ownerHistory, recordOwner } from "@/lib/owner-history";
 import {
   EPS, convert, gap, inBasis, isBasis, monthEnd, monthLockedFor, monthsOf, planYear, prevMonth, sumIn, workDays,
-  type Basis, type Both, type Typed, type YearPlan,
+  type Basis, type Both, type Typed, type UnitMix, type YearPlan, unitMix, withMix,
 } from "@/lib/targets-core";
 
 /**
@@ -277,18 +277,23 @@ export type Summary = {
  * Target, sales, achievement, what is left and the daily need for a period (money and units). Sales count up to today.
  * Same working-day formula as lib/sales-pace (Sun–Thu, minus approved leave for one rep), so the numbers agree.
  */
-export function summarize(target: Both, sales: Both, from: string, to: string, today: string, off: Set<string> = new Set()): Summary {
+export function summarize(target: Both, sales: Both, from: string, to: string, today: string, off: Set<string> = new Set(), mix?: { target: UnitMix; sales: UnitMix }): Summary {
   const all = workDays(from, to, off), passed = all.filter(d => d <= today), left = all.filter(d => d > today);
-  const remaining = { amount: r2((target.amount ?? 0) - (sales.amount ?? 0)), units: r2((target.units ?? 0) - (sales.units ?? 0)) };
   const perDay = (v: number) => left.length ? r2(Math.max(0, v) / left.length) : 0;
   const frac = all.length ? passed.length / all.length : 1;
   const current = today >= from && today <= to;
-  const projected = current && passed.length ? { amount: r2((sales.amount ?? 0) / passed.length * all.length), units: r2((sales.units ?? 0) / passed.length * all.length) } : null;
+  // more than one product: every units figure is given per product, never as one sum of boxes and kits
+  const names = [...new Set([...(mix?.target ?? []), ...(mix?.sales ?? [])].map(x => x.name))];
+  const of = (m: UnitMix | undefined, name: string) => m?.find(x => x.name === name)?.units ?? 0;
+  const each = (b: Both, f: (t: number, s: number) => number): Both => names.length > 1 ? { amount: b.amount, units: b.units, by: unitMix(names.map(name => ({ name, units: f(of(mix!.target, name), of(mix!.sales, name)) }))) } : { amount: b.amount, units: b.units };
+  const remaining = each({ amount: r2((target.amount ?? 0) - (sales.amount ?? 0)), units: r2((target.units ?? 0) - (sales.units ?? 0)) }, (t, s) => t - s);
+  const projected = current && passed.length ? each({ amount: r2((sales.amount ?? 0) / passed.length * all.length), units: r2((sales.units ?? 0) / passed.length * all.length) }, (_t, s) => s / passed.length * all.length) : null;
   return {
-    target, sales, pct: gap(target.amount, sales.amount ?? 0).pct, remaining, per_day: { amount: perDay(remaining.amount ?? 0), units: perDay(remaining.units ?? 0) },
+    target: each(target, t => t), sales: each(sales, (_t, s) => s), pct: gap(target.amount, sales.amount ?? 0).pct, remaining,
+    per_day: each({ amount: perDay(remaining.amount ?? 0), units: perDay(remaining.units ?? 0) }, (t, s) => perDay(t - s)),
     days_left: left.length, days_passed: passed.length, work_days: all.length,
     projected, projected_pct: projected && target.amount ? Math.round((projected.amount ?? 0) / target.amount * 100) : null,
-    target_to_date: { amount: r2((target.amount ?? 0) * frac), units: r2((target.units ?? 0) * frac) },
+    target_to_date: each({ amount: r2((target.amount ?? 0) * frac), units: r2((target.units ?? 0) * frac) }, t => t * frac),
   };
 }
 
@@ -388,6 +393,8 @@ export async function followView(repId: string, period: Period, today = riyadhTo
   }
   const target = [...prodTarget.values()].reduce(add, ZERO);
   const total = sumRows(sales);
+  const pname = (id: string | null) => (id && name.get(id)) || "منتجات أخرى";
+  const mix = { target: unitMix([...prodTarget].map(([id, b]) => ({ name: pname(id), units: b.units }))), sales: unitMix(sales.map(x => ({ name: pname(x.product_id), units: x.units }))) };
   // clinics: distributed targets vs sales of the same product in the same month; the rest of his sales is «خارج التوزيع»
   const planned = new Set(ctargets.map(t => `${t.month}|${t.product_id}|${t.clinic_id}`));
   type Row = { clinic_id: string; clinic: string; city: string; target: Both; sales: Both; products: Map<string, { target: Both; sales: Both }> };
@@ -403,16 +410,19 @@ export async function followView(repId: string, period: Period, today = riyadhTo
   }
   const outClinics = new Map<string, { clinic_id: string | null; clinic: string; city: string; sales: Both }>();
   for (const s of outRows) { const k = s.clinic_id || "—"; const o = outClinics.get(k) || { clinic_id: s.clinic_id, clinic: s.clinic, city: s.city, sales: { ...ZERO } }; o.sales = add(o.sales, { amount: s.amount, units: s.units }); outClinics.set(k, o); }
+  const outMix = (rows: SaleRow[]) => rows.map(x => ({ name: pname(x.product_id), units: x.units }));
+  for (const [k, o] of outClinics) o.sales = withMix(o.sales, outMix(outRows.filter(x => (x.clinic_id || "—") === k)));
   const clinics = [...byClinic.values()].map(r => ({
-    clinic_id: r.clinic_id, clinic: r.clinic, city: r.city, target: r.target, sales: r.sales, ...gap(r.target.amount, r.sales.amount ?? 0),
+    clinic_id: r.clinic_id, clinic: r.clinic, city: r.city, target: withMix(r.target, [...r.products].map(([pid, x]) => ({ name: pname(pid), units: x.target.units }))),
+    sales: withMix(r.sales, [...r.products].map(([pid, x]) => ({ name: pname(pid), units: x.sales.units }))), ...gap(r.target.amount, r.sales.amount ?? 0),
     products: [...r.products].map(([pid, x]) => ({ product_id: pid, name: name.get(pid) || "—", target: x.target, sales: x.sales, ...gap(x.target.amount, x.sales.amount ?? 0) })),
   })).sort((a, b) => b.gap - a.gap);
   return {
     period, today, from, to,
-    summary: summarize(target, total, from, to, today, off.get(repId)),
+    summary: summarize(target, total, from, to, today, off.get(repId), mix),
     unpriced: [...unpriced],
     clinics,
-    out: { ...sumRows(outRows), clinics: [...outClinics.values()].sort((a, b) => (b.sales.amount ?? 0) - (a.sales.amount ?? 0)) },
+    out: { ...withMix(sumRows(outRows), outMix(outRows)), clinics: [...outClinics.values()].sort((a, b) => (b.sales.amount ?? 0) - (a.sales.amount ?? 0)) },
     products: products.map(p => {
       const t = prodTarget.get(p.id) ?? { ...ZERO }, s = sumRows(sales.filter(x => x.product_id === p.id));
       return { id: p.id, name: p.name, color: p.color, price: p.price, target: t, sales: s, ...gap(t.amount, s.amount ?? 0) };
@@ -447,10 +457,16 @@ export async function teamView(period: Period, today = riyadhToday()) {
     clinicTargets([cur], products.map(p => p.id)),
     query<{ v: number }>("SELECT COALESCE(sum(value),0)::float8 v FROM daftra_sales_v WHERE rep_id IS NULL AND invoice_date BETWEEN $1::date AND $2::date", [from, cap(to, today)]),
   ]);
+  const pnames = new Map(products.map(p => [p.id, p.name])), pname = (id: string | null) => (id && pnames.get(id)) || "منتجات أخرى";
+  const parts = { target: [] as UnitMix, due: [] as UnitMix, ok: true };
   const rows = reps.map(r => {
     const target = months.reduce((s, m) => add(s, targets.get(m)!.get(r.id)!), ZERO);
-    const sm = summarize(target, sumRows(sales.filter(s => s.rep_id === r.id)), from, to, today, off.get(r.id));
-    const mine = products.filter(p => p.rep_id === r.id);
+    const mine = products.filter(p => p.rep_id === r.id), own = sales.filter(s => s.rep_id === r.id);
+    // units per product: the target side comes from his products' month plans, and is used only when it adds up to his target
+    const tmix = unitMix(mine.flatMap(p => plans.get(p.id)!.months.filter(c => months.includes(c.month)).map(c => ({ name: p.name, units: c.units }))));
+    const mix = Math.abs(tmix.reduce((a, x) => a + x.units, 0) - (target.units ?? 0)) < 0.05 ? { target: tmix, sales: unitMix(own.map(s => ({ name: pname(s.product_id), units: s.units }))) } : undefined;
+    const sm = summarize(target, sumRows(own), from, to, today, off.get(r.id), mix);
+    if (mix) { const f = target.units ? (sm.target_to_date.units ?? 0) / target.units : 0; parts.target.push(...mix.target); parts.due.push(...mix.target.map(x => ({ name: x.name, units: x.units * f }))); } else parts.ok = false;
     // split status: months add up to each annual target, and this month's clinics add up to this month
     const missing: string[] = [];
     for (const p of mine) {
@@ -477,6 +493,8 @@ export async function teamView(period: Period, today = riyadhToday()) {
   // A rep who left keeps the sales of the months whose attribution is frozen; `company` adds the sales with no rep.
   const formerSales = sumRows(sales.filter(s => s.rep_id && !ids.includes(s.rep_id)));
   total.sales = add(total.sales, formerSales);
+  total.sales = withMix(total.sales, sales.filter(s => s.rep_id).map(s => ({ name: pname(s.product_id), units: s.units })));
+  if (parts.ok) { total.target = withMix(total.target, parts.target); total.due = withMix(total.due, parts.due); }
   const noRep = r2(n(unassigned.rows[0]?.v));
   return { period, today, from, to, reps: rows, total, unassigned: noRep, former: formerSales.amount ?? 0, company: r2((total.sales.amount ?? 0) + noRep) };
 }

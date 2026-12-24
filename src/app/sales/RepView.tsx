@@ -4,7 +4,7 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { Empty, Note, Pill, Shimmer } from "@/components/ui";
-import { Bar, type Both, money, NO_PRICE, Pair, type Period, PeriodSwitch, periodQuery, toneOf, units } from "./sales-ui";
+import { Bar, type Both, money, NO_PRICE, Pair, type Period, PeriodSwitch, periodQuery, toneOf, units, unitsOf } from "./sales-ui";
 import Distribute from "./Distribute";
 import DoctorsFollow from "./DoctorsFollow";
 
@@ -16,7 +16,7 @@ type ProdLine = { product_id: string; name: string; target: Both; sales: Both; g
 type ClinicRow = { clinic_id: string; clinic: string; city: string; target: Both; sales: Both; gap: number; pct: number | null; products: ProdLine[] };
 type Follow = {
   today: string; from: string; to: string; summary: Summary; unpriced?: string[]; clinics: ClinicRow[];
-  out: { amount: number; units: number; clinics: Array<{ clinic_id: string | null; clinic: string; city: string; sales: Both }> };
+  out: Both & { clinics: Array<{ clinic_id: string | null; clinic: string; city: string; sales: Both }> };
   products: Array<{ id: string; name: string; color: string; price: number | null; target: Both; sales: Both; gap: number; pct: number | null }>;
   rep: { id: string; name: string }; can_edit: boolean;
 };
@@ -66,14 +66,14 @@ function Fig({ label, v, tone, sub }: { label: string; v: Both; tone?: "ok" | "w
   return <div className="min-w-0">
     <div className="truncate text-[11px] text-[var(--muted)]">{label}</div>
     <div className={`truncate text-[15px] font-semibold tabular-nums ${tone === "bad" ? "text-[var(--danger)]" : tone === "warn" ? "text-[var(--warn)]" : tone === "ok" ? "text-[var(--accent-text)]" : "text-[var(--ink)]"}`}>{money(v.amount)}</div>
-    <div className="truncate text-[11px] tabular-nums text-[var(--muted)]">{sub ?? units(v.units)}</div>
+    <div className={`text-[11px] tabular-nums text-[var(--muted)] ${v.by ? "leading-4" : "truncate"}`} dir="auto">{sub ?? unitsOf(v)}</div>
   </div>;
 }
 
 /** Target, sales, %, remaining and the need per working day — money and units — with the month/year switch. Sticks to the top. */
 function SummaryBar({ d, period, setPeriod, today, rep, onBack }: { d: Follow | null; period: Period; setPeriod: (p: Period) => void; today: string; rep?: { id: string; name: string }; onBack?: () => void }) {
   const s = d?.summary;
-  const pos = (b: Both): Both => ({ amount: Math.max(0, b.amount ?? 0), units: b.units === null ? null : Math.max(0, b.units) });
+  const pos = (b: Both): Both => ({ amount: Math.max(0, b.amount ?? 0), units: b.units === null ? null : Math.max(0, b.units), ...(b.by ? { by: b.by.filter(x => x.units > 0) } : {}) });
   return <section className="es-card sticky top-[calc(env(safe-area-inset-top)+4.75rem)] z-20 !p-3 lg:top-3 shadow-[0_10px_24px_-18px_rgba(16,40,44,.5)]">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
@@ -133,7 +133,7 @@ function FollowTab({ d, repQ, period }: { d: Follow; repQ: string; period: Perio
           <button type="button" onClick={() => setOpen(open === "out" ? null : "out")} aria-expanded={open === "out"} className="flex w-full items-center gap-3 p-3 text-right">
             <div className="min-w-0 flex-1"><div className="flex items-center gap-2 text-[13.5px] font-medium text-[var(--ink)]">خارج التوزيع <Pill>{d.out.clinics.length} عميل</Pill></div>
               <div className="text-[11px] text-[var(--muted)]">مبيعات لعيادات أو منتجات ليست في توزيعك لهذه الفترة</div></div>
-            <Pair v={{ amount: d.out.amount, units: d.out.units }} />
+            <Pair v={d.out} />
           </button>
           {open === "out" && <div className="es-fade space-y-1 border-t border-[var(--border)] p-3">{d.out.clinics.map(o => <OutRow key={o.clinic_id || o.clinic} o={o} repQ={repQ} period={period} />)}</div>}
         </div>}

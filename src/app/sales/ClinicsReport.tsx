@@ -15,6 +15,14 @@ function Mini({ l, v, tone }: { l: string; v: string; tone?: string }) {
 }
 
 /** Clinics report: per clinic this month's target (the reps' split), Daftra sales, samples and — for the owner — open balance. */
+/** A clinic's units per product: different products are never added into one number. */
+function unitsByProduct(c: { total_units_sold: number; sales_by_rep: Array<{ product: string; units: number }> }) {
+  const m = new Map<string, number>();
+  for (const x of c.sales_by_rep) m.set(x.product, (m.get(x.product) ?? 0) + x.units);
+  const by = [...m].filter(([, u]) => u !== 0);
+  return by.length > 1 ? by.map(([name, u]) => `${name} ${u}`).join(" · ") : `${c.total_units_sold} وحدة`;
+}
+
 export default function ClinicsReport({ today }: { today: string }) {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [d, setD] = useState<Data | null>(null);
@@ -41,7 +49,7 @@ export default function ClinicsReport({ today }: { today: string }) {
         {!rows.length ? <Empty icon="clinic" title="لا توجد عيادات" /> : <div className="space-y-1.5">{rows.map(c => { const on = open === c.clinic_id, pct = c.target ? Math.round(c.total_sales / c.target * 100) : null; return <div key={c.clinic_id} className="rounded-2xl bg-[var(--surface-2)]">
           <button type="button" onClick={() => setOpen(on ? null : c.clinic_id)} aria-expanded={on} className="w-full p-3 text-right">
             <div className="flex items-center justify-between gap-2"><b className="truncate text-[13.5px] font-medium text-[var(--ink)]" dir="auto">{c.clinic_name}</b><span className="shrink-0 text-[12.5px] tabular-nums text-[var(--ink)]">{money(c.total_sales)}{c.target ? <span className="text-[var(--muted)]"> / {money(c.target)}</span> : null}</span></div>
-            <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-[var(--muted)]"><span>{c.total_units_sold} وحدة</span><span>عينات {c.total_samples}</span>{c.unpaid > 0 && <span className="text-[var(--warn)]">مستحق {money(c.unpaid)}</span>}{c.overdue > 0 && <span className="text-[var(--danger)]">متأخر {money(c.overdue)}</span>}</div>
+            <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-[var(--muted)]"><span dir="auto">{unitsByProduct(c)}</span><span>عينات {c.total_samples}</span>{c.unpaid > 0 && <span className="text-[var(--warn)]">مستحق {money(c.unpaid)}</span>}{c.overdue > 0 && <span className="text-[var(--danger)]">متأخر {money(c.overdue)}</span>}</div>
             {c.target > 0 && <div className="mt-1.5"><Bar pct={pct} /></div>}
           </button>
           {on && <div className="es-fade grid gap-3 border-t border-[var(--border)] p-3 text-[12px] lg:grid-cols-2">

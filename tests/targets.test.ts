@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import pg from "pg";
-import { convert, monthLockedFor, planYear, sumIn, type Typed } from "@/lib/targets-core";
+import { convert, monthLockedFor, planYear, sumIn, unitMix, withMix, type Typed } from "@/lib/targets-core";
 
 /* ───────────── the rules (pure) ───────────── */
 
@@ -31,6 +31,12 @@ describe("target conversion and the basis rule", () => {
     expect(over.months.filter(c => c.auto).every(c => c.amount === 0)).toBe(true);
     // mixed bases need a price
     expect(sumIn([{ basis: "units", value: 2 }], "amount", null)).toBeNull();
+  });
+  it("units of different products are listed per product, never added into one number", () => {
+    expect(unitMix([{ name: "علبة", units: 3 }, { name: "كيت", units: 2 }, { name: "علبة", units: 4 }, { name: "فارغ", units: 0 }])).toEqual([{ name: "علبة", units: 7 }, { name: "كيت", units: 2 }]);
+    expect(withMix({ amount: 900, units: 9 }, [{ name: "علبة", units: 7 }, { name: "كيت", units: 2 }]).by).toHaveLength(2);
+    // one product: the figure stays as it was
+    expect(withMix({ amount: 700, units: 7 }, [{ name: "علبة", units: 7 }])).toEqual({ amount: 700, units: 7 });
   });
   it("past months are locked for the rep, never for the owner", () => {
     expect(monthLockedFor(false, "2026-11", "2026-12-05")).toBe(true);
@@ -245,5 +251,20 @@ describe.skipIf(!reachable)("targets against PostgreSQL (rolled back)", async ()
     await expect(T.setRepMonth(manager(), { rep_id: ids.repB, month: cur, amount: 1 }, today)).rejects.toMatchObject({ status: 403 });
     await expect(T.setRepMonth(repB(), { rep_id: ids.repB, month: cur, amount: 1 }, today)).rejects.toMatchObject({ status: 403 });
     await expect(T.setRepMonth(owner(), { rep_id: ids.repB, month: cur, amount: 0 }, today)).rejects.toMatchObject({ status: 400 });
+  });
+  it("a rep with two products: target, sales, remaining and daily need are given per product", async () => {
+    const mix = { target: [{ name: "علبة", units: 10 }, { name: "كيت", units: 4 }], sales: [{ name: "علبة", units: 12 }, { name: "كيت", units: 1 }] };
+    const sm = T.summarize({ amount: 1400, units: 14 }, { amount: 1300, units: 13 }, cur + "-01", today, today, new Set(), mix);
+    expect(sm.target.by).toEqual(mix.target);
+    expect(sm.sales.by).toEqual(mix.sales);
+    // the sum says 1 unit is left; in fact 3 kits are left and the boxes are 2 over
+    expect(sm.remaining.units).toBe(1);
+    expect(sm.remaining.by).toEqual([{ name: "كيت", units: 3 }, { name: "علبة", units: -2 }]);
+    // one product only: no breakdown, the figures are as before
+    expect(T.summarize({ amount: 1000, units: 10 }, { amount: 500, units: 5 }, cur + "-01", today, today).sales).toEqual({ amount: 500, units: 5 });
+    const follow = await T.followView(ids.repB, { kind: "month", month: cur }, today);
+    expect(follow.summary.target.by?.map(x => x.name).sort()).toEqual(["ZZTEST-BETA", "ZZTEST-GAMMA"]);
+    const row = (await T.teamView({ kind: "month", month: cur }, today)).reps.find(r => r.rep_id === ids.repB)!;
+    expect(row.target.by?.reduce((a, x) => a + x.units, 0)).toBeCloseTo(row.target.units ?? 0, 1);
   });
 });

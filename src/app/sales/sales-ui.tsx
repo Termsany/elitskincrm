@@ -4,7 +4,7 @@ import { PACE_COLOR, paceStatus } from "@/lib/pace-rules";
 import { INK } from "@/components/ui";
 
 /** Shared bits of the sales page: money/units, months, the period switch and the progress colours. */
-export type Both = { amount: number | null; units: number | null };
+export type Both = { amount: number | null; units: number | null; by?: Array<{ name: string; units: number }> };
 export type Period = { kind: "month"; month: string } | { kind: "year"; year: number };
 
 export const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
@@ -14,6 +14,8 @@ export const periodQuery = (p: Period) => p.kind === "month" ? `month=${p.month}
 export const periodLabel = (p: Period) => p.kind === "month" ? mName(p.month) : `سنة ${p.year}`;
 
 export const units = (n: number | null | undefined) => n === null || n === undefined ? "—" : `${num(Math.round(n))} وحدة`;
+/** Units of a figure: per product when it covers more than one (a box and a kit are never added up). */
+export const unitsOf = (v: Both) => !v.by ? units(v.units) : v.by.length ? v.by.map(x => `${x.name} ${num(Math.round(x.units))}`).join(" · ") : "—";
 export const money = (n: number | null | undefined) => n === null || n === undefined ? "—" : sar(n);
 export const NO_PRICE = "بلا سعر في دفترة";
 
@@ -44,7 +46,7 @@ export function Bar({ pct }: { pct: number | null }) {
 export function Pair({ v, strong = false, tone }: { v: Both; strong?: boolean; tone?: keyof typeof INK }) {
   return <span className="inline-flex flex-col items-end leading-tight">
     <span className={`tabular-nums ${strong ? "font-semibold" : "font-medium"} ${tone ? INK[tone] : "text-[var(--ink)]"}`}>{money(v.amount)}</span>
-    <span className="text-[11px] tabular-nums text-[var(--muted)]">{units(v.units)}</span>
+    <span className="text-[11px] tabular-nums text-[var(--muted)]" dir="auto">{unitsOf(v)}</span>
   </span>;
 }
 
