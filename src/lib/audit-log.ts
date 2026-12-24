@@ -3,12 +3,13 @@ import { UUID_RE } from "@/lib/fmt";
 
 /** «سجل التغييرات»: reads audit_logs for the owner — who changed what and when. Nothing here writes or deletes. */
 export const ENTITY_AR: Record<string, string> = {
-  collection_followup: "متابعة تحصيل",
+  collection_followup: "متابعة تحصيل", security: "الأمان",
   user: "مستخدم", sales_rep: "مندوب", doctor: "طبيب", doctors: "الأطباء", visit: "زيارة", plan: "خطة", plan_item: "بند خطة", plan_edit_request: "طلب تعديل خطة",
   plan_frequencies: "تكرار الزيارات", product: "منتج", daftra_item: "صنف دفترة", rep_score: "أوزان التقييم", scorecard: "بطاقة الأداء", period: "إقفال شهر", market_size: "حجم السوق", forecast: "التوقع المعتمد", opportunity_probabilities: "احتمالات المراحل", expense: "مصروف", expense_category: "بند مصروفات",
   library_file: "ملف في المكتبة", sign_request: "طلب توقيع", task: "مهمة", calendar_event: "موعد", coaching_ride: "زيارة مزدوجة", ai_settings: "إعدادات المساعد",
 };
 export const ACTION_AR: Record<string, string> = {
+  login_ok: "دخول ناجح", login_failed: "محاولة دخول خاطئة", login_locked: "إيقاف مؤقت للدخول", access_denied: "طلب مرفوض",
   review: "مراجعة", object: "اعتراض", recommend: "توصية", objection_accept: "قبول اعتراض", objection_reject: "رفض اعتراض",
   close_period: "إقفال شهر", reopen_period: "إعادة فتح شهر",
   create: "إضافة", update: "تعديل", delete: "حذف", remove: "إزالة", move: "نقل", approve: "اعتماد", reject: "رفض", withdrawn: "سحب", restore: "استرجاع", purge: "حذف نهائي",

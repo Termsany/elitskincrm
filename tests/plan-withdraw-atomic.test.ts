@@ -53,7 +53,7 @@ describe.skipIf(!TEST_DB.ok)(`withdrawing and sending a plan are all-or-nothing$
   afterAll(async () => {
     h.failOn = null;
     const users = [ids.admin, ids.rep, ids.other].filter(Boolean);
-    await query("DELETE FROM audit_logs WHERE actor_id = ANY($1::uuid[])", [users]);
+    // audit rows stay (the log is append-only); deleting the users below clears their actor
     await query("DELETE FROM plans WHERE id = ANY($1::uuid[])", [plans]); // items and notifications cascade
     if (ids.doctor) await query("DELETE FROM doctors WHERE id=$1", [ids.doctor]);
     await query("DELETE FROM task_notifications WHERE user_id = ANY($1::uuid[])", [users]);

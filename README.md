@@ -7,7 +7,7 @@ Next.js 16 (App Router) + TypeScript + Tailwind CSS + PostgreSQL 16 + pg + bcryp
 
 ## Run locally
 ```bash
-cp .env.example .env   # then edit POSTGRES_PASSWORD / BOOTSTRAP_*
+cp .env.example .env   # then edit POSTGRES_PASSWORD / CRON_SECRET
 npm install
 docker compose up --build
 # app at http://localhost:3100
@@ -16,15 +16,12 @@ docker compose up --build
 ## Environment
 Required at first boot (docker):
 - `POSTGRES_PASSWORD` — strong password for DB
-- `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` (12+ chars) — first admin
-- `BOOTSTRAP_ADMIN_NAME` — optional display name
-- `REP_BOOTSTRAP_PASSWORD` — optional, if set creates/updates 4 reps with same initial password (also 12+ chars)
 - `CRON_SECRET` — long random string for the scheduled endpoints (reminders worker)
 
 All optional variables (Daftra, shared key with «المالية», AI, SMTP/WhatsApp alerts, off-server backups) are listed
 with a comment in `.env.example`; docker compose forwards each one to the app, and an empty value keeps the default.
 
-Local dev without docker: set `DATABASE_URL` and `BOOTSTRAP_*` in `.env` (or export them) then:
+Local dev without docker: set `DATABASE_URL` in `.env` (or export them) then:
 ```bash
 npm run db:migrate   # node scripts/migrate.mjs, the same runner docker uses
 npm run dev

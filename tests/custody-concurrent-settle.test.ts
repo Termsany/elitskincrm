@@ -40,7 +40,6 @@ describe.skipIf(!reachable)("concurrent custody settlement (local database, comm
       expect(s.cash).toMatchObject({ balance: 0, entries: 0 });
       expect(s.products).toEqual([]);
     } finally {
-      await db!.query("DELETE FROM audit_logs WHERE actor_id=$1", [owner]);
       await db!.query("DELETE FROM custody_moves WHERE rep_id=$1", [rep]);
       await db!.query("DELETE FROM products WHERE id=$1", [product]);
       await db!.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [[owner, rep]]);

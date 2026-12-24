@@ -66,7 +66,7 @@ export function renderPdfs(jobs: PdfJob[]): Promise<Buffer[]> {
       env: { ...process.env, HOME: process.env.HOME && process.env.HOME !== "/" ? process.env.HOME : tmp, XDG_CONFIG_HOME: path.join(tmp, ".chromium"), XDG_CACHE_HOME: path.join(tmp, ".chromium") },
     });
     try {
-      const context = await browser.newContext({ offline: true });
+      const context = await browser.newContext({ offline: true, javaScriptEnabled: false });
       const out: Buffer[] = [];
       for (const job of jobs) {
         const page = await context.newPage();

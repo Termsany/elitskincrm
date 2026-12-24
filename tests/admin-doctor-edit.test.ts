@@ -29,7 +29,6 @@ describe.skipIf(!LOCAL)(`PATCH /api/admin/doctors/[id] (test database)${dbSkipNo
     doctorId = (await query<{ id: string }>("INSERT INTO doctors(name, clinic_name, city, phone, email, status) VALUES('Dr Edit Test','Edit Clinic','Riyadh','0500000999','','active') RETURNING id")).rows[0].id;
   });
   afterAll(async () => {
-    await query("DELETE FROM audit_logs WHERE entity='doctor' AND entity_id=$1", [doctorId]);
     await query("DELETE FROM doctors WHERE id=$1", [doctorId]);
   });
 

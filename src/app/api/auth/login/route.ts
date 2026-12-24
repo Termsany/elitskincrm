@@ -4,6 +4,7 @@ import { hashPassword, verifyPassword, createSessionToken, hashSessionToken } fr
 import { loginSchema } from "@/lib/validation";
 import { hitRateLimitDb, peekBlockedDb, clearRateLimitDb } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/client-ip";
+import { securityEvent } from "@/lib/security-log";
 
 // Per-IP throttle: counts every attempt (brute-force / spam protection).
 const IP_LIMIT = 10;
@@ -12,6 +13,10 @@ const IP_WINDOW_MS = 10 * 60 * 1000;
 // that network, so an attacker elsewhere can't lock the rep out; reset on a successful login.
 const ACCT_LIMIT = 5;
 const ACCT_WINDOW_MS = 15 * 60 * 1000;
+// Across all addresses: 30 failed passwords for one account in an hour pause sign-in to it for 15 minutes, so
+// guessing spread over many addresses is capped too. High enough that a rep's own typos never reach it.
+const ACCT_ALL_LIMIT = 30;
+const ACCT_ALL_WINDOW_MS = 60 * 60 * 1000;
 
 // Dummy hash so a login for a non-existent user still spends bcrypt time,
 // keeping response timing independent of whether the account exists.
@@ -39,7 +44,8 @@ export async function POST(req: Request) {
   const acctKey = `login:acct:${email.toLowerCase()}:${ip}`;
 
   // Already locked out? Reject before touching the password.
-  const lockedMs = await peekBlockedDb(acctKey);
+  const allKey = `login:acct-all:${email.toLowerCase()}`;
+  const lockedMs = Math.max(await peekBlockedDb(acctKey), await peekBlockedDb(allKey));
   if (lockedMs > 0) return tooMany(lockedMs);
 
   const r = await query<{ id: string; password_hash: string; active: boolean }>(
@@ -56,7 +62,10 @@ export async function POST(req: Request) {
     // avoids filling the table with attacker-supplied emails.
     if (user && user.active) {
       const acctRl = await hitRateLimitDb(acctKey, ACCT_LIMIT, ACCT_WINDOW_MS, ACCT_WINDOW_MS);
-      if (!acctRl.allowed) return tooMany(acctRl.retryAfterMs);
+      const allRl = await hitRateLimitDb(allKey, ACCT_ALL_LIMIT, ACCT_ALL_WINDOW_MS, ACCT_WINDOW_MS);
+      const locked = !acctRl.allowed || !allRl.allowed;
+      await securityEvent(locked ? "login_locked" : "login_failed", user.id, { ip });
+      if (locked) return tooMany(Math.max(acctRl.retryAfterMs, allRl.retryAfterMs));
     }
     return NextResponse.json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" }, { status: 401 });
   }
@@ -68,6 +77,7 @@ export async function POST(req: Request) {
   const hash = hashSessionToken(token);
   await query("INSERT INTO sessions(user_id, token_hash, expires_at) VALUES($1,$2, now()+interval '14 days')", [user.id, hash]);
   await query("UPDATE users SET last_login_at=now() WHERE id=$1", [user.id]);
+  await securityEvent("login_ok", user.id, { ip });
 
   const res = NextResponse.json({ ok: true });
   res.cookies.set("elite_session", token, {
