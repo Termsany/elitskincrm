@@ -7,12 +7,12 @@ import { sar } from "@/lib/fmt";
  * - A doctor not visited: an active class-A doctor whose last done visit (lib/rep-metrics) is A_UNVISITED_DAYS or more days
  *   ago; a doctor never visited counts from the day he was added.
  * - Opportunity: a fresh «مهتم» (doctor-stage-core isHot, given within INTEREST_DAYS), or a sample attempt (lib/sample-core)
- *   still «في المهلة» from day SAMPLE_NEAR_DAY of its CONVERT_DAYS window, i.e. days 21–30 with no order.
+ *   still «في المهلة» from day SAMPLE_NEAR_DAY of its 90-day window (sample-core.SAMPLE_WINDOW_DAYS), i.e. days 76–90 with no order.
  * - Re-alert: an item is repeated when its state changed, or once every REALERT_DAYS while it stays the same.
  */
 export const A_UNVISITED_DAYS = 14;
 export const INTEREST_DAYS = 7;
-export const SAMPLE_NEAR_DAY = 21;
+export const SAMPLE_NEAR_DAY = 76;
 export const REALERT_DAYS = 7;
 
 export type ADoctorRow = { id: string; name: string; last_visit: string | null; added: string; rep_id: string | null; rep_name: string | null };

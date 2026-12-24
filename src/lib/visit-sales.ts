@@ -1,11 +1,12 @@
 import { query } from "@/lib/db";
+import { SAMPLE_WINDOW_DAYS } from "@/lib/sample-core";
 import { OBJECTIONS, POSITIVES } from "@/lib/visit-insights";
 import { clientOfClinicSql } from "@/lib/clinic-groups";
 import { isDone } from "@/lib/rep-metrics";
 
 /**
  * Visits ↔ Daftra sales for a period: per clinic (effort vs money), per product (presentations that turned into
- * orders at the same clinic within 30 days) and samples (given → bought within 60 days).
+ * orders at the same clinic within 30 days) and samples (given → bought within SAMPLE_WINDOW_DAYS).
  */
 export async function visitSales(from: string, to: string, repId?: string | null) {
   const rep = repId ? "AND v.sales_rep_id = $3" : "";
@@ -38,7 +39,7 @@ export async function visitSales(from: string, to: string, repId?: string | null
       WITH g AS (SELECT vi.product_id, ${clientOfClinicSql("d.clinic_id")} AS client_id, d.clinic_id, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date AS day, vi.quantity FROM visit_items vi JOIN visits v ON v.id=vi.visit_id JOIN doctors d ON d.id=v.doctor_id
           WHERE vi.kind::text='sample' AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $1 AND $2 AND d.clinic_id IS NOT NULL ${rep})
       SELECT g.product_id, pr.name product, count(*)::int given, COALESCE(sum(g.quantity),0)::int units, count(DISTINCT g.clinic_id)::int clinics,
-        count(*) FILTER (WHERE EXISTS (SELECT 1 FROM daftra_sales_v s WHERE s.client_id=g.client_id AND s.product_id=g.product_id AND s.invoice_date > g.day AND s.invoice_date <= g.day + 60))::int bought
+        count(*) FILTER (WHERE EXISTS (SELECT 1 FROM daftra_sales_v s WHERE s.client_id=g.client_id AND s.product_id=g.product_id AND s.invoice_date > g.day AND s.invoice_date <= g.day + ${SAMPLE_WINDOW_DAYS}))::int bought
       FROM g JOIN products pr ON pr.id=g.product_id GROUP BY 1,2 ORDER BY given DESC`, vals),
   ]);
   const rows = clinics.rows.map(c => ({ ...c, flag: c.visits >= 3 && !c.sales ? "effort" : c.sales > 0 && !c.visits ? "neglected" : c.sales > 0 && c.visits ? "ok" : !c.linked && c.visits ? "unlinked" : "none" }));

@@ -46,11 +46,11 @@ describe("A doctor not visited", () => {
 
 describe("opportunities", () => {
   const a = groupAttempts([{ doctor_id: "d1", day: "2026-11-01", units: 2 }])[0];
-  it("a sample nears the end of its 30-day window from day 21 while nothing was bought", () => {
-    expect(sampleNearing(judge(a, [], "2026-11-21"), "2026-11-21")).toBe(false); // day 20
-    expect(sampleNearing(judge(a, [], "2026-11-22"), "2026-11-22")).toBe(true); // day 21
-    expect(sampleNearing(judge(a, [], "2026-12-01"), "2026-12-01")).toBe(true); // day 30, the last day
-    expect(sampleNearing(judge(a, [], "2026-12-02"), "2026-12-02")).toBe(false); // lost: the window ended
+  it("a sample nears the end of its 90-day window from day 76 while nothing was bought", () => {
+    expect(sampleNearing(judge(a, [], "2027-01-15"), "2027-01-15")).toBe(false); // day 75
+    expect(sampleNearing(judge(a, [], "2027-01-16"), "2027-01-16")).toBe(true); // day 76
+    expect(sampleNearing(judge(a, [], "2027-01-30"), "2027-01-30")).toBe(true); // day 90, the last day
+    expect(sampleNearing(judge(a, [], "2027-01-31"), "2027-01-31")).toBe(false); // lost: the window ended
     expect(sampleNearing(judge(a, [{ day: "2026-11-10", value: 500 }], "2026-11-25"), "2026-11-25")).toBe(false); // converted
     expect(sampleNearing(judge(a, [{ day: "2026-09-10", value: 500 }], "2026-11-25"), "2026-11-25")).toBe(false); // an existing customer
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONVERT_DAYS, groupAttempts, judge, tally, takesWithoutOrder, type Judged } from "@/lib/sample-core";
+import { SAMPLE_WINDOW_DAYS, groupAttempts, judge, tally, takesWithoutOrder, type Judged } from "@/lib/sample-core";
 
 const T = "2026-12-06";
 const line = (day: string, units = 2, doctor_id = "d1") => ({ doctor_id, day, units });
@@ -10,27 +10,29 @@ describe("groupAttempts", () => {
     expect(a).toEqual([{ doctor_id: "d1", first: "2026-10-01", last: "2026-10-31", units: 6, samples: 3 }]);
   });
   it("does not slide the window: a sample after it opens a new attempt", () => {
-    const a = groupAttempts([line("2026-09-01"), line("2026-09-25"), line("2026-10-02"), line("2026-10-20")]);
-    expect(CONVERT_DAYS).toBe(30);
-    expect(a.map(x => [x.first, x.samples])).toEqual([["2026-09-01", 2], ["2026-10-02", 2]]);
+    // day 90 (30 Aug) still joins the attempt of 1 Jun; day 91 opens a new one
+    const a = groupAttempts([line("2026-06-01"), line("2026-07-15"), line("2026-08-30"), line("2026-08-31")]);
+    expect(SAMPLE_WINDOW_DAYS).toBe(90);
+    expect(a.map(x => [x.first, x.samples])).toEqual([["2026-06-01", 3], ["2026-08-31", 1]]);
   });
 });
 
 describe("judge", () => {
   const a = groupAttempts([line("2026-10-01", 4)])[0];
-  it("converted: a purchase from the sample day up to 30 days after; sales are summed inside the window", () => {
-    const j = judge(a, [{ day: "2026-10-01", value: 100 }, { day: "2026-10-31", value: 50 }, { day: "2026-11-01", value: 999 }], T);
+  it("converted: a purchase from the sample day up to 90 days after; sales are summed inside the window", () => {
+    const j = judge(a, [{ day: "2026-10-01", value: 100 }, { day: "2026-12-30", value: 50 }, { day: "2026-12-31", value: 999 }], "2027-01-15");
     expect(j.status).toBe("converted");
     expect(j.sales).toBe(150);
   });
   it("existing: bought in the 90 days before the sample, whatever happens after", () => {
     expect(judge(a, [{ day: "2026-07-03", value: 10 }, { day: "2026-10-05", value: 10 }], T).status).toBe("existing");
-    expect(judge(a, [{ day: "2026-07-02", value: 10 }], T).status).toBe("lost");
+    expect(judge(a, [{ day: "2026-07-02", value: 10 }], T).status).toBe("pending");
+    expect(judge(a, [{ day: "2026-07-02", value: 10 }], "2026-12-31").status).toBe("lost");
   });
   it("pending inside the window with the days left, lost after it", () => {
-    expect(judge(a, [], "2026-10-21")).toMatchObject({ status: "pending", days_left: 10 });
-    expect(judge(a, [], "2026-10-31")).toMatchObject({ status: "pending", days_left: 0 });
-    expect(judge(a, [], "2026-11-01").status).toBe("lost");
+    expect(judge(a, [], "2026-12-20")).toMatchObject({ status: "pending", days_left: 10 });
+    expect(judge(a, [], "2026-12-30")).toMatchObject({ status: "pending", days_left: 0 });
+    expect(judge(a, [], "2026-12-31").status).toBe("lost");
   });
   it("does not see purchases that have not happened yet", () => {
     expect(judge(a, [{ day: "2026-10-25", value: 10 }], "2026-10-20").status).toBe("pending");

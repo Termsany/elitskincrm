@@ -7,7 +7,7 @@ import {
   ACTION_AR, BUY_DAYS, STAGES, isHot, moveOf, nextAction, stageAt,
   type Action, type PairFacts, type Reaction, type Stage,
 } from "@/lib/doctor-stage-core";
-import { CONVERT_DAYS, EXISTING_DAYS, groupAttempts, judge, tally, takesWithoutOrder, type Buy, type Judged, type SampleLine } from "@/lib/sample-core";
+import { SAMPLE_WINDOW_DAYS, EXISTING_DAYS, groupAttempts, judge, tally, takesWithoutOrder, type Buy, type Judged, type SampleLine } from "@/lib/sample-core";
 import { freshInterest, sampleNearing, type Opportunity } from "@/lib/owner-alerts-core";
 
 /**
@@ -175,7 +175,7 @@ export async function repFollowDoctors(rep: string, today: string) {
     items.sort((a, b) => order[a.action] - order[b.action] || (a.days_left ?? 0) - (b.days_left ?? 0) || b.since.localeCompare(a.since));
     return { id, name: d.name, clinic: d.clinic, city: d.city, cls: d.cls, items, days_left: left.length ? Math.min(...left) : null };
   }).sort((a, b) => (a.days_left ?? 1e6) - (b.days_left ?? 1e6) || order[a.items[0].action] - order[b.items[0].action] || b.items[0].since.localeCompare(a.items[0].since));
-  return { today, window: CONVERT_DAYS, doctors };
+  return { today, window: SAMPLE_WINDOW_DAYS, doctors };
 }
 
 /* ───────────────────────── the team: stages ───────────────────────── */
@@ -246,7 +246,7 @@ export async function teamSamples(from: string, to: string, today: string) {
   const group = <K extends string>(by: (a: (typeof list)[number]) => K) => { const m = new Map<K, typeof list>(); for (const a of list) push(m, by(a), a); return m; };
   const byDoctor = group(a => a.doctor_id);
   return {
-    from, to, window: CONVERT_DAYS, unlinked, total: tally(list),
+    from, to, window: SAMPLE_WINDOW_DAYS, unlinked, total: tally(list),
     reps: [...group(a => a.rep_id ?? "")].map(([id, xs]) => ({ id, name: id ? repName.get(id) ?? "—" : "بلا مندوب", ...tally(xs) })).sort((a, b) => b.units - a.units),
     products: [...group(a => a.product_id)].map(([id, xs]) => ({ id, name: f.products.get(id)?.name ?? "—", ...tally(xs) })).sort((a, b) => b.units - a.units),
     flagged: [...byDoctor].filter(([, xs]) => takesWithoutOrder(xs)).map(([id, xs]) => {
