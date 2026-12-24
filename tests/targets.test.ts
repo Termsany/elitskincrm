@@ -203,6 +203,24 @@ describe.skipIf(!reachable)("targets against PostgreSQL (rolled back)", async ()
     expect(follow.out.amount).toBe(100);
   });
 
+  it("one team sales figure: «الفريق» and the pace agree, and the company total does not move when a rep leaves", async () => {
+    const { salesPace } = await import("@/lib/sales-pace");
+    const both = async () => { const [team, pace] = await Promise.all([T.teamView({ kind: "month", month: cur }, today), salesPace(today, null, { sources: false })]); return { team, pace }; };
+    const before = await both();
+    expect(Math.round(before.team.total.sales.amount ?? 0)).toBe(before.pace.team.actual);
+    expect(before.team.company).toBe(Math.round(((before.team.total.sales.amount ?? 0) + before.team.unassigned) * 100) / 100);
+    await h.c!.query("UPDATE users SET active=false WHERE id=$1", [ids.repA]);
+    try {
+      const after = await both();
+      expect(after.team.reps.some(r => r.rep_id === ids.repA)).toBe(false);
+      // the two screens still agree, and every riyal is still in the company total: his open-month sales wait under «بلا مندوب»
+      // (or stay his under «مناديب سابقين» once the month's attribution is frozen)
+      expect(Math.round(after.team.total.sales.amount ?? 0)).toBe(after.pace.team.actual);
+      expect(after.team.company).toBe(before.team.company);
+      expect(Math.round((after.team.former + after.team.unassigned) * 100)).toBe(Math.round((before.team.former + before.team.unassigned + 400) * 100));
+    } finally { await h.c!.query("UPDATE users SET active=true WHERE id=$1", [ids.repA]); }
+  });
+
   it("a rep's month target: split by the products' current shares, past months kept, the annual target grows to fit; owner only", async () => {
     const q = (t: string, v: unknown[] = []) => h.c!.query(t, v).then(r => r.rows[0]?.id as string);
     await h.c!.query("INSERT INTO daftra_products(id,name,list_price) VALUES(990002,'ZZTEST Beta',100),(990003,'ZZTEST Gamma',50)");

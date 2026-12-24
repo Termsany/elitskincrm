@@ -11,7 +11,7 @@ type Row = {
   status: "good" | "warn" | "bad" | "none"; projected: Both | null; projected_pct: number | null;
   split: { complete: boolean; missing: string[]; targeted: boolean };
 };
-type Team = { today: string; reps: Row[]; total: { target: Both; due: Both; sales: Both }; unassigned: number; former: number };
+type Team = { today: string; reps: Row[]; total: { target: Both; due: Both; sales: Both }; unassigned: number; former: number; company: number };
 const STATUS: Record<Row["status"], [string, "ok" | "warn" | "bad" | "mute"]> = { good: ["على المسار", "ok"], warn: ["متأخر قليلًا", "warn"], bad: ["متأخر", "bad"], none: ["بلا هدف", "mute"] };
 
 /** «الفريق»: one row per rep — target to date, sales, shortfall, %, split status. Tap a rep to open his view. */
@@ -56,7 +56,8 @@ export default function TeamTab({ today, owner, onOpen }: { today: string; owner
           </div>
           <div className="mt-3"><Bar pct={pct} /></div>
         </section>
-        {(d.unassigned > 0 || d.former > 0) && <Note tone="warn">{d.unassigned > 0 && <>مبيعات بلا مندوب {money(d.unassigned)} (منتج بلا مسؤول أو صنف غير مربوط — راجع «الربط»). </>}{d.former > 0 && <>مبيعات مناديب سابقين {money(d.former)}.</>}</Note>}
+        {d.former > 0 && <p className="text-[12px] leading-6 text-[var(--muted)]">مبيعات الفريق تشمل {money(d.former)} لمناديب سابقين (تبقى منسوبة إليهم ولا تظهر في الصفوف أدناه).</p>}
+        {d.unassigned > 0 && <Note tone="warn">مبيعات بلا مندوب {money(d.unassigned)} غير محسوبة في مبيعات الفريق (منتج بلا مسؤول أو صنف غير مربوط — راجع «الربط»). إجمالي مبيعات الشركة في الفترة {money(d.company)}.</Note>}
         {!d.reps.length ? <Empty icon="reps" title="لا يوجد مناديب نشطون" /> : <div className="space-y-2">{d.reps.map(r => { const [sl, st] = STATUS[r.status]; return <div key={r.rep_id} className="es-card !p-0">
           <button type="button" onClick={() => onOpen({ id: r.rep_id, name: r.name })} className="flex w-full items-center gap-3 p-3.5 text-right">
             <div className="min-w-0 flex-1">

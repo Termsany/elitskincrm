@@ -473,8 +473,12 @@ export async function teamView(period: Period, today = riyadhToday()) {
     };
   }).sort((a, b) => b.shortfall - a.shortfall);
   const total = rows.reduce((s, r) => ({ target: add(s.target, r.target), due: add(s.due, r.target_to_date), sales: add(s.sales, r.sales) }), { target: ZERO, due: ZERO, sales: ZERO });
-  const former = sales.filter(s => s.rep_id && !ids.includes(s.rep_id)).reduce((s, x) => s + x.amount, 0);
-  return { period, today, from, to, reps: rows, total, unassigned: r2(n(unassigned.rows[0]?.v)), former: r2(former) };
+  // One team figure everywhere (the same as sales-pace's team.actual): the sales credited to a rep, active or not.
+  // A rep who left keeps the sales of the months whose attribution is frozen; `company` adds the sales with no rep.
+  const formerSales = sumRows(sales.filter(s => s.rep_id && !ids.includes(s.rep_id)));
+  total.sales = add(total.sales, formerSales);
+  const noRep = r2(n(unassigned.rows[0]?.v));
+  return { period, today, from, to, reps: rows, total, unassigned: noRep, former: formerSales.amount ?? 0, company: r2((total.sales.amount ?? 0) + noRep) };
 }
 
 /** «الأصناف»: per product — owner, Daftra price, target and sales (money and units), shortfall to date, 6-month trend. */
