@@ -219,9 +219,17 @@ export function syncMessage(sales: { count: number; failed: number; returnsFaile
   return parts.join(" · ");
 }
 
+/** partial = the run finished but left documents behind; exported for tests. */
+export function runStatus(sales: { failed: number; returnsFailed?: number; pruneSkipped: unknown }): "ok" | "partial" {
+  return sales.failed || sales.returnsFailed || sales.pruneSkipped ? "partial" : "ok";
+}
+
 async function doSync(): Promise<SyncResult> {
   if (!daftraConfigured()) throw new Error("Daftra is not configured");
   await query("UPDATE daftra_sync SET started_at=now(), message='جارٍ المزامنة…' WHERE id=1");
+  // the run log (daftra_sync_runs) never stops a sync: a run that cannot be logged still runs
+  const run = await query<{ id: string }>("INSERT INTO daftra_sync_runs DEFAULT VALUES RETURNING id").then(r => r.rows[0]?.id ?? null, () => null);
+  const log = (sql: string, vals: unknown[]) => run ? query(sql, [...vals, run]).catch(e => console.error("daftra sync run log", e)) : Promise.resolve();
   try {
     const sales = await syncInvoices();
     const products = await listAll("products", "Product");
@@ -231,10 +239,16 @@ async function doSync(): Promise<SyncResult> {
     // new Daftra customers become sales clinics (CRM only)
     await syncDaftraClinics().catch(e => console.error("clinic sync", e));
     await freezeSalesAttribution().catch(e => console.error("sales attribution freeze", e));
-    await query("UPDATE daftra_sync SET finished_at=now(), ok=true, message=$1, invoices=$2 WHERE id=1", [syncMessage(sales), sales.count]);
+    const message = syncMessage(sales);
+    await query("UPDATE daftra_sync SET finished_at=now(), ok=true, message=$1, invoices=$2 WHERE id=1", [message, sales.count]);
+    await log(`UPDATE daftra_sync_runs SET finished_at=now(), status=$1, invoices=$2, updated=$3, failed=$4, returns_failed=$5, prune_skipped=$6, products=$7, message=$8,
+        mirror_invoices=(SELECT count(*) FROM daftra_invoices), mirror_net=(SELECT COALESCE(sum(net),0) FROM daftra_invoices) WHERE id=$9`,
+      [runStatus(sales), sales.count, sales.updated, sales.failed, sales.returnsFailed ?? 0, !!sales.pruneSkipped, products.length, message]);
     return result;
   } catch (e) {
-    await query("UPDATE daftra_sync SET finished_at=now(), ok=false, message=$1 WHERE id=1", [String((e as Error).message).slice(0, 300)]).catch(() => {});
+    const message = String((e as Error).message).slice(0, 300);
+    await query("UPDATE daftra_sync SET finished_at=now(), ok=false, message=$1 WHERE id=1", [message]).catch(() => {});
+    await log("UPDATE daftra_sync_runs SET finished_at=now(), status='failed', message=$1 WHERE id=$2", [message]);
     throw e;
   }
 }

@@ -50,6 +50,37 @@ function Share({ p, reps, owner, onSave }: { p: Product; reps: Data["reps"]; own
   </div>;
 }
 
+type Run = { id: string; started_at: string; finished_at: string | null; status: "running" | "ok" | "partial" | "failed" | "cut"; invoices: number; updated: number; failed: number; returns_failed: number; prune_skipped: boolean; mirror_invoices: number | null; mirror_net: number | null; message: string };
+const RUN: Record<Run["status"], [string, "ok" | "warn" | "bad" | "mute"]> = { ok: ["اكتملت", "ok"], partial: ["اكتملت مع نواقص", "warn"], failed: ["فشلت", "bad"], running: ["جارية", "mute"], cut: ["انقطعت", "bad"] };
+const runTime = (at: string) => new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone: "Asia/Riyadh", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(at));
+
+/** «سجل المزامنة»: what each Daftra sync read and what it left behind, newest first. */
+function Runs() {
+  const [runs, setRuns] = useState<Run[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => { void api<{ runs: Run[] }>("/api/admin/daftra/runs").then(r => r.ok ? setRuns(r.data.runs) : setError(r.error)); }, []);
+  if (error) return <Note tone="bad">{error}</Note>;
+  if (!runs) return <Shimmer n={1} h="h-24" />;
+  return <section className="es-card !p-4">
+    <h3 className="text-[14px] font-semibold text-[var(--ink)]">سجل المزامنة مع دفترة</h3>
+    <p className="mb-2 text-[11.5px] text-[var(--muted)]">آخر {runs.length} تشغيلًا. «المخزّن» هو عدد فواتير البيع وصافيها قبل الضريبة في «الميدان» بعد التشغيل، للمقارنة مع دفترة.</p>
+    {!runs.length ? <div className="text-[12px] text-[var(--muted)]">لم يُسجَّل أي تشغيل بعد. يبدأ السجل من أول مزامنة بعد هذا التحديث.</div>
+      : <div className="divide-y divide-[var(--border)]">{runs.map(r => <div key={r.id} className="py-2.5">
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--ink)]"><Pill tone={RUN[r.status][1]}>{RUN[r.status][0]}</Pill><b className="font-medium">{runTime(r.started_at)}</b>
+          {r.finished_at && <span className="text-[11.5px] text-[var(--muted)]">استغرقت {Math.max(1, Math.round((new Date(r.finished_at).getTime() - new Date(r.started_at).getTime()) / 1000))} ث</span>}</div>
+        <div className="mt-0.5 text-[11.5px] leading-6 text-[var(--muted)]">
+          {r.status === "failed" || r.status === "cut" ? (r.message || "توقفت قبل أن تكتمل") : <>
+            {r.invoices} فاتورة في دفترة · قُرئ منها {r.updated}
+            {r.failed > 0 && <span className="text-[var(--warn)]"> · تعذّر {r.failed}</span>}
+            {r.returns_failed > 0 && <span className="text-[var(--warn)]"> · مرتجعات لم تُقرأ {r.returns_failed}</span>}
+            {r.prune_skipped && <span className="text-[var(--warn)]"> · لم يُحذف المحذوف من دفترة</span>}
+            {r.mirror_invoices !== null && <> · المخزّن {r.mirror_invoices} فاتورة بصافي {money(r.mirror_net ?? 0)}</>}
+          </>}
+        </div>
+      </div>)}</div>}
+  </section>;
+}
+
 export default function LinksTab({ today, owner }: { today: string; owner: boolean }) {
   const toast = useToast();
   const [d, setD] = useState<Data | null>(null);
@@ -111,6 +142,7 @@ export default function LinksTab({ today, owner }: { today: string; owner: boole
     {owner && <div className="space-y-3">
       <Later title="ربط عملاء دفترة بالعيادات والمناديب" hint="لمتابعة التحصيل وملف العيادة"><ClientLinks /></Later>
       <Later title="فروع عملاء دفترة" hint="العميل الذي له أكثر من عيادة"><BranchLinks /></Later>
+      <Later title="سجل المزامنة مع دفترة" hint="متى قُرئت الأرقام آخر مرة وما الذي لم يُقرأ"><Runs /></Later>
     </div>}
   </div>;
 }

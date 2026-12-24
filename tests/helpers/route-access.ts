@@ -26,7 +26,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
   ],
   // The owner only. A rep and the sales manager are refused.
   "owner": [
-    "GET /api/admin/custody", "POST /api/admin/custody", "POST /api/admin/daftra/sync", "GET /api/admin/doctor-archive", "POST /api/admin/doctor-archive",
+    "GET /api/admin/custody", "POST /api/admin/custody", "GET /api/admin/daftra/runs", "POST /api/admin/daftra/sync", "GET /api/admin/doctor-archive", "POST /api/admin/doctor-archive",
     "GET /api/admin/doctor-import", "POST /api/admin/doctor-import", "POST /api/admin/doctor-import/undo", "GET /api/admin/expenses/categories",
     "PATCH /api/admin/expenses/categories", "GET /api/admin/expenses/export", "POST /api/admin/expenses/review", "DELETE /api/admin/finance/ai/settings",
     "GET /api/admin/finance/ai/settings", "POST /api/admin/finance/ai/settings", "PUT /api/admin/finance/ai/settings", "GET /api/admin/finance/branches",
