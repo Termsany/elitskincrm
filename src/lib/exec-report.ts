@@ -1,4 +1,6 @@
 import { query } from "@/lib/db";
+import { closeOf, closeVersion } from "@/lib/period-close";
+import type { ExecReport } from "@/lib/exec-report-core";
 import { notify } from "@/lib/notifications/notify";
 import { pdfAssets, renderPdf } from "@/lib/pdf-render";
 import { saveReportFile } from "@/lib/library";
@@ -55,12 +57,18 @@ export async function execInput(month: string, today: string): Promise<ExecInput
   };
 }
 
-/** The report of a closed month as PDF bytes. */
-export async function execPdf(month: string, today: string, at = new Date()) {
-  const report = buildExecReport(await execInput(month, today));
-  const buf = await renderPdf({ html: execHtml(report, await pdfAssets(), at), footer: execFooter(at) });
-  return { buf, report };
+/** The report of a month as PDF bytes. A closed month is read from its close (fixed, «نهائي» with its version); an open one is built live and marked «أولي». */
+export async function execPdf(month: string, today: string, at = new Date(), version?: number) {
+  const closed = version ? await closeVersion(month, version) : await closeOf(month);
+  if (version && !closed?.snapshot.report) throw new Error("no report kept for this version");
+  const kept = closed?.snapshot.report as ExecReport | null | undefined;
+  const report = kept ?? buildExecReport(await execInput(month, today));
+  const status = kept ? `نهائي · الإصدار ${closed!.version} · أُقفل ${closed!.closed_at}` : "أولي · الشهر غير مقفل";
+  const buf = await renderPdf({ html: execHtml(report, await pdfAssets(), at), footer: `${execFooter(at)} · ${status}` });
+  return { buf, report, final: !!kept, version: kept ? closed!.version : null };
 }
+/** The executive report of a month as plain data, to be kept with its close. */
+export const execReportData = async (month: string, today: string) => buildExecReport(await execInput(month, today));
 
 /** Builds the month, keeps it in «التقارير التنفيذية» (replacing that month's file) and sends the owner one notice. */
 export async function runExecReport(month: string, today: string, at = new Date()) {

@@ -126,6 +126,7 @@ function GoalRow({ p, year, canEdit, onSaved }: { p: Prod; year: number; canEdit
           <span className="text-[var(--ink)]">{mName(m.month)} <span className="text-[11.5px] text-[var(--muted)]">{[m.past ? "شهر ماضٍ" : "", m.now === "none" ? "يُلغى" : m.now === "auto" ? "تلقائي" : "محدد"].filter(Boolean).join(" · ")}</span></span>
           <span className="tabular-nums"><span className="text-[var(--muted)] line-through">{fmt(m.before, b0)}</span> ← <b className="font-semibold text-[var(--ink)]">{fmt(m.after, b1)}</b></span>
         </li>)}</ul> : <p className="mt-3 text-[13px] text-[var(--muted)]">لا يتغير هدف أي شهر.</p>}
+        {!!ask.closed_kept?.length && <p className="mt-3 text-[12.5px] text-[var(--muted)]">الشهور المقفلة تبقى على هدفها ولا يحرّكها هذا التعديل: {ask.closed_kept.map(mName).join("، ")}.</p>}
         {ask.clinics_cleared.length > 0 && <p className="mt-3 text-[12.5px] text-[var(--warn)]">يُلغى توزيع العيادات في: {ask.clinics_cleared.map(x => `${mName(x.month)} (${x.clinics} عيادة)`).join("، ")}.</p>}
         {ask.unallocated > 0 && <p className="mt-3 text-[12.5px] text-[var(--warn)]">غير موزّع بعد التغيير: {fmt(ask.unallocated, b1)} — كل الشهور محددة ولا يحمله أي شهر.</p>}
         {ask.needs_reason && !ask.blocked && <label className="mt-3 block text-[12.5px] font-medium text-[var(--ink)]">سبب التعديل <span className="text-[var(--danger)]">*</span>

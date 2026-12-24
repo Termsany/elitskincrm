@@ -26,7 +26,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
   ],
   // The owner only. A rep and the sales manager are refused.
   "owner": [
-    "GET /api/admin/custody", "POST /api/admin/custody", "PUT /api/admin/market", "GET /api/admin/daftra/runs", "POST /api/admin/daftra/sync", "GET /api/admin/doctor-archive", "POST /api/admin/doctor-archive",
+    "GET /api/admin/custody", "POST /api/admin/custody", "PUT /api/admin/market", "POST /api/admin/period-close", "GET /api/admin/daftra/runs", "POST /api/admin/daftra/sync", "GET /api/admin/doctor-archive", "POST /api/admin/doctor-archive",
     "GET /api/admin/doctor-import", "POST /api/admin/doctor-import", "POST /api/admin/doctor-import/undo", "GET /api/admin/expenses/categories",
     "PATCH /api/admin/expenses/categories", "GET /api/admin/expenses/export", "POST /api/admin/expenses/review", "DELETE /api/admin/finance/ai/settings",
     "GET /api/admin/finance/ai/settings", "POST /api/admin/finance/ai/settings", "PUT /api/admin/finance/ai/settings", "GET /api/admin/finance/branches",
@@ -46,7 +46,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
     "GET /api/admin/dashboard", "GET /api/admin/decisions", "POST /api/admin/doctors", "PATCH /api/admin/doctors/[id]", "PATCH /api/admin/orders/[id]",
     "POST /api/admin/reports/ai", "GET /api/admin/reports/clinic", "GET /api/admin/reports/hub", "GET /api/admin/reports/product-voice",
     "POST /api/admin/reports/product-voice", "GET /api/admin/reports/visit-sales", "GET /api/admin/reports/workbook", "GET /api/admin/sales/clinics-report",
-    "GET /api/admin/sales/items", "GET /api/admin/search", "GET /api/admin/visits/intel", "GET /api/admin/market", "GET /api/admin/visits/reconcile", "POST /api/admin/visits/reconcile", "GET /api/admin/visits/report", "POST /api/admin/visits/report",
+    "GET /api/admin/sales/items", "GET /api/admin/search", "GET /api/admin/visits/intel", "GET /api/admin/market", "GET /api/admin/period-close", "GET /api/admin/visits/reconcile", "POST /api/admin/visits/reconcile", "GET /api/admin/visits/report", "POST /api/admin/visits/report",
     "GET /api/admin/visits/today", "GET /api/admin/visits/v/[id]", "DELETE /api/admin/visits/v/[id]/pin", "POST /api/admin/visits/v/[id]/pin",
     "POST /api/admin/visits/v/[id]/review", "PATCH /api/agenda/requests/[id]", "POST /api/coaching", "GET /api/competitors", "POST /api/competitors",
     "GET /api/competitors/profiles", "GET /api/competitors/proposals", "PATCH /api/doctor-requests/[id]", "GET /api/doctors/hub/export", "GET /api/exports/tasks",

@@ -7,6 +7,7 @@ import {
   EPS, convert, gap, inBasis, isBasis, monthEnd, monthLockedFor, monthsOf, planYear, prevMonth, sumIn, workDays,
   type Basis, type Both, type Typed, type UnitMix, type YearPlan, unitMix, withMix,
 } from "@/lib/targets-core";
+import { closedMonths } from "@/lib/period-close";
 
 /**
  * THE sales target model of «الميدان» (rules in lib/targets-core). Everything that shows a target, a sale against it, a
@@ -590,6 +591,8 @@ export type AnnualEffect = {
   blocked: string | null;
   /** an approved target is being changed or deleted: the save needs a reason; `version` is the number the save was given */
   needs_reason?: boolean; version?: number;
+  /** closed months whose target stays as it was closed (they do not take part in the re-spread) */
+  closed_kept?: string[];
   annual_before: Typed | null; annual_after: Typed | null;
   /** the months this change moves: `before` in annual_before's basis, `after` in annual_after's (money when there is none); `past` = before the current month */
   months: Array<{ month: string; before: number | null; after: number | null; was: "auto" | "typed" | "none"; now: "auto" | "typed" | "none"; past: boolean }>;
@@ -627,9 +630,21 @@ export async function setAnnual(actor: Actor, b: { year: unknown; product_id: un
     const mr = await monthRowsOf(c, pid, year), cr = await clinicRowsOf(c, pid, year);
     if (!want && !annual && !mr.length && !cr.length) throw new TargetError("لا يوجد هدف لهذا المنتج في هذه السنة", 404);
     const had = new Map(mr.map(x => [x.m, typed(x)]));
-    const next = want ? had : new Map<string, Typed>(), gone = want ? [] : cr;
+    const closed = [...await closedMonths(c)].filter(m => m.startsWith(`${year}-`)).sort();
+    if (!want && closed.length) throw new TargetError(`لا يُحذف هدف سنة فيها شهور مقفلة (${closed.join("، ")}). أعد فتح إقفالها أولًا`, 409);
     if (want) for (const t of had.values()) needSameBasis(t, want, p.price);
-    const before = planYear(year, annual, had, p.price), plan = planYear(year, want, next, p.price);
+    const before = planYear(year, annual, had, p.price);
+    // a closed month keeps the target it was closed with: an automatic one is written down before the year is re-spread
+    const frozen: Array<{ month: string; t: Typed }> = [];
+    if (want && annual) for (const m of closed) {
+      const cell = before.months.find(k => k.month === m)!;
+      if (!cell.auto) continue;
+      const v = cellIn(before, m, want.basis);
+      if (v === null) throw new TargetError("لا يوجد سعر لهذا المنتج في دفترة؛ لا يمكن تغيير أساس الهدف وفي السنة شهور مقفلة");
+      frozen.push({ month: m, t: { basis: want.basis, value: r2(v) } });
+    }
+    const next = want ? new Map([...had, ...frozen.map(f => [f.month, f.t] as [string, Typed])]) : new Map<string, Typed>(), gone = want ? [] : cr;
+    const plan = planYear(year, want, next, p.price);
     const b0: Basis = annual?.basis ?? "amount", b1: Basis = want?.basis ?? b0;
     const over = want ? clinicsOver(before, plan, cr, b1, p.price) : [];
     const blocked = !want ? null
@@ -637,12 +652,14 @@ export async function setAnnual(actor: Actor, b: { year: unknown; product_id: un
       : over.length ? clinicsOverMsg(over, b1) : null;
     const kind = (pl: YearPlan, m: string) => { const x = pl.months.find(k => k.month === m)!; return x.typed ? "typed" as const : x.auto ? "auto" as const : "none" as const; };
     const months = monthsOf(year).map(m => ({ month: m, before: cellIn(before, m, b0), after: cellIn(plan, m, b1), was: kind(before, m), now: kind(plan, m), past: m < cur }))
+      .filter(x => !frozen.some(f => f.month === x.month))
       .filter(x => (x.was !== x.now && (x.was !== "none" || x.now !== "auto" || (x.after ?? 0) !== 0)) || (b0 !== b1 && x.was !== "none") || (x.before === null) !== (x.after === null) || r2(x.before ?? 0) !== r2(x.after ?? 0));
     const goneBy = new Map<string, number>();
     for (const x of gone) goneBy.set(x.m, (goneBy.get(x.m) ?? 0) + 1);
     const effect: AnnualEffect = {
       action: want ? "set" : "delete", saved: false, year, product_id: pid, blocked, annual_before: annual, annual_after: want, months, clinics_over: over,
       clinics_cleared: [...goneBy].map(([month, clinics]) => ({ month, clinics })), typed_sum: plan.distributed, unallocated: plan.unallocated,
+      closed_kept: frozen.map(f => f.month),
     };
     // a first target needs no reason; changing or deleting an approved one does, and it is kept with the version
     const reason = String(b.reason ?? "").trim().slice(0, 500);
@@ -650,8 +667,11 @@ export async function setAnnual(actor: Actor, b: { year: unknown; product_id: un
     if (dry) return effect;
     if (blocked) throw new TargetError(blocked, 409);
     if (annual && reason.length < REASON_MIN) throw new TargetError("اكتب سبب تعديل الهدف المعتمد (5 أحرف على الأقل)");
-    if (want) await c.query(`INSERT INTO sales_targets(year, product_id, basis, value, set_by) VALUES($1,$2,$3,$4,$5)
+    if (want) { await c.query(`INSERT INTO sales_targets(year, product_id, basis, value, set_by) VALUES($1,$2,$3,$4,$5)
       ON CONFLICT (year, product_id) DO UPDATE SET basis=EXCLUDED.basis, value=EXCLUDED.value, set_by=EXCLUDED.set_by, updated_at=now()`, [year, pid, want.basis, want.value, actor.id]);
+      for (const f of frozen) await c.query(`INSERT INTO sales_target_months(month, product_id, basis, value, set_by) VALUES($1,$2,$3,$4,$5)
+        ON CONFLICT (month, product_id) DO UPDATE SET basis=EXCLUDED.basis, value=EXCLUDED.value, set_by=EXCLUDED.set_by, updated_at=now()`, [`${f.month}-01`, pid, f.t.basis, f.t.value, actor.id]);
+    }
     else {
       await c.query("DELETE FROM sales_target_clinics WHERE product_id=$1 AND month >= $2::date AND month < $3::date", [pid, `${year}-01-01`, `${year + 1}-01-01`]);
       await c.query("DELETE FROM sales_target_months WHERE product_id=$1 AND month >= $2::date AND month < $3::date", [pid, `${year}-01-01`, `${year + 1}-01-01`]);
@@ -670,6 +690,12 @@ async function recordVersion(c: PoolClient, actorId: string, action: "set_annual
   const r = await c.query<{ version: number }>(`INSERT INTO sales_target_changes(changed_by, action, year, product_id, before, after, reason, version)
     VALUES($1,$2,$3,$4,$5,$6,$7,(SELECT COALESCE(max(version),0)+1 FROM sales_target_changes WHERE product_id=$4 AND year=$3)) RETURNING version`, [actorId, action, year, pid, before, after, reason]);
   return r.rows[0].version;
+}
+/** A closed month's target is fixed until the owner reopens the month (lib/period-close). */
+const CLOSED_MSG = (months: string[]) => `${months.length > 1 ? "الشهور" : "الشهر"} ${months.join("، ")} ${months.length > 1 ? "مقفلة" : "مقفل"}: لا يتغير ${months.length > 1 ? "هدفها" : "هدفه"} إلا بعد إعادة فتح الإقفال`;
+async function refuseClosed(c: PoolClient, months: string[]) {
+  const closed = await closedMonths(c), hit = months.filter(m => closed.has(m)).sort();
+  if (hit.length) throw new TargetError(CLOSED_MSG(hit), 409);
 }
 const yearSnap = (a: Typed | null, rows: Map<string, Typed>, clinics: ClinicRow[]) => JSON.stringify({
   annual: a, months: [...rows].sort(([x], [y]) => x.localeCompare(y)).map(([month, t]) => ({ month, ...t })),
@@ -708,6 +734,7 @@ export async function setMonths(actor: Actor, b: { year: unknown; product_id: un
   return transaction(async c => {
     const p = await lockProduct(c, pid, year);
     mayEdit(actor, p, rows.map(r => r.month), today);
+    await refuseClosed(c, rows.map(r => r.month));
     const annual = await annualOf(c, year, pid);
     if (!annual) throw new TargetError("لا يوجد هدف سنوي لهذا المنتج بعد", 409);
     for (const r of rows) if (r.t) needSameBasis(r.t, annual, p.price);
@@ -748,6 +775,7 @@ export async function setClinics(actor: Actor, b: { month: unknown; product_id: 
   return transaction(async c => {
     const p = await lockProduct(c, pid, year);
     mayEdit(actor, p, [month], today);
+    await refuseClosed(c, [month]);
     const annual = await annualOf(c, year, pid);
     if (!annual) throw new TargetError("لا يوجد هدف سنوي لهذا المنتج بعد", 409);
     for (const r of rows) needSameBasis(r.t, annual, p.price);
@@ -809,6 +837,7 @@ export async function setRepMonth(actor: Actor, b: { rep_id: unknown; month: unk
   const mine = (await productList(rep)).sort((x, y) => x.id.localeCompare(y.id));
   if (!mine.length) throw new TargetError(`${who.name} غير مسؤول عن أي منتج — حدّده في «الربط»`, 409);
   return transaction(async c => {
+    await refuseClosed(c, [month]);
     const state = [];
     for (const p of mine) {
       await lockProduct(c, p.id, year);

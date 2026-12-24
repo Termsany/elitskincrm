@@ -4,10 +4,11 @@ import { UUID_RE } from "@/lib/fmt";
 /** «سجل التغييرات»: reads audit_logs for the owner — who changed what and when. Nothing here writes or deletes. */
 export const ENTITY_AR: Record<string, string> = {
   user: "مستخدم", sales_rep: "مندوب", doctor: "طبيب", doctors: "الأطباء", visit: "زيارة", plan: "خطة", plan_item: "بند خطة", plan_edit_request: "طلب تعديل خطة",
-  plan_frequencies: "تكرار الزيارات", product: "منتج", daftra_item: "صنف دفترة", rep_score: "أوزان التقييم", scorecard: "بطاقة الأداء", market_size: "حجم السوق", forecast: "التوقع المعتمد", opportunity_probabilities: "احتمالات المراحل", expense: "مصروف", expense_category: "بند مصروفات",
+  plan_frequencies: "تكرار الزيارات", product: "منتج", daftra_item: "صنف دفترة", rep_score: "أوزان التقييم", scorecard: "بطاقة الأداء", period: "إقفال شهر", market_size: "حجم السوق", forecast: "التوقع المعتمد", opportunity_probabilities: "احتمالات المراحل", expense: "مصروف", expense_category: "بند مصروفات",
   library_file: "ملف في المكتبة", sign_request: "طلب توقيع", task: "مهمة", calendar_event: "موعد", coaching_ride: "زيارة مزدوجة", ai_settings: "إعدادات المساعد",
 };
 export const ACTION_AR: Record<string, string> = {
+  close_period: "إقفال شهر", reopen_period: "إعادة فتح شهر",
   create: "إضافة", update: "تعديل", delete: "حذف", remove: "إزالة", move: "نقل", approve: "اعتماد", reject: "رفض", withdrawn: "سحب", restore: "استرجاع", purge: "حذف نهائي",
   upload: "رفع", sign: "توقيع", request_sign: "طلب توقيع", import: "استيراد", import_undo: "تراجع عن استيراد", reset_data: "تصفير بيانات", password_change: "تغيير كلمة المرور",
   leave_balance_set: "ضبط رصيد الإجازات", set_rep_month_target: "هدف شهر", owner: "تغيير مندوب المنتج", share: "مشاركة", map: "ربط صنف", price_link: "ربط سعر", weights: "تغيير الأوزان", reopen: "إعادة فتح",
