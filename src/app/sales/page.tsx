@@ -25,7 +25,7 @@ export default async function SalesPage() {
   const snap = await salesSnapshot();
   return (
     <AppShell role={user.role} email={user.email} name={user.name} jobTitle={user.job_title} productName={user.product_name} active="/sales">
-      <PageTitle actions={<Link href="/sales/opportunities" className="es-btn-soft">فرص البيع</Link>}>المبيعات</PageTitle>
+      <PageTitle actions={<><Link href="/sales/opportunities" className="es-btn-soft">فرص البيع</Link><Link href="/sales/forecast" className="es-btn-soft">التوقعات</Link><Link href="/sales/stock" className="es-btn-soft">المخزون</Link></>}>المبيعات</PageTitle>
       {owner && !daftraConfigured() && <Note tone="bad">
         <b className="font-semibold">أرقام دفترة غير ظاهرة لأن الربط بدفترة غير مُعدّ على الخادم.</b>
         <div>يجب ضبط <span dir="ltr">DAFTRA_SUBDOMAIN</span> و <span dir="ltr">DAFTRA_API_KEY</span> في ملف <span dir="ltr">.env</span> على الخادم ثم تحديث البرنامج.</div>

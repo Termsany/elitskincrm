@@ -233,8 +233,11 @@ async function doSync(): Promise<SyncResult> {
   try {
     const sales = await syncInvoices();
     const products = await listAll("products", "Product");
-    await replaceAll("daftra_products", ["id", "name", "code", "list_price", "active"],
-      products.map(p => [num(p.id), String(p.name || "").trim(), String(p.product_code || ""), num(p.unit_price), String(p.deactivate) !== "1"]));
+    // stock is read only: the balance Daftra holds, null when it sends none (Daftra spells the threshold «thershold»)
+    const opt = (x: unknown) => x === null || x === undefined || x === "" || !Number.isFinite(Number(x)) ? null : Number(x);
+    await replaceAll("daftra_products", ["id", "name", "code", "list_price", "active", "stock_balance", "track_stock", "low_stock"],
+      products.map(p => [num(p.id), String(p.name || "").trim(), String(p.product_code || ""), num(p.unit_price), String(p.deactivate) !== "1",
+        opt(p.stock_balance), p.track_stock === undefined || p.track_stock === null ? null : String(p.track_stock) === "1" || p.track_stock === true, opt(p.low_stock_thershold ?? p.low_stock_threshold)]));
     const result = { invoices: sales.count, updated: sales.updated, failed: sales.failed, products: products.length };
     // new Daftra customers become sales clinics (CRM only)
     await syncDaftraClinics().catch(e => console.error("clinic sync", e));
