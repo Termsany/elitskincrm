@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
-import { type Cat, type Exp, sar, StatusPill, CatIcon, CustodyMark, Receipts, Flags } from "./shared";
+import { type Cat, type Dest, type Exp, sar, StatusPill, CatIcon, CustodyMark, Receipts, Flags } from "./shared";
 import { riyadhToday } from "@/lib/fmt";
 import { isCountedExpense } from "@/lib/expense-rules";
 import { ACCENT_SM, BTN_SM, DANGER_SM, Empty, FIELD_SM, INK, Shimmer, SOFT_SM, TH, TONE } from "@/components/ui";
@@ -110,7 +110,7 @@ function Settings() {
   const save = async (c: Cat) => { const r = await fetch("/api/admin/expenses/categories", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: c.id, monthly_cap: c.monthly_cap, receipt_required_above: c.receipt_required_above, active: c.active }) }); toast(r.ok ? `تم الحفظ: ${c.name}` : "تعذر الحفظ", r.ok ? "success" : "error"); };
   const set = (id: string, patch: Partial<Cat>) => setCats(cs => (cs || []).map(c => c.id === id ? { ...c, ...patch } : c));
   if (!cats) return <Shimmer n={1} h="h-48" />;
-  return <div className="es-card !p-0 overflow-x-auto">
+  return <div className="space-y-4"><div className="es-card !p-0 overflow-x-auto">
     <table className="w-full min-w-[640px] text-sm text-[var(--ink)]"><thead><tr className="border-b border-[var(--border)]"><th className={`${TH} p-3 text-right`}>البند</th><th className={`${TH} p-3`}>السقف الشهري للمندوب</th><th className={`${TH} p-3`}>الإيصال إلزامي فوق</th><th className={`${TH} p-3`}>مفعّل</th><th /></tr></thead>
       <tbody className="divide-y divide-[var(--border)]">{cats.map(c => <tr key={c.id}>
         <td className="px-3 py-2.5"><div className="flex items-center gap-2.5"><CatIcon code={c.code} icon={c.icon} size={34} /><b className="font-medium">{c.name}</b></div></td>
@@ -120,5 +120,42 @@ function Settings() {
         <td className="px-3 py-2.5"><button type="button" onClick={() => void save(c)} className={ACCENT_SM}>حفظ</button></td>
       </tr>)}</tbody></table>
     <p className="p-4 text-[11.5px] leading-5 text-[var(--muted)]">السقف يُحسب لكل مندوب في الشهر. عند تجاوزه يظهر المصروف للمراجعة مع تنبيه، ولا يُرفض تلقائيًا. الإيصال: إذا تجاوز المبلغ هذا الرقم تلزم صورة الإيصال (0 = دائمًا).</p>
+  </div>
+    {cats.filter(c => c.code === "travel").map(c => <Destinations key={c.id} cat={c} reload={load} />)}
   </div>;
+}
+
+/** Fixed trips: the rep picks the place and the amount is set; a changed amount applies to new expenses only. */
+function Destinations({ cat, reload }: { cat: Cat; reload: () => Promise<unknown> }) {
+  const toast = useToast();
+  const [rows, setRows] = useState<Dest[]>(cat.destinations || []);
+  const [fresh, setFresh] = useState({ name: "", amount: "" });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setRows(cat.destinations || []), [cat.destinations]);
+  const send = async (method: "POST" | "PATCH", body: Record<string, unknown>, ok: string) => {
+    setBusy(true);
+    try {
+      const r = await fetch("/api/admin/expenses/destinations", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+      const j = await r?.json().catch(() => null);
+      toast(r?.ok ? ok : j?.error || "تعذر الحفظ", r?.ok ? "success" : "error");
+      if (r?.ok) await reload();
+      return !!r?.ok;
+    } finally { setBusy(false); }
+  };
+  const set = (id: string, patch: Partial<Dest>) => setRows(rs => rs.map(d => d.id === id ? { ...d, ...patch } : d));
+  const digits = (s: string) => s.replace(/[^\d.]/g, "");
+  return <section className="es-card"><h2 className="text-[15px] font-semibold text-[var(--ink)]">وجهات «{cat.name}» الثابتة</h2>
+    <p className="mt-1 text-[12px] leading-5 text-[var(--muted)]">يختار المندوب الوجهة فيُسجَّل مبلغها دون إيصال. تغيير المبلغ يسري على المصروفات الجديدة فقط.</p>
+    <div className="mt-3 space-y-2">{rows.map(d => <div key={d.id} className="flex flex-wrap items-center gap-2">
+      <input value={d.name} onChange={e => set(d.id, { name: e.target.value })} aria-label="اسم الوجهة" className={`${FIELD_SM} min-w-0 flex-1`} />
+      <input inputMode="decimal" value={d.amount || ""} onChange={e => set(d.id, { amount: Number(digits(e.target.value)) || 0 })} aria-label={`مبلغ ${d.name}`} className={`${FIELD_SM} w-24 text-center`} />
+      <label className="flex items-center gap-1.5 text-[12px] text-[var(--ink-soft)]"><input type="checkbox" checked={d.active} onChange={e => set(d.id, { active: e.target.checked })} className="h-5 w-5 accent-[var(--accent-strong)]" />مفعّلة</label>
+      <button type="button" disabled={busy} onClick={() => void send("PATCH", { id: d.id, name: d.name, amount: d.amount, active: d.active }, `تم الحفظ: ${d.name}`)} className={ACCENT_SM}>حفظ</button>
+    </div>)}
+      <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-3">
+        <input value={fresh.name} onChange={e => setFresh({ ...fresh, name: e.target.value })} placeholder="وجهة جديدة" aria-label="وجهة جديدة" className={`${FIELD_SM} min-w-0 flex-1`} />
+        <input inputMode="decimal" value={fresh.amount} onChange={e => setFresh({ ...fresh, amount: digits(e.target.value) })} placeholder="المبلغ" aria-label="مبلغ الوجهة الجديدة" className={`${FIELD_SM} w-24 text-center`} />
+        <button type="button" disabled={busy || fresh.name.trim().length < 2 || !(Number(fresh.amount) > 0)} onClick={() => void send("POST", { category_id: cat.id, name: fresh.name, amount: Number(fresh.amount) }, "أُضيفت الوجهة").then(ok => ok && setFresh({ name: "", amount: "" }))} className={`${ACCENT_SM} disabled:opacity-40`}>إضافة</button>
+      </div></div>
+  </section>;
 }

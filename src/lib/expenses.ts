@@ -16,12 +16,14 @@ export async function checkCustodyFunds(db: Parameters<typeof custodyAvailable>[
 }
 export const STATUS_LABEL: Record<ExpenseStatus, string> = { pending: "بانتظار الاعتماد", approved: "معتمد", rejected: "مرفوض", reimbursed: "تم الصرف" };
 
-export type Category = { id: string; code: string; name: string; icon: string; monthly_cap: number | null; receipt_required_above: number; allows_doctor: boolean; active: boolean; sort: number };
+export type Category = { id: string; code: string; name: string; icon: string; monthly_cap: number | null; receipt_required_above: number; allows_doctor: boolean; active: boolean; sort: number; destinations?: Destination[] };
+/** A fixed trip: the rep picks the place, the amount is the agreed one. */
+export type Destination = { id: string; name: string; amount: number; active: boolean };
 type ExpenseRow = {
   id: string; rep_id: string; rep_name: string; category_id: string; category_code: string; category_name: string; category_icon: string;
   expense_date: string; amount: number; vat_amount: number; merchant: string; description: string; doctor_id: string | null; doctor_name: string | null;
   status: ExpenseStatus; review_note: string; reviewer_name: string | null; reviewed_at: string | null; reimbursed_at: string | null; payment_ref: string;
-  created_at: string; receipts: Array<{ id: string; file_name: string; mime_type: string }>; paid_from_custody: boolean;
+  created_at: string; receipts: Array<{ id: string; file_name: string; mime_type: string }>; paid_from_custody: boolean; destination_id: string | null;
   flags: string[];
 };
 
@@ -32,7 +34,7 @@ const DAY = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const validDay = (s: string) => DAY.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 const money = (v: unknown) => { const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, "")); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
 
-type ExpenseInput = { category_id: string; expense_date: string; amount: number; vat_amount: number; merchant: string; description: string; doctor_id: string | null; paid_from_custody: boolean };
+type ExpenseInput = { category_id: string; expense_date: string; amount: number; vat_amount: number; merchant: string; description: string; doctor_id: string | null; paid_from_custody: boolean; destination_id: string | null };
 
 /** Validates a rep's expense payload against policy. `today` is injectable for tests. */
 export function parseExpense(body: unknown, cats: Category[], today = riyadhToday()): ExpenseInput {
@@ -40,7 +42,13 @@ export function parseExpense(body: unknown, cats: Category[], today = riyadhToda
   const b = body as Record<string, unknown>;
   const cat = cats.find(c => c.id === b.category_id && c.active);
   if (!cat) throw new ExpenseError("اختر بند المصروف");
-  const amount = money(b.amount);
+  // a fixed trip: the amount is the agreed one, whatever the device sent
+  let dest: Destination | null = null;
+  if (b.destination_id) {
+    dest = (cat.destinations || []).find(d => d.id === b.destination_id && d.active) || null;
+    if (!dest) throw new ExpenseError("هذه الوجهة غير متاحة. اختر وجهة من القائمة أو «وجهة أخرى»");
+  }
+  const amount = dest ? dest.amount : money(b.amount);
   if (!(amount > 0) || amount > 100000) throw new ExpenseError("يجب أن يكون المبلغ أكبر من صفر وأقل من 100,000");
   const date = String(b.expense_date ?? "");
   if (!validDay(date)) throw new ExpenseError("تاريخ غير صحيح");
@@ -50,7 +58,7 @@ export function parseExpense(body: unknown, cats: Category[], today = riyadhToda
   const taxInvoice = b.tax_invoice === true || b.tax_invoice === "true";
   const vat = taxInvoice ? Math.round((amount * VAT_RATE / (1 + VAT_RATE)) * 100) / 100 : 0;
   const merchant = String(b.merchant ?? "").trim().slice(0, 120);
-  const description = String(b.description ?? "").trim().slice(0, 500);
+  const description = (String(b.description ?? "").trim() || (dest ? `سفر إلى ${dest.name}` : "")).slice(0, 500);
   if (description.length < 3) throw new ExpenseError("اكتب وصفًا موجزًا للمصروف");
   let doctor: string | null = null;
   if (b.doctor_id) {
@@ -59,11 +67,14 @@ export function parseExpense(body: unknown, cats: Category[], today = riyadhToda
     doctor = b.doctor_id;
   }
   const custody = b.paid_from_custody === true || b.paid_from_custody === "true";
-  return { category_id: cat.id, expense_date: date, amount, vat_amount: vat, merchant, description, doctor_id: doctor, paid_from_custody: custody };
+  return { category_id: cat.id, expense_date: date, amount, vat_amount: vat, merchant, description, doctor_id: doctor, paid_from_custody: custody, destination_id: dest ? dest.id : null };
 }
 
 export async function categories(all = false): Promise<Category[]> {
-  const r = await query(`SELECT id, code, name, icon, monthly_cap::float8 monthly_cap, receipt_required_above::float8 receipt_required_above, allows_doctor, active, sort FROM expense_categories ${all ? "" : "WHERE active"} ORDER BY sort, name`);
+  const r = await query(`SELECT c.id, c.code, c.name, c.icon, c.monthly_cap::float8 monthly_cap, c.receipt_required_above::float8 receipt_required_above, c.allows_doctor, c.active, c.sort,
+      COALESCE((SELECT json_agg(json_build_object('id', d.id, 'name', d.name, 'amount', d.amount::float8, 'active', d.active) ORDER BY d.sort, d.name)
+                FROM expense_destinations d WHERE d.category_id=c.id ${all ? "" : "AND d.active"}), '[]') destinations
+    FROM expense_categories c ${all ? "" : "WHERE c.active"} ORDER BY c.sort, c.name`);
   return r.rows as Category[];
 }
 
@@ -82,7 +93,9 @@ export async function listExpenses(f: ListFilter): Promise<ExpenseRow[]> {
   const r = await query(`
     SELECT e.id, e.rep_id, u.name rep_name, e.category_id, c.code category_code, c.name category_name, c.icon category_icon,
            e.expense_date::text expense_date, e.amount::float8 amount, e.vat_amount::float8 vat_amount, e.merchant, e.description,
-           e.doctor_id, d.name doctor_name, e.status, e.review_note, rv.name reviewer_name, e.reviewed_at, e.reimbursed_at, e.payment_ref, e.created_at, e.paid_from_custody,
+           e.doctor_id, d.name doctor_name, e.status, e.review_note, rv.name reviewer_name, e.reviewed_at, e.reimbursed_at, e.payment_ref, e.created_at, e.paid_from_custody, e.destination_id,
+           (e.destination_id IS NOT NULL AND EXISTS(SELECT 1 FROM expenses x WHERE x.id<>e.id AND x.rep_id=e.rep_id AND x.destination_id=e.destination_id AND x.status<>'rejected'
+              AND date_trunc('month', x.expense_date)=date_trunc('month', e.expense_date))) dest_again,
            COALESCE((SELECT json_agg(json_build_object('id', r.id, 'file_name', r.file_name, 'mime_type', r.mime_type) ORDER BY r.created_at) FROM expense_receipts r WHERE r.expense_id=e.id), '[]') receipts,
            c.receipt_required_above::float8 receipt_required_above, c.monthly_cap::float8 monthly_cap,
            (SELECT COALESCE(sum(x.amount),0)::float8 FROM expenses x WHERE x.rep_id=e.rep_id AND x.category_id=e.category_id AND ${capExpenseSql("x")}
@@ -92,12 +105,14 @@ export async function listExpenses(f: ListFilter): Promise<ExpenseRow[]> {
     LEFT JOIN doctors d ON d.id=e.doctor_id LEFT JOIN users rv ON rv.id=e.reviewer_id
     ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
     ORDER BY e.expense_date DESC, e.created_at DESC${f.limit === null ? "" : ` LIMIT $${vals.length}`}`, vals);
-  return (r.rows as Array<ExpenseRow & { receipt_required_above: number; monthly_cap: number | null; month_used: number; dup: boolean }>).map(x => {
+  return (r.rows as Array<ExpenseRow & { receipt_required_above: number; monthly_cap: number | null; month_used: number; dup: boolean; dest_again: boolean }>).map(x => {
     const flags: string[] = [];
-    if (!x.receipts.length && x.amount > x.receipt_required_above) flags.push("بدون إيصال");
+    // a fixed trip has an agreed amount: no receipt is asked for
+    if (!x.receipts.length && !x.destination_id && x.amount > x.receipt_required_above) flags.push("بدون إيصال");
+    if (x.dest_again) flags.push("الوجهة نفسها مسجلة أكثر من مرة هذا الشهر");
     if (x.monthly_cap !== null && x.month_used > x.monthly_cap) flags.push(`تجاوز سقف البند (${Math.round(x.month_used)} / ${Math.round(x.monthly_cap)})`);
     if (x.dup) flags.push("مكرر محتمل");
-    const { receipt_required_above: _a, monthly_cap: _b, month_used: _c, dup: _d, ...row } = x; void _a; void _b; void _c; void _d;
+    const { receipt_required_above: _a, monthly_cap: _b, month_used: _c, dup: _d, dest_again: _e, ...row } = x; void _a; void _b; void _c; void _d; void _e;
     return { ...row, flags };
   });
 }

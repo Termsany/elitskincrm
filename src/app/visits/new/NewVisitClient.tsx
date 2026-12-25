@@ -28,6 +28,8 @@ import { onOfflineChange, probeStorage, storageFailureText, unreadableCopies, ty
 import { currentAccount } from "@/lib/offline-account";
 import type { QueueState } from "@/lib/offline-sync";
 import { riyadhToday, addDays } from "@/lib/fmt";
+import { isDoneStatus } from "@/lib/visit-workflow";
+import { SAME_DAY_ERROR, sameRiyadhDay } from "@/lib/visit-same-day-rule";
 import { Icon } from "@/components/Icon";
 import { AREA, FIELD, Pill, TONE } from "@/components/ui";
 
@@ -276,6 +278,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
     if (savedVisitId) { setLoading(true); try { await uploadPending(savedVisitId); } finally { setLoading(false); } return; }
     if (!doctorId) { setErr("اختر الطبيب والعيادة أولا"); return; }
     if (effNotes.trim().length < 10) { setErr("اختر نتيجة الزيارة من الأزرار، أو اكتب ملاحظة قصيرة (10 أحرف على الأقل)"); return; }
+    if (repeatToday) { setErr(SAME_DAY_ERROR); return; }
     if (sampleState.error) { setErr(sampleState.error); return; }
     if (stepOwed) { setErr(stepOwed); document.getElementById("next-step")?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     if (compState.error) { setMore(true); setCompOpen(true); setErr(compState.error); return; }
@@ -532,6 +535,11 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
   const openFus = ctx && ctxFor === doctorId ? ctx.followups : [];
   const fuTasks = openFus.filter(f => f.source === "task");
   const visitDone = status === "completed";
+  // one visit per doctor per day: told here before the rep fills the form, including a visit still waiting on the device (the server decides)
+  const blocks = (s: string) => visitDone ? isDoneStatus(s) : s !== "cancelled";
+  const repeatToday = !!doctorId && !savedVisitId && !done && (
+    (!!ctx && ctxFor === doctorId && ctx.history.some(h => h.mine && blocks(h.status) && sameRiyadhDay(h.visited_at, new Date())))
+    || local.mine.some(q => q.payload.doctorId === doctorId && q.payload.idempotencyKey !== idempotencyKey && blocks(String(q.payload.status)) && sameRiyadhDay(String(q.payload.visitedAt || q.at), new Date())));
   const closeIds = visitDone && closeFu ? fuTasks.map(f => f.id) : [];
   const fuAlert = openFus.length > 0 && <section role="note" className={`es-card-in rounded-2xl p-4 ${TONE.warn}`}>
     <div className="flex items-start gap-3">
@@ -609,7 +617,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
     {locked && <div role="status" className={`flex items-center gap-1.5 rounded-2xl p-3 text-sm font-medium ${TONE.ok}`}><Icon name="check" size={16} />حُفظت الزيارة — يتبقى رفع الملفات فقط</div>}
   </>;
 
-  const hint = !doctorId ? "اختر الطبيب" : !notesOk ? "اختر النتيجة أو اكتب ملاحظة قصيرة" : sampleState.error || compState.error;
+  const hint = !doctorId ? "اختر الطبيب" : repeatToday ? "زيارة هذا الطبيب مسجلة اليوم" : !notesOk ? "اختر النتيجة أو اكتب ملاحظة قصيرة" : sampleState.error || compState.error;
   return (
     <form onSubmit={submit} className={`mx-auto mt-1 max-w-2xl space-y-3 pb-6 ${doctorId ? "md:max-w-5xl" : ""}`}>
       {role === "sales_rep" && <EntryTabs active="visit" />}
@@ -621,6 +629,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
       {/* iPad: products beside the result, notes and next step, so the visit is logged without scrolling */}
       <fieldset disabled={locked} className="m-0 min-w-0 space-y-3 border-0 p-0">
         {doctorSection}
+        {repeatToday && <div role="alert" className={`flex items-start gap-1.5 rounded-2xl p-3 text-sm font-medium ${TONE.warn}`}><Icon name="warn" size={16} className="mt-0.5 shrink-0" /><span>{SAME_DAY_ERROR}</span></div>}
         {doctorId && <div className="space-y-3 md:grid md:grid-cols-2 md:items-start md:gap-3 md:space-y-0">
           <div className="min-w-0 space-y-3">{productsSection}</div>
           <div className="min-w-0 space-y-3">{notesSection}{followSection}{fuAlert}</div>

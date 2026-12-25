@@ -20,8 +20,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       if (!cur) throw new ExpenseError("لا يمكنك تعديل هذا المصروف (تمت مراجعته أو لا يخصك)", 409);
       // its own pending amount is already held in the custody; only the difference has to be free
       if (x.paid_from_custody) await checkCustodyFunds(c, user.id, x.amount, cur.paid_from_custody ? cur.amount : 0);
-      await c.query(`UPDATE expenses SET category_id=$3, expense_date=$4, amount=$5, vat_amount=$6, merchant=$7, description=$8, doctor_id=$9, paid_from_custody=$10, updated_at=now()
-        WHERE id=$1 AND rep_id=$2`, [id, user.id, x.category_id, x.expense_date, x.amount, x.vat_amount, x.merchant, x.description, x.doctor_id, x.paid_from_custody]);
+      await c.query(`UPDATE expenses SET category_id=$3, expense_date=$4, amount=$5, vat_amount=$6, merchant=$7, description=$8, doctor_id=$9, paid_from_custody=$10, destination_id=$11, updated_at=now()
+        WHERE id=$1 AND rep_id=$2`, [id, user.id, x.category_id, x.expense_date, x.amount, x.vat_amount, x.merchant, x.description, x.doctor_id, x.paid_from_custody, x.destination_id]);
     });
     return NextResponse.json({ ok: true });
   } catch (e) { return err(e); }

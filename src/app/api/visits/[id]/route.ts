@@ -1,3 +1,4 @@
+import { sameDayVisitError } from "@/lib/visit-same-day";
 import { UUID_RE } from "@/lib/fmt";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
@@ -90,8 +91,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const locked = await client.query("SELECT id FROM visits WHERE id=$1 FOR UPDATE", [id]);
+    const locked = await client.query("SELECT id, sales_rep_id, doctor_id, visited_at, status::text status FROM visits WHERE id=$1 FOR UPDATE", [id]);
     if (!locked.rows[0]) { await client.query("ROLLBACK"); return json({ error: "غير موجود" }, 404); }
+    // a cancelled visit turned into a real one, or moved to another doctor, must not become the day's second visit
+    // (an edit that changes neither is always allowed, also on doubles recorded before the rule)
+    const was = locked.rows[0] as { sales_rep_id: string; doctor_id: string; visited_at: Date; status: string };
+    const next = { status: body.status === undefined ? was.status : entryStatus(String(body.status)), doctorId: typeof body.doctorId === "string" ? body.doctorId : was.doctor_id };
+    if (next.status !== "cancelled" && (next.status !== was.status || next.doctorId !== was.doctor_id)) {
+      const twice = await sameDayVisitError(client, { repId: was.sales_rep_id, doctorId: next.doctorId, at: new Date(was.visited_at), status: next.status, exceptId: id });
+      if (twice) { await client.query("ROLLBACK"); return json({ error: twice, code: "same_day" }, 409); }
+    }
     // Orders already approved/rejected by an admin are final — never delete or reset them.
     if (orders !== undefined) {
       const current = await client.query("SELECT id, approval_status FROM visit_items WHERE visit_id=$1 AND kind='order' FOR UPDATE", [id]);

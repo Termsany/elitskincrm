@@ -1,3 +1,4 @@
+import { isDone } from "@/lib/rep-metrics";
 import { query } from "@/lib/db";
 import { annualByRep } from "@/lib/targets";
 import { riyadhDateParts } from "@/lib/plan-reminders";
@@ -87,7 +88,7 @@ export async function getDetailedReportData(searchParams: URLSearchParams) {
       max(v.visited_at) last_activity
     FROM visits v JOIN users u ON u.id=v.sales_rep_id JOIN doctors d ON d.id=v.doctor_id
     JOIN c ON c.visit_id=v.id JOIN products p ON p.id=c.product_id
-    WHERE ${where} GROUP BY p.id,p.name ORDER BY samples DESC,presented DESC,orders DESC,p.name`,[...vals]);
+    WHERE ${where} AND ${isDone()} GROUP BY p.id,p.name ORDER BY samples DESC,presented DESC,orders DESC,p.name`,[...vals]);
 
   const samples=await query(`SELECT vi.id,v.visited_at,u.id rep_id,u.name rep_name,d.id doctor_id,d.name doctor_name,d.clinic_name,d.city,p.id product_id,p.name product_name,vi.quantity,vi.sample_purpose
     FROM visits v JOIN users u ON u.id=v.sales_rep_id JOIN doctors d ON d.id=v.doctor_id
@@ -100,7 +101,7 @@ export async function getDetailedReportData(searchParams: URLSearchParams) {
     string_agg(DISTINCT u.name,'، ' ORDER BY u.name) reps,max(v.visited_at) last_sample
     FROM visits v JOIN users u ON u.id=v.sales_rep_id JOIN doctors d ON d.id=v.doctor_id
     JOIN visit_items vi ON vi.visit_id=v.id AND vi.kind='sample' JOIN products p ON p.id=vi.product_id
-    WHERE ${where} GROUP BY d.id,d.name,d.clinic_name,d.city ORDER BY samples DESC,d.name`,[...vals]);
+    WHERE ${where} AND ${isDone()} GROUP BY d.id,d.name,d.clinic_name,d.city ORDER BY samples DESC,d.name`,[...vals]);
 
   return {visits:visits.rows,products:products.rows,samples:samples.rows,sampleDoctors:sampleDoctors.rows,sales:[]};
 }

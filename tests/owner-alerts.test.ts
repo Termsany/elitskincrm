@@ -204,6 +204,8 @@ describe.skipIf(!LOCAL)(`owner alerts (test database)${dbSkipNote}`, async () =>
   it("a competitor in current use alerts the owner once per doctor and competitor, as the visit is saved", async () => {
     session.user = { id: rep, role: "sales_rep", name: "مندوب" };
     const save = async (competitors: unknown[]) => {
+      // one visit per doctor per day: the earlier ones move to the day before
+      await query("UPDATE visits SET visited_at = visited_at - interval '1 day' WHERE sales_rep_id=$1 AND doctor_id=$2", [rep, ids.a13]);
       const r = await visits.POST(new Request("http://x/api/visits", { method: "POST", body: JSON.stringify({ doctorId: ids.a13, notes: `${M} competitor visit`, status: "completed", competitors }) }));
       expect(r.status).toBe(201);
     };

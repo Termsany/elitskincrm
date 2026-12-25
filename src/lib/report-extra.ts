@@ -104,9 +104,9 @@ async function extraRows(id: string, f: ReportFilters): Promise<Row[]> {
     const cte = fvCte(f, vals);
     return (await query(`WITH ${cte}
       SELECT fv.day::text AS day, u.id rep_id, u.name rep_name,
-        to_char(min(fv.visited_at) AT TIME ZONE 'Asia/Riyadh','HH24:MI') first_visit, to_char(max(fv.visited_at) AT TIME ZONE 'Asia/Riyadh','HH24:MI') last_visit_time,
+        to_char(min(fv.visited_at) FILTER (WHERE fv.status IN ${DONE}) AT TIME ZONE 'Asia/Riyadh','HH24:MI') first_visit, to_char(max(fv.visited_at) FILTER (WHERE fv.status IN ${DONE}) AT TIME ZONE 'Asia/Riyadh','HH24:MI') last_visit_time,
         count(*)::int visits, count(*) FILTER (WHERE fv.status IN ${DONE})::int completed, count(*) FILTER (WHERE fv.status='cancelled')::int cancelled,
-        count(DISTINCT fv.doctor_id)::int doctors,
+        count(DISTINCT fv.doctor_id) FILTER (WHERE fv.status IN ${DONE})::int doctors,
         COALESCE((SELECT sum(vi.quantity) FROM visit_items vi JOIN fv f2 ON f2.id=vi.visit_id WHERE vi.kind='sample' AND f2.day=fv.day AND f2.sales_rep_id=u.id),0)::int samples,
         COALESCE((SELECT sum(vi.quantity) FROM visit_items vi JOIN fv f2 ON f2.id=vi.visit_id WHERE vi.kind='order' AND f2.day=fv.day AND f2.sales_rep_id=u.id),0)::int orders
       FROM fv JOIN users u ON u.id=fv.sales_rep_id GROUP BY fv.day, u.id, u.name ORDER BY fv.day DESC, u.name`, vals)).rows;
@@ -186,7 +186,7 @@ async function extraRows(id: string, f: ReportFilters): Promise<Row[]> {
     const cte = fvCte(f, vals);
     return (await query(`WITH ${cte}
       SELECT COALESCE(NULLIF(d.city,''),'غير محدد') city, count(*)::int visits, count(*) FILTER (WHERE fv.status IN ${DONE})::int completed,
-        count(DISTINCT fv.doctor_id)::int doctors, count(DISTINCT NULLIF(d.clinic_name,''))::int clinics, count(DISTINCT fv.sales_rep_id)::int reps,
+        count(DISTINCT fv.doctor_id) FILTER (WHERE fv.status IN ${DONE})::int doctors, count(DISTINCT NULLIF(d.clinic_name,'')) FILTER (WHERE fv.status IN ${DONE})::int clinics, count(DISTINCT fv.sales_rep_id) FILTER (WHERE fv.status IN ${DONE})::int reps,
         COALESCE(sum((SELECT sum(vi.quantity) FROM visit_items vi WHERE vi.visit_id=fv.id AND vi.kind='sample')),0)::int samples,
         COALESCE(sum((SELECT sum(vi.quantity) FROM visit_items vi WHERE vi.visit_id=fv.id AND vi.kind='order')),0)::int orders
       FROM fv JOIN doctors d ON d.id=fv.doctor_id GROUP BY 1 ORDER BY visits DESC`, vals)).rows;

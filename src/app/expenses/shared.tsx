@@ -4,12 +4,13 @@ import { saveUrl } from "@/lib/save-file";
 import { sarExact } from "@/lib/fmt";
 import { Pill, TONE } from "@/components/ui";
 
-export type Cat = { id: string; code: string; name: string; icon: string; monthly_cap: number | null; receipt_required_above: number; allows_doctor: boolean; active: boolean };
+export type Cat = { id: string; code: string; name: string; icon: string; monthly_cap: number | null; receipt_required_above: number; allows_doctor: boolean; active: boolean; destinations?: Dest[] };
+export type Dest = { id: string; name: string; amount: number; active: boolean };
 export type Exp = {
   id: string; rep_id: string; rep_name: string; category_id: string; category_code: string; category_name: string; category_icon: string;
   expense_date: string; amount: number; vat_amount: number; merchant: string; description: string; doctor_id: string | null; doctor_name: string | null;
   status: "pending" | "approved" | "rejected" | "reimbursed"; review_note: string; reviewer_name: string | null; reimbursed_at: string | null; payment_ref: string;
-  receipts: Array<{ id: string; file_name: string; mime_type: string }>; flags: string[]; paid_from_custody: boolean;
+  receipts: Array<{ id: string; file_name: string; mime_type: string }>; flags: string[]; paid_from_custody: boolean; destination_id?: string | null;
 };
 /** Expense amounts keep their halalas when they have any. */
 export const sar = sarExact;

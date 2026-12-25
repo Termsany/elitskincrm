@@ -1,3 +1,4 @@
+import { isDone } from "@/lib/rep-metrics";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
 import { AppShell } from "@/components/AppShell";
@@ -43,8 +44,8 @@ export default async function RepPage({ params, searchParams }: { params: Promis
   if (tab === "overview") body = { tab, view: JSON.parse(JSON.stringify(await repOverview(id, today, viewerOf(user)!))) };
   else if (tab === "visits") {
     const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
-    const [visits, total] = await Promise.all([repVisits(id, PAGE, (page - 1) * PAGE), query<{ n: number }>("SELECT count(*)::int n FROM visits WHERE sales_rep_id=$1", [id])]);
-    body = { tab, page, pages: Math.max(1, Math.ceil(total.rows[0].n / PAGE)), total: total.rows[0].n, visits };
+    const [visits, total] = await Promise.all([repVisits(id, PAGE, (page - 1) * PAGE), query<{ n: number; done: number }>(`SELECT count(*)::int n, count(*) FILTER (WHERE ${isDone()})::int done FROM visits v WHERE v.sales_rep_id=$1`, [id])]);
+    body = { tab, page, pages: Math.max(1, Math.ceil(total.rows[0].n / PAGE)), total: total.rows[0].done, visits };
   } else if (tab === "plans") {
     // the sales manager never sees clinic balances: the ranking keeps «حان موعد الطلب» (a sales fact) without the payment line
     const noPayment = owner ? undefined : (await clinicBalances(today, id).catch(() => [])).map(b => ({ ...b, unpaid: 0, overdue: 0 }));
