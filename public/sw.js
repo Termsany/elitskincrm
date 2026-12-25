@@ -19,6 +19,7 @@ const NEVER_API = /^\/api\/(auth|push|health|logout|login|cron|internal)(\/|$)/;
 const NEVER_KEEP = /^\/api\/(admin\/users|admin\/password-resets|account|exports|verify|custody\/files|library\/(file|sign|sign-requests))(\/|$)/;
 const SLOW_NETWORK_MS = 6000;
 const STATIC_KEEP_MS = 14 * 24 * 3600 * 1000;
+const STATIC_RESTAMP_MS = 5 * 24 * 3600 * 1000;
 self.addEventListener("install", (event) => { event.waitUntil(self.skipWaiting()); });
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => { for (const name of OLD_PAGES) await caches.delete(name); await self.clients.claim(); })());
@@ -168,11 +169,13 @@ async function warm(paths) {
     const html = await response.clone().text();
     await store(path, response, at).catch(() => undefined);
     for (const url of staticUrls(html)) await storeStatic(statics, url);
-    for (const key of map[path] || []) {
+    for (const key of map[path.split("?")[0]] || []) { // the map is kept by page path, without the query
       const answer = await fetch(key, { credentials: "same-origin" }).catch(() => null);
       if (answer && okBasic(answer) && isJson(answer) && !NEVER_KEEP.test(new URL(key, self.location.origin).pathname)) await store(key, answer, at).catch(() => undefined);
     }
   }
+  if (at !== epoch) return;
+  await warmProducts(at).catch(() => undefined);
   if (at !== epoch) return;
   const pages = await caches.open(PAGES);
   const used = new Set();
@@ -189,6 +192,44 @@ async function warm(paths) {
     const savedAt = Date.parse((entry && entry.headers.get("x-es-saved-at")) || "") || 0;
     if (Date.now() - savedAt > STATIC_KEEP_MS) await statics.delete(key);
   }
+}
+/**
+ * The rep's products for the detailing screen: the catalog, every brochure and every product image, kept on the device
+ * without the rep asking. A file is downloaded again only when the catalog says it changed; files of products that are
+ * no longer in the catalog are dropped.
+ */
+const PRODUCT_VERSIONS = "/__es/product-versions";
+async function warmProducts(at) {
+  const answer = await fetch("/api/products/catalog", { credentials: "same-origin", cache: "no-store" }).catch(() => null);
+  if (!answer || !okBasic(answer) || !isJson(answer)) return;
+  let products;
+  try { products = (await answer.clone().json()).products; } catch { return; }
+  if (!Array.isArray(products)) return;
+  await store("/api/products/catalog", answer, at).catch(() => undefined);
+  if (at !== epoch) return;
+  const cache = await caches.open(CACHE);
+  const before = await cache.match(PRODUCT_VERSIONS);
+  let versions = {};
+  try { versions = before ? await before.json() : {}; } catch { versions = {}; }
+  const wanted = {};
+  for (const p of products) {
+    if (!p || typeof p.id !== "string") continue;
+    for (const b of Array.isArray(p.brochures) ? p.brochures : []) if (b && typeof b.id === "string") wanted[`/api/products/brochures/${b.id}`] = String(b.updated_at || "");
+    if (p.image_available) wanted[`/api/products/${p.id}/image`] = String(p.content_updated_at || "");
+  }
+  const kept = {};
+  for (const [url, version] of Object.entries(wanted)) {
+    if (versions[url] === version && (await cache.match(url, { ignoreVary: true }))) { kept[url] = version; continue; }
+    const file = await fetch(url, { credentials: "same-origin", cache: "no-store" }).catch(() => null);
+    if (!file || !okBasic(file)) { if (versions[url] !== undefined && (await cache.match(url, { ignoreVary: true }))) kept[url] = versions[url]; continue; }
+    try { await cache.put(url, stamped(await file.blob(), file.headers.get("content-type") || "application/octet-stream")); kept[url] = version; } catch { /* device storage full: the next run tries again */ }
+  }
+  for (const key of await cache.keys()) {
+    const u = new URL(key.url);
+    if (u.search || !/^\/api\/products\/(brochures\/[^/]+|[^/]+\/image)$/.test(u.pathname)) continue;
+    if (!(u.pathname in wanted)) await cache.delete(key);
+  }
+  await cache.put(PRODUCT_VERSIONS, new Response(JSON.stringify(kept), { headers: { "content-type": "application/json" } }));
 }
 /** The sign-out page shown while the server has not confirmed the end of the session: nothing of the app opens before that. */
 function signOutPendingResponse() {
@@ -271,7 +312,7 @@ self.addEventListener("fetch", (event) => {
         else if (okBasic(response)) await cache.put(request, response.clone());
         return response;
       } catch {
-        const cached = (await cache.match(request)) || (await (await caches.open(PAGES)).match(keyOf(url)));
+        const cached = (await cache.match(request, { ignoreVary: true })) || (await (await caches.open(PAGES)).match(keyOf(url)));
         return cached || new Response("غير متاح بدون إنترنت", {status: 503});
       }
     })());
@@ -291,11 +332,16 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(data(event, request, url));
     return;
   }
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/brand/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/fonts/")) {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/brand/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/fonts/") || url.pathname === "/pdf.worker.min.mjs") {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
       const cached = await cache.match(request);
-      if (cached) return cached;
+      if (cached) {
+        // a file still in use is not an old build's leftover: keep its date fresh so the clean-up leaves it (scripts loaded on demand are in no saved page)
+        const savedAt = Date.parse(cached.headers.get("x-es-saved-at") || "") || 0;
+        if (Date.now() - savedAt > STATIC_RESTAMP_MS) event.waitUntil(cached.clone().blob().then((body) => cache.put(request, stamped(body, cached.headers.get("content-type") || "application/octet-stream"))).catch(() => undefined));
+        return cached;
+      }
       const response = await fetch(request);
       if (response.ok) await cache.put(request, stamped(await response.clone().blob(), response.headers.get("content-type") || "application/octet-stream"));
       return response;

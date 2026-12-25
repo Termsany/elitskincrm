@@ -10,6 +10,25 @@ const FRAME_KEY = "elite_offline_framed";
 const WARM_EVERY_MS = 15 * 60 * 1000;
 const FRAME_EVERY_MS = 12 * 3600 * 1000;
 const FRAME_WAIT_MS = 3500;
+const READER_KEY = "elite_offline_reader";
+const READER_EVERY_MS = 24 * 3600 * 1000;
+
+/** This build's scripts have their own addresses: a new build means the reader has to be saved again. */
+function buildMark(): string {
+  const s = document.querySelector<HTMLScriptElement>('script[src*="/_next/static/chunks/"]');
+  return s ? s.src : "";
+}
+/** The PDF reader is loaded only when a brochure opens, so no saved page carries it: load it once a day (and after each new build). */
+function keepReader() {
+  const mark = buildMark();
+  try {
+    const last = JSON.parse(localStorage.getItem(READER_KEY) || "null") as { mark: string; at: number } | null;
+    if (last && last.mark === mark && Date.now() - last.at < READER_EVERY_MS) return;
+  } catch { /* storage blocked: load it anyway */ }
+  void import("@/components/detailing/pdf").then(m => m.keepPdfReaderOffline()).then(() => {
+    try { localStorage.setItem(READER_KEY, JSON.stringify({ mark, at: Date.now() })); } catch { /* storage blocked */ }
+  }).catch(() => undefined);
+}
 
 function post(message: Record<string, unknown>) {
   navigator.serviceWorker?.ready.then(r => r.active?.postMessage(message)).catch(() => undefined);
@@ -55,8 +74,9 @@ async function frameMissing(paths: string[]) {
     for (const path of paths) {
       if (!navigator.onLine || document.hidden) break;
       const fresh = now - (framed[path] || 0) < FRAME_EVERY_MS;
-      if (fresh && status?.withData.includes(path)) continue;
-      if (fresh && status && status.pages.includes(path) && framed[path]) continue;
+      const bare = path.split("?")[0]; // the worker lists saved pages by path, without the query
+      if (fresh && status?.withData.includes(bare)) continue;
+      if (fresh && status && status.pages.includes(bare) && framed[path]) continue;
       await openHidden(path);
       framed[path] = Date.now();
       try { localStorage.setItem(FRAME_KEY, JSON.stringify(framed)); } catch { /* storage blocked */ }
@@ -75,6 +95,7 @@ export function warmOfflinePages(paths: string[]) {
   if (due) post({ type: "offline-warm", paths });
   // pages whose data is not on the device yet (each has its own 12-hour clock), after the page itself has settled
   setTimeout(() => { if (navigator.serviceWorker.controller) void frameMissing(paths); }, 8000);
+  setTimeout(() => { if (navigator.serviceWorker.controller && navigator.onLine) keepReader(); }, 5000);
 }
 
 /** The page tells the service worker whose pages it may keep; pages saved for another account are dropped first. */
@@ -87,7 +108,7 @@ export function bindOfflineAccount(account: string) {
  * pages are gone — confirmed by the service worker, or deleted from here when it does not answer.
  */
 export async function clearOfflinePages(): Promise<boolean> {
-  try { localStorage.removeItem(WARM_KEY); localStorage.removeItem(FRAME_KEY); } catch { /* storage blocked */ }
+  try { localStorage.removeItem(WARM_KEY); localStorage.removeItem(FRAME_KEY); localStorage.removeItem(READER_KEY); } catch { /* storage blocked */ }
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator) || !navigator.serviceWorker) return true;
   const answer = await ask<{ cleared: boolean }>({ type: "offline-clear" }, 2000);
   if (answer?.cleared) return true;

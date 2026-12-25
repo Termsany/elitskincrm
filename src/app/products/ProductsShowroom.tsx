@@ -33,9 +33,25 @@ export default function ProductsShowroom({ doctors, canVisit }: { doctors: Docto
       .then(j => setProducts(j.products))
       .catch(async () => {
         try { const c = await caches.open(CACHE); const r = await c.match("/api/products/catalog"); if (!r) throw 0; setProducts((await r.json()).products); setOffline("أنت غير متصل بالإنترنت. تُعرض آخر نسخة محفوظة على الجهاز."); }
-        catch { setProducts([]); setOffline("لا يوجد اتصال ولا نسخة محفوظة. افتح الصفحة مرة وأنت متصل واضغط «تجهيز للعمل بدون إنترنت»."); }
+        catch { setProducts([]); setOffline("لا يوجد اتصال ولا نسخة محفوظة. افتح التطبيق مرة وأنت متصل لتُحفظ المنتجات على الجهاز تلقائيًا."); }
       });
   }, []);
+
+  // the app keeps the brochures on the device by itself: the button shows «جاهز» once every file is really there
+  useEffect(() => {
+    if (!products?.length || typeof caches === "undefined") return;
+    let live = true;
+    const urls = products.flatMap(p => [...p.brochures.map(b => brochureUrl(b.id)), ...(p.image_available ? [imageUrl(p.id)] : [])]);
+    const check = async () => {
+      try {
+        const c = await caches.open(CACHE);
+        const all = (await Promise.all(urls.map(u => c.match(u, { ignoreVary: true })))).every(Boolean);
+        if (live) setPrep(p => p === "busy" ? p : all ? "done" : p === "done" ? "idle" : p);
+      } catch { /* cache storage blocked */ }
+    };
+    void check(); const t = setInterval(check, 15000);
+    return () => { live = false; clearInterval(t); };
+  }, [products]);
 
   const toggleFav = (id: string) => setFav(f => { const n = f.includes(id) ? f.filter(x => x !== id) : [id, ...f]; try { localStorage.setItem(FAV, JSON.stringify(n)); } catch { /* ignore */ } return n; });
   const cats = useMemo(() => [...new Set((products || []).map(p => p.category).filter(Boolean))], [products]);

@@ -8,8 +8,16 @@ let lib: Promise<PdfJs> | null = null;
 const docs = new Map<string, Promise<PdfDoc>>();
 
 export function pdfjs(): Promise<PdfJs> {
-  if (!lib) lib = import("pdfjs-dist/legacy/build/pdf.mjs").then(m => { m.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs"; return m; });
+  if (!lib) lib = import("pdfjs-dist/legacy/build/pdf.mjs").then(m => { m.GlobalWorkerOptions.workerSrc = workerUrl(m.version); return m; });
+  lib.catch(() => { lib = null; });
   return lib;
+}
+/** The reader's version is part of the address, so a copy kept on the device is never an older reader's worker. */
+const workerUrl = (version: string) => `/pdf.worker.min.mjs?v=${encodeURIComponent(version)}`;
+/** While online: load the PDF reader and its worker once, so the service worker keeps both for presenting with no connection. */
+export async function keepPdfReaderOffline(): Promise<void> {
+  const m = await pdfjs();
+  await fetch(workerUrl(m.version), { credentials: "same-origin" }).then(r => r.blob());
 }
 export function loadPdf(url: string): Promise<PdfDoc> {
   let p = docs.get(url);

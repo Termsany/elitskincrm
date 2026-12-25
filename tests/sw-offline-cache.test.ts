@@ -105,3 +105,55 @@ describe("pending sign-out", () => {
     expect(sw.calls.map(c => c.path)).toEqual(["/"]);
   });
 });
+
+describe("the rep's products are kept on the device without asking", () => {
+  const catalog = (stamp: string, withB = true) => ({ products: [
+    { id: "p1", image_available: true, content_updated_at: "c1", brochures: [{ id: "b1", updated_at: stamp }] },
+    ...(withB ? [{ id: "p2", image_available: false, brochures: [{ id: "b2", updated_at: "x" }] }] : []),
+  ] });
+  const file = (body: string, type = "application/pdf") => new Response(body, { status: 200, headers: { "content-type": type } });
+  const serve = (sw: ReturnType<typeof loadServiceWorker>, stamp: string, withB = true) => sw.network(p =>
+    p === "/api/products/catalog" ? sw.json(catalog(stamp, withB)) : p.startsWith("/api/products/") ? file(`${p}@${stamp}`) : sw.html("صفحة"));
+  const assets = (sw: ReturnType<typeof loadServiceWorker>) => sw.calls.map(c => c.path).filter(p => /brochures|image/.test(p));
+
+  it("the warm-up downloads the catalog, every brochure and image; with no connection they open from the device", async () => {
+    const sw = loadServiceWorker();
+    await sw.message({ type: "offline-account", account: "rep-a" });
+    serve(sw, "v1");
+    await sw.message({ type: "offline-warm", paths: ["/products"] });
+    expect(assets(sw).sort()).toEqual(["/api/products/brochures/b1", "/api/products/brochures/b2", "/api/products/p1/image"]);
+    sw.offline();
+    expect(await (await sw.dispatchFetch("/api/products/brochures/b1"))!.text()).toBe("/api/products/brochures/b1@v1");
+    expect((await sw.dispatchFetch("/api/products/p1/image"))!.status).toBe(200);
+    expect((await (await sw.dispatchFetch("/api/products/catalog"))!.json()).products).toHaveLength(2);
+  });
+  it("a file is downloaded again only when the catalog says it changed; a product no longer in the catalog is dropped", async () => {
+    const sw = loadServiceWorker();
+    await sw.message({ type: "offline-account", account: "rep-a" });
+    serve(sw, "v1"); await sw.message({ type: "offline-warm", paths: [] });
+    sw.calls.length = 0;
+    await sw.message({ type: "offline-warm", paths: [] });
+    expect(assets(sw)).toEqual([]); // nothing changed: nothing downloaded
+    serve(sw, "v2", false); await sw.message({ type: "offline-warm", paths: [] });
+    expect(assets(sw)).toEqual(["/api/products/brochures/b1"]);
+    sw.offline();
+    expect(await (await sw.dispatchFetch("/api/products/brochures/b1"))!.text()).toBe("/api/products/brochures/b1@v2");
+    expect((await sw.dispatchFetch("/api/products/brochures/b2"))!.status).toBe(503);
+  });
+  it("a failed download keeps the copy already on the device", async () => {
+    const sw = loadServiceWorker();
+    await sw.message({ type: "offline-account", account: "rep-a" });
+    serve(sw, "v1"); await sw.message({ type: "offline-warm", paths: [] });
+    sw.network(p => p === "/api/products/catalog" ? sw.json(catalog("v2")) : new Response("x", { status: 500 }));
+    await sw.message({ type: "offline-warm", paths: [] });
+    sw.offline();
+    expect(await (await sw.dispatchFetch("/api/products/brochures/b1"))!.text()).toBe("/api/products/brochures/b1@v1");
+  });
+  it("the PDF reader's worker is kept too", async () => {
+    const sw = loadServiceWorker();
+    sw.network(() => file("worker", "text/javascript"));
+    await sw.dispatchFetch("/pdf.worker.min.mjs?v=5");
+    sw.offline();
+    expect(await (await sw.dispatchFetch("/pdf.worker.min.mjs?v=5"))!.text()).toBe("worker");
+  });
+});

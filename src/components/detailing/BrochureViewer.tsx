@@ -15,6 +15,7 @@ export default function BrochureViewer({ url, mime, page, onPage, onPages, dark 
   const [zoom, setZoom] = useState(1);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [dir, setDir] = useState(0);
+  const [html, setHtml] = useState<string | null>(null);
   const isPdf = mime === "application/pdf";
   const isHtml = mime === "text/html";
 
@@ -26,7 +27,13 @@ export default function BrochureViewer({ url, mime, page, onPage, onPages, dark 
 
   useEffect(() => {
     let dead = false; setZoom(1);
-    if (isHtml) { setDoc(null); setPages(1); onPages?.(1); setState("loading"); return; }
+    if (isHtml) {
+      // read through the page, so the copy kept on the device is used with no connection (a sandboxed frame's own request is not)
+      setDoc(null); setPages(1); onPages?.(1); setState("loading"); setHtml(null);
+      fetch(url, { credentials: "same-origin" }).then(r => r.ok ? r.text() : Promise.reject(new Error(String(r.status))))
+        .then(t => { if (!dead) setHtml(t); }).catch(e => { console.warn("brochure: html load failed", e); if (!dead) setState("error"); });
+      return () => { dead = true; };
+    }
     if (!isPdf) { setDoc(null); setPages(1); onPages?.(1); setState("ready"); return; }
     setState("loading");
     loadPdf(url).then(d => { if (dead) return; setDoc(d); setPages(d.numPages); onPages?.(d.numPages); }).catch(e => { console.warn("brochure: pdf load failed", e); if (!dead) setState("error"); });
@@ -78,9 +85,9 @@ export default function BrochureViewer({ url, mime, page, onPage, onPages, dark 
   if (isHtml) return (
     <div className="relative h-full w-full" dir="ltr" style={{ overflow: "clip" }}>
       {/* Interactive HTML brochure: scripts run in an opaque-origin sandbox, cut off from the CRM. */}
-      <iframe key={url} src={url} title="بروشور تفاعلي" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay"
+      {html !== null && <iframe key={url} srcDoc={html} title="بروشور تفاعلي" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay"
         referrerPolicy="no-referrer" onLoad={() => setState("ready")}
-        className={`absolute inset-0 h-full w-full border-0 ${dark ? "bg-[var(--on-stage)]" : "bg-[var(--on-stage)] rounded-lg"} transition-opacity duration-300 ${state === "ready" ? "opacity-100" : "opacity-0"}`} />
+        className={`absolute inset-0 h-full w-full border-0 ${dark ? "bg-[var(--on-stage)]" : "bg-[var(--on-stage)] rounded-lg"} transition-opacity duration-300 ${state === "ready" ? "opacity-100" : "opacity-0"}`} />}
       {state === "loading" && <div className="absolute inset-0 grid place-items-center pointer-events-none"><div className={`h-10 w-10 rounded-full border-4 ${dark ? "border-[var(--on-stage)]/20 border-t-[var(--on-stage)]" : "border-[var(--surface-3)] border-t-[var(--accent-strong)]"} animate-spin`} /></div>}
       {state === "error" && <div className={`absolute inset-0 grid place-items-center text-sm ${dark ? "text-[var(--on-stage)]/80" : "text-[var(--danger)]"}`}>تعذر فتح العرض. تأكد من الاتصال، أو جهّز المنتجات للعمل دون إنترنت.</div>}
     </div>

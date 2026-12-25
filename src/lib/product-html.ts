@@ -33,6 +33,16 @@ export function checkHtmlUpload(name: string, buf: Buffer, max = HTML_MAX): Html
   return { ok: true, fileName, title, size: buf.length, sha256: createHash("sha256").update(buf).digest("hex"), data: buf, warnings };
 }
 
+/** What an HTML brochure may load. Sent as a header, and written into the served document for when it is shown from the copy kept on the device. */
+const HTML_CSP = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline' 'unsafe-eval' https: data: blob:",
+  "style-src 'unsafe-inline' https: data:",
+  "img-src data: blob: https:", "font-src data: https:", "media-src data: blob: https:", "worker-src blob:",
+  "connect-src 'none'", "form-action 'none'", "frame-src 'none'", "object-src 'none'", "base-uri 'none'",
+];
+const CSP_META = `<meta http-equiv="Content-Security-Policy" content="${HTML_CSP.join("; ")}">`;
+
 /**
  * Headers for serving an uploaded HTML brochure. The CSP `sandbox allow-scripts` directive (without
  * allow-same-origin) gives the document an opaque origin: its JavaScript runs so interactive
@@ -44,14 +54,7 @@ export function htmlServeHeaders(fileName: string, download = false): Record<str
   return {
     "content-type": download ? "application/octet-stream" : "text/html; charset=utf-8",
     "content-disposition": `${download ? "attachment" : "inline"}; filename*=UTF-8''${enc}`,
-    "content-security-policy": [
-      "sandbox allow-scripts allow-pointer-lock",
-      "default-src 'none'",
-      "script-src 'unsafe-inline' 'unsafe-eval' https: data: blob:",
-      "style-src 'unsafe-inline' https: data:",
-      "img-src data: blob: https:", "font-src data: https:", "media-src data: blob: https:", "worker-src blob:",
-      "connect-src 'none'", "form-action 'none'", "frame-src 'none'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'",
-    ].join("; "),
+    "content-security-policy": ["sandbox allow-scripts allow-pointer-lock", ...HTML_CSP, "frame-ancestors 'self'"].join("; "),
     "x-content-type-options": "nosniff",
     "x-frame-options": "SAMEORIGIN",
     "referrer-policy": "no-referrer",
@@ -69,5 +72,5 @@ export function withSandboxShim(buf: Buffer): Buffer {
   const text = buf.toString("utf8");
   const m = text.match(/<head\b[^>]*>/i) || text.match(/<html\b[^>]*>/i);
   const at = m && m.index !== undefined ? m.index + m[0].length : 0;
-  return Buffer.from(text.slice(0, at) + SHIM + text.slice(at), "utf8");
+  return Buffer.from(text.slice(0, at) + CSP_META + SHIM + text.slice(at), "utf8");
 }

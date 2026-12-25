@@ -55,11 +55,14 @@ describe("htmlServeHeaders", () => {
 describe("withSandboxShim", () => {
   it("injects the storage stand-in right after <head>", () => {
     const out = withSandboxShim(b("<html><head><title>x</title></head><body>hi</body></html>")).toString();
-    expect(out.indexOf("<script>")).toBe("<html><head>".length);
+    // first the limits on what the brochure may load (they also apply to the copy shown from the device), then the stand-in
+    expect(out.indexOf('<meta http-equiv="Content-Security-Policy"')).toBe("<html><head>".length);
+    expect(out).toMatch(/<meta http-equiv="Content-Security-Policy" content="default-src 'none'; [^"]*connect-src 'none'[^"]*"><script>/);
+    expect(out).not.toMatch(/content="[^"]*(sandbox|frame-ancestors)/); // header-only directives stay in the header
     expect(out).toContain("localStorage");
     expect(out.endsWith("<body>hi</body></html>")).toBe(true);
   });
   it("prepends when there is no head/html tag", () => {
-    expect(withSandboxShim(b("<p>x</p>")).toString().startsWith("<script>")).toBe(true);
+    expect(withSandboxShim(b("<p>x</p>")).toString()).toMatch(/^<meta http-equiv="Content-Security-Policy"[^>]*><script>/);
   });
 });
