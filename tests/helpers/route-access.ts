@@ -11,7 +11,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
   ],
   // Machine routes for «المالية»: the x-api-key header (lib/shared-key), never a cookie.
   "shared-key": [
-    "GET /api/shared/custody", "GET /api/shared/doctors", "GET /api/shared/field-samples", "GET /api/shared/targets",
+    "GET /api/shared/coverage", "GET /api/shared/custody", "GET /api/shared/doctors", "GET /api/shared/field-samples", "GET /api/shared/targets",
   ],
   // Scheduled jobs: the CRON_SECRET bearer only; no session opens them.
   "cron": [
