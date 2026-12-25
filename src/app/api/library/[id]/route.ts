@@ -24,7 +24,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (denied) return denied;
   const { id } = await params;
   if (!(await own(id, u.id, u.role === "admin"))) return NextResponse.json({ error: "مسموح لصاحب الملف أو المدير فقط" }, { status: 403 });
-  const b = await req.json().catch(() => ({})) as Record<string, unknown>;
+  const b = (await req.json().catch(() => null) ?? {}) as Record<string, unknown>;
   const sets: string[] = []; const vals: unknown[] = [];
   if (typeof b.name === "string" && b.name.trim()) { vals.push(cleanName(b.name)); sets.push(`name=$${vals.length}`); }
   if (typeof b.folder === "string") { vals.push(cleanFolder(b.folder)); sets.push(`folder=$${vals.length}`); }

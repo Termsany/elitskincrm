@@ -96,13 +96,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         status=$1,response=CASE WHEN $2<>'' THEN $2 ELSE response END,
         priority=CASE WHEN $3<>'' THEN $3 ELSE priority END,
         category=CASE WHEN $4<>'' THEN $4 ELSE category END,
-        due_at=COALESCE($5,due_at),assigned_to=$6,
+        due_at=COALESCE($5,due_at),assigned_to=CASE WHEN $10 THEN $6 ELSE assigned_to END,
         resolution_summary=CASE WHEN $7<>'' THEN $7 ELSE resolution_summary END,
         claimed_at=CASE WHEN claimed_at IS NULL AND $1 IN ('in_progress','approved') THEN now() ELSE claimed_at END,
         closed_at=CASE WHEN status='closed' THEN closed_at ELSE NULL END,
         last_action_at=now(),updated_at=now(),responded_at=now(),responded_by=$8
        WHERE id=$9`,
-      [target, response, priority, category, dueAt, assignedTo, resolution, user.id, id],
+      [target, response, priority, category, dueAt, assignedTo, resolution, user.id, id, form.has("assigned_to")], // a form without the field leaves the person in charge as is
     );
 
     const sharedMessage = response || resolution || (target !== current.status ? `تم تحديث حالة الطلب إلى «${requestStatusLabel[target] || target}»` : "تم تحديث الطلب");

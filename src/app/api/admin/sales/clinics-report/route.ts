@@ -12,6 +12,7 @@ export async function GET(req: Request) {
 
   const sp = new URL(req.url).searchParams;
   const month = sp.get("month") || riyadhToday().slice(0, 7);
+  if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)) return NextResponse.json({ error: "شهر غير صحيح" }, { status: 400 });
   const [y, m] = month.split("-").map(Number);
   const from = `${y}-${String(m).padStart(2, "0")}-01`;
   const to = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;

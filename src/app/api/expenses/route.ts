@@ -4,9 +4,9 @@ import { pool, query, transaction } from "@/lib/db";
 import { UUID_RE } from "@/lib/ids";
 import { categories, checkCustodyFunds, EXPENSE_LIST_CAP, listExpenses, parseExpense, ExpenseError } from "@/lib/expenses";
 import { custodyAvailable } from "@/lib/custody";
+import { isIsoDate } from "@/lib/validation";
 import { notify } from "@/lib/notifications/notify";
 
-const DAY = /^20\d\d-\d\d-\d\d$/;
 const err = (e: unknown) => e instanceof ExpenseError ? NextResponse.json({ error: e.message }, { status: e.status }) : (console.error("expenses", e), NextResponse.json({ error: "حدث خطأ، حاول مرة أخرى" }, { status: 500 }));
 
 /** Rep: own expenses. Admin: everyone's, with filters. */
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   const repId = user.role === "admin" ? sp.get("repId") || undefined : user.id;
   if (repId && !UUID_RE.test(repId)) return NextResponse.json({ error: "مندوب غير صحيح" }, { status: 400 });
   const from = sp.get("from") || undefined, to = sp.get("to") || undefined;
-  if ((from && !DAY.test(from)) || (to && !DAY.test(to))) return NextResponse.json({ error: "تاريخ غير صحيح" }, { status: 400 });
+  if ((from && !isIsoDate(from)) || (to && !isIsoDate(to))) return NextResponse.json({ error: "تاريخ غير صحيح" }, { status: 400 });
   const categoryId = sp.get("categoryId") || undefined;
   if (categoryId && !UUID_RE.test(categoryId)) return NextResponse.json({ error: "بند غير صحيح" }, { status: 400 });
   try {

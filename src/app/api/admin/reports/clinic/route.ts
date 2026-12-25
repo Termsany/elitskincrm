@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/guard";
+import { UUID_RE } from "@/lib/ids";
 import { query } from "@/lib/db";
 import { isDone, lastVisitSql } from "@/lib/rep-metrics";
 
@@ -9,7 +10,7 @@ export async function GET(req: Request) {
   const { denied } = await requireAdmin();
   if (denied) return denied;
   const id = new URL(req.url).searchParams.get("id");
-  if (!id) return NextResponse.json({ error: "اختر العيادة" }, { status: 400 });
+  if (!id || !UUID_RE.test(id)) return NextResponse.json({ error: "اختر العيادة" }, { status: 400 });
 
   const [clinic, doctors, products, recentVisits] = await Promise.all([
     query<{ name: string; city: string }>("SELECT name, COALESCE(city,'') city FROM clinics WHERE id=$1", [id]),

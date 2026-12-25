@@ -4,6 +4,7 @@ import { hashPassword, verifyPassword, createSessionToken, hashSessionToken } fr
 import { loginSchema } from "@/lib/validation";
 import { hitRateLimitDb, peekBlockedDb, clearRateLimitDb } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/client-ip";
+import { knownAddress, logSecurity } from "@/lib/security-log";
 
 // Per-IP throttle: counts every attempt (brute-force / spam protection).
 const IP_LIMIT = 10;
@@ -12,6 +13,11 @@ const IP_WINDOW_MS = 10 * 60 * 1000;
 // that network, so an attacker elsewhere can't lock the rep out; reset on a successful login.
 const ACCT_LIMIT = 5;
 const ACCT_WINDOW_MS = 15 * 60 * 1000;
+
+// Per-account limit across all addresses, for guesses spread over many networks. An address the account signed in from
+// lately is exempt, so an attacker elsewhere cannot lock the rep out.
+const ALL_LIMIT = 50;
+const ALL_WINDOW_MS = 60 * 60 * 1000;
 
 // Dummy hash so a login for a non-existent user still spends bcrypt time,
 // keeping response timing independent of whether the account exists.
@@ -28,7 +34,10 @@ function tooMany(retryAfterMs: number) {
 export async function POST(req: Request) {
   const ip = getClientIp(req);
   const ipRl = await hitRateLimitDb(`login:ip:${ip}`, IP_LIMIT, IP_WINDOW_MS);
-  if (!ipRl.allowed) return tooMany(ipRl.retryAfterMs);
+  if (!ipRl.allowed) {
+    if (ipRl.justBlocked) await logSecurity("login_blocked", { ip, note: "محاولات كثيرة من عنوان واحد" });
+    return tooMany(ipRl.retryAfterMs);
+  }
 
   let body: unknown;
   try { body = await req.json(); } catch { return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 }); }
@@ -42,11 +51,16 @@ export async function POST(req: Request) {
   const lockedMs = await peekBlockedDb(acctKey);
   if (lockedMs > 0) return tooMany(lockedMs);
 
-  const r = await query<{ id: string; password_hash: string; active: boolean }>(
-    "SELECT id, password_hash, active FROM users WHERE lower(email)=lower($1) LIMIT 1",
+  const r = await query<{ id: string; name: string; password_hash: string; active: boolean; expired: boolean }>(
+    "SELECT id, name, password_hash, active, COALESCE(password_expires_at < now(), false) expired FROM users WHERE lower(email)=lower($1) LIMIT 1",
     [email],
   );
   const user = r.rows[0];
+  const allKey = user ? `login:user:${user.id}` : "";
+  if (user) {
+    const ms = await peekBlockedDb(allKey);
+    if (ms > 0 && !(await knownAddress(user.id, ip))) return tooMany(ms);
+  }
   const ok = user && user.active
     ? await verifyPassword(password, user.password_hash)
     : (await verifyPassword(password, await getDummyHash()), false);
@@ -56,9 +70,18 @@ export async function POST(req: Request) {
     // avoids filling the table with attacker-supplied emails.
     if (user && user.active) {
       const acctRl = await hitRateLimitDb(acctKey, ACCT_LIMIT, ACCT_WINDOW_MS, ACCT_WINDOW_MS);
+      const allRl = await hitRateLimitDb(allKey, ALL_LIMIT, ALL_WINDOW_MS, ACCT_WINDOW_MS);
+      const blocked = !!(acctRl.justBlocked || allRl.justBlocked);
+      await logSecurity(blocked ? "login_blocked" : "login_failed", { userId: user.id, name: user.name, ip });
       if (!acctRl.allowed) return tooMany(acctRl.retryAfterMs);
-    }
+    } else await logSecurity("login_failed", { userId: user?.id, name: user?.name, ip, note: user ? "حساب موقوف" : "بريد غير مسجّل" });
     return NextResponse.json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" }, { status: 401 });
+  }
+
+  // a temporary password from the admin must be used within a day (said only to whoever has the right one)
+  if (user.expired) {
+    await logSecurity("login_failed", { userId: user.id, name: user.name, ip, note: "كلمة مرور مؤقتة منتهية" });
+    return NextResponse.json({ error: "انتهت صلاحية كلمة المرور المؤقتة. اطلب كلمة مرور جديدة من «نسيت كلمة المرور»" }, { status: 401 });
   }
 
   // Successful login clears the account's failure counter.
@@ -67,7 +90,9 @@ export async function POST(req: Request) {
   const token = createSessionToken();
   const hash = hashSessionToken(token);
   await query("INSERT INTO sessions(user_id, token_hash, expires_at) VALUES($1,$2, now()+interval '14 days')", [user.id, hash]);
-  await query("UPDATE users SET last_login_at=now() WHERE id=$1", [user.id]);
+  await query("UPDATE users SET last_login_at=now(), password_expires_at=NULL WHERE id=$1", [user.id]);
+  await query("DELETE FROM sessions WHERE expires_at < now()");
+  await logSecurity("login", { userId: user.id, actorId: user.id, ip });
 
   const res = NextResponse.json({ ok: true });
   res.cookies.set("elite_session", token, {

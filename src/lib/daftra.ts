@@ -263,7 +263,6 @@ export async function syncIfStale(maxAgeMin = 60) {
   const last = s?.finished_at ? new Date(s.finished_at).getTime() : 0;
   if (Date.now() - last > maxAgeMin * 60000) void syncDaftra().catch(e => console.error("daftra sync", e));
 }
-export const syncRunning = () => !!running;
 
 /**
  * Upsert one clinic per Daftra customer seen in synced invoices (CRM only). A clinic merged into another is never

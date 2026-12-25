@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { hitRateLimitDb } from "@/lib/rate-limit";
 import { query } from "@/lib/db";
 import { getClientIp } from "@/lib/client-ip";
+import { logSecurity } from "@/lib/security-log";
 import { notify } from "@/lib/notifications/notify";
 
 // Self-service "forgot password": there is no mail flow, so the request goes to the admin(s),
@@ -18,9 +19,10 @@ export async function POST(req: Request) {
     const u = await query<{ id: string; name: string }>("SELECT id, name FROM users WHERE lower(email)=$1 AND active=true AND role::text<>'admin'", [email]);
     const user = u.rows[0];
     if (user) {
-      const open = await query("SELECT 1 FROM password_reset_requests WHERE user_id=$1 AND handled_at IS NULL", [user.id]);
+      const open = await query("SELECT 1 FROM password_reset_requests WHERE user_id=$1 AND handled_at IS NULL AND requested_at > now() - interval '7 days'", [user.id]);
       if (!open.rows.length) {
         await query("INSERT INTO password_reset_requests(user_id) VALUES($1)", [user.id]);
+        await logSecurity("password_reset_requested", { userId: user.id, name: user.name, ip });
         await notify({ kind: "password_reset_request", to: { group: "admins" }, message: `${user.name} طلب إعادة تعيين كلمة المرور` }).catch(() => {});
       }
     }

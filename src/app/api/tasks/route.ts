@@ -11,6 +11,7 @@ export async function GET(req: Request){
   if (denied) return denied;
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status");
+  if(status && !/^[a-z_]{1,30}$/.test(status)) return NextResponse.json({error:"حالة غير صالحة"},{status:400});
   const showArchived = searchParams.get("archived")==="true";
   const isAdmin = user.role==="admin";
   const conds:string[]=[]; const vals:unknown[]=[]; let i=1;
@@ -18,7 +19,7 @@ export async function GET(req: Request){
   else if(UUID_RE.test(searchParams.get("repId")||"")){ conds.push(`EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id=t.id AND ta.user_id=$${i++})`); vals.push(searchParams.get("repId")); }
   if(!showArchived) conds.push(`t.archived=false`);
   if(status){
-    if(isAdmin) conds.push(`t.status = $${i++}`); else { conds.push(`EXISTS (SELECT 1 FROM task_assignees ta2 WHERE ta2.task_id=t.id AND ta2.user_id=$${i++} AND ta2.status=$${i++})`); vals.push(user.id, status); }
+    if(isAdmin) conds.push(`t.status::text = $${i++}`); else { conds.push(`EXISTS (SELECT 1 FROM task_assignees ta2 WHERE ta2.task_id=t.id AND ta2.user_id=$${i++} AND ta2.status::text=$${i++})`); vals.push(user.id, status); }
     if(isAdmin) vals.push(status);
   }
   // Search

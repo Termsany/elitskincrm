@@ -13,6 +13,7 @@ export async function GET(req: Request) {
   const { denied } = await requireAdmin();
   if (denied) return denied;
   const year = Number(new URL(req.url).searchParams.get("year")) || Number(riyadhToday().slice(0, 4));
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) return NextResponse.json({ error: "سنة غير صحيحة" }, { status: 400 });
   const [items, products, reps, daftra] = await Promise.all([
     query<{ item: string; value: number; lines: number; product_id: string | null; mapped: boolean; rep: string | null }>(`
       SELECT min(v.item) item, sum(v.value)::float8 value, count(DISTINCT v.invoice_id || '-' || v.id)::int lines, (array_agg(v.product_id::text))[1] product_id,

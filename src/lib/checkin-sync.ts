@@ -11,7 +11,6 @@ const q = makeQueue({ queueKey: CHECKIN_QUEUE_KEY, failedKey: CHECKIN_FAILED_KEY
 export const checkinQueueState = q.state;
 /** The signed-in account's check-ins still on this device. */
 export const queuedCheckins = () => q.state().mine;
-export const failedCheckins = () => q.state().failed;
 export const dropFailedCheckin = q.dropFailed;
 export const dropQueuedCheckin = (key: string) => q.remove(key, "mine");
 export const claimUnknownCheckin = q.claim;

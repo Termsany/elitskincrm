@@ -27,7 +27,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (d.active !== undefined) { sets.push(`active=$${idx++}`); vals.push(d.active); }
   const newPassword = !!(d.password && String(d.password).trim().length >= 8);
   if (newPassword) {
-    sets.push(`password_hash=$${idx++}`); vals.push(await hashPassword(String(d.password)));
+    sets.push(`password_hash=$${idx++}`); vals.push(await hashPassword(String(d.password))); sets.push("password_expires_at=NULL");
   }
   if (sets.length === 0) return NextResponse.json({ error: "لا تغييرات" }, { status: 400 });
 
@@ -61,7 +61,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       // new credentials: sign the user out everywhere (an admin editing himself keeps this session)
       await revokeSessions(id, id === user.id ? await currentSessionHash() : null, client);
     }
-    await client.query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'update','user',$2,$3)", [user.id, id, JSON.stringify({ role: nextRole, active: nextActive })]);
+    await client.query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,'update','user',$2,$3)", [user.id, id, JSON.stringify({ role: nextRole, active: nextActive, ...(newPassword ? { password: "changed" } : {}) })]);
     await client.query("COMMIT");
     return NextResponse.json({ ok: true });
   } catch {

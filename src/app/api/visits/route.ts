@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { analyzeVisit } from "@/lib/visit-insights";
 import { query } from "@/lib/db";
+import { UUID_RE } from "@/lib/fmt";
 import { requireUser } from "@/lib/guard";
 import { accountMismatch } from "@/lib/account-check";
 import { visitSchema, visitedAtError } from "@/lib/validation";
@@ -22,7 +23,7 @@ export async function GET(req: Request) {
   const { user, denied } = await requireUser();
   if (denied) return denied;
   const { searchParams } = new URL(req.url);
-  const limit = Math.min(parseInt(searchParams.get("limit") || "30", 10) || 30, 100);
+  const limit = Math.min(Math.max(parseInt(searchParams.get("limit") || "30", 10) || 30, 1), 100);
   const offset = Math.max(parseInt(searchParams.get("offset") || "0", 10) || 0, 0);
   const doctorId = searchParams.get("doctorId");
   const status = searchParams.get("status");
@@ -30,6 +31,9 @@ export async function GET(req: Request) {
   const from = searchParams.get("from");
   const to = searchParams.get("to");
   const q = (searchParams.get("q")||"").trim();
+  const day = (v: string | null) => !v || (v.length <= 40 && Number.isFinite(Date.parse(v)));
+  if ((doctorId && !UUID_RE.test(doctorId)) || (repId && !UUID_RE.test(repId)) || !day(from) || !day(to) || (status && !/^[a-z_]{1,30}$/.test(status)) || offset > 1e6)
+    return NextResponse.json({ error: "قيمة غير صحيحة" }, { status: 400 });
 
   const conds: string[] = [];
   const vals: unknown[] = [];
@@ -37,7 +41,7 @@ export async function GET(req: Request) {
   // reps see only own visits
   if (user.role !== "admin") { conds.push(`v.sales_rep_id = $${idx}`); vals.push(user.id); idx++; }
   if (doctorId) { conds.push(`v.doctor_id = $${idx}`); vals.push(doctorId); idx++; }
-  if (status) { conds.push(`v.status = $${idx}`); vals.push(status); idx++; }
+  if (status) { conds.push(`v.status::text = $${idx}`); vals.push(status); idx++; }
   if (repId) { conds.push(`v.sales_rep_id = $${idx}`); vals.push(repId); idx++; }
   if (from) { conds.push(`v.visited_at >= $${idx}`); vals.push(new Date(from)); idx++; }
   if (to) { conds.push(`v.visited_at <= $${idx}`); vals.push(new Date(to)); idx++; }

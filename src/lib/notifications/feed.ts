@@ -30,7 +30,7 @@ export async function liveItems(u: Pick<SessionUser, "id" | "role" | "manager">)
     if (!u.manager) {
       const exp = await one("SELECT count(*)::int n FROM expenses WHERE status='pending'", []);
       if (exp) items.push({ key: "pendingExpenses", icon: "wallet", text: "مصروفات بانتظار اعتمادك", href: "/expenses?tab=review", count: exp, tone: "amber" });
-      const pw = await one("SELECT count(*)::int n FROM password_reset_requests WHERE handled_at IS NULL", []);
+      const pw = await one("SELECT count(*)::int n FROM password_reset_requests WHERE handled_at IS NULL AND requested_at > now() - interval '7 days'", []);
       if (pw) items.push({ key: "passwordResets", icon: "account", text: "طلبات إعادة تعيين كلمة المرور", href: "/admin/reps", count: pw, tone: "red" });
     }
   } else {
@@ -66,7 +66,7 @@ WHERE n.user_id=$1 AND n.is_read=false AND (
   OR (n.kind='sign_request' AND EXISTS (SELECT 1 FROM sign_requests s WHERE s.id::text=n.entity_id AND s.status<>'pending'))
   OR (n.kind='order_pending' AND EXISTS (SELECT 1 FROM visit_items vi WHERE vi.id=n.order_item_id AND vi.approval_status::text<>'pending'))
   OR (n.kind='collaboration_request' AND EXISTS (SELECT 1 FROM collaboration_requests c WHERE c.id::text=n.entity_id AND c.status<>'pending'))
-  OR (n.kind='password_reset_request' AND NOT EXISTS (SELECT 1 FROM password_reset_requests r WHERE r.handled_at IS NULL))
+  OR (n.kind='password_reset_request' AND NOT EXISTS (SELECT 1 FROM password_reset_requests r WHERE r.handled_at IS NULL AND r.requested_at > now() - interval '7 days'))
   OR (n.kind='daftra_sync_failed' AND EXISTS (SELECT 1 FROM daftra_sync s WHERE s.id=1 AND s.last_ok_at > n.created_at))
   OR (n.kind IN ('assigned','reminder','overdue') AND EXISTS (SELECT 1 FROM tasks t WHERE t.id=n.task_id AND (t.archived OR t.status::text NOT IN ('pending','in_progress'))))
   OR (n.kind IN ('morning_summary','smart_daily','plan_remind') AND n.created_at < now() - interval '20 hours')

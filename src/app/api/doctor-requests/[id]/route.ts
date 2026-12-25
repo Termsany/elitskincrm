@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { badId, validIds } from "@/lib/ids";
 import { requireAdmin } from "@/lib/guard";
 import { doctorUpdateFields, DOCTOR_REQUEST_FIELDS } from "@/lib/doctor-request-apply";
 import { notify } from "@/lib/notifications/notify";
@@ -9,6 +10,7 @@ const DUPLICATE = "يوجد طبيب مسجَّل بالاسم والعيادة 
 export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){
  const { user, denied } = await requireAdmin();
   if (denied) return denied;
+ if(!validIds(await params))return badId();
  const {id}=await params; const body=await req.json().catch(()=>null) as {status?:string;admin_note?:string;payload?:Record<string,unknown>}|null; const status=body?.status;
  if(status!==undefined&&status!=="approved"&&status!=="rejected")return NextResponse.json({error:"حالة غير صالحة"},{status:400});
  const clean=(input:Record<string,unknown>)=>Object.fromEntries(DOCTOR_REQUEST_FIELDS.map(k=>[k,String(input[k]??"").trim()]));
