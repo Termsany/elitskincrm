@@ -22,7 +22,7 @@ describe("fixed travel destinations", () => {
   });
 });
 
-describe.skipIf(!TEST_DB)(`fixed trips in the database${dbSkipNote}`, () => {
+describe.skipIf(!TEST_DB.ok)(`fixed trips in the database${dbSkipNote}`, () => {
   let db: typeof import("@/lib/db"); let rep = "", admin = ""; const made: string[] = []; const dests: string[] = [];
   beforeAll(async () => {
     db = await import("@/lib/db");

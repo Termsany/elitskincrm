@@ -10,7 +10,7 @@ it("a day is a Riyadh day", () => {
   expect(sameRiyadhDay("2026-12-20T20:30:00Z", "2026-12-20T21:30:00Z")).toBe(false);
 });
 
-describe.skipIf(!TEST_DB)(`one visit per doctor per day${dbSkipNote}`, () => {
+describe.skipIf(!TEST_DB.ok)(`one visit per doctor per day${dbSkipNote}`, () => {
   let db: typeof import("@/lib/db"); const reps: string[] = []; const docs: string[] = [];
   const as = (i: number) => mocks.session.mockResolvedValue({ id: reps[i], role: "sales_rep", name: "مندوب", product_ids: [] });
   const post = async (doctor: number, status: string, extra: Record<string, unknown> = {}) => {
