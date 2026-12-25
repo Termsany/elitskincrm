@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 import { query } from "@/lib/db";
 import { requireAdmin } from "@/lib/guard";
 import { hashPassword } from "@/lib/auth";
-import { logSecurity } from "@/lib/security-log";
+import { securityEvent } from "@/lib/security-log";
 import { UUID_RE } from "@/lib/fmt";
 
 const CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
@@ -36,6 +36,6 @@ export async function POST(req: Request) {
   await query("UPDATE users SET password_hash=$1, password_expires_at=now() + interval '24 hours' WHERE id=$2", [hash, row.user_id]);
   await query("DELETE FROM sessions WHERE user_id=$1", [row.user_id]);
   await query("UPDATE password_reset_requests SET handled_at=now(), handled_by=$2, outcome='reset' WHERE id=$1", [id, user.id]);
-  await logSecurity("password_reset", { userId: row.user_id, actorId: user.id, name: row.name });
+  await securityEvent("password_reset", user.id, { name: row.name }, row.user_id);
   return NextResponse.json({ ok: true, password });
 }

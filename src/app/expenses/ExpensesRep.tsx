@@ -13,8 +13,8 @@ type Doc = { id: string; name: string; clinic_name: string | null; city: string 
 const today = () => riyadhToday();
 const monthKey = (d: string) => d.slice(0, 7);
 const monthLabel = (k: string) => new Date(`${k}-15T12:00:00Z`).toLocaleDateString("ar-EG-u-nu-latn", { month: "long", year: "numeric" });
-type Form = { id?: string; category_id: string; amount: string; expense_date: string; merchant: string; description: string; tax_invoice: boolean; doctor_id: string; doctorQ: string; files: File[]; custody: boolean };
-const blank = (custody: boolean): Form => ({ category_id: "", amount: "", expense_date: today(), merchant: "", description: "", tax_invoice: false, doctor_id: "", doctorQ: "", files: [], custody });
+type Form = { id?: string; category_id: string; amount: string; expense_date: string; merchant: string; description: string; tax_invoice: boolean; doctor_id: string; doctorQ: string; files: File[]; custody: boolean; /** a fixed trip’s id, "other" for another place, "" when not chosen */ dest: string };
+const blank = (custody: boolean): Form => ({ category_id: "", amount: "", expense_date: today(), merchant: "", description: "", tax_invoice: false, doctor_id: "", doctorQ: "", files: [], custody, dest: "" });
 
 export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
   const toast = useToast();
@@ -42,7 +42,9 @@ export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
   const cat = cats.find(c => c.id === form?.category_id);
   const amountNum = Number(form?.amount || 0);
   const vat = form?.tax_invoice && amountNum > 0 ? Math.round(amountNum * 15 / 115 * 100) / 100 : 0;
-  const needsReceipt = !!cat && amountNum > cat.receipt_required_above;
+  const dests = cat?.destinations || [];
+  const fixed = dests.find(d => d.id === form?.dest) || null;
+  const needsReceipt = !!cat && !fixed && amountNum > cat.receipt_required_above;
   const docMatches = useMemo(() => { const q = (form?.doctorQ || "").trim().toLowerCase(); if (!q || form?.doctor_id) return []; return doctors.filter(d => `${d.name} ${d.clinic_name || ""}`.toLowerCase().includes(q)).slice(0, 6); }, [form?.doctorQ, form?.doctor_id, doctors]);
 
   async function save() {
@@ -50,7 +52,7 @@ export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
     if (needsReceipt && !form.files.length && !form.id) { toast("أرفق صورة الإيصال، فهي مطلوبة لهذا المبلغ", "error"); return; }
     setBusy(true);
     try {
-      const body = { category_id: form.category_id, amount: Number(form.amount), expense_date: form.expense_date, merchant: form.merchant, description: form.description, tax_invoice: form.tax_invoice, doctor_id: cat?.allows_doctor && form.doctor_id ? form.doctor_id : null, paid_from_custody: form.custody };
+      const body = { category_id: form.category_id, amount: Number(form.amount), expense_date: form.expense_date, merchant: form.merchant, description: form.description, tax_invoice: form.tax_invoice, doctor_id: cat?.allows_doctor && form.doctor_id ? form.doctor_id : null, paid_from_custody: form.custody, destination_id: fixed ? fixed.id : null };
       // no connection: a new expense waits on the device (with its receipt photos) and is sent when the connection is back
       const keep = async () => {
         await addToOutbox({ kind: "expense", label: `${form.description} · ${sar(Number(form.amount))}`, payload: body, files: form.files.map(f => ({ name: f.name, type: f.type, blob: f })) });
@@ -74,7 +76,7 @@ export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
     const r = await fetch(`/api/expenses/${e.id}`, { method: "DELETE" }); const j = await r.json().catch(() => null);
     if (!r.ok) toast(j?.error || "تعذر الحذف", "error"); else { toast("تم الحذف", "success"); setOpen(null); await load(); }
   }
-  const edit = (e: Exp) => setForm({ id: e.id, category_id: e.category_id, amount: String(e.amount), expense_date: e.expense_date, merchant: e.merchant, description: e.description, tax_invoice: e.vat_amount > 0, doctor_id: e.doctor_id || "", doctorQ: e.doctor_name || "", files: [], custody: e.paid_from_custody });
+  const edit = (e: Exp) => setForm({ id: e.id, category_id: e.category_id, amount: String(e.amount), expense_date: e.expense_date, merchant: e.merchant, description: e.description, tax_invoice: e.vat_amount > 0, doctor_id: e.doctor_id || "", doctorQ: e.doctor_name || "", files: [], custody: e.paid_from_custody, dest: e.destination_id || (cats.find(c => c.id === e.category_id)?.destinations?.length ? "other" : "") });
 
   return <div className="space-y-4">
     <section className="grid grid-cols-3 gap-2.5">
@@ -131,11 +133,19 @@ export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
         <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-[var(--border)] sm:hidden" />
         <div className="mb-4 flex items-center justify-between"><h2 className="text-[18px] font-semibold text-[var(--ink)]">{form.id ? "تعديل مصروف" : "مصروف جديد"}</h2><button type="button" onClick={() => setForm(null)} className="es-iconbtn es-iconbtn-sm" aria-label="إغلاق"><Icon name="x" size={18} /></button></div>
         <label className="block text-center"><span className="text-[12px] text-[var(--muted)]">المبلغ (شامل الضريبة)</span>
-          <div className="mt-1 flex items-baseline justify-center gap-2"><input inputMode="decimal" autoFocus value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value.replace(/[^\d.]/g, "") })} placeholder="0" className="es-num w-44 !bg-transparent text-center !text-4xl text-[var(--ink)] !outline-none" dir="ltr" /><span className="es-unit">ر.س</span></div>
+          <div className="mt-1 flex items-baseline justify-center gap-2"><input inputMode="decimal" autoFocus readOnly={!!fixed} value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value.replace(/[^\d.]/g, "") })} placeholder="0" className="es-num w-44 !bg-transparent text-center !text-4xl text-[var(--ink)] !outline-none" dir="ltr" /><span className="es-unit">ر.س</span></div>
         </label>
         <div className="mt-4 text-[12px] text-[var(--muted)]">البند</div>
-        <div className="mt-2 grid grid-cols-3 gap-2">{cats.map(c => { const on = form.category_id === c.id; return <button key={c.id} type="button" onClick={() => setForm({ ...form, category_id: c.id, doctor_id: c.allows_doctor ? form.doctor_id : "", doctorQ: c.allows_doctor ? form.doctorQ : "" })}
+        <div className="mt-2 grid grid-cols-3 gap-2">{cats.map(c => { const on = form.category_id === c.id; return <button key={c.id} type="button" onClick={() => c.id !== form.category_id && setForm({ ...form, category_id: c.id, dest: "", ...(fixed ? { amount: "", description: "" } : {}), doctor_id: c.allows_doctor ? form.doctor_id : "", doctorQ: c.allows_doctor ? form.doctorQ : "" })}
           aria-pressed={on} className={`flex flex-col items-center gap-1.5 rounded-2xl p-2.5 text-[11.5px] font-medium transition ${on ? "bg-[var(--accent-soft)] text-[var(--accent-text)] ring-2 ring-[var(--accent-strong)]" : "bg-[var(--surface)] text-[var(--ink-soft)] hover:bg-[var(--surface-2)]"}`}><CatIcon code={c.code} icon={c.icon} size={34} /><span className="leading-tight">{c.name}</span></button>; })}</div>
+        {dests.length > 0 && <div className="mt-4"><div className="text-[12px] text-[var(--muted)]">الوجهة</div>
+          <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="الوجهة">
+            {[...dests.map(d => ({ id: d.id, name: d.name, sub: sar(d.amount) })), { id: "other", name: "وجهة أخرى", sub: "اكتب المبلغ وأرفق الإيصال" }].map(d => { const on = form.dest === d.id, hit = dests.find(x => x.id === d.id);
+              return <button key={d.id} type="button" aria-pressed={on} onClick={() => !on && setForm({ ...form, dest: d.id, ...(hit ? { amount: String(hit.amount), description: `سفر إلى ${hit.name}`, tax_invoice: false } : fixed ? { amount: "", description: "" } : {}) })}
+                className={`min-h-14 rounded-2xl px-3 py-2 text-right transition ${on ? "bg-[var(--accent-soft)] text-[var(--accent-text)] ring-2 ring-[var(--accent-strong)]" : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-2)]"}`}><span className="block text-sm font-medium">{d.name}</span><span className="block text-[11.5px] text-[var(--muted)]">{d.sub}</span></button>; })}
+          </div>
+          {fixed && <p className="mt-2 text-[11.5px] text-[var(--muted)]">مبلغ ثابت لهذه الوجهة، ولا يحتاج إلى إيصال.</p>}
+        </div>}
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           <label className="min-w-0 text-[12px] text-[var(--muted)]">التاريخ<input type="date" max={today()} value={form.expense_date} onChange={e => setForm({ ...form, expense_date: e.target.value })} className={`${FIELD} mt-1`} /></label>
           <label className="min-w-0 text-[12px] text-[var(--muted)]">الجهة أو المحل<input value={form.merchant} onChange={e => setForm({ ...form, merchant: e.target.value })} placeholder="مثل: محطة ساسكو" className={`${FIELD} mt-1`} /></label>
@@ -145,11 +155,11 @@ export default function ExpensesRep({ doctors }: { doctors: Doc[] }) {
           <input value={form.doctorQ} onChange={e => setForm({ ...form, doctorQ: e.target.value, doctor_id: "" })} placeholder="ابحث باسم الطبيب أو العيادة" className={`${FIELD} mt-1`} /></label>
           {docMatches.length > 0 && <div className="absolute inset-x-0 z-10 mt-1 overflow-hidden rounded-2xl bg-[var(--surface)] p-1 shadow-[0_12px_32px_-16px_color-mix(in_oklab,var(--ink)_40%,transparent)] ring-1 ring-[var(--border)]">{docMatches.map(d => <button key={d.id} type="button" onClick={() => setForm({ ...form, doctor_id: d.id, doctorQ: d.name })} className="block w-full rounded-xl px-3 py-2 text-right text-sm hover:bg-[var(--surface-2)]"><b className="font-medium text-[var(--ink)]">{d.name}</b><span className="text-[11px] text-[var(--muted)]"> · {d.clinic_name || ""} {d.city || ""}</span></button>)}</div>}
         </div>}
-        <label className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-[var(--surface)] px-3 py-3 text-[13px] font-medium text-[var(--ink)]"><span>فاتورة ضريبية (تتضمن رقمًا ضريبيًا)</span><input type="checkbox" checked={form.tax_invoice} onChange={e => setForm({ ...form, tax_invoice: e.target.checked })} className="h-5 w-5 accent-[var(--accent-strong)]" /></label>
+        {!fixed && <label className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-[var(--surface)] px-3 py-3 text-[13px] font-medium text-[var(--ink)]"><span>فاتورة ضريبية (تتضمن رقمًا ضريبيًا)</span><input type="checkbox" checked={form.tax_invoice} onChange={e => setForm({ ...form, tax_invoice: e.target.checked })} className="h-5 w-5 accent-[var(--accent-strong)]" /></label>}
         {(custody !== null && (custody > 0 || form.custody)) && <label className="mt-2 flex items-center justify-between gap-2 rounded-2xl bg-[var(--surface)] px-3 py-3 text-[13px] font-medium text-[var(--ink)]"><span>مدفوع من العهدة <span className="font-normal text-[var(--muted)]">· المتاح {sar(custody)}</span></span><input type="checkbox" checked={form.custody} onChange={e => setForm({ ...form, custody: e.target.checked })} className="h-5 w-5 accent-[var(--accent-strong)]" /></label>}
         {vat > 0 && <div className="mt-1 px-1 text-[11px] text-[var(--muted)]">الضريبة 15%: <b>{sar(vat)}</b> · قبل الضريبة: <b>{sar(Math.round((amountNum - vat) * 100) / 100)}</b></div>}
         <ReceiptPicker files={form.files} onChange={files => setForm({ ...form, files })} required={needsReceipt} editing={!!form.id} />
-        <button type="button" disabled={busy || !form.category_id || !(amountNum > 0) || form.description.trim().length < 3} onClick={() => void save()} className="es-btn-accent mt-4 w-full !min-h-12 text-base active:scale-[.98] disabled:opacity-40">{busy ? "جارٍ الحفظ…" : form.id ? "حفظ التعديل" : "إرسال للاعتماد"}</button>
+        <button type="button" disabled={busy || !form.category_id || (dests.length > 0 && !form.dest) || !(amountNum > 0) || form.description.trim().length < 3} onClick={() => void save()} className="es-btn-accent mt-4 w-full !min-h-12 text-base active:scale-[.98] disabled:opacity-40">{busy ? "جارٍ الحفظ…" : form.id ? "حفظ التعديل" : "إرسال للاعتماد"}</button>
       </div>
     </div>}
   </div>;

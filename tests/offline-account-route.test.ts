@@ -44,6 +44,9 @@ afterAll(async () => {
   await db?.end();
 });
 
+/** One visit per doctor per day: what earlier tests recorded moves to the day before. */
+const earlierDay = () => db!.query("UPDATE visits SET visited_at = visited_at - interval '1 day' WHERE sales_rep_id=$1", [repA]);
+
 describe.skipIf(!reachable)("queued work and the signed-in account (PostgreSQL)", () => {
   const visit = (key: string) => ({ doctorId: doctor, notes: "زيارة محفوظة على الجهاز للاختبار", status: "completed", idempotencyKey: key, visitedAt: new Date().toISOString(),
     presentedProducts: [{ productId: product, reaction: "interested" }], sampleItems: [{ productId: product, quantity: 2, purpose: "personal_use" }] });
@@ -75,7 +78,7 @@ describe.skipIf(!reachable)("queued work and the signed-in account (PostgreSQL)"
     expect(await count("SELECT count(*) n FROM visit_presented_products WHERE visit_id=$1", [first.body.id])).toBe(1);
   });
   it("a check-in sent before its visit gives the visit its time; the re-sent check-in is recorded once", async () => {
-    as(repA, "a");
+    as(repA, "a"); await earlierDay();
     const clientKey = randomUUID(), arrived = new Date(Date.now() - 40 * 60 * 1000).toISOString();
     const c1 = await post("checkins", { doctorId: doctor, clientKey, checkedInAt: arrived }, repA);
     const c2 = await post("checkins", { doctorId: doctor, clientKey, checkedInAt: arrived }, repA);
@@ -88,7 +91,7 @@ describe.skipIf(!reachable)("queued work and the signed-in account (PostgreSQL)"
     expect(await count("SELECT count(*) n FROM visit_checkins WHERE rep_id=$1 AND client_key=$2", [repA, clientKey])).toBe(1);
   });
   it("a request without the account header (older builds) still works", async () => {
-    as(repA, "a");
+    as(repA, "a"); await earlierDay();
     expect((await post("visits", visit(randomUUID()))).status).toBe(201);
   });
 });

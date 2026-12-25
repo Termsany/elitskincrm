@@ -18,15 +18,16 @@ describe("new password rules", () => {
 
 describe.skipIf(!process.env.DATABASE_URL)("sign-in security (test database)", () => {
   const EMAIL = "sec-login@test.local", PW = "synthetic-Pass-1", OWNER = "sec-owner@test.local";
-  let query: typeof import("@/lib/db")["query"], login: (r: Request) => Promise<Response>, reset: (r: Request) => Promise<Response>, resets: () => Promise<Response>, id = "", owner = "";
+  let query: typeof import("@/lib/db")["query"], pool: typeof import("@/lib/db")["pool"], login: (r: Request) => Promise<Response>, reset: (r: Request) => Promise<Response>, resets: () => Promise<Response>, id = "", owner = "";
   const clear = async () => {
-    await query("DELETE FROM login_attempts WHERE key LIKE 'login:%203.0.113.%' OR key LIKE 'login:%198.51.100.%' OR key=$1", [`login:user:${id}`]);
-    await query("DELETE FROM audit_logs WHERE entity='security' AND (entity_id=ANY($1) OR details LIKE '%203.0.113.%')", [[id, owner]]);
+    await query("DELETE FROM login_attempts WHERE key LIKE 'login:%203.0.113.%' OR key LIKE 'login:%198.51.100.%' OR key=$1", [`login:acct-all:${EMAIL}`]);
+    const c = await pool.connect(); // the log is append-only: test rows go inside a transaction that says so
+    try { await c.query("BEGIN"); await c.query("SET LOCAL app.audit_maintenance = 'on'"); await c.query("DELETE FROM audit_logs WHERE entity='security' AND (entity_id=ANY($1) OR details LIKE '%203.0.113.%')", [[id, owner]]); await c.query("COMMIT"); } finally { c.release(); }
     await query("DELETE FROM password_reset_requests WHERE user_id=$1", [id]);
   };
   beforeAll(async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    ({ query } = await import("@/lib/db")); const { hashPassword } = await import("@/lib/auth");
+    ({ query, pool } = await import("@/lib/db")); const { hashPassword } = await import("@/lib/auth");
     ({ POST: login } = await import("@/app/api/auth/login/route")); ({ POST: reset, GET: resets } = await import("@/app/api/admin/password-resets/route"));
     const add = async (n: string, e: string, role: string) => (await query<{ id: string }>("INSERT INTO users(name,email,password_hash,role,job_title) VALUES($1,$2,$3,$4::user_role,'') RETURNING id", [n, e, await hashPassword(PW), role])).rows[0].id;
     await query("DELETE FROM users WHERE email=ANY($1)", [[EMAIL, OWNER]]);
@@ -41,7 +42,7 @@ describe.skipIf(!process.env.DATABASE_URL)("sign-in security (test database)", (
   it("records wrong passwords, the block and the sign-in, without the password or an unknown e-mail", async () => {
     for (let i = 0; i < 6; i++) await post("203.0.113.1", "typed-secret-pass");
     expect((await post("198.51.100.1", PW)).status).toBe(200);
-    expect(await actions()).toEqual([...Array(5).fill("login_failed"), "login_blocked", "login"]);
+    expect(await actions()).toEqual([...Array(5).fill("login_failed"), "login_locked", "login_ok"]);
     await post("203.0.113.2", "typed-secret-pass", "nobody-here@test.local");
     const all = JSON.stringify((await query("SELECT * FROM audit_logs WHERE entity='security'")).rows);
     expect(all).not.toMatch(/typed-secret|nobody-here/);

@@ -18,6 +18,7 @@ import { riyadhToday } from "@/lib/riyadh-day";
 import { isDoneStatus } from "@/lib/visit-workflow";
 import { inScope, SCOPE_ERROR } from "@/lib/product-scope";
 import { autoLink } from "@/lib/plan-links";
+import { sameDayVisitError } from "@/lib/visit-same-day";
 
 export async function GET(req: Request) {
   const { user, denied } = await requireUser();
@@ -104,6 +105,18 @@ export async function POST(req: Request) {
     await client.query("BEGIN");
     const { lat, lng, accuracy_m, follow_up_at, follow_up_note } = parsed.data as Record<string,unknown>;
     const key = idempotencyKey || null;
+    // sent again after a lost answer: the first copy, before the same-day rule sees it as a second visit
+    if (key) {
+      const sent = await client.query("SELECT id FROM visits WHERE sales_rep_id=$1 AND idempotency_key=$2", [user.id, key]);
+      if (sent.rows[0]) { await client.query("COMMIT"); return NextResponse.json({ id: sent.rows[0].id, duplicate: true }, { status: 200 }); }
+    }
+    const twice = await sameDayVisitError(client, { repId: user.id, doctorId, at: visitedAt ? new Date(visitedAt as unknown as string) : new Date(), status });
+    if (twice) {
+      // the same visit sent twice at once: the other request saved it while this one waited for the lock
+      const sent = key ? await client.query("SELECT id FROM visits WHERE sales_rep_id=$1 AND idempotency_key=$2", [user.id, key]) : null;
+      await client.query("ROLLBACK");
+      return sent?.rows[0] ? NextResponse.json({ id: sent.rows[0].id, duplicate: true }, { status: 200 }) : NextResponse.json({ error: twice, code: "same_day" }, { status: 409 });
+    }
     const v = await client.query("INSERT INTO visits(doctor_id, sales_rep_id, visited_at, notes, status, lat, lng, accuracy_m, follow_up_at, follow_up_note, idempotency_key, outcome) VALUES($1,$2,COALESCE($3, now()),$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (sales_rep_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id",
       [doctorId, user.id, visitedAt ? new Date(visitedAt as unknown as string) : null, notes, status,
        (lat as number) ?? null, (lng as number) ?? null, (accuracy_m as number) ?? null,

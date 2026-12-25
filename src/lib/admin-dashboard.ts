@@ -123,14 +123,14 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
 }
 
 /** Global search for the command palette. */
-export async function globalSearch(q: string) {
+export async function globalSearch(q: string, manager = false) {
   const like = `%${q.trim()}%`;
   if (q.trim().length < 2) return [];
   const [docs, reps, prods, files] = await Promise.all([
     query(`SELECT id::text id, name, COALESCE(clinic_name,'') || COALESCE(' · ' || NULLIF(city,''),'') sub, classification FROM doctors WHERE status='active' AND (name ILIKE $1 OR clinic_name ILIKE $1 OR phone ILIKE $1) ORDER BY name LIMIT 6`, [like]),
     query(`SELECT id::text id, name, COALESCE(email,'') sub FROM users WHERE role='sales_rep' AND active AND (name ILIKE $1 OR email ILIKE $1) ORDER BY name LIMIT 4`, [like]),
     query(`SELECT id::text id, name, COALESCE(category,'') sub FROM products WHERE name ILIKE $1 ORDER BY name LIMIT 4`, [like]),
-    query(`SELECT id::text id, name, folder sub FROM library_files WHERE deleted_at IS NULL AND name ILIKE $1 ORDER BY created_at DESC LIMIT 5`, [like]),
+    query(`SELECT id::text id, name, folder sub FROM library_files WHERE deleted_at IS NULL AND name ILIKE $1 AND ($2::boolean IS NOT TRUE OR visibility='team') ORDER BY created_at DESC LIMIT 5`, [like, manager]),
   ]);
   return [
     ...docs.rows.map(r => ({ kind: "doctor", icon: "🩺", title: r.name, sub: `${r.classification ? `${r.classification} · ` : ""}${r.sub}`, href: `/doctors?q=${encodeURIComponent(r.name)}` })),

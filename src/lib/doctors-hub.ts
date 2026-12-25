@@ -32,10 +32,10 @@ export async function hubDoctors(u: { id: string; role: string }, days: number, 
   const [r, hot] = await Promise.all([query<HubDoctor>(`
     WITH v AS (SELECT v.* FROM visits v WHERE true ${vRep}),
     agg AS (SELECT v.doctor_id,
-        count(*) FILTER (WHERE v.visited_at > now() - make_interval(days => $1::int))::int visits,
+        count(*) FILTER (WHERE v.visited_at > now() - make_interval(days => $1::int) AND ${isDone()})::int visits,
         count(*) FILTER (WHERE v.visited_at > now() - make_interval(days => $1::int) AND ${isDone()})::int completed,
-        count(*)::int total_visits, max(v.visited_at) FILTER (WHERE ${isDone()}) last_visit,
-        string_agg(DISTINCT u.name, '، ') FILTER (WHERE v.visited_at > now() - make_interval(days => $1::int)) reps
+        count(*) FILTER (WHERE ${isDone()})::int total_visits, max(v.visited_at) FILTER (WHERE ${isDone()}) last_visit,
+        string_agg(DISTINCT u.name, '، ') FILTER (WHERE v.visited_at > now() - make_interval(days => $1::int) AND ${isDone()}) reps
       FROM v JOIN users u ON u.id=v.sales_rep_id GROUP BY v.doctor_id),
     lastv AS (SELECT DISTINCT ON (v.doctor_id) v.doctor_id, u.name last_rep, NULLIF(btrim(v.notes),'') last_note FROM v JOIN users u ON u.id=v.sales_rep_id WHERE ${isDone()} ORDER BY v.doctor_id, v.visited_at DESC),
     items AS (SELECT v.doctor_id, COALESCE(sum(vi.quantity) FILTER (WHERE vi.kind='sample'),0)::int samples, COALESCE(sum(vi.quantity) FILTER (WHERE vi.kind='order'),0)::int orders

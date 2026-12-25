@@ -31,7 +31,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
     "PATCH /api/admin/expenses/categories", "GET /api/admin/expenses/export", "POST /api/admin/expenses/review", "DELETE /api/admin/finance/ai/settings",
     "GET /api/admin/finance/ai/settings", "POST /api/admin/finance/ai/settings", "PUT /api/admin/finance/ai/settings", "GET /api/admin/finance/branches",
     "POST /api/admin/finance/branches", "PUT /api/admin/finance/branches", "GET /api/admin/finance/links", "POST /api/admin/finance/links",
-    "PUT /api/admin/finance/links", "GET /api/admin/merge", "POST /api/admin/merge", "PUT /api/admin/merge", "POST /api/admin/owner-alerts",
+    "PUT /api/admin/finance/links", "POST /api/admin/expenses/destinations", "PATCH /api/admin/expenses/destinations", "GET /api/admin/merge", "POST /api/admin/merge", "PUT /api/admin/merge", "POST /api/admin/owner-alerts",
     "GET /api/admin/password-resets", "POST /api/admin/password-resets", "POST /api/admin/products", "DELETE /api/admin/products/[id]", "PATCH /api/admin/products/[id]",
     "POST /api/admin/products/[id]/brochures", "DELETE /api/admin/products/[id]/image", "GET /api/admin/products/[id]/image", "POST /api/admin/products/[id]/image",
     "DELETE /api/admin/products/brochures/[bid]", "PATCH /api/admin/products/brochures/[bid]", "POST /api/admin/products/reorder", "GET /api/admin/products/studio",

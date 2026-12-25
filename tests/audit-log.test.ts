@@ -18,7 +18,10 @@ describe.skipIf(!TEST_DB.ok)("the audit log reader (PostgreSQL)", () => {
   beforeAll(async () => {
     c = await openTx();
     actor = (await c.query("INSERT INTO users(name,email,password_hash,role) VALUES('Audit Owner','audit-owner@test.local','x','admin') RETURNING id")).rows[0].id;
+    // the log is append-only (migration 122); this rolled-back transaction clears it the way an operator would
+    await c.query("SET LOCAL app.audit_maintenance = 'on'");
     await c.query("DELETE FROM audit_logs");
+    await c.query("SET LOCAL app.audit_maintenance = 'off'");
     await c.query(`INSERT INTO audit_logs(actor_id, action, entity, entity_id, details, created_at) VALUES
       ($1,'weights','rep_score','','{"sales":60}', now() - interval '1 hour'),
       ($1,'update','doctor','d1','name', now() - interval '2 days'),

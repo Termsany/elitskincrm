@@ -5,7 +5,7 @@ import { query } from "@/lib/db";
 import { verifyPassword, hashPassword } from "@/lib/auth";
 import { getClientIp } from "@/lib/client-ip";
 import { passwordProblem } from "@/lib/password-policy";
-import { logSecurity } from "@/lib/security-log";
+import { securityEvent } from "@/lib/security-log";
 import { hitRateLimitDb } from "@/lib/rate-limit";
 const LIMIT = 5, WINDOW_MS = 15 * 60 * 1000;
 export async function POST(req: Request){
@@ -24,7 +24,7 @@ export async function POST(req: Request){
   const r = await query("SELECT password_hash FROM users WHERE id=$1", [user.id]);
   const ok = await verifyPassword(cur, r.rows[0].password_hash);
   if (!ok) {
-    await logSecurity("password_change_failed", { userId: user.id, actorId: user.id, ip: getClientIp(req) });
+    await securityEvent("password_change_failed", user.id, { ip: getClientIp(req) });
     return NextResponse.json({ error: "كلمة المرور الحالية غير صحيحة" }, { status: 400 });
   }
   const h = await hashPassword(nw);

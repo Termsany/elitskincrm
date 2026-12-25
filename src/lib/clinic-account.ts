@@ -1,3 +1,4 @@
+import { isDone } from "@/lib/rep-metrics";
 import { query } from "@/lib/db";
 import { clientsOfClinicSql, clinicsOfClientSql } from "@/lib/clinic-groups";
 import { addDays } from "@/lib/fmt";
@@ -126,7 +127,7 @@ type Decline = { client_id: number; name: string; doctor_id: string | null; clin
 /** Linked customers that stopped ordering or are buying clearly less — for one rep, or everyone (repId null). */
 export async function decliningClients(repId: string | null, today: string, opts: { ownProducts?: boolean } = {}): Promise<Decline[]> {
   const links = (await query<{ client_id: string; name: string | null; rep_id: string | null; rep_name: string | null; clinic_id: string | null; clinic_name: string | null; doctor_id: string | null }>(`SELECT l.client_id, (SELECT max(client_name) FROM daftra_invoices i WHERE i.client_id = l.client_id) name, l.rep_id, u.name rep_name, l.clinic_id, c.name clinic_name,
-      (SELECT d.id FROM doctors d LEFT JOIN visits v ON v.doctor_id = d.id AND v.sales_rep_id = l.rep_id WHERE d.clinic_id IN ${clinicsOfClientSql("l.client_id")} GROUP BY d.id ORDER BY count(v.id) DESC, d.id LIMIT 1) doctor_id
+      (SELECT d.id FROM doctors d LEFT JOIN visits v ON v.doctor_id = d.id AND v.sales_rep_id = l.rep_id AND ${isDone()} WHERE d.clinic_id IN ${clinicsOfClientSql("l.client_id")} GROUP BY d.id ORDER BY count(v.id) DESC, d.id LIMIT 1) doctor_id
     FROM daftra_client_links l LEFT JOIN users u ON u.id = l.rep_id LEFT JOIN clinics c ON c.id = l.clinic_id ${repId ? "WHERE l.rep_id = $1" : ""}`, repId ? [repId] : [])).rows;
   if (!links.length) return [];
   const data = await load(links.map(l => Number(l.client_id)), opts.ownProducts ? repId : null);

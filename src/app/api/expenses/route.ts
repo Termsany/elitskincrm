@@ -44,8 +44,8 @@ export async function POST(req: Request) {
     if (x.doctor_id && !(await query("SELECT 1 FROM doctors WHERE id=$1", [x.doctor_id])).rowCount) throw new ExpenseError("الطبيب غير موجود");
     const id = await transaction(async c => {
       if (x.paid_from_custody) await checkCustodyFunds(c, user.id, x.amount);
-      const r = await c.query(`INSERT INTO expenses(rep_id, category_id, expense_date, amount, vat_amount, merchant, description, doctor_id, paid_from_custody, client_key)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`, [user.id, x.category_id, x.expense_date, x.amount, x.vat_amount, x.merchant, x.description, x.doctor_id, x.paid_from_custody, clientKey]);
+      const r = await c.query(`INSERT INTO expenses(rep_id, category_id, expense_date, amount, vat_amount, merchant, description, doctor_id, paid_from_custody, client_key, destination_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, [user.id, x.category_id, x.expense_date, x.amount, x.vat_amount, x.merchant, x.description, x.doctor_id, x.paid_from_custody, clientKey, x.destination_id]);
       return r.rows[0].id as string;
     });
     await notify({ kind: "expense_pending", to: { group: "admins" }, entity: { type: "expense", id }, message: `${user.name} سجّل مصروفًا بقيمة ${x.amount.toLocaleString("en-US")} ريال ويحتاج إلى اعتماد` });
