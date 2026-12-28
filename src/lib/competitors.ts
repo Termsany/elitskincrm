@@ -3,6 +3,7 @@ import { query, transaction } from "@/lib/db";
 import { addDays } from "@/lib/fmt";
 import { similarity } from "@/lib/collections";
 import { competitorKey, rankCompetitors, topCounts, type CompetitorEntry, type Mention, type Usage } from "@/lib/competitors-core";
+import { visitCitySql, visitClinicNameSql, visitClinicSql } from "@/lib/visit-clinic";
 
 /** Competitor intelligence: the catalog, the entries saved with a visit and the owner / sales manager view (rules in lib/competitors-core). */
 
@@ -70,7 +71,7 @@ export async function doctorCompetitors(doctorId: string, ownProducts: string[] 
           AND ($2::uuid[] IS NULL OR EXISTS (SELECT 1 FROM competitor_product_targets t WHERE t.competitor_product_id=p.id AND t.product_id = ANY($2::uuid[]))) THEN p.id::text END card
       FROM visit_competitors vc JOIN visits v ON v.id=vc.visit_id JOIN doctors d ON d.id=v.doctor_id
       LEFT JOIN competitor_products p ON p.id=vc.competitor_product_id LEFT JOIN competitor_companies c ON c.id=p.company_id
-      WHERE v.doctor_id=$1 OR d.clinic_id=(SELECT clinic_id FROM doctors WHERE id=$1)
+      WHERE v.doctor_id=$1 OR ${visitClinicSql()} IN (SELECT clinic_id FROM doctor_clinic_links WHERE doctor_id=$1)
       ORDER BY COALESCE(vc.competitor_product_id::text, vc.norm_name), v.visited_at DESC) x
     ORDER BY (usage='current') DESC, day DESC LIMIT 12`, [doctorId, ownProducts]);
   return r.rows;
@@ -108,13 +109,13 @@ export async function competitorReport(days: number, today: string) {
   const [mentions, using, catalog] = await Promise.all([
     query<{ pid: string; usage: Usage; price: number | null; offer: string; at: string; day: string; clinic: string; city: string; rep: string; doctor: string; doctor_id: string; clinic_name: string }>(`
       SELECT vc.competitor_product_id::text pid, vc.usage, vc.price::float8 price, vc.offer, v.visited_at::text AS at, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day,
-        COALESCE(d.clinic_id::text, d.id::text) clinic, COALESCE(d.city,'') city, u.name rep, d.name doctor, d.id::text doctor_id, COALESCE(d.clinic_name,'') clinic_name
+        COALESCE(${visitClinicSql()}::text, d.id::text) clinic, COALESCE(${visitCitySql()},'') city, u.name rep, d.name doctor, d.id::text doctor_id, COALESCE(${visitClinicNameSql()},'') clinic_name
       FROM visit_competitors vc JOIN visits v ON v.id=vc.visit_id JOIN doctors d ON d.id=v.doctor_id JOIN users u ON u.id=v.sales_rep_id
       WHERE vc.competitor_product_id IS NOT NULL AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $1::date AND $2::date ORDER BY v.visited_at DESC`, [prevFrom, today]),
     // who uses it now: each doctor's latest report of each product says «يستخدمه حاليًا»
     query<{ pid: string; day: string; doctor: string; doctor_id: string; clinic: string; clinic_name: string; city: string; rep: string; price: number | null }>(`
       SELECT * FROM (SELECT DISTINCT ON (vc.competitor_product_id, v.doctor_id) vc.competitor_product_id::text pid, vc.usage, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day,
-          d.name doctor, d.id::text doctor_id, COALESCE(d.clinic_id::text, d.id::text) clinic, COALESCE(d.clinic_name,'') clinic_name, COALESCE(d.city,'') city, u.name rep, vc.price::float8 price
+          d.name doctor, d.id::text doctor_id, COALESCE(${visitClinicSql()}::text, d.id::text) clinic, COALESCE(${visitClinicNameSql()},'') clinic_name, COALESCE(${visitCitySql()},'') city, u.name rep, vc.price::float8 price
         FROM visit_competitors vc JOIN visits v ON v.id=vc.visit_id JOIN doctors d ON d.id=v.doctor_id JOIN users u ON u.id=v.sales_rep_id
         WHERE vc.competitor_product_id IS NOT NULL ORDER BY vc.competitor_product_id, v.doctor_id, v.visited_at DESC) x
       WHERE usage='current' ORDER BY day DESC`),

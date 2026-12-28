@@ -10,6 +10,7 @@ import { repDay } from "@/lib/home-core";
 export const DAY_RE = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export { UUID_RE };
 import { riyadhToday } from "@/lib/riyadh-day";
+import { visitCitySql, visitClinicNameSql, visitClinicSql } from "@/lib/visit-clinic";
 export { riyadhToday };
 
 export function periodRange(period: string, from?: string | null, to?: string | null) {
@@ -124,7 +125,7 @@ export async function enrichedVisits(f: VFilter): Promise<EVisit[]> {
   const rows = (await query(`
     SELECT v.id::text id, v.visited_at, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, to_char(v.visited_at AT TIME ZONE 'Asia/Riyadh','HH24:MI') hm,
       v.status::text status, COALESCE(v.notes,'') notes, v.lat, v.lng, v.accuracy_m, v.follow_up_at::text follow_up_at, v.follow_up_note,
-      v.sales_rep_id::text rep_id, u.name rep_name, d.id::text doctor_id, d.name doctor_name, COALESCE(d.clinic_name,'') clinic_name, d.clinic_id::text clinic_id, COALESCE(d.city,'') city, d.classification, d.specialty,
+      v.sales_rep_id::text rep_id, u.name rep_name, d.id::text doctor_id, d.name doctor_name, COALESCE(${visitClinicNameSql()},'') clinic_name, ${visitClinicSql()}::text clinic_id, COALESCE(${visitCitySql()},'') city, d.classification, d.specialty,
       COALESCE((SELECT json_agg(json_build_object('product_id',pp.product_id,'name',pr.name,'reaction',COALESCE(pp.reaction,''))) FROM visit_presented_products pp JOIN products pr ON pr.id=pp.product_id WHERE pp.visit_id=v.id),'[]'::json) presented,
       (SELECT count(*) FROM visit_items vi WHERE vi.visit_id=v.id AND vi.kind='sample')::int samples,
       (SELECT count(*) FROM visit_items vi WHERE vi.visit_id=v.id AND vi.kind='order')::int orders,
@@ -138,7 +139,7 @@ export async function enrichedVisits(f: VFilter): Promise<EVisit[]> {
     ORDER BY v.visited_at DESC LIMIT ${VISIT_CAP}`, vals)).rows as Array<Record<string, any>>;
   if (!rows.length) return [];
   const reps = [...new Set(rows.map(r => r.rep_id))];
-  const hist = (await query(`SELECT v.id::text id, v.sales_rep_id::text rep, d.id::text doctor_id, d.clinic_id::text clinic_id, d.clinic_name, v.visited_at, v.lat, v.lng, v.accuracy_m
+  const hist = (await query(`SELECT v.id::text id, v.sales_rep_id::text rep, d.id::text doctor_id, ${visitClinicSql()}::text clinic_id, ${visitClinicNameSql()} clinic_name, v.visited_at, v.lat, v.lng, v.accuracy_m
     FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE v.lat IS NOT NULL AND v.lng IS NOT NULL AND v.status::text<>'cancelled' AND v.visited_at > now() - interval '365 days' AND v.sales_rep_id = ANY($1::uuid[])`, [reps])).rows as Array<Record<string, any>>;
   const pts: Pt[] = hist.map(h => ({ id: h.id, rep: h.rep, key: clinicKey(h.clinic_id, h.clinic_name, h.doctor_id), t: new Date(h.visited_at).getTime(), lat: h.lat, lng: h.lng, acc: h.accuracy_m }));
   const bursts = findBursts(pts);

@@ -2,6 +2,7 @@
 import { isDone } from "@/lib/rep-metrics";
 import { query } from "@/lib/db";
 import { activeReps } from "@/lib/reps";
+import { visitClinicSql } from "@/lib/visit-clinic";
 
 
 const STOP = new Set(["شركة", "مؤسسة", "مجمع", "مجموعة", "عيادات", "عيادة", "مركز", "مستشفى", "طبي", "الطبي", "الطبية", "طبية", "لطب", "وتقويم", "و", "ال", "co", "company", "clinic", "clinics", "center", "centre", "medical", "complex", "group", "hospital", "polyclinic", "est", "ltd", "the", "for", "and", "of",
@@ -37,11 +38,11 @@ export async function clientLinks(today: string) {
       WITH cn AS (SELECT id, lower(btrim(name)) k FROM clinics WHERE active),
       vk AS (SELECT DISTINCT v.id, v.sales_rep_id, x.clinic_id FROM visits v JOIN doctors d ON d.id=v.doctor_id
           JOIN users u ON u.id=v.sales_rep_id AND u.role='sales_rep' AND u.active
-          CROSS JOIN LATERAL (SELECT d.clinic_id WHERE d.clinic_id IS NOT NULL UNION ALL SELECT cn.id FROM cn WHERE cn.k=lower(btrim(d.clinic_name))) x(clinic_id)
+          CROSS JOIN LATERAL (SELECT ${visitClinicSql()} WHERE ${visitClinicSql()} IS NOT NULL UNION ALL SELECT cn.id FROM cn WHERE v.clinic_id IS NULL AND cn.k=lower(btrim(d.clinic_name))) x(clinic_id)
           WHERE v.visited_at > now() - interval '180 days' AND ${isDone()}),
       top AS (SELECT DISTINCT ON (vk.clinic_id) vk.clinic_id, vk.sales_rep_id rep_id, u.name rep_name FROM vk JOIN users u ON u.id=vk.sales_rep_id
           GROUP BY vk.clinic_id, vk.sales_rep_id, u.name ORDER BY vk.clinic_id, count(*) DESC),
-      docs AS (SELECT clinic_id, count(*)::int n FROM doctors WHERE clinic_id IS NOT NULL GROUP BY clinic_id)
+      docs AS (SELECT clinic_id, count(*)::int n FROM doctor_clinic_links GROUP BY clinic_id)
       SELECT c.id, c.name, c.city, top.rep_id, top.rep_name, COALESCE(docs.n, 0)::int docs
       FROM clinics c LEFT JOIN top ON top.clinic_id=c.id LEFT JOIN docs ON docs.clinic_id=c.id WHERE c.active ORDER BY docs DESC, c.name`),
     activeReps(),

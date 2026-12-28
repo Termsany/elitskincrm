@@ -9,6 +9,7 @@ import { addDays, pct, sar } from "@/lib/fmt";
 import { isDone, visitDay } from "@/lib/rep-metrics";
 import { pendingPlanSql } from "@/lib/admin-pending";
 import { sampleRates } from "@/lib/doctor-stages";
+import { visitCitySql, visitClinicSql } from "@/lib/visit-clinic";
 
 /**
  * The decision reports: one loader per view (summary, sales, reps, market, money), all on the same filters.
@@ -105,8 +106,8 @@ async function clinicSales(f: HubFilters) {
   return (await query<{ clinic_id: string; clinic_name: string; rep_name: string; sales: number; units: number; visits: number; last_visit: string | null }>(
     `SELECT s.clinic_id::text clinic_id, c.name clinic_name, COALESCE(u.name,'—') rep_name,
             SUM(s.value)::float8 sales, SUM(s.quantity)::float8 units,
-            (SELECT count(*) FROM visits v JOIN doctors d ON d.id = v.doctor_id WHERE d.clinic_id = s.clinic_id AND ${isDone()} AND ${visitDay()} BETWEEN $1::date AND $2::date)::int visits,
-            (SELECT max(${visitDay("v2")})::text FROM visits v2 JOIN doctors d2 ON d2.id = v2.doctor_id WHERE d2.clinic_id = s.clinic_id AND ${isDone("v2")}) last_visit
+            (SELECT count(*) FROM visits v JOIN doctors d ON d.id = v.doctor_id WHERE ${visitClinicSql()} = s.clinic_id AND ${isDone()} AND ${visitDay()} BETWEEN $1::date AND $2::date)::int visits,
+            (SELECT max(${visitDay("v2")})::text FROM visits v2 JOIN doctors d2 ON d2.id = v2.doctor_id WHERE ${visitClinicSql("v2", "d2")} = s.clinic_id AND ${isDone("v2")}) last_visit
      FROM daftra_sales_v s JOIN clinics c ON c.id = s.clinic_id LEFT JOIN users u ON u.id = s.rep_id
      WHERE ${where.join(" AND ")}
      GROUP BY s.clinic_id, c.name, u.name ORDER BY sales DESC`, vals).catch(() => ({ rows: [] }))).rows;
@@ -139,7 +140,7 @@ export async function hubProducts(f: HubFilters, today: string) {
   const vals: unknown[] = [f.from, f.to]; const where: string[] = ["(v.visited_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN $1::date AND $2::date"];
   const salesWhere: string[] = ["s.invoice_date BETWEEN $1::date AND $2::date"];
   if (f.repId) { vals.push(f.repId); where.push(`v.sales_rep_id = $${vals.length}::uuid`); salesWhere.push(`s.rep_id = $${vals.length}::uuid`); }
-  if (f.city) { vals.push(f.city.trim().toLowerCase()); where.push(`lower(btrim(COALESCE(d.city, cl.city, ''))) = $${vals.length}`); salesWhere.push(`lower(btrim(COALESCE(c.city, ''))) = $${vals.length}`); }
+  if (f.city) { vals.push(f.city.trim().toLowerCase()); where.push(`lower(btrim(COALESCE(${visitCitySql()}, cl.city, ''))) = $${vals.length}`); salesWhere.push(`lower(btrim(COALESCE(c.city, ''))) = $${vals.length}`); }
   const [presented, sampled, sold, objections, rates] = await Promise.all([
     query<{ product_id: string; product: string; presented: number; interested: number; neutral: number; not_interested: number; doctors: number; reps: number }>(`
       SELECT pp.product_id::text, p.name product, count(*)::int presented,
@@ -148,12 +149,12 @@ export async function hubProducts(f: HubFilters, today: string) {
         count(*) FILTER (WHERE pp.reaction='not_interested')::int not_interested,
         count(DISTINCT v.doctor_id)::int doctors, count(DISTINCT v.sales_rep_id)::int reps
       FROM visit_presented_products pp JOIN visits v ON v.id=pp.visit_id JOIN products p ON p.id=pp.product_id
-        LEFT JOIN doctors d ON d.id=v.doctor_id LEFT JOIN clinics cl ON cl.id=d.clinic_id
+        LEFT JOIN doctors d ON d.id=v.doctor_id LEFT JOIN clinics cl ON cl.id=${visitClinicSql()}
       WHERE ${where.join(" AND ")} GROUP BY pp.product_id, p.name ORDER BY presented DESC`, vals),
     query<{ product_id: string; product: string; sample_units: number; sample_visits: number }>(`
       SELECT vi.product_id::text, p.name product, COALESCE(sum(vi.quantity),0)::int sample_units, count(DISTINCT v.id)::int sample_visits
       FROM visit_items vi JOIN visits v ON v.id=vi.visit_id JOIN products p ON p.id=vi.product_id
-        LEFT JOIN doctors d ON d.id=v.doctor_id LEFT JOIN clinics cl ON cl.id=d.clinic_id
+        LEFT JOIN doctors d ON d.id=v.doctor_id LEFT JOIN clinics cl ON cl.id=${visitClinicSql()}
       WHERE vi.kind='sample' AND ${where.join(" AND ")} GROUP BY vi.product_id, p.name`, vals),
     query<{ item: string; sales: number; qty: number }>(`
       SELECT s.item, sum(s.value)::float8 sales, sum(s.quantity)::float8 qty
@@ -161,7 +162,7 @@ export async function hubProducts(f: HubFilters, today: string) {
       WHERE ${salesWhere.join(" AND ")} GROUP BY s.item ORDER BY sales DESC`, vals),
     query<{ key: string; count: number }>(`
       SELECT obj.key, count(*)::int FROM visits v, jsonb_array_elements_text(v.insights::jsonb->'objections') obj(key)
-        LEFT JOIN doctors d ON d.id=v.doctor_id LEFT JOIN clinics cl ON cl.id=d.clinic_id
+        LEFT JOIN doctors d ON d.id=v.doctor_id LEFT JOIN clinics cl ON cl.id=${visitClinicSql()}
       WHERE v.insights IS NOT NULL AND ${where.join(" AND ")} GROUP BY 1 ORDER BY 2 DESC`, vals).catch(() => ({ rows: [] as Array<{ key: string; count: number }> })),
     sampleRates(f.from, f.to, today, { repId: f.repId, city: f.city }),
   ]);

@@ -27,7 +27,7 @@ export const UNITS_FLAG = 10;
 export type SampleStatus = "existing" | "converted" | "pending" | "lost";
 export const SAMPLE_AR: Record<SampleStatus, string> = { existing: "عميل قائم", converted: "حوّلت لطلب", pending: "في المهلة", lost: "لم تتحوّل" };
 
-export type SampleLine = { doctor_id: string; day: string; units: number };
+export type SampleLine = { doctor_id: string; day: string; units: number; /** where it was given; null = the doctor's main clinic */ clinic_id?: string | null };
 export type Buy = { day: string; value: number };
 export type Attempt = { doctor_id: string; first: string; last: string; units: number; samples: number };
 export type Judged = Attempt & { status: SampleStatus; days_left: number | null; sales: number };

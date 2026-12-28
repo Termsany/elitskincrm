@@ -48,7 +48,7 @@ export async function branchClients(): Promise<{ clients: BranchClient[]; clinic
     query<{ client_id: string; name: string; primary_clinic_id: string | null }>(`SELECT i.client_id, max(i.client_name) name, (SELECT l.clinic_id FROM daftra_client_links l WHERE l.client_id=i.client_id) primary_clinic_id
       FROM daftra_invoices i WHERE i.client_id IS NOT NULL GROUP BY i.client_id ORDER BY sum(i.total) DESC`),
     query<{ id: string; name: string; city: string; docs: number; client_id: string | null; branch_of: string | null }>(`SELECT c.id, c.name, COALESCE(c.city,'') city,
-        (SELECT count(*) FROM doctors d WHERE d.clinic_id=c.id AND COALESCE(d.status,'active')='active')::int docs, c.daftra_client_id client_id,
+        (SELECT count(*) FROM doctor_clinic_links k JOIN doctors d ON d.id=k.doctor_id WHERE k.clinic_id=c.id AND COALESCE(d.status,'active')='active')::int docs, c.daftra_client_id client_id,
         (SELECT b.client_id FROM daftra_client_branches b WHERE b.clinic_id=c.id) branch_of
       FROM clinics c WHERE c.active ORDER BY c.name`),
   ]);

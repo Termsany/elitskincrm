@@ -33,8 +33,8 @@ const TONE: Record<string, string> = { red: T.bad, amber: T.warn, teal: T.ok, go
 type NextStep = { reason: string; icon: string; tone: string; days: number | null; paused: boolean };
 
 /** The doctor's page: who they are, the rep's next step and actions, the stage with each product, the clinic account, and one timeline of everything. */
-export default function DoctorProfile({ doctor, summary, timeline, isAdmin, next, actions, account, stages }: {
-  doctor: Doctor; summary: ProfileSummary; timeline: DoctorTimelineEvent[]; isAdmin: boolean; next?: NextStep | null; actions?: React.ReactNode; account?: React.ReactNode; stages?: React.ReactNode;
+export default function DoctorProfile({ doctor, summary, timeline, isAdmin, next, actions, account, stages, clinics }: {
+  doctor: Doctor; summary: ProfileSummary; timeline: DoctorTimelineEvent[]; isAdmin: boolean; next?: NextStep | null; actions?: React.ReactNode; account?: React.ReactNode; stages?: React.ReactNode; clinics?: React.ReactNode;
 }) {
   const cls = (doctor.classification || '').toUpperCase();
   return <div className="mx-auto max-w-6xl space-y-4" dir="rtl">
@@ -70,6 +70,7 @@ export default function DoctorProfile({ doctor, summary, timeline, isAdmin, next
       </div>
       <div className="space-y-4">
         {stages}
+        {clinics}
         <section className="es-card"><Head className="mb-3" title="البيانات" />
           <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-1">{[
             ['العيادة', doctor.clinic_name], ['المدينة', doctor.city], ['التخصص', doctor.specialty], ['التصنيف', doctor.classification], ['الهاتف', doctor.phone], ['البريد', doctor.email],

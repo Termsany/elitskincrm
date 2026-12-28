@@ -118,7 +118,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
   const list = useMemo(() => {
     const t = smart.text.trim().toLowerCase(); const fc = smart.cls || cls, fcity = smart.city || city;
     const tags = [...smart.tags, ...(pick && pick !== "favorites" && pick !== "paused" ? [pick] : [])];
-    const xs = all.filter(d => (!only.length || only.includes(d.id)) && (!t || `${d.name} ${d.clinic_name} ${d.city} ${d.specialty} ${d.phone} ${d.email || ""}`.toLowerCase().includes(t)) && (!fcity || d.city === fcity) && (!fc || clsOf(d) === fc) && (!clinic || d.clinic_name === clinic)
+    const xs = all.filter(d => (!only.length || only.includes(d.id)) && (!t || `${d.name} ${d.clinic_name} ${(d.clinics ?? []).map(c => c.name).join(" ")} ${d.city} ${d.specialty} ${d.phone} ${d.email || ""}`.toLowerCase().includes(t)) && (!fcity || d.city === fcity) && (!fc || clsOf(d) === fc) && (!clinic || d.clinic_name === clinic)
       && (!tags.length || (!d.paused && tags.every(x => prio.get(d.id)?.tags.includes(x))))
       && (pick !== "favorites" || fav.includes(d.id)) && (pick !== "paused" || d.paused));
     const pri = (d: HubDoctor) => { const h = health(d); const c = clsOf(d) === "A" ? 0 : clsOf(d) === "B" ? 1 : 2; return (h === "overdue" ? 0 : h === "never" ? 1 : h === "soon" ? 2 : 3) * 10 + c; };
@@ -335,7 +335,7 @@ function QuickView({ d, isAdmin, accounts, onClose, onPlan, onEdit, fav, toggleF
         {sheet && <div className="mx-auto h-1.5 w-12 rounded-full bg-[var(--surface-3)]" />}
         <div className="flex items-start gap-3">
           <ClassMark cls={d.classification} />
-          <div className="min-w-0 flex-1"><div className="es-card-title !text-lg">{d.name}</div><div className="text-sm text-[var(--muted)]">{[d.specialty, d.clinic_name, d.city].filter(Boolean).join(" · ")}</div><div className="mt-1.5"><HealthPill d={d} /></div></div>
+          <div className="min-w-0 flex-1"><div className="es-card-title !text-lg">{d.name}</div><div className="text-sm text-[var(--muted)]">{[d.specialty, d.clinic_name, d.city].filter(Boolean).join(" · ")}</div>{d.clinics && <div className="text-xs text-[var(--muted)]" dir="auto">ويعمل أيضًا في: {d.clinics.filter(c => !c.main).map(c => c.name).join("، ")}</div>}<div className="mt-1.5"><HealthPill d={d} /></div></div>
           <button onClick={toggleFav} aria-label="المفضلة" aria-pressed={fav} className={`es-iconbtn ${fav ? "!text-[var(--warn)]" : ""}`}><Icon name="star" size={20} /></button>
           <button onClick={onClose} aria-label="إغلاق" className="es-iconbtn"><Icon name="x" size={18} /></button>
         </div>

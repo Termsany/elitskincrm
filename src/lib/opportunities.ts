@@ -75,7 +75,7 @@ export async function createOpp(actor: Actor, b: Record<string, unknown>, today:
     if (!(await c.query("SELECT 1 FROM clinics WHERE id=$1 AND active AND merged_into IS NULL", [clinic])).rowCount) throw new OppError("العيادة غير موجودة", 404);
     if (!(await c.query("SELECT 1 FROM products WHERE id=$1 AND active", [product])).rowCount) throw new OppError("المنتج غير موجود", 404);
     if (!(await c.query("SELECT 1 FROM users WHERE id=$1 AND role='sales_rep' AND active", [repId])).rowCount) throw new OppError("المندوب غير موجود", 404);
-    if (doctor && !(await c.query("SELECT 1 FROM doctors WHERE id=$1 AND clinic_id=$2", [doctor, clinic])).rowCount) throw new OppError("الطبيب ليس في هذه العيادة");
+    if (doctor && !(await c.query("SELECT 1 FROM doctor_clinic_links WHERE doctor_id=$1 AND clinic_id=$2", [doctor, clinic])).rowCount) throw new OppError("الطبيب ليس في هذه العيادة");
     const id = (await c.query(`INSERT INTO opportunities(clinic_id, doctor_id, rep_id, product_id, quantity, unit_price, expected_date, next_step, created_by)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id::text id`, [clinic, doctor, repId, product, qty, price, date, step, actor.id])).rows[0].id as string;
     await c.query("INSERT INTO opportunity_events(opportunity_id, kind, detail, actor_id) VALUES($1,'create',$2,$3)", [id, JSON.stringify({ quantity: qty, unit_price: price, expected_date: date }), actor.id]);

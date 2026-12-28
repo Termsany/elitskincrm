@@ -16,6 +16,8 @@ export function visitedAtError(at: Date, now = new Date()): string | null {
 const item = z.object({ productId: z.string().uuid(), quantity: z.coerce.number().int().positive().max(10000) });
 export const visitSchema = z.object({
   doctorId: z.string().uuid(),
+  // sent only when the visit was in one of the doctor's other clinics
+  clinicId: z.string().uuid().optional(),
   notes: z.string().trim().min(10, 'الملاحظات مطلوبة (10 أحرف على الأقل)').max(2000),
   // `planned` comes from older app builds for «تأجلت»; it is stored as `postponed`
   status: z.enum(['completed', 'postponed', 'cancelled', 'planned']).transform(entryStatus),

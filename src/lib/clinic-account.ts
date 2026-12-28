@@ -117,7 +117,7 @@ export async function clinicAccount(clinicId: string, today: string, repId?: str
   const l = await load(ids.map(i => Number(i.client_id)), repId);
   // other branches sharing the same Daftra account (sales and balance are per customer, not per branch)
   const branches = (await query<{ name: string }>(`SELECT DISTINCT c.name FROM unnest($1::bigint[]) x(k) JOIN clinics c ON c.id IN ${clinicsOfClientSql("x.k")}
-    WHERE c.id <> $2 AND EXISTS (SELECT 1 FROM doctors d WHERE d.clinic_id=c.id) ORDER BY c.name`, [ids.map(i => Number(i.client_id)), clinicId])).rows.map(r => r.name);
+    WHERE c.id <> $2 AND EXISTS (SELECT 1 FROM doctor_clinic_links d WHERE d.clinic_id=c.id) ORDER BY c.name`, [ids.map(i => Number(i.client_id)), clinicId])).rows.map(r => r.name);
   return { customers: ids.map(i => i.name || `#${i.client_id}`), branches, ...scopedAccount(l, today) };
 }
 
@@ -127,7 +127,7 @@ type Decline = { client_id: number; name: string; doctor_id: string | null; clin
 /** Linked customers that stopped ordering or are buying clearly less — for one rep, or everyone (repId null). */
 export async function decliningClients(repId: string | null, today: string, opts: { ownProducts?: boolean } = {}): Promise<Decline[]> {
   const links = (await query<{ client_id: string; name: string | null; rep_id: string | null; rep_name: string | null; clinic_id: string | null; clinic_name: string | null; doctor_id: string | null }>(`SELECT l.client_id, (SELECT max(client_name) FROM daftra_invoices i WHERE i.client_id = l.client_id) name, l.rep_id, u.name rep_name, l.clinic_id, c.name clinic_name,
-      (SELECT d.id FROM doctors d LEFT JOIN visits v ON v.doctor_id = d.id AND v.sales_rep_id = l.rep_id AND ${isDone()} WHERE d.clinic_id IN ${clinicsOfClientSql("l.client_id")} GROUP BY d.id ORDER BY count(v.id) DESC, d.id LIMIT 1) doctor_id
+      (SELECT d.doctor_id FROM doctor_clinic_links d LEFT JOIN visits v ON v.doctor_id = d.doctor_id AND v.sales_rep_id = l.rep_id AND ${isDone()} WHERE d.clinic_id IN ${clinicsOfClientSql("l.client_id")} GROUP BY d.doctor_id ORDER BY count(v.id) DESC, d.doctor_id LIMIT 1) doctor_id
     FROM daftra_client_links l LEFT JOIN users u ON u.id = l.rep_id LEFT JOIN clinics c ON c.id = l.clinic_id ${repId ? "WHERE l.rep_id = $1" : ""}`, repId ? [repId] : [])).rows;
   if (!links.length) return [];
   const data = await load(links.map(l => Number(l.client_id)), opts.ownProducts ? repId : null);

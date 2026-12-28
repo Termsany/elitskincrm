@@ -16,7 +16,7 @@ export async function clinicBalances(today: string, repId?: string | null): Prom
         SELECT b.client_id FROM daftra_client_branches b WHERE b.clinic_id=c.id
         UNION SELECT l.client_id FROM daftra_client_links l WHERE l.clinic_id=c.id AND l.client_id IS NOT NULL
         UNION SELECT c.daftra_client_id WHERE c.daftra_client_id IS NOT NULL) k),
-    sh AS (SELECT client_id, count(DISTINCT m.id) FILTER (WHERE EXISTS (SELECT 1 FROM doctors d WHERE d.clinic_id=m.id)) n FROM m GROUP BY client_id),
+    sh AS (SELECT client_id, count(DISTINCT m.id) FILTER (WHERE EXISTS (SELECT 1 FROM doctor_clinic_links d WHERE d.clinic_id=m.id)) n FROM m GROUP BY client_id),
     bal AS (SELECT i.client_id, sum(i.unpaid * x.part) unpaid, sum(i.unpaid * x.part) FILTER (WHERE i.invoice_date + COALESCE(i.due_days,0) < $1::date) overdue
       FROM daftra_invoices i ${repId ? `JOIN (SELECT invoice_id, sum(value) v FROM daftra_sales_v WHERE rep_id = $2::uuid GROUP BY invoice_id) s ON s.invoice_id = i.id
       CROSS JOIN LATERAL (SELECT COALESCE(LEAST(1, s.v / NULLIF(i.net * CASE WHEN i.total > 0 THEN GREATEST(0, 1 - i.refund / i.total) ELSE 1 END, 0)), 0) AS part) x`

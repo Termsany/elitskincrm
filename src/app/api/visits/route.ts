@@ -18,6 +18,7 @@ import { isDoneStatus } from "@/lib/visit-workflow";
 import { inScope, SCOPE_ERROR } from "@/lib/product-scope";
 import { autoLink } from "@/lib/plan-links";
 import { sameDayVisitError } from "@/lib/visit-same-day";
+import { doctorClinicsSql, NOT_HIS_CLINIC, resolveVisitClinic, visitCitySql, visitClinicNameSql } from "@/lib/visit-clinic";
 
 export async function GET(req: Request) {
   const { user, denied } = await requireUser();
@@ -42,7 +43,7 @@ export async function GET(req: Request) {
   if (repId) { conds.push(`v.sales_rep_id = $${idx}`); vals.push(repId); idx++; }
   if (from) { conds.push(`v.visited_at >= $${idx}`); vals.push(new Date(from)); idx++; }
   if (to) { conds.push(`v.visited_at <= $${idx}`); vals.push(new Date(to)); idx++; }
-  if (q) { conds.push(`(d.name ILIKE $${idx} OR d.clinic_name ILIKE $${idx} OR v.notes ILIKE $${idx})`); vals.push(`%${q}%`); idx++; }
+  if (q) { conds.push(`(d.name ILIKE $${idx} OR ${visitClinicNameSql()} ILIKE $${idx} OR v.notes ILIKE $${idx})`); vals.push(`%${q}%`); idx++; }
   // quick flags for the rep's list
   const flag = searchParams.get("flag");
   if (flag === "followup") conds.push(`v.follow_up_at IS NOT NULL AND v.status::text<>'cancelled' AND NOT ${followupClosedSql()}`);
@@ -51,7 +52,7 @@ export async function GET(req: Request) {
   if (flag === "noresult") conds.push(`${isDone()} AND v.follow_up_at IS NULL AND length(btrim(COALESCE(v.notes,''))) < 20 AND NOT EXISTS (SELECT 1 FROM visit_items x WHERE x.visit_id=v.id) AND NOT EXISTS (SELECT 1 FROM visit_presented_products x WHERE x.visit_id=v.id)`);
   const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
   const rows = await query(
-    `SELECT v.id, v.visited_at, v.created_at, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, v.notes, v.status, v.sales_rep_id, u.name rep_name, v.doctor_id, d.name doctor_name, d.clinic_name, d.city, NULLIF(upper(d.classification),'') cls,
+    `SELECT v.id, v.visited_at, v.created_at, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, v.notes, v.status, v.sales_rep_id, u.name rep_name, v.doctor_id, d.name doctor_name, ${visitClinicNameSql()} clinic_name, ${visitCitySql()} city, v.clinic_id, ${doctorClinicsSql()} doctor_clinics, NULLIF(upper(d.classification),'') cls,
             v.follow_up_at::text follow_up_at, COALESCE(v.follow_up_note,'') follow_up_note,
             (v.follow_up_at IS NOT NULL AND v.status::text<>'cancelled' AND NOT ${followupClosedSql()}) follow_up_open,
             COALESCE(json_agg(json_build_object('id', vi.id, 'product_id', vi.product_id, 'product_name', p.name, 'kind', vi.kind, 'quantity', vi.quantity, 'approval_status', vi.approval_status, 'approval_note', vi.approval_note, 'sample_purpose', vi.sample_purpose) ORDER BY vi.kind) FILTER (WHERE vi.id IS NOT NULL), '[]'::json) items,
@@ -63,7 +64,7 @@ export async function GET(req: Request) {
      LEFT JOIN visit_items vi ON vi.visit_id=v.id
      LEFT JOIN products p ON p.id=vi.product_id
      ${where}
-     GROUP BY v.id, u.name, d.name, d.clinic_name, d.city, d.classification
+     GROUP BY v.id, u.name, d.id, d.name, d.clinic_name, d.city, d.classification
      ORDER BY v.visited_at DESC
      LIMIT $${idx} OFFSET $${idx+1}`,
     [...vals, limit, offset]
@@ -113,10 +114,12 @@ export async function POST(req: Request) {
       await client.query("ROLLBACK");
       return sent?.rows[0] ? NextResponse.json({ id: sent.rows[0].id, duplicate: true }, { status: 200 }) : NextResponse.json({ error: twice, code: "same_day" }, { status: 409 });
     }
-    const v = await client.query("INSERT INTO visits(doctor_id, sales_rep_id, visited_at, notes, status, lat, lng, accuracy_m, follow_up_at, follow_up_note, idempotency_key, outcome) VALUES($1,$2,COALESCE($3, now()),$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (sales_rep_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id",
+    const clinicId = await resolveVisitClinic(client, doctorId, parsed.data.clinicId);
+    if (clinicId === undefined) { await client.query("ROLLBACK"); return NextResponse.json({ error: NOT_HIS_CLINIC }, { status: 400 }); }
+    const v = await client.query("INSERT INTO visits(doctor_id, sales_rep_id, visited_at, notes, status, lat, lng, accuracy_m, follow_up_at, follow_up_note, idempotency_key, outcome, clinic_id) VALUES($1,$2,COALESCE($3, now()),$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (sales_rep_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id",
       [doctorId, user.id, visitedAt ? new Date(visitedAt as unknown as string) : null, notes, status,
        (lat as number) ?? null, (lng as number) ?? null, (accuracy_m as number) ?? null,
-       follow_up_at ? String(follow_up_at) || null : null, String(follow_up_note||""), key, parsed.data.outcome ?? null]);
+       follow_up_at ? String(follow_up_at) || null : null, String(follow_up_note||""), key, parsed.data.outcome ?? null, clinicId]);
     if (!v.rows[0] && key) {
       const existing = await client.query("SELECT id FROM visits WHERE sales_rep_id=$1 AND idempotency_key=$2", [user.id, key]);
       if (existing.rows[0]) { await client.query("COMMIT"); return NextResponse.json({ id: existing.rows[0].id, duplicate: true }, { status: 200 }); }

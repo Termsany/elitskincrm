@@ -6,13 +6,14 @@ import { activeCatalog } from "@/lib/competitors";
 import { openCheckins } from "@/lib/visit-checkins";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { scopeIds, scopeSql } from "@/lib/product-scope";
+import { doctorClinicsSql } from "@/lib/visit-clinic";
 
 export default async function NewVisitPage({searchParams}:{searchParams:Promise<{doctorId?:string;productId?:string;products?:string}>}) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role === "admin") redirect("/visits");
   const { query } = await import("@/lib/db");
-  const doctors = await query("SELECT id, name, clinic_name, city, upper(classification) classification FROM doctors WHERE status='active' ORDER BY name ASC");
+  const doctors = await query(`SELECT d.id, d.name, d.clinic_name, d.city, upper(d.classification) classification, ${doctorClinicsSql()} clinics FROM doctors d WHERE d.status='active' ORDER BY d.name ASC`);
   // a rep presents only the products he owns or shares (lib/product-scope)
   const products = await query(`SELECT p.id, p.name FROM products p WHERE p.active=true AND ${scopeSql("p.id", 1)} ORDER BY p.sort_order, p.name`, [scopeIds(user)]);
   const competitorCatalog = await activeCatalog(scopeIds(user));

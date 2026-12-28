@@ -8,6 +8,7 @@ import { staleDoctors } from "@/lib/my-alerts";
 import { repCoaching } from "@/lib/coaching";
 import type { Viewer } from "@/lib/coaching-core";
 import { needsVisit, SAMPLE_DAYS } from "@/lib/rep-profile-core";
+import { visitClinicNameSql } from "@/lib/visit-clinic";
 
 /** The rep profile's data (pure rules in lib/rep-profile-core). Nothing here is the owner's alone: his expenses come on the rep-board row. */
 
@@ -17,7 +18,7 @@ export type RepVisit = { id: string; day: string; time: string; status: string; 
 export async function repVisits(repId: string, limit: number, offset = 0) {
   return (await query<RepVisit>(`
     SELECT v.id::text id, ${visitDay()}::text AS day, to_char(v.visited_at AT TIME ZONE 'Asia/Riyadh','HH24:MI') "time", v.status::text status, ${isDone()} done,
-      d.id::text doctor_id, d.name doctor, COALESCE(d.clinic_name,'') clinic, NULLIF(upper(d.classification),'') cls, COALESCE(v.notes,'') notes,
+      d.id::text doctor_id, d.name doctor, COALESCE(${visitClinicNameSql()},'') clinic, NULLIF(upper(d.classification),'') cls, COALESCE(v.notes,'') notes,
       (SELECT COALESCE(sum(vi.quantity),0)::int FROM visit_items vi WHERE vi.visit_id=v.id AND vi.kind='sample') samples
     FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE v.sales_rep_id=$1 ORDER BY v.visited_at DESC LIMIT ${limit} OFFSET $2`, [repId, offset])).rows;
 }

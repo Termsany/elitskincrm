@@ -10,6 +10,7 @@ export const DAY_RE = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 import { riyadhToday } from "@/lib/riyadh-day";
 import { followupClosedSql } from "@/lib/followups-sql";
 import { isDone, itemDone, visitDay } from "@/lib/rep-metrics";
+import { visitClinicNameSql } from "@/lib/visit-clinic";
 export { riyadhToday };
 type Who = { id: string; role: string; name: string };
 
@@ -54,7 +55,7 @@ export async function agenda(u: Who, from: string, to: string, repId: string | n
   const v4: unknown[] = [from, to];
   const fo = ownerSql("x.rep_id", v4);
   const followups = await query(`SELECT * FROM (
-      SELECT 'visit:'||v.id id, v.follow_up_at::text date, COALESCE(v.follow_up_note,'') note, v.sales_rep_id rep_id, u.name rep_name, d.id doctor_id, d.name doctor_name, d.clinic_name,
+      SELECT 'visit:'||v.id id, v.follow_up_at::text date, COALESCE(v.follow_up_note,'') note, v.sales_rep_id rep_id, u.name rep_name, d.id doctor_id, d.name doctor_name, ${visitClinicNameSql()} clinic_name,
         ${followupClosedSql()} done
       FROM visits v JOIN doctors d ON d.id=v.doctor_id JOIN users u ON u.id=v.sales_rep_id WHERE v.follow_up_at IS NOT NULL AND v.status::text<>'cancelled'
       UNION ALL

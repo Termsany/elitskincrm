@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { query, transaction } from "@/lib/db";
 import { isDone } from "@/lib/rep-metrics";
 import { audit, CompetitorError, competitorReport, type CompetitorLive } from "@/lib/competitors";
+import { visitClinicNameSql, visitClinicSql } from "@/lib/visit-clinic";
 import {
   applyProposal, currentValue, matchClinic, type Avoid, type Claim, type ClinicRef, type EvidenceLevel, type Field, type KnownUser,
   type OurProfileInput, type ProfileInput, type ProfileState, type Proposed, type Source,
@@ -31,11 +32,11 @@ const USER_COLS = "u.competitor_product_id::text competitor_product_id, u.name_a
 async function clinicVisits(clinicIds: string[]) {
   if (!clinicIds.length) return new Map<string, { doctor_id: string; day: string | null; rep: string | null }>();
   const r = await query<{ clinic_id: string; doctor_id: string; day: string | null; rep: string | null }>(`
-    SELECT DISTINCT ON (d.clinic_id) d.clinic_id::text clinic_id, d.id::text doctor_id, lv.day, lv.rep
-    FROM doctors d LEFT JOIN LATERAL (SELECT (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, u.name rep, v.visited_at
-      FROM visits v JOIN users u ON u.id=v.sales_rep_id WHERE v.doctor_id=d.id AND ${isDone()} ORDER BY v.visited_at DESC LIMIT 1) lv ON true
-    WHERE d.clinic_id = ANY($1::uuid[]) AND d.merged_into IS NULL
-    ORDER BY d.clinic_id, lv.visited_at DESC NULLS LAST, d.created_at`, [clinicIds]);
+    SELECT DISTINCT ON (k.clinic_id) k.clinic_id::text clinic_id, d.id::text doctor_id, lv.day, lv.rep
+    FROM doctor_clinic_links k JOIN doctors d ON d.id=k.doctor_id LEFT JOIN LATERAL (SELECT (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day, u.name rep, v.visited_at
+      FROM visits v JOIN users u ON u.id=v.sales_rep_id WHERE v.doctor_id=d.id AND ${visitClinicSql()}=k.clinic_id AND ${isDone()} ORDER BY v.visited_at DESC LIMIT 1) lv ON true
+    WHERE k.clinic_id = ANY($1::uuid[]) AND d.merged_into IS NULL
+    ORDER BY k.clinic_id, lv.visited_at DESC NULLS LAST, d.created_at`, [clinicIds]);
   return new Map(r.rows.map(x => [x.clinic_id, x]));
 }
 
@@ -143,7 +144,7 @@ export async function battleCards(repId: string | null, ownProducts: string[] | 
     activeClinics(),
     repId ? query<{ pid: string; doctor_id: string; doctor: string; clinic_name: string; day: string }>(`
       SELECT * FROM (SELECT DISTINCT ON (vc.competitor_product_id, v.doctor_id) vc.competitor_product_id::text pid, vc.usage, v.doctor_id::text doctor_id, d.name doctor,
-          COALESCE(d.clinic_name,'') clinic_name, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day
+          COALESCE(${visitClinicNameSql()},'') clinic_name, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text AS day
         FROM visit_competitors vc JOIN visits v ON v.id=vc.visit_id AND v.sales_rep_id=$1 JOIN doctors d ON d.id=v.doctor_id
         WHERE vc.competitor_product_id IS NOT NULL ORDER BY vc.competitor_product_id, v.doctor_id, v.visited_at DESC) x
       WHERE usage='current' ORDER BY day DESC`, [repId]).then(r => r.rows) : Promise.resolve([]),

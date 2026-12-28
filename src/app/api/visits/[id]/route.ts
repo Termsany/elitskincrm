@@ -6,6 +6,7 @@ import { query, pool } from "@/lib/db";
 import { isIsoDate } from "@/lib/validation";
 import { ENTRY_STATUSES, entryStatus } from "@/lib/visit-workflow";
 import { notify } from "@/lib/notifications/notify";
+import { NOT_HIS_CLINIC, resolveVisitClinic } from "@/lib/visit-clinic";
 import { inScope, SCOPE_ERROR } from "@/lib/product-scope";
 
 type Item = { productId: string; quantity: number; purpose?: string };
@@ -79,9 +80,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       sets.push(`${k}=$${idx++}`); vals.push(v);
     }
   }
+  // which of the doctor's clinics it was in (null = the main one); checked against the doctor inside the transaction
+  const clinic = body.clinicId;
+  if (clinic !== undefined && clinic !== null && (typeof clinic !== "string" || !UUID_RE.test(clinic))) return json({ error: NOT_HIS_CLINIC }, 400);
   const samples = items(body.sampleItems), orders = items(body.orderItems);
   if (samples === null || orders === null) return json({ error: "عناصر غير صحيحة" }, 400);
-  if (!sets.length && samples === undefined && orders === undefined) return json({ ok: true });
+  if (!sets.length && clinic === undefined && samples === undefined && orders === undefined) return json({ ok: true });
   // a rep keeps the products already on his visit and may add only the ones he owns or shares
   if (user.role === "sales_rep" && (samples?.length || orders?.length)) {
     const kept = (await query<{ id: string }>(`SELECT product_id::text id FROM visit_items WHERE visit_id=$1 UNION SELECT product_id::text FROM visit_presented_products WHERE visit_id=$1`, [id])).rows.map(r => r.id);
@@ -100,6 +104,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (next.status !== "cancelled" && (next.status !== was.status || next.doctorId !== was.doctor_id)) {
       const twice = await sameDayVisitError(client, { repId: was.sales_rep_id, doctorId: next.doctorId, at: new Date(was.visited_at), status: next.status, exceptId: id });
       if (twice) { await client.query("ROLLBACK"); return json({ error: twice, code: "same_day" }, 409); }
+    }
+    // a visit moved to another doctor no longer belongs to the first one's other clinic
+    if (clinic !== undefined || next.doctorId !== was.doctor_id) {
+      const at = await resolveVisitClinic(client, next.doctorId, clinic as string | null | undefined);
+      if (at === undefined) { await client.query("ROLLBACK"); return json({ error: NOT_HIS_CLINIC }, 400); }
+      sets.push(`clinic_id=$${idx++}`); vals.push(at);
     }
     // Orders already approved/rejected by an admin are final — never delete or reset them.
     if (orders !== undefined) {

@@ -38,7 +38,7 @@ export async function reorderDue(today: string, opts: { repId?: string; ahead?: 
   if (out.length) {
     const cl = (await query<{ clinic_id: string; client_id: string }>("SELECT clinic_id, client_id FROM daftra_client_links WHERE clinic_id = ANY($1::uuid[])", [out.map(o => o.clinic_id)])).rows;
     const docs = (await query<{ client_id: string; id: string; name: string; classification: string | null; branch: string }>(`SELECT x.client_id, d.id, d.name, d.classification, c.name branch
-      FROM unnest($1::bigint[]) x(client_id) JOIN doctors d ON d.clinic_id IN ${clinicsOfClientSql("x.client_id")} JOIN clinics c ON c.id=d.clinic_id
+      FROM unnest($1::bigint[]) x(client_id) JOIN doctor_clinic_links dl ON dl.clinic_id IN ${clinicsOfClientSql("x.client_id")} JOIN doctors d ON d.id=dl.doctor_id JOIN clinics c ON c.id=dl.clinic_id
       WHERE COALESCE(d.status,'active')='active' ORDER BY d.classification NULLS LAST, d.name`, [[...new Set(cl.map(c => Number(c.client_id)))]])).rows;
     for (const o of out) { const ks = new Set(cl.filter(c => c.clinic_id === o.clinic_id).map(c => String(c.client_id)));
       const ds = docs.filter(x => ks.has(String(x.client_id)));

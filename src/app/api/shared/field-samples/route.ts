@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { sharedKeyOk } from "@/lib/shared-key";
+import { visitClinicSql } from "@/lib/visit-clinic";
 
 const DAY = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
@@ -27,7 +28,7 @@ export async function GET(req: Request) {
        JOIN users u ON u.id = v.sales_rep_id
        JOIN products p ON p.id = vi.product_id
        JOIN doctors d ON d.id = v.doctor_id
-       LEFT JOIN clinics c ON c.id = d.clinic_id
+       LEFT JOIN clinics c ON c.id = ${visitClinicSql()}
        LEFT JOIN daftra_client_branches b ON b.clinic_id = c.id
        LEFT JOIN LATERAL (SELECT client_id FROM daftra_client_links WHERE clinic_id = c.id ORDER BY updated_at DESC LIMIT 1) l ON true
        WHERE vi.kind = 'sample' AND vi.approval_status <> 'rejected'

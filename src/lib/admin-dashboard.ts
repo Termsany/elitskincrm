@@ -10,6 +10,7 @@ import { dataGaps } from "@/lib/data-gaps";
 import { A_UNVISITED_DAYS } from "@/lib/owner-alerts-core";
 import { morningSummary } from "@/lib/morning-summary";
 import { addDays } from "@/lib/fmt";
+import { visitClinicNameSql } from "@/lib/visit-clinic";
 
 const PLAN_CASE = Object.entries(PLAN_STATUS).filter(([k]) => k !== "none" && k !== "pending").map(([k, v]) => `WHEN '${k}' THEN 'خطة ${v}'`).join(" ");
 
@@ -72,7 +73,7 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM visits v WHERE v.doctor_id=d.id AND ${isDone("v")} AND v.visited_at >= $1::date))::int visited
       FROM doctors d WHERE COALESCE(d.status,'active')='active' AND upper(btrim(d.classification)) IN ('A','B','C') GROUP BY 1`, [`${month}-01`]),
     query(`SELECT * FROM (
-        SELECT 'visit' kind, v.visited_at at, u.name who, 'زار ' || d.name || COALESCE(' · ' || NULLIF(d.clinic_name,''),'') what, '/visits?visit=' || v.id href FROM visits v JOIN users u ON u.id=v.sales_rep_id JOIN doctors d ON d.id=v.doctor_id WHERE ${isDone("v")}
+        SELECT 'visit' kind, v.visited_at at, u.name who, 'زار ' || d.name || COALESCE(' · ' || NULLIF(${visitClinicNameSql()},''),'') what, '/visits?visit=' || v.id href FROM visits v JOIN users u ON u.id=v.sales_rep_id JOIN doctors d ON d.id=v.doctor_id WHERE ${isDone("v")}
         UNION ALL SELECT 'plan', p.created_at, u.name, CASE p.status::text WHEN 'pending' THEN 'أرسل خطة للاعتماد' ${PLAN_CASE} ELSE 'خطة' END, '/plans?planId=' || p.id FROM plans p JOIN users u ON u.id=p.user_id
         UNION ALL SELECT CASE WHEN l.signed THEN 'sign' ELSE 'file' END, l.created_at, u.name, CASE WHEN l.signed THEN 'وقّع ' ELSE 'رفع ' END || l.name, '/library?file=' || l.id FROM library_files l JOIN users u ON u.id=l.owner_id WHERE l.deleted_at IS NULL AND COALESCE(l.source_kind,'')<>'visit_report'
         UNION ALL SELECT 'signreq', s.created_at, u.name, 'طلب توقيع على ' || s.file_name, '/library?view=signreq' FROM sign_requests s JOIN users u ON u.id=s.requested_by
