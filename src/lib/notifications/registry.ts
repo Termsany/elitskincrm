@@ -39,6 +39,7 @@ const KINDS = {
   plan_change_rejected: { title: "رُفض طلب تعديل الخطة", icon: "x", group: "update", push: "full", priority: "normal", link: plan },
   plan_draft: { title: "مسودة خطة الأسبوع القادم", icon: "plans", group: "action", push: "full", priority: "normal", link: plan },
   plan_remind: { title: "تذكير بإرسال خطة الأسبوع", icon: "plans", group: "action", push: "full", priority: "high", link: to("/plans"), daily: true },
+  month_prep: { title: "تجهيز الشهر", icon: "calendar", group: "action", push: "full", priority: "normal", link: to("/plans?tab=month") },
   daily_plan: { title: "زيارات اليوم", icon: "calendar", group: "update", push: "full", priority: "normal", link: plan },
   // expenses (owner and reps only)
   expense_pending: { title: "مصروف بانتظار اعتمادك", icon: "wallet", group: "action", push: "title", priority: "high", link: to("/expenses?tab=review"), live: "pendingExpenses" },

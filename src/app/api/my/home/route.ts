@@ -6,6 +6,7 @@ import { rankedDoctors } from "@/lib/doctor-suggest";
 import { nextWeekStart, weekDays } from "@/lib/plan-week-core";
 import { countedPlan, isDone, visitDay } from "@/lib/rep-metrics";
 import { dueFollowupDoctorsSql } from "@/lib/followups-sql";
+import { outlookMissing } from "@/lib/month-prep";
 import { HR_KINDS } from "@/lib/admin-pending";
 
 const none = { rows: [] };
@@ -66,6 +67,7 @@ export async function GET() {
     day: dayQ.rows[0] || { visits: 0, followups: 0, interested: 0 }, nextDay: nextQ.rows[0] || null,
     nextWeek: next.rows[0] || null,
     act: {
+      outlook: await outlookMissing(u.id, today).catch(() => null),
       tasks: tasks.rows[0] || { late: 0, today: 0, first: null },
       followups: fu.rows[0]?.n || 0,
       custody: custody.rows[0]?.n || 0,

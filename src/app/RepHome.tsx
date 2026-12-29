@@ -18,7 +18,7 @@ type Home = {
   recentShown?: { id: string; name: string; seconds: number }[];
   day?: { visits: number; followups: number; interested: number }; nextDay?: { day: string; n: number; first: string | null } | null;
   nextWeek: NeedInput["nextWeek"];
-  act: Pick<NeedInput, "tasks" | "followups" | "custody" | "request" | "coaching" | "lateA">;
+  act: Pick<NeedInput, "tasks" | "followups" | "custody" | "request" | "coaching" | "lateA" | "outlook">;
 };
 
 /** Rep home: the next doctor with one-tap check-in, today's plan, and only what needs his action (setting up this phone included). */

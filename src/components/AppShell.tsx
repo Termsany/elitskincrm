@@ -14,7 +14,7 @@ import { getCurrentUser } from "@/lib/session";
 type NavItem = { href: string; label: string; icon: string; show: boolean; group: "primary" | "more" };
 
 /** The rep's pages that are opened from inside other pages, not from the menu: kept on the device too, so they open with no connection. */
-const REP_OFFLINE_PAGES = ["/visits/new", "/calendar", "/sales/collection", "/sales/stock", "/sales/opportunities", "/sales/forecast", "/competitors", "/custody", "/requests?view=full", "/my/office-time"];
+const REP_OFFLINE_PAGES = ["/visits/new", "/calendar", "/plans?tab=month", "/sales/collection", "/sales/stock", "/sales/opportunities", "/sales/forecast", "/competitors", "/custody", "/requests?view=full", "/my/office-time"];
 
 export async function AppShell({ role: role0, email, name, jobTitle, productName, children, active }: { role: string; email: string; name: string; jobTitle?: string; productName: string | null; children: React.ReactNode; active?: string }) {
   // sales manager: admin navigation for sales work, without company accounts (see lib/manager-scope)

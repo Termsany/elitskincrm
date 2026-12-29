@@ -42,6 +42,8 @@ export type NeedInput = {
   /** class-A doctors past A_UNVISITED_DAYS, not in an upcoming plan */
   lateA: number;
   nextWeek: { id: string; status: string } | null;
+  /** the month (YYYY-MM) being prepared while his sales outlook is missing; no figures here */
+  outlook?: string | null;
 };
 /** A row opens its page (`href`) or runs an action on the home (`action`, with its button text `cta`). */
 export type Need = { key: string; label: string; tone: "bad" | "warn" | "mute"; href?: string; action?: "draft-week" | "device"; cta?: string };
@@ -67,6 +69,7 @@ export function needsOf(x: NeedInput): Need[] {
   // next week: a draft to send, or nothing yet from Wednesday on (Sun–Thu week)
   if (x.nextWeek?.status === "draft") out.push({ key: "week", label: "مسودة خطة الأسبوع القادم جاهزة — راجعها وأرسلها", tone: "warn", href: `/plans?planId=${x.nextWeek.id}` });
   else if (!x.nextWeek && x.weekday >= 3 && x.weekday <= 6) out.push({ key: "week", label: "لم تُعدّ خطة الأسبوع القادم", tone: "warn", action: "draft-week", cta: "جهّزها" });
+  if (x.outlook) out.push({ key: "outlook", label: `تجهيز ${new Intl.DateTimeFormat("ar-EG", { month: "long", timeZone: "UTC" }).format(new Date(`${x.outlook}-15T12:00:00Z`))}: لم ترسل توقعك`, tone: "warn", href: "/plans?tab=month" });
   if (x.coaching) out.push({ key: "coaching", label: "تقرير مرافقة بانتظار اطّلاعك", tone: "mute", href: `/coaching/${x.coaching}` });
   return out;
 }
