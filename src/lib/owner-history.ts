@@ -17,12 +17,13 @@ export function ownerAt(rows: OwnerRow[], month: string, current: string | null)
   return owner;
 }
 
-/** product id → its owner history rows (oldest first). */
+/** product id → its owner history rows (oldest first). A rep whose sales were moved to eliteSkin (users.sales_to) reads as eliteSkin, so his past targets follow his past sales. */
 export async function ownerHistory(productIds: string[]): Promise<Map<string, OwnerRow[]>> {
   const out = new Map<string, OwnerRow[]>();
   if (!productIds.length) return out;
   const r = await query<{ product_id: string; valid_from: string; rep_id: string | null }>(
-    "SELECT product_id::text, to_char(valid_from,'YYYY-MM-DD') valid_from, rep_id::text FROM product_owner_history WHERE product_id = ANY($1::uuid[]) ORDER BY valid_from",
+    `SELECT h.product_id::text, to_char(h.valid_from,'YYYY-MM-DD') valid_from, COALESCE(u.sales_to, h.rep_id)::text rep_id
+     FROM product_owner_history h LEFT JOIN users u ON u.id = h.rep_id WHERE h.product_id = ANY($1::uuid[]) ORDER BY h.valid_from`,
     [productIds]).catch(() => ({ rows: [] as Array<{ product_id: string; valid_from: string; rep_id: string | null }> }));
   for (const x of r.rows) out.set(x.product_id, [...(out.get(x.product_id) || []), { valid_from: x.valid_from, rep_id: x.rep_id }]);
   return out;

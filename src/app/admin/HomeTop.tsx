@@ -12,7 +12,7 @@ import type { Both } from "@/lib/targets-core";
 
 /* The parts of the admin home: the sales, reps and plans details that open in a sheet. */
 
-export type TeamSales = { total: { target: Both; due: Both; sales: Both }; reps: Array<{ rep_id: string; name: string; products: string[]; target: Both; target_to_date: Both; sales: Both; projected: Both | null }> };
+export type TeamSales = { total: { target: Both; due: Both; sales: Both }; reps: Array<{ rep_id: string; name: string; house?: boolean; products: string[]; target: Both; target_to_date: Both; sales: Both; projected: Both | null }> };
 export type ProductSales = { products: Array<{ id: string; name: string; color: string; target: Both; target_to_date: Both; sales: Both }> };
 export type RepToday = { rep_id: string; rep_name: string; state: RepState; visits: number; planned: number; done: number; startedAt: string | null; lastAt: string | null; openCheckins: number; redFlags: number };
 export type PlanItem = { id: string; title: string; owner: string | null; at: string; href: string };
@@ -43,7 +43,7 @@ function Row({ name, dot, href, r, projected }: { name: string; dot?: string; hr
 /** «المبيعات مقابل الهدف»: this month from the /sales views (lib/targets), so the numbers always match /sales. */
 export function SalesDetail({ month, team, products, owner }: { month: string; team: TeamSales; products: ProductSales | null; owner: boolean }) {
   const t = teamLine(team.total, team.reps);
-  const reps = team.reps.map(r => ({ id: r.rep_id, name: r.name, projected: r.projected?.amount ?? null, r: targetRow(r.target, r.sales, r.target_to_date) })).filter(x => x.r.target > 0 || x.r.sold > 0).sort((a, b) => b.r.sold - a.r.sold);
+  const reps = team.reps.map(r => ({ id: r.rep_id, name: r.name, house: r.house, projected: r.projected?.amount ?? null, r: targetRow(r.target, r.sales, r.target_to_date) })).filter(x => x.r.target > 0 || x.r.sold > 0).sort((a, b) => b.r.sold - a.r.sold);
   const prods = (products?.products || []).map(p => ({ id: p.id, name: p.name, color: p.color, r: targetRow(p.target, p.sales, p.target_to_date) })).filter(x => x.r.target > 0 || x.r.sold > 0).sort((a, b) => b.r.target - a.r.target);
   return <div>
     <div className="text-[13px] text-[var(--ink-soft)]">{MONTHS[Number(month.slice(5, 7)) - 1]} {month.slice(0, 4)}</div>
@@ -55,7 +55,7 @@ export function SalesDetail({ month, team, products, owner }: { month: string; t
     {t.projected !== null && t.target > 0 && <div className="mt-2 text-[13px] text-[var(--ink-soft)]">بالوتيرة الحالية يُغلق الشهر عند <b className="font-semibold tabular-nums" style={{ color: PACE_COLOR[paceStatus(t.projectedPct)] }}>{num(t.projected)} ر.س ({t.projectedPct}%)</b></div>}
     {(prods.length > 0 || reps.length > 0) && <div className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
       {prods.length > 0 && <div><div className="text-[13px] font-semibold text-[var(--muted)]">حسب المنتج</div><ul className="divide-y divide-[var(--border)]">{prods.map(p => <Row key={p.id} name={p.name} dot={p.color} r={p.r} />)}</ul></div>}
-      {reps.length > 0 && <div><div className="text-[13px] font-semibold text-[var(--muted)]">حسب المندوب</div><ul className="divide-y divide-[var(--border)]">{reps.map(x => <Row key={x.id} name={x.name} href={`/admin/reps/${x.id}`} r={x.r} projected={x.projected} />)}</ul></div>}
+      {reps.length > 0 && <div><div className="text-[13px] font-semibold text-[var(--muted)]">حسب المندوب</div><ul className="divide-y divide-[var(--border)]">{reps.map(x => <Row key={x.id} name={x.name} href={x.house ? "/sales" : `/admin/reps/${x.id}`} r={x.r} projected={x.projected} />)}</ul></div>}
     </div>}
     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] font-semibold">
       {/* collection is company money: it lives in «المالية» (/accounts opens it), the owner's only */}

@@ -36,7 +36,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
     "POST /api/admin/products/[id]/brochures", "DELETE /api/admin/products/[id]/image", "GET /api/admin/products/[id]/image", "POST /api/admin/products/[id]/image",
     "DELETE /api/admin/products/brochures/[bid]", "PATCH /api/admin/products/brochures/[bid]", "POST /api/admin/products/reorder", "GET /api/admin/products/studio",
     "POST /api/admin/reports/executive", "GET /api/admin/reports/executive/pdf", "PATCH /api/admin/reps/[id]", "PATCH /api/admin/reps/[id]/lifecycle",
-    "POST /api/admin/reps/[id]/lifecycle", "PUT /api/admin/sales/items", "POST /api/admin/sales/pace-notify", "POST /api/admin/users", "DELETE /api/admin/users/[id]",
+    "POST /api/admin/reps/[id]/lifecycle", "GET /api/admin/reps/[id]/house", "POST /api/admin/reps/[id]/house", "PUT /api/admin/sales/items", "POST /api/admin/sales/pace-notify", "POST /api/admin/users", "DELETE /api/admin/users/[id]",
     "PATCH /api/admin/users/[id]", "POST /api/admin/visits/daily-report", "GET /api/admin/visits/pdf", "POST /api/competitors/profiles",
     "POST /api/competitors/proposals", "POST /api/competitors/research", "PUT /api/hr-requests", "PATCH /api/hr-requests/[id]", "PATCH /api/library/[id]",
     "PUT /api/plans/score", "PUT /api/plans/score/card", "GET /api/admin/sales/compare", "PATCH /api/requests/[id]", "PUT /api/smart", "DELETE /api/visits/[id]",

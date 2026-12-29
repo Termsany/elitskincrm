@@ -1,5 +1,7 @@
 import { query } from "@/lib/db";
 import { systemPulse } from "@/lib/system-pulse";
+import { house } from "@/lib/house";
+import { monthTargets } from "@/lib/targets";
 import { repBoard } from "@/lib/rep-board";
 import { repScores } from "@/lib/rep-score";
 import { PART_AR } from "@/lib/rep-score-core";
@@ -95,8 +97,13 @@ export async function hubSummary(f: HubFilters, today: string, manager: boolean)
 
 /** Ranking of the active reps for the month of the period's end, from the same rows as «المناديب». */
 export async function hubReps(f: HubFilters, today: string, manager: boolean) {
-  const b = await repBoard(today, { manager, month: f.to.slice(0, 7), repId: f.repId || undefined, active: true });
-  return { month: b.month, rows: [...b.rows].sort((x, y) => (y.score ?? -1) - (x.score ?? -1)) };
+  const month = f.to.slice(0, 7), line = f.repId ? null : await house();
+  const [b, sold, goal] = await Promise.all([repBoard(today, { manager, month, repId: f.repId || undefined, active: true }),
+    line ? query<{ v: number }>("SELECT COALESCE(sum(value),0)::float8 v FROM daftra_sales_v WHERE rep_id=$1 AND month=$2::date", [line.id, `${month}-01`]) : null,
+    line ? monthTargets([line.id], month) : null]);
+  const sales = r0(sold?.rows[0]?.v ?? 0), target = r0(line ? goal!.get(line.id) ?? 0 : 0);
+  // eliteSkin has no visits or score to rank: its month's sales are given beside the ranking
+  return { month: b.month, house: line && (sales || target) ? { name: line.name, sales, target } : null, rows: [...b.rows].sort((x, y) => (y.score ?? -1) - (x.score ?? -1)) };
 }
 
 async function clinicSales(f: HubFilters) {

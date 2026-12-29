@@ -246,7 +246,7 @@ export async function repSamples(repId: string, from: string, to: string, today:
 
 /** «العينات»: per rep (product owner), per product, and the doctors who take samples without ordering. */
 export async function teamSamples(from: string, to: string, today: string) {
-  const [{ f, list, unlinked }, reps] = await Promise.all([judgedSamples(from, to, today), query<{ id: string; name: string }>("SELECT id::text id, name FROM users WHERE role='sales_rep' ORDER BY name")]);
+  const [{ f, list, unlinked }, reps] = await Promise.all([judgedSamples(from, to, today), query<{ id: string; name: string }>("SELECT id::text id, name FROM users WHERE role='sales_rep' AND NOT house ORDER BY name")]);
   const repName = new Map(reps.rows.map(r => [r.id, r.name]));
   const group = <K extends string>(by: (a: (typeof list)[number]) => K) => { const m = new Map<K, typeof list>(); for (const a of list) push(m, by(a), a); return m; };
   const byDoctor = group(a => a.doctor_id);

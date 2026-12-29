@@ -28,7 +28,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const cur = (await client.query("SELECT email FROM users WHERE id=$1 AND role='sales_rep' FOR UPDATE", [id])).rows[0];
+    const cur = (await client.query("SELECT email FROM users WHERE id=$1 AND role='sales_rep' AND NOT house FOR UPDATE", [id])).rows[0];
     if (!cur) { await client.query("ROLLBACK"); return NextResponse.json({ error: "المندوب غير موجود" }, { status: 404 }); }
     if (sets.length) { vals.push(id); await client.query(`UPDATE users SET ${sets.join(", ")} WHERE id=$${vals.length}`, vals); }
     // new credentials sign the rep out everywhere

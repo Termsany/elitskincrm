@@ -10,7 +10,7 @@ import { BranchLinks } from "./branches";
 
 type Product = { id: string; name: string; color: string; rep_id: string | null; rep_name: string | null; rep_active: boolean; price: number | null; daftra_product_id: number | null; daftra_name: string | null; shared_rep_id: string | null; shared_rep_name: string | null; shared_pct: number | null };
 type Item = { item: string; value: number; lines: number; product_id: string | null; mapped: boolean; rep: string | null };
-type Data = { year: number; items: Item[]; products: Product[]; reps: Array<{ id: string; name: string }>; daftra: Array<{ id: number; name: string; price: number | null; lines: number }>; unassigned: number };
+type Data = { year: number; items: Item[]; products: Product[]; reps: Array<{ id: string; name: string; house: boolean }>; daftra: Array<{ id: number; name: string; price: number | null; lines: number }>; unassigned: number };
 
 /**
  * «الربط» — the one place the owner sets, per product, its one rep and its Daftra price, and which Daftra items count as
@@ -33,7 +33,7 @@ function Later({ title, hint, children }: { title: string; hint: string; childre
 function Share({ p, reps, owner, onSave }: { p: Product; reps: Data["reps"]; owner: boolean; onSave: (rep: string | null) => void }) {
   const [open, setOpen] = useState(false);
   const [rep, setRep] = useState(p.shared_rep_id || "");
-  const others = reps.filter(r => r.id !== p.rep_id);
+  const others = reps.filter(r => r.id !== p.rep_id && !r.house);
   if (!p.rep_id || (!owner && !p.shared_rep_id)) return null;
   if (!open) return <div className="flex flex-wrap items-center gap-x-2 text-[11.5px] text-[var(--muted)] sm:col-span-3">
     {p.shared_rep_id && <span>منتج مشترك: يعرضه أيضًا {p.shared_rep_name || "—"}، ومبيعاته وهدفه لمندوب المنتج.</span>}
@@ -116,7 +116,7 @@ export default function LinksTab({ today, owner }: { today: string; owner: boole
           <select disabled={!owner} value={p.rep_id || ""} onChange={e => void put({ action: "owner", product_id: p.id, rep_id: e.target.value || null }, `${p.name}: ${d.reps.find(r => r.id === e.target.value)?.name || "بلا مندوب"}`)} className={`${FIELD_SM} mt-1 w-full`}>
             <option value="">— بلا مندوب —</option>
             {p.rep_id && !d.reps.some(r => r.id === p.rep_id) && <option value={p.rep_id}>{p.rep_name} (متوقف)</option>}
-            {d.reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+            {d.reps.map(r => <option key={r.id} value={r.id}>{r.house ? `${r.name} (مبيعات الشركة)` : r.name}</option>)}
           </select></label>
         <label className="text-[11px] text-[var(--muted)]">صنف دفترة (السعر)
           <select disabled={!owner} value={p.daftra_product_id ?? ""} onChange={e => void put({ action: "price", product_id: p.id, daftra_product_id: e.target.value ? Number(e.target.value) : null }, `ربط سعر ${p.name}`)} className={`${FIELD_SM} mt-1 w-full`}>
