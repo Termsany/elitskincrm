@@ -10,7 +10,7 @@ const NEW_KEYS: Array<keyof Counts> = ["productAssignments"];
 const DANGER = "inline-flex min-h-11 items-center justify-center rounded-[14px] bg-[var(--danger)] px-4 text-sm font-semibold text-white disabled:opacity-40";
 
 /** The owner stops or restores a rep's account (the one way to do it), wipes his operational records, or deletes an account left without records, each after confirming. */
-export default function RepLifecycle({ repId, name, active, moved = false }: { repId: string; name: string; active: boolean; moved?: boolean }) {
+export default function RepLifecycle({ repId, name, active }: { repId: string; name: string; active: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [confirm, setConfirm] = useState(false), [resetOpen, setResetOpen] = useState(false);
   const [counts, setCounts] = useState<Counts | null>(null), [blocker, setBlocker] = useState<string | null>(null), [enteredName, setEnteredName] = useState(""), [phrase, setPhrase] = useState("");
@@ -55,7 +55,7 @@ export default function RepLifecycle({ repId, name, active, moved = false }: { r
     <p className="es-card-sub mt-1">الإيقاف يمنع الدخول ويحفظ السجلات. التصفير يحذف سجلاته التشغيلية ويُبقي ملفه وسجل التدقيق. الحذف يزيل الحساب نهائيًا، ولا يُتاح إلا لحساب ليس له سجلات عمل.</p>
     <div className="mt-4 flex flex-wrap gap-2">
       {active ? <button type="button" className="es-btn-soft" disabled={busy} onClick={() => setConfirm(true)}>إيقاف الحساب</button>
-        : !moved && <button type="button" className="es-btn-accent" disabled={busy} onClick={() => void changeStatus("reactivate")}>إعادة التفعيل</button>}
+        : <button type="button" className="es-btn-accent" disabled={busy} onClick={() => void changeStatus("reactivate")}>إعادة التفعيل</button>}
       <button type="button" className="es-btn-soft !text-[var(--danger)]" disabled={busy} onClick={() => void preview()}>تصفير البيانات التشغيلية</button>
       <button type="button" className="es-btn-soft !text-[var(--danger)]" disabled={busy} onClick={() => setDelOpen(true)}>حذف الحساب</button>
     </div>

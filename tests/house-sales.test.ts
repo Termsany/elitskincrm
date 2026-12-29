@@ -116,6 +116,10 @@ describe.skipIf(!TEST_DB.ok)("eliteSkin sales line", async () => {
     expect((await edit.PATCH(req("PATCH", { name: "اسم آخر" }), ctx(id.line))).status).toBe(404);
     expect((await users.DELETE(req("DELETE", {}), ctx(id.line))).status).toBe(400);
     expect((await life.PATCH(req("PATCH", { action: "reactivate" }), ctx(id.a))).status).toBe(409);
+    // a moved account is neither wiped nor deleted: the sales on the line are stored under it
+    expect((await life.POST(req("POST", { action: "preview" }), ctx(id.a))).status).toBe(409);
+    expect((await life.POST(req("POST", { action: "reset", enteredName: "HS-a", phrase: "تصفير", expectedCounts: {} }), ctx(id.a))).status).toBe(409);
+    expect((await users.DELETE(req("DELETE", {}), ctx(id.a))).status).toBe(409);
     await c.query("SAVEPOINT s"); await expect(c.query("UPDATE users SET active=true WHERE house")).rejects.toThrow(/house_is_not_an_account/); await c.query("ROLLBACK TO SAVEPOINT s");
   });
 

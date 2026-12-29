@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/session";
 import { canConfirmRepReset } from "@/lib/rep-lifecycle";
 import { custodyBlocker, custodyState, lockRep } from "@/lib/custody";
 
+const MOVED="مبيعاته منقولة إلى eliteSkin؛ تراجع عن النقل أولًا";
 type Counts={visits:number;visitItems:number;visitAttachments:number;plans:number;planItems:number;serviceRequests:number;doctorRequests:number;productAssignments:number;taskAssignments:number;tasks:number;taskComments:number;taskAttachments:number;notifications:number;sessions:number};
 const countsSql=`
 SELECT
@@ -36,7 +37,7 @@ export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){
  const client=await pool.connect();
  try{await client.query("BEGIN");const locked=await client.query("SELECT name,active,sales_to FROM users WHERE id=$1 AND role='sales_rep' AND NOT house FOR UPDATE",[id]);if(!locked.rows[0]){await client.query("ROLLBACK");return NextResponse.json({error:"المندوب غير موجود"},{status:404});}
   const active=body.action==='reactivate';
-  if(active&&locked.rows[0].sales_to){await client.query("ROLLBACK");return NextResponse.json({error:"مبيعاته منقولة إلى eliteSkin؛ تراجع عن النقل أولًا"},{status:409});}
+  if(active&&locked.rows[0].sales_to){await client.query("ROLLBACK");return NextResponse.json({error:MOVED},{status:409});}
   await client.query("UPDATE users SET active=$1 WHERE id=$2",[active,id]);
   if(!active)await client.query("DELETE FROM sessions WHERE user_id=$1",[id]);
   await client.query("INSERT INTO audit_logs(actor_id,action,entity,entity_id,details) VALUES($1,$2,'sales_rep',$3,$4)",[admin.id,active?'reactivate':'deactivate',id,JSON.stringify({name:locked.rows[0].name})]);
@@ -50,7 +51,8 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
  const body=await req.json().catch(()=>null) as {action?:string;enteredName?:string;phrase?:string;expectedCounts?:Record<string,unknown>}|null;
  if(!body||!['preview','reset'].includes(body.action||''))return NextResponse.json({error:"الإجراء غير صالح"},{status:400});
  if(body.action==='preview'){
-  const rep=await query("SELECT name FROM users WHERE id=$1 AND role='sales_rep' AND NOT house",[id]);if(!rep.rows[0])return NextResponse.json({error:"المندوب غير موجود"},{status:404});
+  const rep=await query("SELECT name,sales_to FROM users WHERE id=$1 AND role='sales_rep' AND NOT house",[id]);if(!rep.rows[0])return NextResponse.json({error:"المندوب غير موجود"},{status:404});
+  if(rep.rows[0].sales_to)return NextResponse.json({error:MOVED},{status:409});
   const counts=await getCounts(pool,id);
   const custody=custodyBlocker(await custodyState(pool,id));
   return NextResponse.json({name:rep.rows[0].name,counts,blocker:custody});
@@ -58,8 +60,9 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
  const client=await pool.connect();let files:string[]=[];let committed=false;
  try{
   await client.query("BEGIN");
-  const rep=await client.query("SELECT name FROM users WHERE id=$1 AND role='sales_rep' AND NOT house FOR UPDATE",[id]);
+  const rep=await client.query("SELECT name,sales_to FROM users WHERE id=$1 AND role='sales_rep' AND NOT house FOR UPDATE",[id]);
   if(!rep.rows[0]){await client.query("ROLLBACK");return NextResponse.json({error:"المندوب غير موجود"},{status:404});}
+  if(rep.rows[0].sales_to){await client.query("ROLLBACK");return NextResponse.json({error:MOVED},{status:409});}
   const name=String(rep.rows[0].name);
   if(!canConfirmRepReset(name,body.enteredName||"",body.phrase||"")){await client.query("ROLLBACK");return NextResponse.json({error:"اكتب اسم المندوب كما هو وكلمة تصفير للتأكيد"},{status:400});}
   const counts=await getCounts(client,id);

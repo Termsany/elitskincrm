@@ -70,7 +70,8 @@ export default function RepAccount({ id, name, active, moved, account, products,
         </> : <p className="mt-3 text-[13px] text-[var(--muted)]">لا راتب لهذا الشهر</p>}
       </section>
       <HouseMove repId={id} name={name} moved={moved} />
-      <RepLifecycle repId={id} name={name} active={active} moved={moved} />
+      {/* stopped already, and wiping or deleting him would cut records behind the moved sales */}
+      {!moved && <RepLifecycle repId={id} name={name} active={active} />}
     </div>
   </div>;
 }

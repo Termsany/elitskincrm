@@ -102,11 +102,12 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const found = await client.query("SELECT name,email,role,house FROM users WHERE id=$1 FOR UPDATE", [id]);
-    const target = found.rows[0] as { name: string; email: string; role: string; house: boolean } | undefined;
+    const found = await client.query("SELECT name,email,role,house,sales_to FROM users WHERE id=$1 FOR UPDATE", [id]);
+    const target = found.rows[0] as { name: string; email: string; role: string; house: boolean; sales_to: string | null } | undefined;
     if (!target) { await client.query("ROLLBACK"); return NextResponse.json({ error: "المستخدم غير موجود" }, { status: 404 }); }
     if (target.role === "admin") { await client.query("ROLLBACK"); return NextResponse.json({ error: "لا يُحذف حساب مالك" }, { status: 400 }); }
     if (target.house) { await client.query("ROLLBACK"); return NextResponse.json({ error: "eliteSkin خط مبيعات ثابت ولا يُحذف" }, { status: 400 }); }
+    if (target.sales_to) { await client.query("ROLLBACK"); return NextResponse.json({ error: "لا يُحذف الحساب لأن مبيعات eliteSkin القديمة مسجلة عليه. هو موقوف ومخفي من القوائم." }, { status: 409 }); }
     const blockers: Array<{ label: string; count: number }> = [];
     for (const [label, sql] of RECORDS) {
       const count = Number(Object.values((await client.query(sql, [id])).rows[0] ?? {})[0] ?? 0);
