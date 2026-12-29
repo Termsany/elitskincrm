@@ -8,6 +8,7 @@ import { PLAN_STATUS, planPeriodLabel } from "@/lib/plan-week-core";
 import { groupsFor, overdueTaskSql, pendingDoctorRequestSql, pendingHrRequestSql, pendingPlanSql, pendingServiceRequestSql } from "@/lib/admin-pending";
 import { dataGaps } from "@/lib/data-gaps";
 import { A_UNVISITED_DAYS } from "@/lib/owner-alerts-core";
+import { A_GAP } from "@/lib/dash-health";
 import { morningSummary } from "@/lib/morning-summary";
 import { addDays } from "@/lib/fmt";
 import { visitClinicNameSql } from "@/lib/visit-clinic";
@@ -89,14 +90,14 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
   const weekPlanned = adhWeek.reduce((a, x) => a + x.planned, 0), weekDone = adhWeek.reduce((a, x) => a + x.done, 0);
 
   // Smart insights — only things worth a manager's attention, most important first.
-  const insights: Array<{ tone: "red" | "amber" | "green" | "blue"; icon: string; title: string; text: string; href: string }> = [];
+  const insights: Array<{ id?: string; tone: "red" | "amber" | "green" | "blue"; icon: string; title: string; text: string; href: string }> = [];
   const act = await query<{ id: string; name: string }>("SELECT id::text id, name FROM users WHERE active");
   const activeIds = new Set(act.rows.map(u => u.id)), activeNames = new Set(act.rows.map(u => u.name));
   const liveReps = thisWeek.reps.filter(r => activeIds.has(String(r.rep_id)));
   for (const r of liveReps.filter(r => r.redFlags >= 3).slice(0, 2))
     insights.push({ tone: "red", icon: "🚩", title: `${r.rep_name}: ${r.redFlags} زيارة تحتاج إلى مراجعة`, text: "سُجّلت بشكل جماعي من المكان نفسه أو بعيدًا عن العيادة هذا الأسبوع", href: `/visits?tab=visits&repId=${r.rep_id}&flag=review&period=7d` });
   if (weekPlanned >= 5 && weekDone / weekPlanned < 0.6) insights.push({ tone: "amber", icon: "🗓️", title: `الالتزام بالخطط ${Math.round(weekDone / weekPlanned * 100)}% فقط`, text: `${weekDone} زيارة من ${weekPlanned} مخططة نُفّذت خلال آخر 7 أيام`, href: "/plans" });
-  if (aGap.rows[0]?.n) insights.push({ tone: "amber", icon: "🩺", title: `أطباء فئة A دون زيارة منذ ${A_UNVISITED_DAYS} يومًا: ${aGap.rows[0].n}`, text: "هؤلاء أهم أطبائك — يُستحسن إدراجهم في خطة الأسبوع القادم", href: "/doctors?tab=insights" });
+  if (aGap.rows[0]?.n) insights.push({ id: A_GAP, tone: "amber", icon: "🩺", title: `أطباء فئة A دون زيارة منذ ${A_UNVISITED_DAYS} يومًا: ${aGap.rows[0].n}`, text: "هؤلاء أهم أطبائك — يُستحسن إدراجهم في خطة الأسبوع القادم", href: "/doctors?tab=insights" });
   // the best average quality among reps with 3+ visits and no flags; no card when even the best is below 60
   const best = liveReps.filter(r => r.visits >= 3 && r.redFlags === 0).sort((a, b) => b.avgQuality - a.avgQuality)[0];
   if (best && best.avgQuality >= 60) insights.push({ tone: "green", icon: "🏆", title: `${best.rep_name} الأعلى جودة هذا الأسبوع`, text: `${best.visits} زيارة بمتوسط جودة ${best.avgQuality}/100 — يمكنك إرسال كلمة تشجيع له`, href: `/visits?tab=visits&repId=${best.rep_id}` });
