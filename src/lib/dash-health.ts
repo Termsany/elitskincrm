@@ -29,7 +29,6 @@ export function startActions(i: ActionIn): Action[] {
 /** One line of «يحتاج قرارك الآن». `run: "plans"` opens the approval sheet; `snooze` marks the ones «لاحقًا» may put off for the day. */
 export type Need = Omit<Action, "prio" | "run"> & { run?: "remind" | "plans"; snooze: boolean };
 export type NeedIn = ActionIn & { inbox: Array<{ key: string; noun: readonly [string, string]; count: number }> };
-export const NEEDS_SHOWN = 3;
 /** The insight about class A doctors nobody visited (lib/admin-dashboard gives it this id). */
 export const A_GAP = "a-gap";
 

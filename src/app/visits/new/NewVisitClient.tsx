@@ -1,6 +1,6 @@
 "use client";
 import { A_UNVISITED_DAYS } from "@/lib/owner-alerts-core";
-import { NEXT_STEP, needsNextStep, nextStepError, type OutcomeId } from "@/lib/visit-outcome";
+import { NEXT_STEP, needsNextStep, nextStepError, OUTCOME_AR, type OutcomeId } from "@/lib/visit-outcome";
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -669,16 +669,16 @@ type Outcome = { id: string; label: string; icon: string; status: "completed" | 
 const POS = "bg-[var(--surface-2)] text-[var(--accent-text)] hover:bg-[var(--surface-3)]", NEU = "bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--surface-3)]", NEG = "bg-[var(--surface-2)] text-[var(--danger)] hover:bg-[var(--surface-3)]", LATER = "bg-[var(--surface-2)] text-[var(--ink-soft)] hover:bg-[var(--surface-3)]";
 /** One tap = the visit's result: sets the status and a sentence for the auto-written notes. */
 const OUTCOMES: Outcome[] = [
-  { id: "interested", label: "مهتم", icon: "star", status: "completed", note: "الطبيب مهتم وطلب تفاصيل أكثر", tone: POS },
-  { id: "quote", label: "طلب عرض سعر", icon: "receipt", status: "completed", note: "طلب عرض سعر", tone: POS },
-  { id: "samples", label: "طلب عينات", icon: "samples", status: "completed", note: "طلب عينات إضافية", tone: POS },
-  { id: "trial", label: "سيجرب مع المرضى", icon: "products", status: "completed", note: "سيجرب المنتج مع المرضى", tone: NEU },
-  { id: "followup", label: "يحتاج متابعة", icon: "repeat", status: "completed", note: "يحتاج متابعة قريبة", tone: NEU },
-  { id: "price", label: "متحفظ على السعر", icon: "wallet", status: "completed", note: "لديه تحفظ على السعر", tone: NEG },
-  { id: "competitor", label: "يتعامل مع منافس", icon: "flag", status: "completed", note: "يتعامل مع منتج منافس", tone: NEG },
-  { id: "no", label: "غير مهتم", icon: "x", status: "completed", note: "الطبيب غير مهتم حاليًا", tone: NEG },
-  { id: "later", label: "تأجلت", icon: "time", status: "postponed", note: "تأجلت الزيارة", tone: LATER },
-  { id: "absent", label: "الطبيب غير موجود", icon: "account", status: "cancelled", note: "الطبيب غير موجود", tone: LATER },
+  { id: "interested", label: OUTCOME_AR.interested, icon: "star", status: "completed", note: "الطبيب مهتم وطلب تفاصيل أكثر", tone: POS },
+  { id: "quote", label: OUTCOME_AR.quote, icon: "receipt", status: "completed", note: "طلب عرض سعر", tone: POS },
+  { id: "samples", label: OUTCOME_AR.samples, icon: "samples", status: "completed", note: "طلب عينات إضافية", tone: POS },
+  { id: "trial", label: OUTCOME_AR.trial, icon: "products", status: "completed", note: "سيجرب المنتج مع المرضى", tone: NEU },
+  { id: "followup", label: OUTCOME_AR.followup, icon: "repeat", status: "completed", note: "يحتاج متابعة قريبة", tone: NEU },
+  { id: "price", label: OUTCOME_AR.price, icon: "wallet", status: "completed", note: "لديه تحفظ على السعر", tone: NEG },
+  { id: "competitor", label: OUTCOME_AR.competitor, icon: "flag", status: "completed", note: "يتعامل مع منتج منافس", tone: NEG },
+  { id: "no", label: OUTCOME_AR.no, icon: "x", status: "completed", note: "الطبيب غير مهتم حاليًا", tone: NEG },
+  { id: "later", label: OUTCOME_AR.later, icon: "time", status: "postponed", note: "تأجلت الزيارة", tone: LATER },
+  { id: "absent", label: OUTCOME_AR.absent, icon: "account", status: "cancelled", note: "الطبيب غير موجود", tone: LATER },
 ];
 const FU: Array<[string, number]> = [["غداً", 1], ["بعد أسبوع", 7], ["بعد أسبوعين", 14], ["بعد شهر", 30]];
 const RX_ON: Record<Reaction, string> = { interested: "bg-[var(--accent)] text-[var(--accent-ink)]", neutral: "bg-[var(--surface-3)] text-[var(--ink)]", not_interested: "bg-[var(--danger)] text-[var(--surface)]" };

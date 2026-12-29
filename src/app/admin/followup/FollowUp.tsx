@@ -1,8 +1,12 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { GlyphIcon, Icon } from "@/components/Icon";
 import AdminSmartBoard from "@/components/smart/AdminSmartBoard";
+import { useToast } from "@/components/Toast";
+import { api } from "@/lib/api";
+import { L } from "@/lib/fmt";
+import { remindPlans } from "../DashParts";
 import { GapsCard } from "../HomeExtras";
 import { CALM, type D } from "../dash-data";
 
@@ -36,8 +40,30 @@ function Pulse({ p }: { p: D["pulse"] }) {
   </section>;
 }
 
+/** What comes next: next week's plans with a reminder for who has not sent his, and the month's preparation in its season. */
+function Ahead({ reps }: { reps: number }) {
+  const toast = useToast();
+  const [sent, setSent] = useState<number | null>(null); const [failed, setFailed] = useState(false); const [busy, setBusy] = useState(false);
+  const [prep, setPrep] = useState<{ month: string; season: boolean; reps: number; ready: number } | null>(null);
+  const load = useCallback(async () => {
+    const [s, m] = await Promise.all([api<{ nextWeek?: { withPlan?: number } }>("/api/smart"), api<{ month: string; season: boolean; reps: number; ready: number }>("/api/plans/month?brief=1")]);
+    const n = s.ok ? s.data.nextWeek?.withPlan : undefined; setSent(typeof n === "number" ? Math.min(n, reps) : null); setFailed(typeof n !== "number");
+    setPrep(m.ok && m.data.season && m.data.reps > 0 ? m.data : null);
+  }, [reps]);
+  useEffect(() => { void load(); }, [load]);
+  return <>
+    <section className={`${card} flex flex-wrap items-center justify-between gap-3 p-5 sm:p-6`} aria-labelledby="next-h">
+      <div className="min-w-0"><h2 id="next-h" className="es-card-title">خطط الأسبوع القادم</h2><p className="mt-0.5 text-[14px] text-[var(--ink-soft)]">{failed ? "تعذر تحميل حالة الخطط" : sent === null ? "جارٍ التحميل…" : !reps ? "لا مناديب نشطين" : sent >= reps ? "أرسل جميع المناديب خططهم" : `أُرسلت ${sent} من ${reps} خطط للأسبوع القادم`}</p></div>
+      {sent !== null && sent < reps && <button type="button" disabled={busy} onClick={() => { setBusy(true); void remindPlans(toast).then(() => { setBusy(false); void load(); }); }} className="es-btn-soft disabled:opacity-60">{busy ? "جارٍ الإرسال…" : "ذكّر من لم يرسل"}</button>}
+    </section>
+    {prep && <Link href="/plans?tab=month" className={`${card} flex items-center justify-between gap-3 p-5 transition hover:bg-[var(--surface-2)] sm:p-6`}>
+      <span className="min-w-0"><b className="es-card-title block">تجهيز {new Date(`${prep.month}-15T12:00:00`).toLocaleDateString(L, { month: "long" })}</b><span className="mt-0.5 block text-[14px] text-[var(--ink-soft)]">{prep.ready} من {prep.reps} جاهزون بالتوقع وخطة الأسبوع الأول</span></span><Icon name="chevron-left" size={18} className="shrink-0 text-[var(--muted)]" />
+    </Link>}
+  </>;
+}
+
 /**
- * «المتابعة»: what the home used to carry below the day's decisions — the week's pulse, sales intelligence, missing data,
+ * «المتابعة»: what the home used to carry below the day's decisions — what comes next, the week's pulse, sales intelligence, missing data,
  * the alerts and the latest activity. The sales manager's answer is already filtered by the same API (lib/admin-dashboard).
  */
 export default function FollowUp() {
@@ -54,6 +80,7 @@ export default function FollowUp() {
 
   return <div className="calm flex flex-col gap-4 xl:grid xl:grid-cols-2 xl:items-start xl:gap-5"><style>{CALM}</style>
     <div className="flex min-w-0 flex-col gap-4 xl:gap-5">
+      <Ahead reps={d.pulse.today.reps} />
       <Pulse p={d.pulse} />
       <section className={`${card} p-5 sm:p-6`} aria-labelledby="alerts-h"><h2 id="alerts-h" className="es-card-title mb-3">التنبيهات</h2>
         {!d.insights.length ? <p className="text-[14px] text-[var(--ink-soft)]">لا تنبيهات الآن</p> :

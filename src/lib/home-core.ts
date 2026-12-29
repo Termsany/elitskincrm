@@ -77,3 +77,20 @@ export function paceSeries(i: { today: string; daily: number[]; sold: number; pr
   const max = Math.max(1, i.target, i.projected ?? 0, ...actual.map(p => p[1]));
   return { days: n, now, max, actual, goal, projected };
 }
+
+/* ───────────── the six cards of the home ───────────── */
+
+/** «زيارات بلا بيع»: this many done visits to a doctor in the last NO_SALE_DAYS days with no Daftra sale to a clinic he was visited in. */
+export const NO_SALE_VISITS = 3;
+export const NO_SALE_DAYS = 90;
+/**
+ * Daftra sells to clinics, not doctors, so only visits in clinics linked to Daftra are judged: `linked` counts those,
+ * and `sale` says whether any clinic he was visited in bought during the period.
+ */
+export const visitsWithoutSale = (d: { linked: number; sale: boolean }) => !d.sale && d.linked >= NO_SALE_VISITS;
+
+/** Whole days between two YYYY-MM-DD days. */
+export const daysSince = (day: string, today: string) => Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000);
+
+/** The average progress of open tasks, in whole percent; null when none is open. */
+export const avgProgress = (xs: Array<{ progress: number }>) => xs.length ? Math.round(xs.reduce((s, x) => s + Math.max(0, Math.min(100, x.progress)), 0) / xs.length) : null;

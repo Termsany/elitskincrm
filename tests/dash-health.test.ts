@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { A_GAP, homeNeeds, NEEDS_SHOWN, startActions } from "@/lib/dash-health";
+import { A_GAP, homeNeeds, startActions } from "@/lib/dash-health";
 
 describe("startActions", () => {
   const base = { manager: false, reps: 3, withPlan: 1, pendingTotal: 0, insights: [], morning: null };
@@ -26,7 +26,6 @@ describe("homeNeeds", () => {
   };
   it("orders plans, the red alert, missing plans, other decisions, class A, then the rest", () => {
     expect(homeNeeds(full).map(n => n.id)).toEqual(["approve", "red", "plans", "decisions", A_GAP, "idle", "fu"]);
-    expect(homeNeeds(full).slice(0, NEEDS_SHOWN)).toHaveLength(3);
   });
   it("does not count the plans twice and names the other decisions", () => {
     const d = homeNeeds(full).find(n => n.id === "decisions")!;
