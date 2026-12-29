@@ -75,6 +75,7 @@ const KINDS = {
   assigned: { title: "مهمة جديدة", icon: "tasks", group: "action", push: "full", priority: "high", link: task },
   reminder: { title: "مهمة تستحق غدًا", icon: "tasks", group: "action", push: "full", priority: "normal", link: task },
   overdue: { title: "مهمة متأخرة", icon: "tasks", group: "action", push: "full", priority: "high", link: task, live: "overdueTasks" },
+  goal_behind: { title: "هدف متأخر عن المعدل", icon: "tasks", group: "action", push: "full", priority: "normal", link: task },
   update: { title: "تحديث على مهمة", icon: "tasks", group: "update", push: "none", priority: "normal", link: task },
   completed: { title: "أُنجزت مهمة", icon: "check", group: "update", push: "full", priority: "normal", link: task },
   failed: { title: "تعذّر إنجاز مهمة", icon: "tasks", group: "update", push: "full", priority: "high", link: task },

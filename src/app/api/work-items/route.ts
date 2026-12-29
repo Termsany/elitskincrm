@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { HR_KINDS } from "@/lib/hr"; // HR requests (amounts, leave) stay with the owner, not the sales manager
 import { openRequestSql } from "@/lib/request-workflow";
+import { measuredCountSql } from "@/lib/task-measure";
 import {
   requestToWorkItem, sortWorkItems, summarizeWorkItems, taskToWorkItem,
   type RequestRow, type TaskRow,
@@ -27,12 +28,13 @@ export async function GET() {
        WHERE ${openRequestSql("r")} AND r.requester_id=$1`;
   const taskSql = isAdmin
     ? `SELECT t.id,t.title,t.status::text status,t.priority::text priority,t.due_date::text due_date,t.updated_at,
-         c.name creator_name,
+         c.name creator_name, t.metric_target, t.progress,
          (SELECT string_agg(u.name, '، ' ORDER BY u.name) FROM task_assignees ta JOIN users u ON u.id=ta.user_id WHERE ta.task_id=t.id) assignee_names
        FROM tasks t JOIN users c ON c.id=t.created_by
        WHERE t.archived=false AND t.status IN ('pending','in_progress')`
     : `SELECT t.id,t.title,ta.status::text status,t.priority::text priority,t.due_date::text due_date,t.updated_at,
-         c.name creator_name, NULL::text assignee_names
+         c.name creator_name, NULL::text assignee_names,
+         t.metric_target, CASE WHEN t.metric IS NOT NULL THEN ${measuredCountSql("ta.user_id")} END measured
        FROM tasks t JOIN users c ON c.id=t.created_by
        JOIN task_assignees ta ON ta.task_id=t.id AND ta.user_id=$1
        WHERE t.archived=false AND ta.status IN ('pending','in_progress')`;

@@ -7,6 +7,7 @@ import { isIsoDate } from "@/lib/validation";
 import { ENTRY_STATUSES, entryStatus } from "@/lib/visit-workflow";
 import { notify } from "@/lib/notifications/notify";
 import { NOT_HIS_CLINIC, resolveVisitClinic } from "@/lib/visit-clinic";
+import { measureAfterVisit } from "@/lib/task-measure";
 import { inScope, SCOPE_ERROR } from "@/lib/product-scope";
 
 type Item = { productId: string; quantity: number; purpose?: string };
@@ -136,6 +137,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       }
     }
     await client.query("COMMIT");
+    void measureAfterVisit(was.sales_rep_id);
     return json({ ok: true });
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
@@ -161,9 +163,11 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
       await client.query("ROLLBACK");
       return json({ error: "لا يمكن حذف هذه الزيارة لأن فيها طلبية اعتُمدت أو رُفضت؛ حذفها يمحو قرار الطلبية" }, 409);
     }
+    const rep = (await client.query("SELECT sales_rep_id::text rep FROM visits WHERE id=$1", [id])).rows[0]?.rep as string | undefined;
     await client.query("DELETE FROM visits WHERE id=$1", [id]);
     await client.query("INSERT INTO audit_logs(actor_id, action, entity, entity_id) VALUES($1,'delete','visit',$2)", [user.id, id]);
     await client.query("COMMIT");
+    if (rep) void measureAfterVisit(rep);
     return json({ ok: true });
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});

@@ -15,6 +15,7 @@ import { linkCheckin } from "@/lib/visit-checkins";
 import { alertCompetitorUse } from "@/lib/owner-alerts";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { isDoneStatus } from "@/lib/visit-workflow";
+import { measureAfterVisit } from "@/lib/task-measure";
 import { inScope, SCOPE_ERROR } from "@/lib/product-scope";
 import { autoLink } from "@/lib/plan-links";
 import { sameDayVisitError } from "@/lib/visit-same-day";
@@ -145,6 +146,7 @@ export async function POST(req: Request) {
           AND completed_at IS NULL AND COALESCE(status,'open') NOT IN ('done','completed','closed','cancelled') RETURNING id`, [closeFollowups, user.id, doctorId])).rows.map(r => String(r.id))
       : [];
     await client.query("COMMIT");
+    void measureAfterVisit(user.id);
     analyzeVisit(visitId).catch(e => console.error("visit insights", e));
     return NextResponse.json({ id: visitId, closed_followups: closed }, { status: 201 });
   } catch (e) {

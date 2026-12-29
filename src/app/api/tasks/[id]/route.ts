@@ -6,6 +6,8 @@ import { addDays, UUID_RE } from "@/lib/fmt";
 import { taskReminderDateWindow } from "@/lib/plan-reminders";
 import { badId, validIds } from "@/lib/ids";
 import { notify } from "@/lib/notifications/notify";
+import { share } from "@/lib/task-measure-core";
+import { measuredCounts, syncMeasuredTasks } from "@/lib/task-measure";
 
 function isAdmin(user:{role:string}){ return user.role==="admin"; }
 
@@ -14,9 +16,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{id:strin
   if (denied) return denied;
   const {id}=await params;
   const r=await query(`
-    SELECT t.*, u2.name creator_name, d.name doctor_name, d.clinic_name, d.city doctor_city,
+    SELECT t.*, u2.name creator_name, d.name doctor_name, d.clinic_name, d.city doctor_city, mp.name metric_product, t.metric_from::text metric_from, t.due_date::text due_date,
       (SELECT json_agg(json_build_object('user_id', ta.user_id, 'name', u.name, 'status', ta.status, 'failure_note', ta.failure_note) ORDER BY u.name) FROM task_assignees ta JOIN users u ON u.id=ta.user_id WHERE ta.task_id=t.id) assignees
-    FROM tasks t JOIN users u2 ON u2.id=t.created_by LEFT JOIN doctors d ON d.id=t.doctor_id WHERE t.id=$1
+    FROM tasks t JOIN users u2 ON u2.id=t.created_by LEFT JOIN doctors d ON d.id=t.doctor_id LEFT JOIN products mp ON mp.id=t.metric_product_id WHERE t.id=$1
   `,[id]);
   if(!r.rows[0]) return NextResponse.json({error:"المهمة غير موجودة"},{status:404});
   const task=r.rows[0] as Record<string,unknown>;
@@ -24,6 +26,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{id:strin
   const assignees=task.assignees as Array<{user_id:string}>|null;
   const isAssignee = assignees?.some(a=> a.user_id===user.id);
   if(!isAdmin(user) && !isAssignee && String(task.created_by)!==user.id) return NextResponse.json({error:"غير مسموح"},{status:403});
+  if(task.metric){
+    const all=(await measuredCounts([id])).get(id)??{};
+    // a rep sees his own count only
+    if(isAdmin(user)||!isAssignee) task.counts=all;
+    else { task.counts={[user.id]:all[user.id]??0}; task.progress=share(all[user.id]??0, Number(task.metric_target)); }
+  }
   const checklist=await query(`SELECT * FROM task_checklist WHERE task_id=$1 ORDER BY created_at`,[id]);
   const comments=await query(`SELECT c.*, u.name user_name FROM task_comments c JOIN users u ON u.id=c.user_id WHERE c.task_id=$1 ORDER BY c.created_at`,[id]);
   const atts=await query(`SELECT id,file_name,mime_type,size_bytes,created_at FROM task_attachments WHERE task_id=$1 ORDER BY created_at`,[id]);
@@ -62,6 +70,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{id:stri
     const existing = await c.query(`SELECT * FROM tasks WHERE id=$1 FOR UPDATE`, [id]);
     const task = existing.rows[0] as Record<string,unknown>|undefined;
     if(!task) return fail(404, "المهمة غير موجودة");
+    // a measured task follows the visits alone: nobody closes it by hand (the owner may archive or delete it)
+    if(task.metric && newStatus) return fail(409, "هذه المهمة تُقاس من الزيارات المسجلة وتكتمل تلقائيًا، فلا تُغيَّر حالتها يدويًا");
+    if(task.metric && (body.due_date!==undefined || body.doctor_id!==undefined)) return fail(409, "لا تتغير مدة مهمة تُقاس تلقائيًا أو طبيبها بعد إنشائها. أرشِفها وأنشئ مهمة جديدة");
     const assigneeRows = await c.query(`SELECT user_id::text user_id, status FROM task_assignees WHERE task_id=$1`,[id]);
     const priorStatuses=new Map<string,string>(assigneeRows.rows.map((r:Record<string,unknown>)=>[String(r.user_id),String(r.status)]));
     const isAssignee=priorStatuses.has(user.id);
@@ -107,7 +118,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{id:stri
       }
     }
 
-    if(newStatus || newIds){
+    if((newStatus || newIds) && !task.metric){
       // progress = share of assignees who completed; the task follows it
       const prog=await c.query(`SELECT count(*)::int total, count(*) FILTER (WHERE status='completed')::int done FROM task_assignees WHERE task_id=$1`,[id]);
       const {total, done} = prog.rows[0] as {total:number; done:number};
@@ -140,6 +151,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{id:stri
   });
   if("error" in out) return NextResponse.json({error:out.error},{status:out.status});
   for(const n of out.notes) await n();
+  if(newIds || body.archived===false) await syncMeasuredTasks({ taskId: id }).catch(e=>console.error("measured task", e));
   return NextResponse.json({ok:true});
 }
 
