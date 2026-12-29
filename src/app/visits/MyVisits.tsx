@@ -11,6 +11,7 @@ import { Icon } from "@/components/Icon";
 import { AREA, Head, Empty, FIELD, Pill, type Tone, ClassMark } from "@/components/ui";
 import { saveUrl } from "@/lib/save-file";
 import type { DoctorClinic } from "@/lib/visit-clinic";
+import { OwedClinicDoctors } from "./ClinicDoctors";
 
 type Item = { id: string; product_id: string; product_name: string; kind: "sample" | "order"; quantity: number; approval_status: string | null };
 type V = { id: string; visited_at: string; created_at?: string; day: string; notes: string; status: string; sales_rep_id: string; doctor_id: string; doctor_name: string; clinic_name: string | null; city: string | null; cls: string | null;
@@ -138,6 +139,8 @@ export default function MyVisits({ initialVisit = "" }: { initialVisit?: string 
       <Head className="mb-3" title="متابعاتك" as="h2"><span className="text-[12px] tabular-nums text-[var(--muted)]">{fu.length}</span></Head>
       <ul className="space-y-2">{(showFu ? fu : fu.filter(f => f.due < today)).map(f => <FollowupRow key={f.source + f.id} f={f} today={today} onChanged={refresh} showDoctor />)}</ul>
     </section>}
+
+    <OwedClinicDoctors />
 
     <div className="sticky top-2 z-10 space-y-2.5 rounded-[22px] bg-[color-mix(in_oklab,var(--surface)_94%,transparent)] p-3 backdrop-blur">
       <div className="relative"><Icon name="search" size={17} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)]" />

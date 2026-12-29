@@ -3,7 +3,7 @@ import type { Plan } from "./doctor-sync";
 type Q = { query: (text: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount?: number | null }> };
 
 // A doctor with any of these is archived (status 'inactive') instead of deleted, so history stays intact.
-export const HISTORY = ["visits", "plan_items", "doctor_followups", "doctor_month_pauses", "tasks", "doctor_requests", "calendar_events", "detailing_sessions", "expenses"];
+export const HISTORY = ["visits", "plan_items", "doctor_followups", "doctor_month_pauses", "clinic_doctor_skips", "tasks", "doctor_requests", "calendar_events", "detailing_sessions", "expenses"];
 const COLS = "id,name,clinic_name,city,specialty,classification,phone,email,status,created_at";
 
 export type Snapshot = {

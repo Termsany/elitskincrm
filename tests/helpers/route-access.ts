@@ -46,7 +46,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
     "GET /api/admin/dashboard", "GET /api/admin/decisions", "GET /api/admin/home-pace", "POST /api/admin/doctors", "PATCH /api/admin/doctors/[id]", "GET /api/admin/doctors/[id]/clinics", "POST /api/admin/doctors/[id]/clinics", "DELETE /api/admin/doctors/[id]/clinics", "PATCH /api/admin/orders/[id]",
     "POST /api/admin/reports/ai", "GET /api/admin/reports/clinic", "GET /api/admin/reports/hub", "GET /api/admin/reports/product-voice",
     "POST /api/admin/reports/product-voice", "GET /api/admin/reports/visit-sales", "GET /api/admin/reports/workbook", "GET /api/admin/sales/clinics-report",
-    "GET /api/admin/sales/items", "GET /api/admin/search", "GET /api/admin/visits/intel", "GET /api/admin/market", "GET /api/admin/period-close", "GET /api/admin/visits/reconcile", "POST /api/admin/visits/reconcile", "GET /api/admin/visits/report", "POST /api/admin/visits/report",
+    "GET /api/admin/sales/items", "GET /api/admin/search", "GET /api/admin/visits/intel", "GET /api/admin/visits/clinic-coverage", "GET /api/admin/market", "GET /api/admin/period-close", "GET /api/admin/visits/reconcile", "POST /api/admin/visits/reconcile", "GET /api/admin/visits/report", "POST /api/admin/visits/report",
     "GET /api/admin/visits/today", "GET /api/admin/visits/v/[id]", "DELETE /api/admin/visits/v/[id]/pin", "POST /api/admin/visits/v/[id]/pin",
     "POST /api/admin/visits/v/[id]/review", "PATCH /api/agenda/requests/[id]", "POST /api/coaching", "GET /api/competitors", "POST /api/competitors",
     "GET /api/competitors/profiles", "GET /api/competitors/proposals", "PATCH /api/doctor-requests/[id]", "GET /api/doctors/hub/export", "GET /api/exports/tasks",
@@ -80,7 +80,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
     "GET /api/tasks/[id]", "PATCH /api/tasks/[id]", "POST /api/tasks/[id]/attachments", "GET /api/tasks/[id]/attachments/[attachmentId]",
     "PATCH /api/tasks/[id]/checklist", "POST /api/tasks/[id]/checklist", "POST /api/tasks/[id]/comments", "GET /api/visits", "POST /api/visits", "PATCH /api/visits/[id]",
     "POST /api/visits/[id]/attachments", "GET /api/visits/[id]/attachments/[attachmentId]", "GET /api/visits/checkins", "POST /api/visits/checkins",
-    "GET /api/visits/context", "GET /api/work-items",
+    "GET /api/visits/context", "GET /api/visits/clinic-doctors", "POST /api/visits/clinic-doctors", "GET /api/work-items",
   ],
 };
 

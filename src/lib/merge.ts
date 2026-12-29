@@ -41,6 +41,8 @@ async function mergeDoctorsTx(c: PoolClient, keep: string, drop: string, by: str
   for (const t of DOCTOR_TABLES) moved[t] = (await c.query(`UPDATE ${t} SET doctor_id=$1 WHERE doctor_id=$2`, [keep, drop])).rowCount || 0;
   await c.query(`DELETE FROM doctor_month_pauses p WHERE p.doctor_id=$2 AND EXISTS (SELECT 1 FROM doctor_month_pauses q WHERE q.doctor_id=$1 AND q.rep_id=p.rep_id AND q.month=p.month)`, [keep, drop]);
   moved.doctor_month_pauses = (await c.query("UPDATE doctor_month_pauses SET doctor_id=$1 WHERE doctor_id=$2", [keep, drop])).rowCount || 0;
+  await c.query(`DELETE FROM clinic_doctor_skips p WHERE p.doctor_id=$2 AND EXISTS (SELECT 1 FROM clinic_doctor_skips q WHERE q.doctor_id=$1 AND q.rep_id=p.rep_id AND q.day=p.day)`, [keep, drop]);
+  moved.clinic_doctor_skips = (await c.query("UPDATE clinic_doctor_skips SET doctor_id=$1 WHERE doctor_id=$2", [keep, drop])).rowCount || 0;
   // fill what the kept record is missing (phone only when it can't clash with the unique name+clinic+phone)
   await c.query(`UPDATE doctors k SET email = CASE WHEN btrim(k.email)='' THEN d.email ELSE k.email END,
       specialty = CASE WHEN btrim(k.specialty)='' THEN d.specialty ELSE k.specialty END,

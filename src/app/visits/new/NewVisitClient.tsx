@@ -33,6 +33,7 @@ import { isDoneStatus } from "@/lib/visit-workflow";
 import { SAME_DAY_ERROR, sameRiyadhDay } from "@/lib/visit-same-day-rule";
 import { Icon } from "@/components/Icon";
 import { AREA, FIELD, Pill, TONE } from "@/components/ui";
+import { VisitClinicDoctors } from "../ClinicDoctors";
 
 type Doctor = { id:string; name:string; clinic_name:string; city:string; classification?: string|null; /** only when he works in more than one */ clinics?: DoctorClinic[]|null };
 type Product = { id:string; name:string };
@@ -155,6 +156,8 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
   const [savedVisitId, setSavedVisitId] = useState<string|null>(null);
   const [done, setDone] = useState(false);
   const [clinicPick, setClinicPick] = useState("");
+  // from «أطباء العيادة»: the next doctor of the clinic he is standing in, so the clinic is already known
+  useEffect(() => { const c = new URLSearchParams(window.location.search).get("clinic"); if (c) setClinicPick(c); }, []);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   // check-ins made offline that are still on this phone count too: the server links them once they are sent (before the visit)
   const [localCheckins, setLocalCheckins] = useState<Checkin[]>([]);
@@ -433,7 +436,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
   const competitorNoted = !!detect?.objections.includes("competitor");
   useEffect(() => { if (competitorNoted) openCompetitors(); }, [competitorNoted, openCompetitors]);
 
-  if (done) return <SuccessScreen doctor={selectedDoctor?.name || ""} doctorId={doctorId} next={nextPlan} pending={allCheckins.find(c => c.doctor_id !== doctorId) || null} onNew={() => { window.location.href = "/visits/new"; }} />;
+  if (done) return <SuccessScreen visitId={savedVisitId} doctor={selectedDoctor?.name || ""} doctorId={doctorId} next={nextPlan} pending={allCheckins.find(c => c.doctor_id !== doctorId) || null} onNew={() => { window.location.href = "/visits/new"; }} />;
 
   // ───────────── doctor ─────────────
   const doctorSection = selectedDoctor ? (
@@ -744,7 +747,7 @@ function ContextCard({ ctx, loading, products, onPresent, doctorId, onSame, alre
 }
 
 /** After saving: the next check-in still waiting for its visit, else the next doctor of the plan (or the one most in need of a visit). */
-function SuccessScreen({ doctor, doctorId, next: planNext, pending, onNew }: { doctor: string; doctorId: string; next: TodayItem | null; pending: Checkin | null; onNew: () => void }) {
+function SuccessScreen({ visitId, doctor, doctorId, next: planNext, pending, onNew }: { visitId: string | null; doctor: string; doctorId: string; next: TodayItem | null; pending: Checkin | null; onNew: () => void }) {
   const [near, setNear] = useState<{ doctor_id: string; doctor_name: string; clinic_name: string; reason: string } | null>(null);
   useEffect(() => { if (planNext || pending) return; fetch(`/api/my/next-doctor?after=${doctorId}`).then(r => r.ok ? r.json() : null).then(j => j?.next && setNear(j.next)).catch(() => {}); }, [planNext, pending, doctorId]);
   const next = pending ? { doctor_id: pending.doctor_id, doctor_name: pending.doctor_name, sub: `حضور ${hm(pending.at)}`, product_id: null }
@@ -754,6 +757,7 @@ function SuccessScreen({ doctor, doctorId, next: planNext, pending, onNew }: { d
     <div className="mx-auto mt-6 max-w-md space-y-5 text-center">
       <div className="mx-auto grid h-24 w-24 animate-[pop_.45s_ease-out] place-items-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)]"><Icon name="check" size={44} /></div>
       <div><div className="text-2xl font-semibold text-[var(--ink)]">سُجّلت الزيارة</div><div className="mt-1 text-sm text-[var(--muted)]" dir="auto">{doctor}</div></div>
+      {visitId && <VisitClinicDoctors visitId={visitId} />}
       {next ? <div className="es-card text-right">
         <p className="text-xs font-medium text-[var(--accent-text)]">{pending ? "بانتظار الإكمال" : planNext ? "الزيارة التالية في خطتك" : "الأكثر حاجة إلى زيارة"}</p>
         <p className="mt-1 font-medium text-[var(--ink)]" dir="auto">{next.doctor_name}</p>
