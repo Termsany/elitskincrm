@@ -44,6 +44,7 @@ export const DOCTOR_KINDS = [
   { key: "quote", label: "عرض سعر بلا متابعة", tone: "red", act: "اطلب متابعة", task: "متابعة عرض السعر" },
   { key: "sample", label: "عينة بلا نتيجة", tone: "gold", act: "اطلب متابعة", task: "متابعة نتيجة العينة" },
   { key: "stuck", label: "زيارات كثيرة بلا تقدم", tone: "gold", act: "جدول زيارة مشتركة", task: "زيارة مشتركة" },
+  { key: "stopped", label: "عميل توقف عن الشراء", tone: "gold", act: "كلّف بزيارة", task: "زيارة عميل توقف عن الشراء" },
   { key: "ready", label: "جاهز لخطوة بيع", tone: "teal", act: "اطلب متابعة", task: "متابعة فرصة بيع" },
 ] as const;
 export type DoctorKind = typeof DOCTOR_KINDS[number]["key"];

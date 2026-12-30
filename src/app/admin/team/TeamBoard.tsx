@@ -10,6 +10,7 @@ import { nextWorkDay } from "@/lib/doctor-priority";
 import { FATE_AR, type Fate } from "@/lib/commitment-core";
 import { DOCTOR_KINDS, STATUS_AR, repStatus, worstFirst, type ActionDoctor, type DoctorKind, type Status } from "@/lib/team-board-core";
 import type { ProductSales, TeamSales } from "../HomeTop";
+import DistributorCard from "./DistributorCard";
 
 /**
  * «متابعة الفريق»: the company's month against its target, then every rep on one line (his week's plan item by item, the
@@ -180,6 +181,8 @@ export default function TeamBoard() {
           </button></li>; })}</ul>
       </>}
     </section>
+
+    <DistributorCard onChange={() => void load()} />
 
     <section aria-labelledby="docs-h" className={`${card} p-5`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">

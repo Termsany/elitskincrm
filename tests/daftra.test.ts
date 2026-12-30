@@ -12,6 +12,10 @@ describe("Daftra invoice mapping", () => {
     expect(row).toMatchObject({ id: 182, net: 23850, tax: 3577.5, total: 27427.5, paid: 10000, unpaid: 17427.5, branch: "dammam", due_days: 90, party_name: "مستشفى المواساة" });
     expect(lines).toEqual([{ line: 1, product_id: 15, item: "DIVES AMI 200", quantity: 50, unit_price: 900, discount: 21150, net: 23850, tax: 3577.5 }]);
   });
+  it("keeps the printed note as text, without the bank details block", () => {
+    expect(mapInvoice({ ...inv, html_notes: '<p>العميل: عيادات رام</p><table class="bank-table"><tr><td>AL RAJHI BANK</td></tr></table>' }).row.note).toBe("العميل: عيادات رام");
+    expect(mapInvoice(inv).row.note).toBe("");
+  });
   it("falls back to the contact name and tolerates missing taxes/items", () => {
     const { row, lines } = mapInvoice({ id: "1", date: "2026-01-02", client_first_name: "ayob", summary_total: "100" });
     expect(row.party_name).toBe("ayob"); expect(row.net).toBe(100); expect(lines).toEqual([]);

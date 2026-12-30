@@ -14,6 +14,7 @@ import { aUnvisited, days as daysAr } from "@/lib/owner-alerts-core";
 import { judgedSamples, salesOpportunities, stuckPairs } from "@/lib/doctor-stages";
 import { daysBetween } from "@/lib/doctor-stage-core";
 import { SAMPLE_WINDOW_DAYS } from "@/lib/sample-core";
+import { decliningClients } from "@/lib/clinic-account";
 import { LIST_LIMIT, OUT_OF_PLAN_DAYS, QUOTE_WAIT_DAYS, SAMPLE_WAIT_DAYS, STUCK_VISITS, tickOrder, type ActionDoctor, type DoctorKind } from "@/lib/team-board-core";
 
 const dm = (d: string | null) => d ? `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}` : "";
@@ -75,12 +76,12 @@ export async function repDayDetail(repId: string, today: string) {
 
 type Info = { id: string; name: string; clinic: string; city: string; cls: string; last_day: string | null; last_rep: string | null; last_rep_id: string | null };
 /**
- * «أطباء يحتاجون تحركًا»: six kinds, each a rule that already exists elsewhere in the app or is stated in team-board-core.
- * «عميل توقف عن الشراء» is not here: clinics invoiced through the distributor do not appear under their own name in Daftra,
- * so the app cannot tell that such a clinic stopped (owner informed, 30 Dec 2026).
+ * «أطباء يحتاجون تحركًا»: seven kinds, each a rule that already exists elsewhere in the app or is stated in team-board-core.
+ * «عميل توقف عن الشراء» is the customer account's own rule (clinic-account decliningClients, status stopped), listed under the
+ * customer's most visited doctor; a clinic that buys through a distributor counts once its invoices name it (migration 129).
  */
 export async function actionDoctors(today: string): Promise<Record<DoctorKind, { total: number; rows: ActionDoctor[] }>> {
-  const [aRows, out, quote, samples, stuck, opps] = await Promise.all([
+  const [aRows, out, quote, samples, stuck, opps, declining] = await Promise.all([
     aDoctorRows(today),
     query<{ id: string }>(`SELECT d.id::text id FROM doctors d WHERE COALESCE(d.status,'active')='active' AND upper(btrim(d.classification))='A' AND NOT ${pausedByTeamSql("d.id", "$1::date")}
         AND NOT EXISTS (SELECT 1 FROM plan_items pi JOIN plans p ON p.id=pi.plan_id WHERE pi.doctor_id=d.id AND ${countedPlan()} AND pi.planned_date >= $1::date - ${OUT_OF_PLAN_DAYS})`, [today]),
@@ -92,10 +93,12 @@ export async function actionDoctors(today: string): Promise<Record<DoctorKind, {
     judgedSamples(addDays(today, -SAMPLE_WINDOW_DAYS), today, today),
     stuckPairs(today, STUCK_VISITS),
     salesOpportunities(today),
+    decliningClients(null, today).catch(e => { console.error("declining clients", e); return []; }),
   ]);
   const pend = samples.list.filter(a => a.status === "pending" && daysBetween(a.last, today) >= SAMPLE_WAIT_DAYS);
   const aLate = aUnvisited(aRows, today), ready = opps.filter(o => o.type === "interest");
-  const ids = [...new Set([...aLate.map(x => x.id), ...out.rows.map(x => x.id), ...quote.rows.map(x => x.id), ...pend.map(x => x.doctor_id), ...stuck.map(x => x.doctor_id), ...ready.map(x => x.doctor_id)])];
+  const stopped = declining.filter(x => x.status === "stopped" && x.doctor_id);
+  const ids = [...new Set([...aLate.map(x => x.id), ...out.rows.map(x => x.id), ...quote.rows.map(x => x.id), ...pend.map(x => x.doctor_id), ...stuck.map(x => x.doctor_id), ...ready.map(x => x.doctor_id), ...stopped.map(x => x.doctor_id!)])];
   const info = new Map((ids.length ? (await query<Info>(`
     SELECT d.id::text id, d.name, COALESCE(d.clinic_name,'') clinic, COALESCE(d.city,'') city, COALESCE(upper(btrim(d.classification)),'') cls, l.day::text last_day, l.rep last_rep, l.rep_id::text last_rep_id
     FROM doctors d LEFT JOIN LATERAL (SELECT ${visitDay()} AS day, u.name rep, u.id rep_id FROM visits v JOIN users u ON u.id=v.sales_rep_id WHERE v.doctor_id=d.id AND ${isDone()} ORDER BY v.visited_at DESC LIMIT 1) l ON true
@@ -119,6 +122,7 @@ export async function actionDoctors(today: string): Promise<Record<DoctorKind, {
     sample: pack(pend.filter(a => !followed.has(`${a.doctor_id}|${a.product_id}`)).sort((a, b) => a.last.localeCompare(b.last))
       .map(a => row(a.doctor_id, `استلم عينة منذ ${since(a.last)} ولا زيارة بعدها`, "سؤاله عن نتيجة التجربة", a.rep_id, repNames.get(a.rep_id ?? "") ?? null, samples.f.products.get(a.product_id)?.name ?? null))),
     stuck: pack(stuck.map(x => row(x.doctor_id, `${x.visits} عروض والمرحلة ثابتة على «مهتم» منذ ${dm(x.since)}`, "مراجعة السبب مع المندوب", x.rep_id, x.rep, x.product))),
+    stopped: pack(stopped.map(x => { const r = row(x.doctor_id!, `${x.name}: لا طلب منذ ${daysAr(x.days_since ?? 0)}${x.usual_gap ? `، والمعتاد كل ${daysAr(x.usual_gap)}` : ""}`, "زيارة لمعرفة السبب", x.rep_id, x.rep_name); return r && { ...r, where: [x.clinic_name ?? x.name, r.where.split("، ").slice(1).join("، ")].filter(Boolean).join("، ") }; })),
     ready: pack(ready.map(o => row(o.doctor_id, `مهتم بـ ${o.product} منذ ${since(o.since)}`, "عينة أو عرض سعر", null, o.rep, o.product))),
   };
 }

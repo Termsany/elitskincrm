@@ -58,7 +58,10 @@ export async function load(clientIds: number[], repId?: string | null) {
   if (!clientIds.length) return { inv: [] as AInv[], lines: [] as ALine[] };
   if (repId) return { inv: [] as AInv[], lines: [] as ALine[], ...(await repLoad(clientIds, repId)) };
   const inv = await query<AInv>(`SELECT id, client_id, no, invoice_date::text date, due_days, payment_status status, net::float8, total::float8, unpaid::float8, refund::float8
-    FROM daftra_invoices WHERE client_id = ANY($1::bigint[])`, [clientIds]);
+    FROM daftra_invoices WHERE client_id = ANY($1::bigint[])
+    -- bought through a distributor (migration 129): an order of this customer, but the money is the distributor's to pay
+    UNION ALL SELECT i.id, e.client_id, i.no, i.invoice_date::text, i.due_days, 2, i.net::float8, i.total::float8, 0::float8, i.refund::float8
+    FROM daftra_invoice_ends e JOIN daftra_invoices i ON i.id=e.invoice_id WHERE e.client_id = ANY($1::bigint[]) AND i.payment_status <> 3`, [clientIds]);
   const rows = inv.rows.map(i => ({ ...i, id: Number(i.id), client_id: Number(i.client_id) }));
   const lines = rows.length ? await query<ALine>("SELECT invoice_id, item, quantity::float8, net::float8 FROM daftra_invoice_items WHERE invoice_id = ANY($1::bigint[])", [rows.map(r => r.id)]) : { rows: [] };
   return { inv: rows, lines: lines.rows.map(l => ({ ...l, invoice_id: Number(l.invoice_id) })) };

@@ -1,4 +1,6 @@
 import { pool, query } from "@/lib/db";
+import { noteText } from "@/lib/distributor-core";
+import { linkEnds } from "@/lib/distributor";
 
 /**
  * Daftra API client — strictly READ-ONLY (GET requests only). Nothing in the CRM ever writes to Daftra.
@@ -79,7 +81,7 @@ export function mapInvoice(inv: Json) {
       branch: String(cf.find(f => String(f.label).toLowerCase() === "branch")?.value || "").trim().toLowerCase(),
       payment_status: num(inv.payment_status), currency: String(inv.currency_code || "SAR"),
       net: r2(total - tax), tax, total: r2(total), paid: r2(num(inv.summary_paid)), unpaid: r2(num(inv.summary_unpaid)), refund: r2(num(inv.summary_refund)),
-      modified: String(inv.modified || ""),
+      modified: String(inv.modified || ""), note: noteText(inv.html_notes || inv.notes),
     },
     lines: items.map((it, i) => {
       const lineTax = r2(num(it.summary_tax1) + num(it.summary_tax2));
@@ -175,15 +177,17 @@ async function saveInvoice(x: { id: number; modified: string; date: string }) {
   const c = await pool.connect();
   try {
     await c.query("BEGIN");
-    await c.query(`INSERT INTO daftra_invoices(id,no,invoice_date,due_days,client_id,client_name,client_city,branch,payment_status,currency,net,tax,total,paid,unpaid,refund,modified,synced_at)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,now())
-      ON CONFLICT(id) DO UPDATE SET no=$2,invoice_date=$3,due_days=$4,client_id=$5,client_name=$6,client_city=$7,branch=$8,payment_status=$9,currency=$10,net=$11,tax=$12,total=$13,paid=$14,unpaid=$15,refund=$16,modified=$17,synced_at=now()`,
-      [row.id, row.no, row.invoice_date, row.due_days, row.party_id, row.party_name, row.city, row.branch, row.payment_status, row.currency, row.net, row.tax, row.total, row.paid, row.unpaid, row.refund, row.modified]);
+    await c.query(`INSERT INTO daftra_invoices(id,no,invoice_date,due_days,client_id,client_name,client_city,branch,payment_status,currency,net,tax,total,paid,unpaid,refund,modified,note,synced_at)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,now())
+      ON CONFLICT(id) DO UPDATE SET no=$2,invoice_date=$3,due_days=$4,client_id=$5,client_name=$6,client_city=$7,branch=$8,payment_status=$9,currency=$10,net=$11,tax=$12,total=$13,paid=$14,unpaid=$15,refund=$16,modified=$17,note=$18,synced_at=now()`,
+      [row.id, row.no, row.invoice_date, row.due_days, row.party_id, row.party_name, row.city, row.branch, row.payment_status, row.currency, row.net, row.tax, row.total, row.paid, row.unpaid, row.refund, row.modified, row.note]);
     await c.query(`DELETE FROM ${T.items} WHERE ${T.fk}=$1`, [row.id]);
     for (const l of lines) await c.query(`INSERT INTO ${T.items}(${T.fk},line,product_id,item,quantity,unit_price,discount,net,tax) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [row.id, l.line, l.product_id, l.item, l.quantity, l.unit_price, l.discount, l.net, l.tax]);
     await c.query("COMMIT");
-    return true;
   } catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; } finally { c.release(); }
+  // a distributor's invoice: whose sale it is, from its note (lib/distributor); a failure here never fails the sync
+  await linkEnds(row.id).catch(e => console.error("distributor invoice end", row.id, e));
+  return true;
 }
 
 /**
