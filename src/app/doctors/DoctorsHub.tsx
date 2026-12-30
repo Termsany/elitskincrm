@@ -1,4 +1,5 @@
 "use client";
+import { setUrlParam } from "@/lib/url-state";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -189,7 +190,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
       {/* toolbar */}
       <div className={`es-card !p-3 space-y-3 ${mode === "phone" ? "" : "sticky top-0 z-20"}`}>
         <div className="flex flex-wrap items-center gap-2">
-          <nav className="es-tabs -mx-1 max-w-full overflow-x-auto px-1">{TABS.map(([k, l]) => <button key={k} type="button" onClick={() => setTab(k)} aria-pressed={tab === k} className={seg(tab === k)}>{l}</button>)}</nav>
+          <nav className="es-tabs -mx-1 max-w-full overflow-x-auto px-1">{TABS.map(([k, l]) => <button key={k} type="button" onClick={() => { setTab(k); setUrlParam("tab", k === "doctors" ? null : k); }} aria-pressed={tab === k} className={seg(tab === k)}>{l}</button>)}</nav>
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 mr-auto">
             {isAdmin && <select value={repId} onChange={e => setRepId(e.target.value)} className={fieldSm}><option value="">كل الفريق</option>{reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>}
             <select value={days} onChange={e => setDays(Number(e.target.value))} className={fieldSm} title="فترة الأرقام">{[30, 90, 180, 365].map(d => <option key={d} value={d}>آخر {d} يوم</option>)}</select>

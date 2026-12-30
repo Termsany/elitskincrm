@@ -27,10 +27,11 @@ body { background: var(--page); color: var(--ink); }
 /* ── desktop icon rail (RTL: right edge) ── */
 .es-rail { position: sticky; top: 0; z-index: 45; display: flex; width: 224px; height: 100vh; flex-shrink: 0; flex-direction: column; align-items: stretch; gap: 10px; padding: 16px 12px; }
 /* every page fits on the screen: rows get shorter on a short screen (logo and padding take ~110px) */
-.es-rail-nav { display: flex; flex-direction: column; align-items: stretch;
+/* and when even the shortest rows do not fit (a short window, large text), the menu scrolls inside the rail */
+.es-rail-nav { display: flex; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; flex-direction: column; align-items: stretch;
   --rail-b: clamp(34px, calc((100vh - 110px) / var(--rail-n, 12) - 4px), 46px); gap: clamp(2px, calc(var(--rail-b) / 12), 5px); }
 .es-rail-nav .es-rail-sep { width: auto; margin: 4px 10px; }
-.es-side-link { display: flex; align-items: center; gap: 12px; height: var(--rail-b); padding: 0 12px; border-radius: 14px;
+.es-side-link { display: flex; flex-shrink: 0; align-items: center; gap: 12px; height: var(--rail-b); padding: 0 12px; border-radius: 14px;
   font-size: 14.5px; font-weight: 600; color: var(--ink-soft); --ico-duo: .1; transition: background .2s, color .2s; }
 .es-side-link:hover { background: var(--surface); color: var(--ink); --ico-duo: .2; }
 .es-side-link[data-on="1"] { background: var(--accent); color: var(--accent-ink); --ico-duo: .28; }
@@ -121,10 +122,12 @@ html[data-theme="dark"] .es-on-dark-only { display: revert-layer; }
   box-shadow: 0 18px 40px -18px rgba(16,40,44,.35), 0 0 0 1px var(--border); }
 .es-tab { position: relative; display: flex; flex: 1; height: 52px; min-width: 0; align-items: center; justify-content: center; border-radius: 17px; background: var(--surface-2); color: var(--ink-soft);
   --ico-duo: .1; transition: background .2s, color .2s, transform .2s var(--es-spring); }
-.es-tab[aria-current="page"] { background: var(--accent); color: var(--accent-ink); --ico-duo: .3; }
+.es-tab[aria-current="page"], .es-tab[data-on="1"] { background: var(--accent); color: var(--accent-ink); --ico-duo: .3; }
 .es-tab-main { background: var(--ink); color: var(--page); }
 .es-tab:active { transform: scale(.93); }
-.es-tab .es-tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* every place is named under its icon: an icon alone has to be learnt */
+.es-tab { flex-direction: column; gap: 2px; height: 56px; padding: 0 2px; }
+.es-tab .es-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 600; line-height: 1.2; }
 .es-mhead { position: sticky; top: 0; z-index: 40; display: flex; min-height: 64px; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 16px;
   background: color-mix(in oklab, var(--page) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 }
@@ -400,12 +403,13 @@ main .es-card-in.shadow-sm { --tw-shadow: 0 0 #0000; }
 .es-delta[data-tone="down"] > b { color: var(--danger); }
 .es-delta[data-tone="flat"] > b { color: var(--muted); }
 
-/* pill tabs (active = darker grey) + accent primary button */
+/* pill tabs (active = darker grey with an accent line) + accent primary button */
 .es-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .es-tabs::-webkit-scrollbar { display: none; }
 .es-tabpill { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 12px; background: var(--surface); color: var(--ink-soft); font-size: 13px; font-weight: 500; transition: background .2s, color .2s; }
 .es-tabpill:hover { background: var(--surface-2); color: var(--ink); }
-.es-tabpill[aria-current="true"], .es-tabpill[aria-pressed="true"], .es-tabpill[aria-selected="true"] { background: var(--surface-3); color: var(--ink); }
+/* the chosen tab: darker ground, heavier name and an accent line, so it reads without comparing greys */
+.es-tabpill[aria-current="true"], .es-tabpill[aria-current="page"], .es-tabpill[aria-pressed="true"], .es-tabpill[aria-selected="true"] { background: var(--surface-3); color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent); }
 @media (pointer: coarse) { .es-tabpill { height: 44px; } } /* a full tap target on the phone */
 .es-btn-accent { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); font-size: 14px; font-weight: 600; transition: filter .2s, transform .18s var(--es-spring); }
 .es-btn-accent:hover { filter: brightness(1.04) saturate(1.05); }

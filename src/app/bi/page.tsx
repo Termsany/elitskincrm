@@ -17,14 +17,14 @@ const GROUPS: { title: string; cards: Card[] }[] = [
     { href: "/sales/market", title: "حجم السوق", text: "تقديرات السوق بمصادرها وتاريخها", icon: "map", for: ADMINS },
   ] },
   { title: "الأهداف والإقفال", cards: [
-    { href: "/sales", title: "الأهداف ونسخها", text: "الهدف السنوي والشهري وسجل نسخه المعتمدة", icon: "sales", for: ADMINS },
+    { href: "/sales?tab=goals", title: "الأهداف ونسخها", text: "الهدف السنوي والشهري وسجل نسخه المعتمدة", icon: "sales", for: ADMINS },
     { href: "/sales/close", title: "إقفال الشهور", text: "تثبيت أرقام الشهر وتقريره النهائي", icon: "check", for: ADMINS },
     { href: "/sales/compare", title: "مقارنة قبل التغيير", text: "أثر قاعدتي المرتجعات و«غير منسوب» شهرًا بشهر", icon: "filter", for: ["owner"] },
   ] },
   { title: "الأداء والميدان", cards: [
     { href: "/admin/reps", title: "بطاقة الأداء", text: "مبيعات وزيارات وتحصيل كل مندوب، بالمراجعة والاعتراض", icon: "trophy", for: ADMINS },
     { href: "/plans?tab=score", title: "بطاقة أدائي", text: "درجتك هذا الشهر وطلب مراجعة بند", icon: "trophy", for: ["rep"] },
-    { href: "/admin/visits", title: "مطابقة الزيارات بالخطة", text: "الالتزام بالخطة من ربط كل زيارة ببندها", icon: "coverage", for: ADMINS },
+    { href: "/visits?tab=match", title: "مطابقة الزيارات بالخطة", text: "الالتزام بالخطة من ربط كل زيارة ببندها", icon: "coverage", for: ADMINS },
     { href: "/sales/collection", title: "التحصيل", text: "الفواتير المفتوحة بأعمارها ووعود السداد", icon: "clock", for: ["owner", "rep"] },
   ] },
   { title: "التقارير", cards: [

@@ -21,18 +21,21 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
   const me = await getCurrentUser().catch(() => null);
   const manager = !!me?.manager;
   const role = manager ? "admin" : role0, isAdmin = role === "admin";
-  // the owner and the sales manager: eight pages in sight, the rest behind «المزيد»
+  // The sales manager opens on «متابعة الفريق» and works from it; the owner keeps the company home first.
+  // Names say what the page is for: /admin/reps is the reps' files, /admin/followup the week's review.
   const ADMIN_NAV: NavItem[] = [
-    { href: "/admin", label: "الرئيسية", icon: "dashboard", show: true, group: "primary" },
-    { href: "/work", label: "القرارات", icon: "work", show: true, group: "primary" }, // the one decisions queue
-    { href: "/sales", label: "المبيعات", icon: "sales", show: true, group: "primary" },
-    { href: "/admin/reps", label: "المناديب", icon: "reps", show: true, group: "primary" },
+    { href: "/admin", label: "الرئيسية", icon: "dashboard", show: !manager, group: "primary" },
+    { href: "/admin/team", label: "متابعة الفريق", icon: "reps", show: true, group: "primary" },
+    { href: "/work", label: "القرارات والمهام", icon: "work", show: true, group: "primary" }, // the one decisions queue
+    { href: "/sales", label: "المبيعات", icon: "sales", show: !manager, group: "primary" },
     { href: "/visits", label: "الزيارات", icon: "visits", show: true, group: "primary" },
     { href: "/plans", label: "الخطط", icon: "calendar", show: true, group: "primary" },
     { href: "/doctors", label: "الأطباء والعيادات", icon: "doctors", show: true, group: "primary" },
+    { href: "/sales", label: "المبيعات", icon: "sales", show: manager, group: "primary" },
     { href: "/admin/reports", label: "التقارير", icon: "reports", show: true, group: "primary" },
-    { href: "/admin/team", label: "متابعة الفريق", icon: "reps", show: true, group: "more" },
-    { href: "/admin/followup", label: "المتابعة", icon: "coverage", show: true, group: "more" },
+    { href: "/admin", label: "ملخص الإدارة", icon: "dashboard", show: manager, group: "more" },
+    { href: "/admin/reps", label: "ملفات المناديب", icon: "file", show: true, group: "more" },
+    { href: "/admin/followup", label: "مراجعة الأسبوع", icon: "coverage", show: true, group: "more" },
     { href: "/bi", label: "ذكاء الأعمال", icon: "sparkle", show: true, group: "more" },
     { href: "/expenses", label: "المصروفات", icon: "wallet", show: !manager, group: "more" },
     { href: "/admin/custody", label: "العهدة", icon: "receipt", show: !manager, group: "more" },
@@ -49,12 +52,12 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
     { href: "/visits", label: "الزيارات", icon: "visits", show: true, group: "primary" },
     { href: "/doctors", label: "الأطباء والعيادات", icon: "doctors", show: true, group: "primary" },
     { href: "/plans", label: "خطتي", icon: "calendar", show: true, group: "primary" },
+    { href: "/work", label: "مهامي وطلباتي", icon: "work", show: true, group: "primary" }, // what the manager asked of him sits with the day's work
     { href: "/sales", label: "مبيعاتي", icon: "sales", show: true, group: "primary" },
     { href: "/expenses", label: "مصروفاتي", icon: "wallet", show: true, group: "primary" },
     { href: "/bi", label: "ذكاء الأعمال", icon: "sparkle", show: true, group: "more" },
     { href: "/products", label: "المنتجات", icon: "products", show: true, group: "more" },
     { href: "/library", label: "مكتبة المستندات", icon: "library", show: true, group: "more" },
-    { href: "/work", label: "الطلبات والإجازات", icon: "work", show: true, group: "more" },
     { href: "/coaching", label: "تطويري", icon: "trophy", show: true, group: "more" },
     { href: "/guide", label: "دليل المندوب", icon: "guide", show: true, group: "more" },
     { href: "/account", label: "الإعدادات", icon: "account", show: true, group: "more" },
@@ -68,7 +71,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
   const roleLabel = manager ? "مدير المبيعات" : isAdmin ? "مدير النظام" : (jobTitle || "مندوب") + (!isAdmin && productName ? ` · ${productName}` : "");
   const isOn = (href: string) => active === href || (!!active && href !== "/" && href !== "/admin" && active.startsWith(href));
   const title = items.find((n) => isOn(n.href))?.label ?? "";
-  const home = isAdmin ? "/admin" : "/";
+  const home = manager ? "/admin/team" : isAdmin ? "/admin" : "/";
 
   // data-es-account: the account this page belongs to, read by the offline queues (lib/offline-account)
   return <div className="es-shell min-h-screen flex flex-col md:flex-row" dir="rtl" data-es-account={me?.id} data-es-account-name={name}>
@@ -78,11 +81,11 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
       <SidebarNav primary={primary} more={more} active={active} fold={isAdmin} />
     </aside>
     <div className="flex min-w-0 flex-1 flex-col md:pl-5 md:pr-1 lg:pl-6 lg:pr-2">
-      <MobileNav items={items} active={active} name={name} role={role}/>
+      <MobileNav items={items} active={active} name={name} role={role} manager={manager} title={title} home={home} />
       <TopBar title={title} role={role} name={name} email={email} roleLabel={roleLabel} initials={initials} palette={isAdmin} />
       <main className="es-page flex-1 p-4 pb-32 sm:p-5 sm:pb-32 md:px-0 md:pb-8 md:pt-3">{children}</main>
     </div>
-    {isAdmin && <CommandPalette />}
+    {isAdmin && <CommandPalette pages={items.map(strip)} />}
     <GlobalFx />
     <DeviceReport />
     {!isAdmin && <OfflineOutbox />}

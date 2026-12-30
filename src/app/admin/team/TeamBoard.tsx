@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { L, num, short } from "@/lib/fmt";
@@ -7,6 +7,7 @@ import { useToast } from "@/components/Toast";
 import Sheet, { Field, FailBox, fieldCls, btnPrimary, btnSoft } from "@/components/Sheet";
 import { monthNeed, monthWork, teamLine } from "@/lib/home-core";
 import { nextWorkDay } from "@/lib/doctor-priority";
+import { weekStartOf } from "@/lib/plan-week-core";
 import { FATE_AR, type Fate } from "@/lib/commitment-core";
 import { DOCTOR_KINDS, STATUS_AR, repStatus, worstFirst, type ActionDoctor, type DoctorKind, type Status } from "@/lib/team-board-core";
 import type { ProductSales, TeamSales } from "../HomeTop";
@@ -23,7 +24,8 @@ type Board = { today: string; week: { from: string; to: string }; reps: RepRow[]
 type Kinds = Record<DoctorKind, { total: number; rows: ActionDoctor[] }>;
 type DayRow = { doctor_id: string; doctor: string; fate: Fate | "outside"; label: string; result: string };
 type Day = { rows: DayRow[]; areas: string[]; products: string[]; startedAt: string | null; lastAt: string | null; openCheckins: number; redFlags: number };
-type Assign = { title: string; repId: string; doctorId?: string; note?: string };
+/** `from`: why this rep is offered, shown under the select; an empty repId asks the manager to choose. */
+type Assign = { title: string; repId: string; doctorId?: string; note?: string; from?: string };
 type Row = RepRow & { st: ReturnType<typeof repStatus>; sold: number | null; target: number | null; salesPct: number | null; products: string[] };
 
 const card = "rounded-[24px] bg-[var(--surface)]";
@@ -75,10 +77,12 @@ export default function TeamBoard() {
   const toast = useToast();
   const [b, setB] = useState<Board | null>(null); const [err, setErr] = useState(false);
   const [team, setTeam] = useState<TeamSales | null>(null); const [prods, setProds] = useState<ProductSales | null>(null); const [salesErr, setSalesErr] = useState(false);
-  const [kinds, setKinds] = useState<Kinds | null>(null); const [kindsErr, setKindsErr] = useState(false); const [kind, setKind] = useState<DoctorKind | null>(null);
+  const [kinds, setKinds] = useState<Kinds | null>(null); const [kindsErr, setKindsErr] = useState(false); const [kind, setKind] = useState<DoctorKind | null>(null); const [moreBusy, setMoreBusy] = useState(false);
   const [open, setOpen] = useState<Row | null>(null); const [assign, setAssign] = useState<Assign | null>(null);
+  // «عرض الكل» keeps its choice through the two-minute refresh
+  const allRef = useRef(false);
   const load = useCallback(async () => {
-    void api<{ kinds: Kinds }>("/api/admin/team-board?part=doctors").then(r => { if (r.ok) setKinds(r.data.kinds); setKindsErr(!r.ok); });
+    void api<{ kinds: Kinds }>(`/api/admin/team-board?part=doctors${allRef.current ? "&all=1" : ""}`).then(r => { if (r.ok) setKinds(r.data.kinds); setKindsErr(!r.ok); setMoreBusy(false); });
     const a = await api<Board>("/api/admin/team-board");
     if (a.ok) setB(a.data); setErr(!a.ok);
     if (!a.ok) return;
@@ -197,10 +201,11 @@ export default function TeamBoard() {
             <div className="min-w-0 flex-[2_1_240px]"><Link href={`/doctors/${d.id}`} className="text-[17px] font-semibold hover:underline">{d.name}</Link><p className="text-[14px] text-[var(--ink-soft)]">{d.where}</p></div>
             <div className="min-w-0 flex-[2_1_240px]"><p className={`text-[15px] font-medium ${kindOf.tone === "teal" ? "text-[var(--accent-text)]" : "text-[var(--danger)]"}`}>{d.why}</p><p className="text-[14px] text-[var(--ink-soft)]" dir="auto">{d.last}</p></div>
             <div className="min-w-0 flex-[1_1_180px]"><p className="text-[13.5px] text-[var(--ink-soft)]">الخطوة القادمة</p><p className="text-[15px] font-medium">{d.next}</p></div>
-            <button type="button" onClick={() => setAssign({ title: `${kindOf.task}: ${d.name}`, repId: (repName(d.rep_id) ? d.rep_id : null) ?? rows[0]?.rep_id ?? "", doctorId: d.id, note: `${d.why}. ${d.next}.` })}
+            <button type="button" onClick={() => setAssign({ title: `${kindOf.task}: ${d.name}`, repId: repName(d.rep_id) ? d.rep_id! : "", from: repName(d.rep_id) ? "مقترح لأنه المرتبط بهذا الطبيب أو آخر من زاره." : "لا مندوب مرتبط بهذا الطبيب. اختر من يتولاه.", doctorId: d.id, note: `${d.why}. ${d.next}.` })}
               className="min-h-11 rounded-full border border-[var(--navy)] bg-[var(--field)] px-4 text-[14.5px] font-semibold text-[var(--navy)]">{kindOf.act}</button>
           </li>)}
-          {list.total > list.rows.length && <li className="border-t border-[var(--border)] pt-3 text-[14px] text-[var(--ink-soft)]">المعروض أول {list.rows.length} من {list.total}.</li>}
+          {list.total > list.rows.length && <li className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] pt-3 text-[14px] text-[var(--ink-soft)]"><span>المعروض {list.rows.length} من {list.total} حالة.</span>
+            <button type="button" disabled={moreBusy} onClick={() => { allRef.current = true; setMoreBusy(true); void load(); }} className="min-h-11 rounded-full border border-[var(--border-strong)] bg-[var(--field)] px-4 text-[14.5px] font-semibold text-[var(--ink)] disabled:opacity-60">{moreBusy ? "جارٍ التحميل…" : `اعرض الكل (${list.total})`}</button></li>}
         </ul>}
       </>}
     </section>
@@ -244,7 +249,7 @@ function RepSheet({ r, today, onClose, onAssign }: { r: Row; today: string; onCl
   return <Sheet wide title={`${r.name}، ${STATUS_AR[r.st.status]}`} onClose={onClose} footer={<>
     <button type="button" className={`${btnPrimary} flex-1`} onClick={() => onAssign({ title: `توجيه: ${r.name}`, repId: r.rep_id })}>أرسل توجيهًا</button>
     <button type="button" className={`${btnSoft} flex-1`} onClick={() => onAssign({ title: `متابعة مطلوبة من ${r.name}`, repId: r.rep_id })}>اطلب متابعة</button>
-    <Link href="/plans" className={`${btnSoft} flex-1 text-center`}>{r.planEdits ? `راجع تعديل خطته (${r.planEdits})` : "افتح خطته"}</Link>
+    <Link href={`/plans?repId=${r.rep_id}&start=${weekStartOf(today)}`} className={`${btnSoft} flex-1 text-center`}>{r.planEdits ? `راجع تعديل خطته (${r.planEdits})` : "افتح خطته"}</Link>
   </>}>
     <div className="flex flex-col gap-3.5">
       {r.products.length > 0 && <p className="text-[14.5px] text-[var(--ink-soft)]" dir="auto">{r.products.join("، ")}</p>}
@@ -269,6 +274,8 @@ function RepSheet({ r, today, onClose, onAssign }: { r: Row; today: string; onCl
   </Sheet>;
 }
 
+const dayAr = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
 /** Every action of the page is one task to one rep (POST /api/tasks): he gets it in his tasks and as a notice. */
 function AssignSheet({ a, reps, today, onClose, onDone }: { a: Assign; reps: Row[]; today: string; onClose: () => void; onDone: () => void }) {
   const [title, setTitle] = useState(a.title); const [rep, setRep] = useState(a.repId); const [note, setNote] = useState(a.note ?? ""); const [due, setDue] = useState(nextWorkDay(today));
@@ -283,9 +290,11 @@ function AssignSheet({ a, reps, today, onClose, onDone }: { a: Assign; reps: Row
     <div className="flex flex-col gap-3.5">
       {fail && <FailBox text={fail} />}
       <Field label="المطلوب"><input className={fieldCls} value={title} onChange={e => setTitle(e.target.value)} maxLength={200} /></Field>
-      <Field label="المندوب"><select className={fieldCls} value={rep} onChange={e => setRep(e.target.value)}>{reps.map(x => <option key={x.rep_id} value={x.rep_id}>{x.name}</option>)}</select></Field>
+      <Field label="المندوب"><select className={fieldCls} value={rep} aria-invalid={!rep} onChange={e => setRep(e.target.value)}><option value="" disabled>اختر المندوب</option>{reps.map(x => <option key={x.rep_id} value={x.rep_id}>{x.name}</option>)}</select>
+        {a.from && rep === a.repId && <p className="mt-1.5 text-[13.5px] text-[var(--ink-soft)]">{a.from}</p>}</Field>
       <Field label="الموعد"><input type="date" className={fieldCls} value={due} min={today} onChange={e => setDue(e.target.value)} /></Field>
       <Field label="ملاحظة للمندوب"><textarea className={`${fieldCls} min-h-24`} value={note} onChange={e => setNote(e.target.value)} maxLength={1000} /></Field>
+      <p role="status" className="rounded-2xl bg-[var(--field)] px-3.5 py-3 text-[14.5px] font-medium">{rep ? `تُرسل إلى ${reps.find(x => x.rep_id === rep)?.name ?? ""}، وموعدها ${dayAr(due)}.` : "اختر المندوب أولًا لتُرسل المهمة."}</p>
     </div>
   </Sheet>;
 }

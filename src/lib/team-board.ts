@@ -80,7 +80,7 @@ type Info = { id: string; name: string; clinic: string; city: string; cls: strin
  * «عميل توقف عن الشراء» is the customer account's own rule (clinic-account decliningClients, status stopped), listed under the
  * customer's most visited doctor; a clinic that buys through a distributor counts once its invoices name it (migration 129).
  */
-export async function actionDoctors(today: string): Promise<Record<DoctorKind, { total: number; rows: ActionDoctor[] }>> {
+export async function actionDoctors(today: string, limit = LIST_LIMIT): Promise<Record<DoctorKind, { total: number; rows: ActionDoctor[] }>> {
   const [aRows, out, quote, samples, stuck, opps, declining] = await Promise.all([
     aDoctorRows(today),
     query<{ id: string }>(`SELECT d.id::text id FROM doctors d WHERE COALESCE(d.status,'active')='active' AND upper(btrim(d.classification))='A' AND NOT ${pausedByTeamSql("d.id", "$1::date")}
@@ -110,7 +110,7 @@ export async function actionDoctors(today: string): Promise<Record<DoctorKind, {
       last: d.last_day ? `آخر زيارة ${dm(d.last_day)}${d.last_rep ? `، ${d.last_rep}` : ""}${product ? `، ${product}` : ""}` : "لم يُزر من قبل",
       rep_id: rep_id ?? d.last_rep_id, rep: rep ?? d.last_rep };
   };
-  const pack = (xs: Array<ActionDoctor | null>) => { const ok = xs.filter((x): x is ActionDoctor => !!x); return { total: ok.length, rows: ok.slice(0, LIST_LIMIT) }; };
+  const pack = (xs: Array<ActionDoctor | null>) => { const ok = xs.filter((x): x is ActionDoctor => !!x); return { total: ok.length, rows: ok.slice(0, limit) }; };
   const since = (d: string) => daysAr(Math.max(1, daysBetween(d, today)));
   // a sample with a done visit after it has been followed: keep those nobody went back to
   const followed = new Set(pend.filter(a => { const d = info.get(a.doctor_id); return d?.last_day && d.last_day > a.last; }).map(a => `${a.doctor_id}|${a.product_id}`));

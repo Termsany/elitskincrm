@@ -7,7 +7,11 @@ describe("dashboard workspace", () => {
       "/", "/doctors", "/visits/new", "/plans", "#more",
     ]);
     expect(dashboardMobileLinks("admin").map((item) => item.href)).toEqual([
-      "/admin", "/visits", "/admin/reps", "/admin/reports", "#more",
+      "/admin", "/admin/team", "/work", "/sales", "#more",
+    ]);
+    // the sales manager starts from his team
+    expect(dashboardMobileLinks("manager").map((item) => item.href)).toEqual([
+      "/admin/team", "/work", "/visits", "/plans", "#more",
     ]);
   });
 });

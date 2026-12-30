@@ -120,7 +120,7 @@ export function SamplesDetails() {
       <List rows={d.doctors.map((x, i) => ({ ...x, id: `${i}` }))} empty="" row={x => <Link href={`/doctors/${x.doctor_id}`} className="flex items-center gap-3 py-2.5"><span className="min-w-0 flex-1"><b className="block truncate text-[15px] font-semibold text-[var(--ink)]" dir="auto">{x.doctor}</b><span className="block truncate text-[13.5px] text-[var(--ink-soft)]" dir="auto">{x.product} × {x.units} · {x.rep}</span><span className="block text-[13.5px] text-[var(--ink-soft)]">{day(x.last)}</span></span>
         <span className={`shrink-0 rounded-full px-2.5 py-1 text-[13px] font-medium ${x.state === "converted" ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]" : x.state === "lost" ? "bg-[var(--gold-soft)] text-[#5c4618]" : "bg-[var(--surface-2)] text-[var(--ink-soft)]"}`}>{x.state === "unlinked" ? "غير مربوطة بدفترة" : SAMPLE_AR[x.state]}</span></Link>} />
       <p className={`mt-3 ${muted}`}>«حوّلت لطلب»: اشترت العيادة المنتج نفسه خلال 90 يومًا من أول عينة. «في المهلة»: لم تنتهِ المدة بعد.</p></>}
-    <Link href="/sales?tab=doctors" className={more}>تقرير العينات والأطباء ‹</Link>
+    <Link href="/sales?tab=doctors&view=samples" className={more}>تقرير العينات والأطباء ‹</Link>
   </>}</Load>;
 }
 

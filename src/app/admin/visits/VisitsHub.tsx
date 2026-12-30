@@ -1,4 +1,5 @@
 "use client";
+import { setUrlParam } from "@/lib/url-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/Toast";
@@ -257,7 +258,7 @@ export default function VisitsHub({ owner = false, reps, products, initialTab, i
 
   return <div className="space-y-3 pb-20 lg:pb-0">
     <div className="flex flex-wrap items-center gap-2">
-      <nav aria-label="الزيارات" className="es-tabs min-w-0">{([["today", "اليوم"], ["visits", "الزيارات"], ["insights", "التحليلات"], ["match", "المطابقة"], ["reports", "التقارير"]] as Array<[Tab, string]>).map(([k2, l]) => <button key={k2} type="button" aria-pressed={tab === k2} onClick={() => { setTab(k2); if (k2 !== "visits") setSel(null); }} className="es-tabpill">{l}{k2 === "today" && board?.summary.redFlags ? <span className="rounded-full bg-[var(--danger)] px-1.5 text-[10px] font-semibold text-[var(--surface)]">{board.summary.redFlags}</span> : null}</button>)}</nav>
+      <nav aria-label="الزيارات" className="es-tabs min-w-0">{([["today", "اليوم"], ["visits", "سجل الزيارات"], ["insights", "التحليلات"], ["match", "المطابقة"], ["reports", "تقارير الزيارات"]] as Array<[Tab, string]>).map(([k2, l]) => <button key={k2} type="button" aria-pressed={tab === k2} onClick={() => { setTab(k2); setUrlParam("tab", k2); if (k2 !== "visits") setSel(null); }} className="es-tabpill">{l}{k2 === "today" && board?.summary.redFlags ? <span className="rounded-full bg-[var(--danger)] px-1.5 text-[10px] font-semibold text-[var(--surface)]">{board.summary.redFlags}</span> : null}</button>)}</nav>
       <div className="mr-auto flex items-center gap-2"><ReportLink href="/admin/reports?view=reps" label="تقارير المناديب" /><button type="button" onClick={() => { void loadToday(); void load(); }} className="es-iconbtn es-iconbtn-sm !bg-[var(--surface)] max-sm:hidden" aria-label="تحديث" title="تحديث"><Icon name="repeat" size={16} /></button></div>
     </div>
     {tab === "today" && today}
