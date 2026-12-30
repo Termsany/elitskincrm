@@ -105,7 +105,7 @@ export async function leaveBalances(userIds: string[], year: number): Promise<Re
   return out;
 }
 
-export type PayLine = { rep_id: string; name: string; salary: number; unpaid_days: number; unpaid: number; advance: number; net: number; items: Array<{ id: string; label: string; amount: number }> };
+export type PayLine = { rep_id: string; name: string; salary: number; unpaid_days: number; unpaid: number; advance: number; net: number; items: Array<{ id: string; kind: "leave" | "advance"; days?: number; label: string; amount: number }> };
 
 /** Salary deductions for one month (YYYY-MM): unpaid leave days and advance instalments of granted requests. */
 export async function payrollMonth(month: string, repId?: string): Promise<PayLine[]> {
@@ -125,10 +125,10 @@ export async function payrollMonth(month: string, repId?: string): Promise<PayLi
     for (const r of reqs.rows.filter(x => x.requester_id === u.id)) {
       if (r.kind === "leave" && r.end_date) {
         const d = unpaidDeduction(u.salary, r.start_date, r.end_date, month);
-        if (d.days) { unpaidDays += d.days; unpaid += d.amount; items.push({ id: r.id, label: `إجازة بدون راتب ${d.days} يوم`, amount: d.amount }); }
+        if (d.days) { unpaidDays += d.days; unpaid += d.amount; items.push({ id: r.id, kind: "leave", days: d.days, label: `إجازة بدون راتب ${d.days} يوم`, amount: d.amount }); }
       } else if (r.kind === "advance" && r.amount) {
         const a = advanceInstallment(r.amount, r.installments || 1, r.start_date.slice(0, 7), month);
-        if (a) { advance += a; items.push({ id: r.id, label: `قسط سلفة ${r.amount.toLocaleString("en-US")} ر.س`, amount: a }); }
+        if (a) { advance += a; items.push({ id: r.id, kind: "advance", label: `قسط سلفة ${r.amount.toLocaleString("en-US")} ر.س`, amount: a }); }
       }
     }
     unpaid = r2(unpaid); advance = r2(advance);
