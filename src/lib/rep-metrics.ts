@@ -6,7 +6,8 @@ import { DONE_SQL } from "@/lib/visit-workflow";
 /**
  * The one definition of a rep's numbers. Plans, the admin home, the morning summary, the reports, the score and the monthly report all read these.
  * - Done visit: completed or follow-up.
- * - Planned visit: an item of a plan that is not rejected; done when the rep made a done visit to that doctor in the item's Sun–Sat week.
+ * - Planned visit: an item of a plan the rep has sent (pending, approved or returned for changes). A draft is not a commitment yet and a
+ *   rejected plan never was one; done when the rep made a done visit to that doctor in the item's Sun–Sat week.
  * - Coverage: every active, not paused doctor for every rep (no territory); the visits a doctor needs come from his class.
  * - Work day: Sun–Thu and not on approved leave; idle when it has no done visit and no office time.
  */
@@ -16,13 +17,13 @@ export const visitDay = (v = "v") => `(${v}.visited_at AT TIME ZONE 'Asia/Riyadh
 /** SQL: the last done visit to doctor `doctor` (an SQL expression), by rep `rep` when given; NULL when none. The one "last visit" rule. */
 export const lastVisitSql = (doctor: string, rep?: string) =>
   `(SELECT max(lv.visited_at) FROM visits lv WHERE lv.doctor_id=${doctor} AND ${isDone("lv")}${rep ? ` AND lv.sales_rep_id=${rep}` : ""})`;
-export const countedPlan = (p = "p") => `${p}.status::text <> 'rejected'`;
+export const countedPlan = (p = "p") => `${p}.status::text NOT IN ('rejected','draft')`;
 const weekOf = (d: string) => `${d} - extract(dow FROM ${d})::int AND ${d} - extract(dow FROM ${d})::int + 6`;
 /** SQL boolean, the rule before plan_item_visits: any done visit to the doctor in the item's Sun–Sat week (one visit could count for two items). Kept to show how much the figure moved. */
 export const itemDoneLegacy = (pi = "pi", p = "p") => `EXISTS (SELECT 1 FROM visits dv WHERE dv.doctor_id=${pi}.doctor_id AND dv.sales_rep_id=${p}.user_id AND ${isDone("dv")}
     AND ${visitDay("dv")} BETWEEN ${weekOf(`${pi}.planned_date`)})`;
 /** SQL: a done visit nobody linked to an item, and that no person unlinked (such a visit counts only when linked by hand). */
-const freeVisit = (v: string) => `${isDone(v)} AND NOT EXISTS (SELECT 1 FROM plan_item_visits fl WHERE fl.visit_id=${v}.id)
+export const freeVisit = (v: string) => `${isDone(v)} AND NOT EXISTS (SELECT 1 FROM plan_item_visits fl WHERE fl.visit_id=${v}.id)
       AND NOT EXISTS (SELECT 1 FROM plan_item_visit_log fg WHERE fg.visit_id=${v}.id AND fg.action='unlink')`;
 /**
  * SQL boolean: plan item `pi` (of plan `p`) is done. Every visit counts for one item only:

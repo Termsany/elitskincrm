@@ -132,7 +132,7 @@ export async function enrichedVisits(f: VFilter): Promise<EVisit[]> {
       (SELECT count(*) FROM doctor_followups df WHERE df.visit_id=v.id)::int followups,
       (SELECT count(*) FROM visit_attachments va WHERE va.visit_id=v.id)::int attachments,
       COALESCE((SELECT sum(s.seconds) FROM detailing_sessions s WHERE s.rep_id=v.sales_rep_id AND s.doctor_id=v.doctor_id AND (s.started_at AT TIME ZONE 'Asia/Riyadh')::date=(v.visited_at AT TIME ZONE 'Asia/Riyadh')::date),0)::int detail_sec,
-      EXISTS(SELECT 1 FROM plan_items pi JOIN plans p ON p.id=pi.plan_id WHERE p.user_id=v.sales_rep_id AND pi.doctor_id=v.doctor_id AND pi.planned_date=(v.visited_at AT TIME ZONE 'Asia/Riyadh')::date AND p.status::text<>'rejected') planned,
+      EXISTS(SELECT 1 FROM plan_items pi JOIN plans p ON p.id=pi.plan_id WHERE p.user_id=v.sales_rep_id AND pi.doctor_id=v.doctor_id AND pi.planned_date=(v.visited_at AT TIME ZONE 'Asia/Riyadh')::date AND ${countedPlan()}) planned,
       r.rating, r.comment review_comment
     FROM visits v JOIN users u ON u.id=v.sales_rep_id JOIN doctors d ON d.id=v.doctor_id LEFT JOIN visit_reviews r ON r.visit_id=v.id
     WHERE v.visited_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Riyadh') AND v.visited_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Riyadh') ${extra}
