@@ -1,4 +1,5 @@
 "use client";
+import { keepLast, readLast } from "@/lib/last-seen";
 import { L } from "@/lib/fmt";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -30,15 +31,20 @@ function Dash() {
   const back = useRef<HTMLElement | null>(null);
   const load = useCallback(async () => {
     // the slower blocks fill in when they arrive; the page waits for its first answer only
-    void api<HomeCardsData>("/api/admin/home-cards").then(c => { if (c.ok) setCards(c.data); setCardsErr(!c.ok); });
+    void api<HomeCardsData>("/api/admin/home-cards").then(c => { if (c.ok) { setCards(c.data); keepLast("home-cards", c.data); } setCardsErr(!c.ok); });
+    // sales do not wait for the dashboard: both are asked at once (the server takes this month when none is named)
+    void Promise.all([api<TeamSales>("/api/sales?view=team"), api<ProductSales>("/api/sales?view=products")]).then(([t, pr]) => {
+      if (t.ok) { setTeam(t.data); keepLast("home-team", t.data); } if (pr.ok) { setProds(pr.data); keepLast("home-prods", pr.data); } setSalesErr(!t.ok); });
     void api<{ nextWeek?: { withPlan?: number } }>("/api/smart").then(s => setNx(s.ok && typeof s.data.nextWeek?.withPlan === "number" ? s.data.nextWeek.withPlan : null));
     void api<{ daily: number[] }>("/api/admin/home-pace").then(p => setDaily(p.ok ? p.data.daily : null)); // no chart without it: the sheet falls back to the bar
     const a = await api<D>("/api/admin/dashboard");
-    if (a.ok) setD(a.data); setErr(!a.ok);
-    if (!a.ok) return;
-    const month = a.data.today.slice(0, 7);
-    const [t, pr] = await Promise.all([api<TeamSales>(`/api/sales?view=team&month=${month}`), api<ProductSales>(`/api/sales?view=products&month=${month}`)]);
-    if (t.ok) setTeam(t.data); if (pr.ok) setProds(pr.data); setSalesErr(!t.ok);
+    if (a.ok) { setD(a.data); keepLast("home", a.data); } setErr(!a.ok);
+  }, []);
+  // back on the home: the last numbers of this tab show at once, and the fresh ones replace them as they arrive
+  useEffect(() => {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date()), last = readLast<D>("home");
+    if (last?.today !== today) return; // yesterday's numbers are not shown as today's
+    setD(x => x ?? last); setTeam(x => x ?? readLast<TeamSales>("home-team")); setProds(x => x ?? readLast<ProductSales>("home-prods")); setCards(x => x ?? readLast<HomeCardsData>("home-cards"));
   }, []);
   useEffect(() => { void load(); const t = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 120000); return () => clearInterval(t); }, [load]);
   const closePlans = useCallback(() => { setPlansOpen(false); back.current?.focus(); }, []);

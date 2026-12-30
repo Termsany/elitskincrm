@@ -13,7 +13,10 @@ import { SalesDetail, startedOf, STATE_AR, type ProductSales, type RepToday, typ
 type Line = ReturnType<typeof teamLine>;
 export type Card = "today" | "doctors" | "sales" | "plan" | "samples" | "tasks";
 type Mini = { label: string; value: string; warn?: boolean };
-type View = { key: Card; title: string; icon: string; look: keyof typeof LOOK; value: string; sub: string; pct: number | null; due?: number | null; mini: Mini[] };
+type View = { key: Card; title: string; icon: string; look: keyof typeof LOOK; value: string; sub: string; pct: number | null; due?: number | null; bar?: string; mini: Mini[] };
+
+/** The plan bar tells how the month is going, by the same lines as a rep's state: 80% and over on track, 50% and over needs follow-up, under that at risk. */
+const planBar = (pct: number | null) => pct === null ? undefined : pct >= 80 ? "var(--accent-strong)" : pct >= 50 ? "var(--gold)" : "var(--danger)";
 
 const LOOK = {
   teal: { tile: "bg-[var(--accent-soft)] text-[var(--accent-text)]", bar: "var(--accent-strong)" },
@@ -28,7 +31,7 @@ function CardButton({ v, onOpen }: { v: View; onOpen: (el: HTMLButtonElement) =>
     <span className="flex w-full items-center gap-3"><span className={`grid h-[46px] w-[46px] shrink-0 place-items-center rounded-[15px] ${look.tile}`}><Icon name={v.icon} size={23} /></span>
       <b className="min-w-0 flex-1 text-[18px] font-semibold text-[var(--ink)]">{v.title}</b><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--ink-soft)]"><Icon name="chevron-left" size={20} /></span></span>
     <span className="mb-3 mt-4 flex w-full flex-wrap items-baseline gap-x-2.5 gap-y-0.5"><strong className="text-[38px] font-semibold leading-[1.1] tabular-nums text-[var(--ink)]" dir="ltr">{v.value}</strong><span className="text-[15px] leading-6 text-[var(--ink-soft)]">{v.sub}</span></span>
-    <span className="relative mt-auto block h-2 w-full rounded-full bg-[var(--surface-3)]" aria-hidden><i className="block h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, v.pct ?? 0))}%`, background: look.bar }} />
+    <span className="relative mt-auto block h-2 w-full rounded-full bg-[var(--surface-3)]" aria-hidden><i className="block h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, v.pct ?? 0))}%`, background: v.bar ?? look.bar }} />
       {v.due != null && <u className="absolute -top-[3px] h-3.5 w-0.5 rounded-sm bg-[var(--ink-soft)]" style={{ right: `${Math.min(99.5, v.due)}%` }} />}</span>
     <span className="mt-4 grid w-full grid-cols-3 gap-2">{v.mini.map(m => <span key={m.label} className="min-w-0 rounded-[14px] bg-[var(--surface-2)] px-2.5 py-2"><b className={`block truncate text-[16px] font-semibold leading-6 tabular-nums sm:text-[17px] ${m.warn ? "text-[var(--warn)]" : "text-[var(--ink)]"}`}>{m.value}</b><span className="block text-[13px] leading-[1.35] text-[var(--ink-soft)]">{m.label}</span></span>)}</span>
   </button>;
@@ -76,7 +79,7 @@ export function HomeCards({ month, today, line, daily, team, products, failed, w
     { key: "sales", title: "المبيعات", icon: "sales", look: "gold", value: !line ? NA : goal ? percent(line.pct) : num(line.sold), sub: !line ? salesWait : goal ? `${num(line.sold)} من ${num(line.target)} ر.س` : "ر.س، ولا هدف لهذا الشهر", pct: line?.pct ?? null, due: goal ? line!.due : null,
       mini: [{ label: "المتبقي للهدف", value: goal ? num(monthNeed(line!, work.left).remaining) : NA }, { label: "المتوقع", value: line?.projected != null ? num(line.projected) : NA },
         { label: "الحالة", value: line ? STATE_AR[paceStatus(line.pace)] : NA, warn: !!line && ["warn", "bad"].includes(paceStatus(line.pace)) }] },
-    p ? { key: "plan", title: "الالتزام بالخطة", icon: "plans", look: "teal", value: percent(p.pct), sub: p.planned ? `نُفّذ ${num(p.done)} من ${num(p.planned)} في الخطة` : "لا خطة لهذا الشهر حتى اليوم", pct: p.pct,
+    p ? { key: "plan", title: "الالتزام بالخطة", icon: "plans", look: "teal", value: percent(p.pct), sub: p.planned ? `نُفّذ ${num(p.done)} من ${num(p.planned)} في الخطة` : "لا خطة لهذا الشهر حتى اليوم", pct: p.pct, bar: planBar(p.pct),
       mini: [{ label: "فاتت", value: num(p.missed), warn: p.missed > 0 }, { label: "خارج الخطة", value: num(p.outside) }, { label: "بانتظار اعتمادك", value: num(plansWaiting) }] }
       : blank("plan", "الالتزام بالخطة", "plans", "teal", ["فاتت", "خارج الخطة", "بانتظار اعتمادك"]),
     s ? { key: "samples", title: "العينات", icon: "products", look: "gold", value: num(s.custody ? s.custody.used : s.units), pct: s.custody ? s.custody.received ? s.custody.used / s.custody.received * 100 : null : s.rate,

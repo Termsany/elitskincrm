@@ -27,6 +27,9 @@ export async function captureError(err: unknown, path: string, method: string, r
   return record("error", method, routeOf(routePath || path), scrub(message));
 }
 
+/** Which part made a slow answer slow, shown beside the route on «صحة النظام»: one group per part, so the list stays short. */
+export function slowPart(route: string, part: string, ms: number) { void record("slow", "GET", route, `أبطأ جزء: ${part}`, ms); }
+
 /**
  * Times every API answer once, in the Node.js server (from instrumentation.ts register): a JSON answer slower than SLOW_MS
  * is recorded. Scheduled jobs (bearer-authorized) and streams or files are long by nature and are left out.

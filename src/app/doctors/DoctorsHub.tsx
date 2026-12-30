@@ -181,6 +181,8 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
   const openForm = (doc: HubDoctor | null) => setForm({ doc, f: doc ? { name: doc.name, clinic_name: doc.clinic_name || "", city: doc.city || "", specialty: doc.specialty || "", classification: doc.classification || "", phone: doc.phone || "", email: doc.email || "" } : EMPTY });
   const exportUrl = (ids?: string[]) => { const qs = new URLSearchParams({ days: String(days) }); if (isAdmin && repId) qs.set("repId", repId); if (ids?.length) qs.set("ids", ids.join(",")); return `/api/doctors/hub/export?${qs}`; };
   const effView = mode === "desktop" ? view : "cards";
+  // the table holds two card pages at a time: 278 rows at once made the page heavy, and the list keeps growing
+  const shown = effView === "table" ? limit * 2 : limit;
 
   const LISTS: Array<[Pick, string, number]> = [["", "الكل", counts.all], ["favorites", "المفضلة", counts.favorites], ["planned", "في الخطة", tileCounts.planned ?? 0], ...(canPause ? [["paused", "موقوفون هذا الشهر", counts.paused] as [Pick, string, number]] : [])];
   const TABS: Array<[Tab, string]> = [["doctors", "الأطباء"], ["clinics", "العيادات"], ["insights", "الأداء والتحليل"], ["requests", isAdmin ? `طلبات التعديل${pending ? ` (${pending})` : ""}` : `طلباتي${pending ? ` (${pending})` : ""}`], ...(canLink ? [["merge", "مراجعة التكرارات"] as [Tab, string], ["import", "رفع ملف Excel"] as [Tab, string]] : [])];
@@ -192,8 +194,8 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
         <div className="flex flex-wrap items-center gap-2">
           <nav className="es-tabs -mx-1 max-w-full overflow-x-auto px-1">{TABS.map(([k, l]) => <button key={k} type="button" onClick={() => { setTab(k); setUrlParam("tab", k === "doctors" ? null : k); }} aria-pressed={tab === k} className={seg(tab === k)}>{l}</button>)}</nav>
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 mr-auto">
-            {isAdmin && <select value={repId} onChange={e => setRepId(e.target.value)} className={fieldSm}><option value="">كل الفريق</option>{reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>}
-            <select value={days} onChange={e => setDays(Number(e.target.value))} className={fieldSm} title="فترة الأرقام">{[30, 90, 180, 365].map(d => <option key={d} value={d}>آخر {d} يوم</option>)}</select>
+            {isAdmin && <select aria-label="المندوب" value={repId} onChange={e => setRepId(e.target.value)} className={fieldSm}><option value="">كل الفريق</option>{reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>}
+            <select value={days} onChange={e => setDays(Number(e.target.value))} className={fieldSm} title="فترة الأرقام" aria-label="فترة الأرقام">{[30, 90, 180, 365].map(d => <option key={d} value={d}>آخر {d} يوم</option>)}</select>
             {isAdmin && <a href={exportUrl()} className="es-btn-soft !min-h-10 !rounded-xl !px-3.5 !text-sm"><Icon name="upload" size={16} />Excel</a>}
             <button onClick={() => openForm(null)} className="es-btn-accent !min-h-10 !rounded-xl !px-3.5 !text-sm whitespace-nowrap">+ طبيب</button>
           </div>
@@ -203,10 +205,10 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
             <label className="relative min-w-[200px] flex-1"><span className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-[var(--muted)]"><Icon name="search" size={16} /></span><input value={q} onChange={e => setQ(e.target.value)} placeholder={tab === "doctors" ? "مثال: A متأخر الخبر، أو اسم، عيادة، هاتف" : "اسم، عيادة، مدينة"} className={`${FIELD} !h-10 !rounded-xl !pr-9`} /></label>
             {mode !== "desktop" && <button onClick={() => setShowF(x => !x)} aria-pressed={showF} className={`es-btn-soft !min-h-10 !rounded-xl !px-3.5 !text-sm ${city || cls || clinic ? "!bg-[var(--accent-soft)] !text-[var(--accent-text)]" : ""} !min-h-11`}><Icon name="filter" size={16} />فلاتر{city || cls || clinic ? " •" : ""}</button>}
             {(mode === "desktop" || showF) && <>
-            <select value={city} onChange={e => setCity(e.target.value)} className={fieldSm}><option value="">كل المدن</option>{cities.map(c => <option key={c}>{c}</option>)}</select>
-            <select value={cls} onChange={e => setCls(e.target.value)} className={fieldSm}><option value="">كل الفئات</option>{["A", "B", "C"].map(c => <option key={c} value={c}>فئة {c}</option>)}</select>
-            {tab === "doctors" && <select value={clinic} onChange={e => setClinic(e.target.value)} className={`${fieldSm} max-w-[12rem]`}><option value="">كل العيادات</option>{clinics.map(c => <option key={c}>{c}</option>)}</select>}
-            {tab === "doctors" && <select value={`${sort.k}:${sort.dir}`} onChange={e => { const [k, d] = e.target.value.split(":"); setSort({ k, dir: Number(d) as 1 | -1 }); }} className={fieldSm}>
+            <select aria-label="المدينة" value={city} onChange={e => setCity(e.target.value)} className={fieldSm}><option value="">كل المدن</option>{cities.map(c => <option key={c}>{c}</option>)}</select>
+            <select aria-label="الفئة" value={cls} onChange={e => setCls(e.target.value)} className={fieldSm}><option value="">كل الفئات</option>{["A", "B", "C"].map(c => <option key={c} value={c}>فئة {c}</option>)}</select>
+            {tab === "doctors" && <select aria-label="العيادة" value={clinic} onChange={e => setClinic(e.target.value)} className={`${fieldSm} max-w-[12rem]`}><option value="">كل العيادات</option>{clinics.map(c => <option key={c}>{c}</option>)}</select>}
+            {tab === "doctors" && <select aria-label="الترتيب" value={`${sort.k}:${sort.dir}`} onChange={e => { const [k, d] = e.target.value.split(":"); setSort({ k, dir: Number(d) as 1 | -1 }); }} className={fieldSm}>
               <option value="priority:1">الأولوية (المتأخر الأول)</option><option value="last:-1">الأطول دون زيارة</option><option value="visits:-1">الأكثر زيارة</option><option value="interest:-1">الأكثر اهتماماً</option><option value="samples:-1">الأكثر عينات</option><option value="name:1">الاسم</option></select>}
             </>}
             {tab === "doctors" && mode === "desktop" && <div className="es-tabs">{([["table", "filter", "جدول"], ["cards", "doctors", "بطاقات"]] as const).map(([v, ic, l]) => <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v} aria-label={l} title={l} className={`${seg(view === v)} !w-10 !px-0`}><Icon name={ic} size={16} /></button>)}</div>}
@@ -229,7 +231,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
         {canPause && mode !== "phone" && riyadhNow().day <= 7 && !counts.paused && <div className="dz-in flex flex-wrap items-center gap-2 rounded-2xl bg-[var(--accent-soft)] px-4 py-3 text-sm text-[var(--ink-soft)]"><Icon name="calendar" size={18} className="text-[var(--accent-text)]" /><span className="flex-1"><b className="text-[var(--ink)]">بداية شهر {monthName}:</b> حدد الأطباء الذين لن تزورهم هذا الشهر وأوقفهم.</span></div>}
         {checked.length > 0 && <BulkBar n={checked.length} onPlan={isAdmin ? undefined : d => void addToPlan(checked, d)} exportHref={isAdmin ? exportUrl(checked) : undefined} onClear={() => setChecked([])} onPause={canPause ? (p => void setPaused(checked, p)) : undefined} />}
         <SmartTiles counts={tileCounts} active={pick} onPick={setPick} loading={!bal} compact={mode === "tablet"} />
-        {effView === "table" ? <Table list={list} checked={checked} setChecked={setChecked} fav={fav} toggleFav={toggleFav} onOpen={setSel} sort={sort} setSort={setSort} />
+        {effView === "table" ? <Table list={list} rows={list.slice(0, shown)} onMore={() => setLimit(l => l + PAGE)} checked={checked} setChecked={setChecked} fav={fav} toggleFav={toggleFav} onOpen={setSel} sort={sort} setSort={setSort} />
           : <div className={mode === "desktop" ? "grid grid-cols-[minmax(0,1fr)_380px] items-start gap-4" : "space-y-3"}>
             <div className="min-w-0 space-y-3">
               {mode !== "desktop" && !isAdmin && <PlanWeekCard list={all} prio={prio} row={mode === "tablet"} />}
@@ -245,7 +247,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
               {isAdmin && !repId && <TeamCoverage rows={all} reps={reps} />}
             </aside>}
           </div>}
-        {effView !== "table" && list.length > limit && <div ref={more} className="flex justify-center"><button type="button" onClick={() => setLimit(l => l + PAGE)} className="es-btn-soft">عرض المزيد ({list.length - limit} متبقٍ)</button></div>}
+        {effView !== "table" && list.length > shown && <div ref={more} className="flex justify-center"><button type="button" onClick={() => setLimit(l => l + PAGE)} className="es-btn-soft">عرض المزيد ({list.length - shown} متبقٍ)</button></div>}
         {!list.length && <div className="es-card"><Empty title="لا يوجد أطباء مطابقون" /></div>}
       </>}
       {rows && tab === "clinics" && <Clinics rows={all.filter(d => (!city || d.city === city) && (!cls || d.classification === cls) && (!q.trim() || `${d.clinic_name} ${d.city}`.toLowerCase().includes(q.trim().toLowerCase())))} bal={bal} onOpen={setOpenClinic} />}
@@ -271,21 +273,29 @@ function HealthPill({ d }: { d: HubDoctor }) {
 
 const Stat = ({ l, v, c = "" }: { l: string; v: string | number; c?: string }) => <div className="rounded-2xl bg-[var(--surface-2)] py-2.5"><div className={`es-num text-lg text-[var(--ink)] ${c}`}>{v}</div><div className="text-[10px] text-[var(--muted)]">{l}</div></div>;
 
-function Table({ list, checked, setChecked, fav, toggleFav, onOpen, sort, setSort }: { list: HubDoctor[]; checked: string[]; setChecked: (f: (x: string[]) => string[]) => void; fav: string[]; toggleFav: (id: string) => void; onOpen: (d: HubDoctor) => void; sort: { k: string; dir: 1 | -1 }; setSort: (s: { k: string; dir: 1 | -1 }) => void }) {
+/** `rows` is the part on screen (it grows as the page is scrolled); `list` is every match, which «تحديد الكل» selects. */
+function Table({ list, rows, onMore, checked, setChecked, fav, toggleFav, onOpen, sort, setSort }: { list: HubDoctor[]; rows: HubDoctor[]; onMore: () => void; checked: string[]; setChecked: (f: (x: string[]) => string[]) => void; fav: string[]; toggleFav: (id: string) => void; onOpen: (d: HubDoctor) => void; sort: { k: string; dir: 1 | -1 }; setSort: (s: { k: string; dir: 1 | -1 }) => void }) {
   const th = (k: string, l: string) => <th onClick={() => setSort({ k, dir: sort.k === k ? (sort.dir === 1 ? -1 : 1) : k === "name" ? 1 : -1 })} className="p-3 text-right cursor-pointer select-none hover:text-[var(--ink)] whitespace-nowrap">{l}{sort.k === k ? (sort.dir === 1 ? " ▲" : " ▼") : ""}</th>;
   const allOn = list.length > 0 && list.every(d => checked.includes(d.id));
+  // the table scrolls inside its own box, so the next rows are asked for when the end of that box comes near
+  const box = useRef<HTMLDivElement | null>(null), end = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = end.current; if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) onMore(); }, { root: box.current, rootMargin: "400px 0px" });
+    io.observe(el); return () => io.disconnect();
+  }, [rows.length, list.length]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="es-card !p-0 overflow-hidden">
-      <div className="overflow-auto max-h-[72vh]">
+      <div ref={box} className="overflow-auto max-h-[72vh]">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-[var(--surface-2)] text-xs text-[var(--muted)]"><tr>
-            <th className="p-3 w-8"><input type="checkbox" checked={allOn} onChange={() => setChecked(() => allOn ? [] : list.map(d => d.id))} /></th>
+            <th className="p-3 w-8"><input type="checkbox" aria-label="تحديد كل الأطباء المطابقين" checked={allOn} onChange={() => setChecked(() => allOn ? [] : list.map(d => d.id))} /></th>
             {th("name", "الطبيب")}<th className="p-3 text-right">العيادة</th>{th("last", "الحالة")}{th("visits", "زيارات")}{th("interest", "اهتمام")}{th("samples", "عينات")}<th className="p-3 text-right">متابعة / خطة</th><th className="p-3 text-right">آخر ملاحظة</th><th className="p-3" />
           </tr></thead>
-          <tbody>{list.map(d => { const ip = interestPct(d); return (
+          <tbody>{rows.map(d => { const ip = interestPct(d); return (
             <tr key={d.id} onClick={() => onOpen(d)} className={`border-t border-[var(--border)] cursor-pointer transition-colors hover:bg-[var(--surface-3)] ${checked.includes(d.id) ? "bg-[var(--accent-soft)]" : ""} ${d.paused ? "opacity-60" : ""}`}>
-              <td className="p-3" onClick={e => e.stopPropagation()}><input type="checkbox" checked={checked.includes(d.id)} onChange={() => setChecked(x => x.includes(d.id) ? x.filter(y => y !== d.id) : [...x, d.id])} /></td>
-              <td className="p-3"><div className="flex items-center gap-2"><ClassMark cls={d.classification} /><div className="min-w-0"><div className="font-semibold text-[var(--ink)]">{d.name}</div><div className="text-[11px] text-[var(--muted)]">{d.specialty || ""}</div>{d.email && <a href={`mailto:${d.email}`} onClick={e => e.stopPropagation()} dir="ltr" className="block truncate max-w-[14rem] text-[11px] text-[var(--accent-text)] hover:underline">{d.email}</a>}</div></div></td>
+              <td className="p-3" onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`تحديد ${d.name}`} checked={checked.includes(d.id)} onChange={() => setChecked(x => x.includes(d.id) ? x.filter(y => y !== d.id) : [...x, d.id])} /></td>
+              <td className="p-3"><div className="flex items-center gap-2"><ClassMark cls={d.classification} /><div className="min-w-0"><button type="button" onClick={e => { e.stopPropagation(); onOpen(d); }} className="text-right font-semibold text-[var(--ink)] hover:underline" dir="auto">{d.name}</button><div className="text-[11px] text-[var(--muted)]">{d.specialty || ""}</div>{d.email && <a href={`mailto:${d.email}`} onClick={e => e.stopPropagation()} dir="ltr" className="block truncate max-w-[14rem] text-[11px] text-[var(--accent-text)] hover:underline">{d.email}</a>}</div></div></td>
               <td className="p-3 text-xs"><div>{d.clinic_name || "—"}</div><div className="text-[var(--muted)]">{d.city}</div></td>
               <td className="p-3"><div className="flex flex-wrap gap-1">{d.paused && <PausedPill />}<HealthPill d={d} /></div></td>
               <td className="p-3 font-semibold">{d.visits}<span className="text-[10px] text-[var(--muted)] font-normal"> / {d.total_visits}</span></td>
@@ -296,6 +306,7 @@ function Table({ list, checked, setChecked, fav, toggleFav, onOpen, sort, setSor
               <td className="p-3" onClick={e => e.stopPropagation()}><button onClick={() => toggleFav(d.id)} aria-label="المفضلة" aria-pressed={fav.includes(d.id)} className={fav.includes(d.id) ? "text-[var(--warn)]" : "text-[var(--surface-3)] hover:text-[var(--warn)]"}><Icon name="star" size={18} /></button></td>
             </tr>); })}</tbody>
         </table>
+        {list.length > rows.length && <div ref={end} className="flex justify-center p-3"><button type="button" onClick={onMore} className="es-btn-soft">عرض المزيد ({list.length - rows.length} متبقٍ)</button></div>}
       </div>
       <div className="px-4 py-2 text-xs text-[var(--muted)] border-t border-[var(--border)]">{list.length} طبيب — حدد أكثر من طبيب لإضافتهم إلى الخطة أو تصديرهم</div>
     </div>

@@ -1,4 +1,6 @@
 import { greeting as greetingFor } from "@/lib/riyadh-day";
+import { slowPart } from "@/lib/app-health";
+import { SLOW_MS } from "@/lib/app-health-core";
 import { query } from "@/lib/db";
 import { pausedByTeamSql } from "@/lib/doctor-pauses";
 import { overdueFollowupsSql } from "@/lib/followups";
@@ -19,6 +21,9 @@ type Item = { id: string; title: string; owner: string | null; at: string; href:
 /** One kind of pending item; `noun` names one and several of them for the home's count line («3 مصروفات · 1 طلبية»). */
 export type Group = { key: string; label: string; noun: [string, string]; icon: string; href: string; count: number; items: Item[]; bulk?: boolean };
 
+/** Unicode isolates for SQL text: a Latin name between them does not reorder the Arabic around it ("متابعة Nasser · AL Manea - khobar · موعدها"). */
+const FSI = "U&'\\2068'", PDI = "U&'\\2069'";
+
 /**
  * Everything waiting for the owner, from every module: the one decisions queue (/work), which the home summarizes.
  * What counts as waiting comes from lib/admin-pending (shared with the bell and the report hub).
@@ -34,8 +39,8 @@ export async function inbox(): Promise<Group[]> {
     q(`SELECT vi.id::text id, vi.visit_id::text vid, CASE vi.kind::text WHEN 'order' THEN 'طلب' ELSE 'عينة' END || ' ' || p.name || ' × ' || vi.quantity || ' · ' || d.name title, u.name owner, vi.created_at at FROM visit_items vi JOIN visits v ON v.id=vi.visit_id JOIN products p ON p.id=vi.product_id JOIN doctors d ON d.id=v.doctor_id JOIN users u ON u.id=v.sales_rep_id WHERE vi.approval_status='pending' ORDER BY vi.created_at`),
     q(`SELECT d.id::text id, CASE WHEN d.kind='create' THEN 'إضافة طبيب: ' ELSE 'تعديل طبيب: ' END || COALESCE(NULLIF(d.payload->>'name',''),'طلب') title, u.name owner, d.created_at at FROM doctor_requests d JOIN users u ON u.id=d.requester_id WHERE ${pendingDoctorRequestSql("d")} ORDER BY d.created_at`),
     q(`SELECT r.id::text id, r.title, u.name owner, r.created_at at FROM service_requests r JOIN users u ON u.id=r.requester_id WHERE ${pendingServiceRequestSql("r")} ORDER BY r.created_at`),
-    q(`SELECT t.id::text id, t.title || ' · موعدها ' || to_char(t.due_date,'DD/MM') title, NULL owner, t.created_at at FROM tasks t WHERE ${overdueTaskSql("$1::date", "t")} ORDER BY t.due_date`, [riyadhToday()]),
-    q(`SELECT o.source || '-' || o.id id, 'متابعة ' || o.doctor || COALESCE(' · ' || NULLIF(o.clinic,''),'') || ' · موعدها ' || to_char(o.due,'DD/MM') title, o.rep_name owner, o.created_at at, o.doctor_id::text doctor_id
+    q(`SELECT t.id::text id, ${FSI} || t.title || ${PDI} || ' · موعدها ' || to_char(t.due_date,'DD/MM') title, NULL owner, t.created_at at FROM tasks t WHERE ${overdueTaskSql("$1::date", "t")} ORDER BY t.due_date`, [riyadhToday()]),
+    q(`SELECT o.source || '-' || o.id id, 'متابعة ' || ${FSI} || o.doctor || ${PDI} || COALESCE(' · ' || ${FSI} || NULLIF(o.clinic,'') || ${PDI},'') || ' · موعدها ' || to_char(o.due,'DD/MM') title, o.rep_name owner, o.created_at at, o.doctor_id::text doctor_id
         FROM (${overdueFollowupsSql("$1::date")}) o ORDER BY o.due`, [riyadhToday()]),
   ]);
   const hr = await q(`SELECT r.id::text id, r.title, u.name owner, r.created_at at, (r.status IN ('pending','reopened','in_progress','deferred')) bulk FROM service_requests r JOIN users u ON u.id=r.requester_id
@@ -65,10 +70,13 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
   const today = riyadhToday();
   const from14 = addDays(today, -13), weekStart = addDays(today, -6), prevEnd = addDays(today, -7);
   const year = Number(today.slice(0, 4)), month = today.slice(0, 7);
+  // each block is timed: when the home is slow, «صحة النظام» names the block that held it
+  const took: Record<string, number> = {}, t0 = performance.now();
+  const timed = <T,>(name: string, p: Promise<T>) => p.finally(() => { took[name] = performance.now() - t0; });
   const [box, board, visits14, covDocs, activity, adhWeek, aGap] = await Promise.all([
-    inboxFor(!!opts.manager),
-    todayBoard(),
-    enrichedVisits({ from: from14, to: today }),
+    timed("القرارات", inboxFor(!!opts.manager)),
+    timed("لوحة اليوم", todayBoard()),
+    timed("زيارات 14 يومًا", enrichedVisits({ from: from14, to: today })),
     // coverage in doctors: active doctors per class, and how many had a done visit (by anyone) this month
     query<{ cls: string; total: number; visited: number }>(`SELECT upper(btrim(d.classification)) cls, count(*)::int total,
         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM visits v WHERE v.doctor_id=d.id AND ${isDone("v")} AND v.visited_at >= $1::date))::int visited
@@ -104,10 +112,13 @@ export async function adminDashboard(userName: string, opts: { manager?: boolean
 
   const greeting = greetingFor();
   const pendingTotal = box.reduce((a, g) => a + g.count, 0);
+  const first = performance.now() - t0;
   const [gaps, morning] = await Promise.all([
-    dataGaps(opts.userId || "00000000-0000-0000-0000-000000000000", year, opts).catch(e => { console.error("data gaps", e); return []; }),
-    morningSummary(today, pendingTotal, opts).catch(e => { console.error("morning", e); return null; }),
+    dataGaps(opts.userId || "00000000-0000-0000-0000-000000000000", year, opts).catch(e => { console.error("data gaps", e); return []; }).finally(() => { took["نواقص البيانات"] = performance.now() - t0 - first; }),
+    morningSummary(today, pendingTotal, opts).catch(e => { console.error("morning", e); return null; }).finally(() => { took["ملخص الصباح"] = performance.now() - t0 - first; }),
   ]);
+  const total = performance.now() - t0;
+  if (total >= SLOW_MS) { const [part, ms] = Object.entries(took).sort((a, b) => b[1] - a[1])[0]; slowPart("/api/admin/dashboard", part, ms); }
   const active = board.board.filter(b => b.state === "active").length;
   return {
     greeting, name: userName.split(" ")[0], today,

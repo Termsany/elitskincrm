@@ -57,7 +57,7 @@ export default function LoginPage() {
                 <p className="text-sm leading-6 text-[var(--muted)]">أدخل بريدك الإلكتروني، وسيُرسل طلب إلى المدير لتعيين كلمة مرور جديدة لك.</p>
                 <label className="block">
                   <span className={LABEL}>البريد الإلكتروني</span>
-                  <input value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@eliteskinsa.com" type="email" required autoComplete="email" className={FIELD} />
+                  <input value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@eliteskinsa.com" type="email" dir="ltr" required autoComplete="email" className={`${FIELD} text-left`} />
                 </label>
                 {err && <Note tone="bad">{err}</Note>}
                 <button type="submit" disabled={loading} className="es-btn-accent w-full disabled:opacity-60">{loading ? "جاري الإرسال..." : "إرسال الطلب"}</button>
@@ -68,7 +68,7 @@ export default function LoginPage() {
           <form onSubmit={onSubmit} className="space-y-4">
             <label className="block">
               <span className={LABEL}>البريد الإلكتروني</span>
-              <input value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@eliteskinsa.com" type="email" required autoComplete="email" className={FIELD} />
+              <input value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@eliteskinsa.com" type="email" dir="ltr" required autoComplete="email" className={`${FIELD} text-left`} />
             </label>
             <label className="block">
               <span className={LABEL}>كلمة المرور</span>

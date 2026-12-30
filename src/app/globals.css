@@ -398,7 +398,7 @@ main .es-card-in.shadow-sm { --tw-shadow: 0 0 #0000; }
 .es-unit { margin-inline-start: 4px; font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
 .es-delta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--ink-soft); white-space: nowrap; }
 .es-delta::before { content: ""; width: 7px; height: 7px; flex-shrink: 0; border-radius: 9999px; background: var(--accent-strong); }
-.es-delta > b { font-weight: 500; color: var(--accent-text); }
+.es-delta > b { font-weight: 500; color: var(--accent-text); direction: ltr; unicode-bidi: isolate; }
 .es-delta[data-tone="down"]::before, .es-delta[data-tone="flat"]::before { background: var(--surface-3); }
 .es-delta[data-tone="down"] > b { color: var(--danger); }
 .es-delta[data-tone="flat"] > b { color: var(--muted); }

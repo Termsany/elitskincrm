@@ -69,7 +69,7 @@ export default function TeamTab({ today, owner, onOpen }: { today: string; owner
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5"><b className="truncate text-[14px] font-semibold text-[var(--ink)]">{r.name}</b>{r.house && <Pill>مبيعات الشركة</Pill>}<Pill tone={st}>{sl}</Pill>
                 {r.split.targeted ? (r.split.complete ? <Pill tone="ok">التوزيع مكتمل</Pill> : <Pill tone="warn">التوزيع ناقص</Pill>) : <Pill>بلا هدف سنوي</Pill>}</div>
-              <div className="mt-0.5 truncate text-[11px] text-[var(--muted)]" dir="auto">{r.products.join(" · ") || "لا منتج"}{r.split.missing.length ? ` — ناقص: ${r.split.missing.slice(0, 2).join("، ")}` : ""}</div>
+              <div className="mt-0.5 truncate text-[11px] text-[var(--muted)]" >{r.products.length ? r.products.map((x, k) => <span key={x}>{k ? " · " : ""}<bdi>{x}</bdi></span>) : "لا منتج"}{r.split.missing.length ? <> — ناقص: {r.split.missing.slice(0, 2).map((x, k) => <span key={x}>{k ? "، " : ""}<bdi>{x}</bdi></span>)}</> : null}</div>
               <div className="mt-2"><Bar pct={r.pct} /></div>
             </div>
             <div className="grid shrink-0 grid-cols-2 gap-3 text-[12.5px] sm:grid-cols-4">

@@ -2,6 +2,7 @@ import MobileNav from "./MobileNav";
 import Link from "next/link";
 import SidebarNav from "./SidebarNav";
 import TopBar from "./TopBar";
+import ShellHeading from "./ShellHeading";
 import { BrandMark } from "@/components/Logo";
 import CommandPalette from "@/components/CommandPalette";
 import GlobalFx from "@/components/GlobalFx";
@@ -83,7 +84,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
     <div className="flex min-w-0 flex-1 flex-col md:pl-5 md:pr-1 lg:pl-6 lg:pr-2">
       <MobileNav items={items} active={active} name={name} role={role} manager={manager} title={title} home={home} />
       <TopBar title={title} role={role} name={name} email={email} roleLabel={roleLabel} initials={initials} palette={isAdmin} />
-      <main className="es-page flex-1 p-4 pb-32 sm:p-5 sm:pb-32 md:px-0 md:pb-8 md:pt-3">{children}</main>
+      <main className="es-page flex-1 p-4 pb-32 sm:p-5 sm:pb-32 md:px-0 md:pb-8 md:pt-3"><ShellHeading title={title} />{children}</main>
     </div>
     {isAdmin && <CommandPalette pages={items.map(strip)} />}
     <GlobalFx />
