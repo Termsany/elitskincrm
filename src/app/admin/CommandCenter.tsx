@@ -61,6 +61,9 @@ function Dash() {
     <NeedsLine input={{ manager: mgr, reps: d.pulse.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: d.insights, morning: d.morning || null, inbox: d.inbox }} today={d.today} onDone={() => void load()}
       onPlans={() => { back.current = document.activeElement as HTMLElement | null; setPlansOpen(true); }} />
     <HomeCards month={month} today={d.today} line={line} daily={daily} team={team} products={prods} failed={salesErr} work={work} cards={cards} cardsFailed={cardsErr} reps={d.team} owner={!mgr} plansWaiting={plans?.count ?? 0} />
+    <Link href="/admin/team" className={`${card} flex min-h-[56px] items-center justify-between gap-3 px-5 py-3.5 text-[15px] leading-6 text-[var(--ink-soft)] transition hover:bg-[var(--surface-2)]`}>
+      <span className="min-w-0"><b className="font-semibold text-[var(--ink)]">متابعة الفريق</b> · الشركة من الهدف، وكل مندوب بخطته ومبيعاته، والأطباء الذين يحتاجون تحركًا</span><Icon name="chevron-left" size={20} className="shrink-0" />
+    </Link>
     <Link href="/admin/followup" className={`${card} flex min-h-[56px] items-center justify-between gap-3 px-5 py-3.5 text-[15px] leading-6 text-[var(--ink-soft)] transition hover:bg-[var(--surface-2)]`}>
       <span className="min-w-0"><b className="font-semibold text-[var(--ink)]">المتابعة</b> · تجهيز الشهر وخطط الأسبوع القادم والتنبيهات وآخر النشاط</span><Icon name="chevron-left" size={20} className="shrink-0" />
     </Link>

@@ -31,6 +31,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
     { href: "/plans", label: "الخطط", icon: "calendar", show: true, group: "primary" },
     { href: "/doctors", label: "الأطباء والعيادات", icon: "doctors", show: true, group: "primary" },
     { href: "/admin/reports", label: "التقارير", icon: "reports", show: true, group: "primary" },
+    { href: "/admin/team", label: "متابعة الفريق", icon: "reps", show: true, group: "more" },
     { href: "/admin/followup", label: "المتابعة", icon: "coverage", show: true, group: "more" },
     { href: "/bi", label: "ذكاء الأعمال", icon: "sparkle", show: true, group: "more" },
     { href: "/expenses", label: "المصروفات", icon: "wallet", show: !manager, group: "more" },

@@ -155,6 +155,25 @@ export async function salesOpportunities(today: string): Promise<Opportunity[]> 
   return out.sort((a, b) => b.since.localeCompare(a.since));
 }
 
+/**
+ * «زيارات كثيرة بلا تقدم»: active doctor and product pairs whose last `n` presentations all read «مهتم», with no sample given
+ * and nothing bought (the stage has stood at «مهتم» for n visits). Each belongs to the product's owner.
+ */
+export async function stuckPairs(today: string, n: number) {
+  const [f, reps] = await Promise.all([loadFacts({ today, buysFrom: addDays(today, -BUY_DAYS) }), query<{ id: string; name: string }>("SELECT id::text id, name FROM users")]);
+  const repName = new Map(reps.rows.map(r => [r.id, r.name]));
+  const out: Array<{ doctor_id: string; product: string; rep_id: string | null; rep: string | null; visits: number; since: string; last: string }> = [];
+  for (const k of f.pres.keys()) {
+    const [doctorId, productId] = k.split("|"), d = f.docs.get(doctorId), p = f.products.get(productId);
+    if (!d?.active || !p?.active) continue;
+    const x = f.pair(doctorId, productId), pres = x.pres.filter(e => e.day <= today), tail = pres.slice(-n);
+    if (tail.length < n || tail.some(e => e.reaction !== "interested") || stageAt(x, today) !== "interested") continue;
+    let run = 0; for (let i = pres.length - 1; i >= 0 && pres[i].reaction === "interested"; i--) run++;
+    out.push({ doctor_id: doctorId, product: p.name, rep_id: p.rep_id, rep: repName.get(p.rep_id ?? "") ?? null, visits: run, since: pres[pres.length - run].day, last: pres.at(-1)!.day });
+  }
+  return out.sort((a, b) => b.visits - a.visits || a.since.localeCompare(b.since));
+}
+
 /* ───────────────────────── the rep's «المتابعة» ───────────────────────── */
 
 export type FollowItem = { product: string; action: Action | "pending"; label: string; since: string; days_left: number | null; units: number | null };
