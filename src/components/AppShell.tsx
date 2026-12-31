@@ -29,6 +29,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
     { href: "/admin/team", label: "متابعة الفريق", icon: "reps", show: manager, group: "primary" },
     { href: "/work", label: "القرارات والمهام", icon: "work", show: true, group: "primary" }, // the one decisions queue
     { href: "/sales", label: "المبيعات", icon: "sales", show: !manager, group: "primary" },
+    { href: "/orders", label: "الأوردرات", icon: "receipt", show: true, group: "primary" }, // rep → manager → approval → printing → delivery
     { href: "/visits", label: "الزيارات", icon: "visits", show: true, group: "primary" },
     { href: "/plans", label: "الخطط", icon: "calendar", show: true, group: "primary" },
     { href: "/doctors", label: "الأطباء والعيادات", icon: "doctors", show: true, group: "primary" },
@@ -55,6 +56,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
     { href: "/doctors", label: "الأطباء والعيادات", icon: "doctors", show: true, group: "primary" },
     { href: "/plans", label: "خطتي", icon: "calendar", show: true, group: "primary" },
     { href: "/work", label: "مهامي وطلباتي", icon: "work", show: true, group: "primary" }, // what the manager asked of him sits with the day's work
+    { href: "/orders", label: "الأوردرات", icon: "receipt", show: true, group: "primary" },
     { href: "/sales", label: "مبيعاتي", icon: "sales", show: true, group: "primary" },
     { href: "/expenses", label: "مصروفاتي", icon: "wallet", show: true, group: "primary" },
     { href: "/bi", label: "ذكاء الأعمال", icon: "sparkle", show: true, group: "more" },

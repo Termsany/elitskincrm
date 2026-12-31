@@ -12,6 +12,7 @@ import { homeNeeds } from "@/lib/dash-health";
 import { DASH_STYLE, QuickFab } from "./DashParts";
 import { HomeBoard } from "./HomeBoard";
 import { HomeCards } from "./HomeCards";
+import OrdersHome from "../orders/OrdersHome";
 import { boardRows, type Board, type Kinds } from "./team/TeamBoard";
 import { PlansSheet, type ProductSales, type TeamSales } from "./HomeTop";
 import { CALM, type D } from "./dash-data";
@@ -79,6 +80,7 @@ function Dash() {
       </div>
     </div>
     {err && <p role="status" className="text-[13px] text-[var(--warn)]">تعذر التحديث، والمعروض آخر ما حُمّل.</p>}
+    <OrdersHome />
     {board ? <HomeBoard board={board} rows={rows} projected={projected} company={company} house={house} salesFailed={salesErr} left={work.left} kinds={kinds} kindsFailed={kindsErr}
       coverage={cards?.doctors ? { visited: cards.doctors.visited, total: cards.doctors.total, a: classA } : null}
       needs={homeNeeds({ manager: mgr, reps: d.pulse.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: d.insights, morning: d.morning || null, inbox: d.inbox })} unnamed={unnamed}

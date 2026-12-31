@@ -9,6 +9,7 @@ import { Icon } from "@/components/Icon";
 import { heroOf, needsOf, type NeedInput } from "@/lib/rep-home";
 import { nextWeekStart } from "@/lib/plan-week-core";
 import { NeedsCard, PlanList, QuickTiles, RecentShown, card, type PlanItem } from "./RepParts";
+import OrdersHome from "./orders/OrdersHome";
 import { hm, useCheckins } from "./CheckinCard";
 import { useDeviceSetup } from "./DeviceSetup";
 
@@ -122,6 +123,7 @@ export default function RepHome() {
         {!!d.recentShown?.length && <RecentShown items={d.recentShown} />}
       </div>}
     </div>
+    <OrdersHome />
     {c.picker}
     {device.sheet}
   </div>;
