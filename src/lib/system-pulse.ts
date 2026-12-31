@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
 import { formerRepSales } from "@/lib/sales-pace";
+import { house } from "@/lib/house";
 import { targetsByMonth } from "@/lib/targets";
 import { PACE_BEHIND_PCT, PACE_GOOD_PCT } from "@/lib/pace-rules";
 import { overdueDoctorsAll, staleDoctors, alertCount } from "@/lib/my-alerts";
@@ -45,7 +46,7 @@ export async function systemPulse(from: string, to: string, repId: string | null
   const reps = repsQ.rows, ids = reps.map(r => r.id);
   const months: string[] = [];
   for (let d = new Date(t(`${from.slice(0, 7)}-01`)); iso(d.getTime()) <= to; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))) months.push(iso(d.getTime()).slice(0, 7));
-  const noFormer = Promise.resolve({ total: 0, daily: new Map<string, number>() });
+  const noFormer = Promise.resolve({ total: 0, house: 0, daily: new Map<string, number>() });
   const [sales, salesPrev, unassigned, targets, visits, visitsPrev, plan, exp, coll, docs, former, formerPrev] = await Promise.all([
     query<{ rep_id: string; v: number }>("SELECT rep_id, sum(value)::float8 v FROM daftra_sales_v WHERE invoice_date BETWEEN $1 AND $2 AND rep_id = ANY($3::uuid[]) GROUP BY 1", [from, to, ids]),
     query<{ v: number }>("SELECT COALESCE(sum(value),0)::float8 v FROM daftra_sales_v WHERE invoice_date BETWEEN $1 AND $2 AND rep_id = ANY($3::uuid[])", [pFrom, pTo, ids]),
@@ -66,6 +67,9 @@ export async function systemPulse(from: string, to: string, repId: string | null
     repId ? noFormer : formerRepSales(from, to),
     repId ? noFormer : formerRepSales(pFrom, pTo),
   ]);
+  // eliteSkin: its sales are in `former`; its products' target joins the team's
+  const line = repId ? null : await house(), lineTargets = line ? await targetsByMonth([line.id], months) : null;
+  const lineTarget = line ? r0(proratedTarget(months.map(m => ({ month: m, amount: lineTargets!.get(m)?.get(line.id) ?? 0 })), from, to)) : 0;
   const od = await overdueDoctorsAll(1000);
   const repOverdue = await Promise.all(reps.map(r => staleDoctors(r.id).then(alertCount).catch(() => 0)));
   const by = <T extends { rep_id: string }>(rows: T[]) => new Map(rows.map(x => [x.rep_id, x]));
@@ -79,7 +83,7 @@ export async function systemPulse(from: string, to: string, repId: string | null
       overdue: repOverdue[i], expenses: r0(e?.ok ?? 0), expenses_pending: r0(e?.pending ?? 0) };
   });
   const sum = (k: "sales" | "target" | "visits" | "visits_prev" | "planned" | "plan_done" | "expenses" | "expenses_pending") => team.reduce((s, x) => s + x[k], 0);
-  const teamSales = sum("sales") + r0(former.total), salesPct = pctOf(teamSales, sum("target")), planPct = pctOf(sum("plan_done"), sum("planned"));
+  const teamSales = sum("sales") + r0(former.total), teamTarget = sum("target") + lineTarget, salesPct = pctOf(teamSales, teamTarget), planPct = pctOf(sum("plan_done"), sum("planned"));
   const active = docs.rows[0]?.n ?? 0, overdue = od.overdue.length, never = od.never;
   const covered = Math.max(0, active - overdue - never), covPct = pctOf(covered, active);
   const c = coll.rows[0] ?? { total: 0, overdue: 0, old: 0, n: 0 }, overShare = pctOf(c.overdue, c.total);
@@ -88,7 +92,7 @@ export async function systemPulse(from: string, to: string, repId: string | null
   return {
     range: { from, to, prevFrom: pFrom, prevTo: pTo },
     cards: {
-      sales: { value: teamSales, target: sum("target"), pct: salesPct, prev: r0((salesPrev.rows[0]?.v ?? 0) + formerPrev.total), unassigned: r0(unassigned.rows[0]?.v ?? 0), tone: toneOf(salesPct, PACE_GOOD_PCT, PACE_BEHIND_PCT) },
+      sales: { value: teamSales, target: teamTarget, pct: salesPct, prev: r0((salesPrev.rows[0]?.v ?? 0) + formerPrev.total), unassigned: r0(unassigned.rows[0]?.v ?? 0), tone: toneOf(salesPct, PACE_GOOD_PCT, PACE_BEHIND_PCT) },
       visits: { value: sum("visits"), prev: sum("visits_prev"), delta: vDelta, tone: (vDelta === null ? "info" : vDelta >= -10 ? "good" : vDelta >= -30 ? "warn" : "bad") as Tone },
       coverage: { pct: covPct, active, overdue, never, tone: toneOf(covPct, 80, 60) },
       plan: { pct: planPct, planned: sum("planned"), done: sum("plan_done"), tone: toneOf(planPct, 85, 65) },
@@ -96,5 +100,6 @@ export async function systemPulse(from: string, to: string, repId: string | null
       expenses: { value: sum("expenses"), pending: sum("expenses_pending"), pending_n: pending, tone: (pending ? "warn" : "info") as Tone },
     },
     team,
+    house: line && (former.house || lineTarget) ? { name: line.name, sales: r0(former.house), target: lineTarget } : null,
   };
 }

@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ACCENT_SM, AREA, DANGER_SM, Empty, FIELD, FIELD_SM, INK, LABEL, Note, OVERLAY, Pill, SHEET, SOFT_SM, Track, type Tone } from "@/components/ui";
+import { ACCENT_SM, AREA, DANGER_SM, Empty, FIELD, FIELD_SM, INK, LABEL, Note, OVERLAY, Pill, SEG, SEG_BTN, SHEET, SOFT_SM, Track, type Tone } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { Icon } from "@/components/Icon";
 
 import {personalTask,isTaskOverdue} from "@/lib/task-personal-state";
 import {taskReminderDateWindow} from "@/lib/plan-reminders";
 import {TASK_STATUS_LABEL as statusLabel} from "@/lib/work-items";
-type Task = { id:string; title:string; description:string; status:string; priority:string; due_date:string|null; progress:number; rating:number|null; archived:boolean; repeat_interval:string; created_at:string; creator_name:string; doctor_name:string|null; clinic_name:string|null; assignees:Array<{user_id:string; name:string; status:string}>; checklist_total:number; checklist_done:number; comments_count:number; attachments_count:number };
+import {GoalProgress,MeasureFields,type MeasureForm,type MeasuredTask,type Product} from "./Measured";
+type Task = { id:string; title:string; description:string; status:string; priority:string; due_date:string|null; progress:number; rating:number|null; archived:boolean; repeat_interval:string; created_at:string; creator_name:string; doctor_name:string|null; clinic_name:string|null; assignees:Array<{user_id:string; name:string; status:string}>; checklist_total:number; checklist_done:number; comments_count:number; attachments_count:number } & MeasuredTask;
 type Rep = { id:string; name:string };
 type Doctor = { id:string; name:string; clinic_name:string };
 
@@ -17,7 +18,7 @@ const prioTone:Record<string,Tone>={low:"mute", medium:"mute", high:"warn", urge
 const ROW_BOX="rounded-2xl bg-[var(--surface-2)] p-3";
 const prioLabel:Record<string,string>={low:"منخفضة", medium:"متوسطة", high:"عالية", urgent:"عاجلة"};
 
-export default function TasksClient({ isAdmin, reps, currentUserId, openTaskId }: { isAdmin:boolean; reps:Rep[]; currentUserId:string; openTaskId?:string }){const toast=useToast();
+export default function TasksClient({ isAdmin, reps, products=[], currentUserId, openTaskId }: { isAdmin:boolean; reps:Rep[]; products?:Product[]; currentUserId:string; openTaskId?:string }){const toast=useToast();
   const [tasks,setTasks]=useState<Task[]>([]);
   const [loading,setLoading]=useState(true),[loadError,setLoadError]=useState("");
   const {today,tomorrow}=taskReminderDateWindow();
@@ -25,6 +26,9 @@ export default function TasksClient({ isAdmin, reps, currentUserId, openTaskId }
   const [doctors,setDoctors]=useState<Doctor[]>([]);
   // Create form
   const [title,setTitle]=useState(""); const [desc,setDesc]=useState(""); const [assigned,setAssigned]=useState<string[]>([]); const [prio,setPrio]=useState("medium"); const [due,setDue]=useState(""); const [doctorId,setDoctorId]=useState(""); const [repeat,setRepeat]=useState("none"); const [checklist,setChecklist]=useState<string[]>([]); const [clInput,setClInput]=useState("");
+  const blankGoal=():MeasureForm=>({metric:"doctors",target:"",from:today,cls:"",productId:""});
+  const [measured,setMeasured]=useState(false),[goal,setGoal]=useState<MeasureForm>(blankGoal),[saving,setSaving]=useState(false);
+  const manyDoctors=measured&&(goal.metric==="doctors"||goal.metric==="new_doctors");
   // Detail
   const [detail,setDetail]=useState<{task:Task & Record<string,unknown>; checklist:Array<{id:string; title:string; is_done:boolean}>; comments:Array<{id:string; body:string; user_name:string; created_at:string}>; attachments:Array<{id:string; file_name:string; mime_type?:string}>}|null>(null);
   const [commentBody,setCommentBody]=useState(""); const [rating,setRating]=useState(0);
@@ -49,10 +53,16 @@ export default function TasksClient({ isAdmin, reps, currentUserId, openTaskId }
 
   async function createTask(e:React.FormEvent){
     e.preventDefault();
-    if(!title.trim() || !assigned.length) { toast("العنوان والمندوب مطلوبان","error"); return; }
-    const r=await fetch("/api/tasks",{method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({title, description:desc, assigned_ids:assigned, priority:prio, due_date:due, doctor_id:doctorId||undefined, repeat_interval:repeat, checklist: checklist.filter(Boolean) })});
+    if(!assigned.length) { toast("اختر مندوبًا واحدًا على الأقل","error"); return; }
+    if(!title.trim() && !measured) { toast("العنوان مطلوب","error"); return; }
+    setSaving(true);
+    const extra=measured?{metric:goal.metric, metric_target:Number(goal.target), metric_from:goal.from, metric_class:goal.cls||undefined, metric_product_id:goal.metric==="product"?goal.productId:undefined}:{};
+    const r=await fetch("/api/tasks",{method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({title, description:desc, assigned_ids:assigned, priority:prio, due_date:due, doctor_id:manyDoctors?undefined:doctorId||undefined, repeat_interval:repeat, checklist: checklist.filter(Boolean), ...extra })}).catch(()=>null);
+    setSaving(false);
+    if(!r){ toast("تعذر الاتصال. لم تُنشأ المهمة","error"); return; }
     if(!r.ok){ const j=await r.json().catch(()=>null); toast(j?.error||"فشل الإنشاء","error"); return; }
-    setTitle(""); setDesc(""); setAssigned([]); setPrio("medium"); setDue(""); setDoctorId(""); setRepeat("none"); setChecklist([]);
+    setTitle(""); setDesc(""); setAssigned([]); setPrio("medium"); setDue(""); setDoctorId(""); setRepeat("none"); setChecklist([]); setGoal(blankGoal());
+    toast("أُنشئت المهمة","success");
     load();
   }
 
@@ -115,7 +125,12 @@ export default function TasksClient({ isAdmin, reps, currentUserId, openTaskId }
         <section className="es-card">
           <h2 className="es-card-title mb-4">إنشاء مهمة لمندوب أو أكثر</h2>
           <form onSubmit={createTask} className="space-y-3">
-            <label className="block"><span className={LABEL}>عنوان المهمة <span className="text-[var(--danger)]">*</span></span><input className={FIELD} value={title} onChange={e=>setTitle(e.target.value)} placeholder="مثل: زيارة عيادة وعرض المنتج" required /></label>
+            <div className={SEG} role="group" aria-label="نوع المهمة">
+              <button type="button" className={SEG_BTN} aria-pressed={!measured} onClick={()=>setMeasured(false)}>مهمة عادية</button>
+              <button type="button" className={SEG_BTN} aria-pressed={measured} onClick={()=>setMeasured(true)}>تُقاس تلقائيًا</button>
+            </div>
+            {measured && <MeasureFields value={goal} onChange={setGoal} products={products} />}
+            <label className="block"><span className={LABEL}>عنوان المهمة {measured? "(اختياري)": <span className="text-[var(--danger)]">*</span>}</span><input className={FIELD} value={title} onChange={e=>setTitle(e.target.value)} placeholder={measured? "يُكتب تلقائيًا من الهدف إن تركته فارغًا": "مثل: زيارة عيادة وعرض المنتج"} required={!measured} /></label>
             <label className="block"><span className={LABEL}>التفاصيل</span><textarea className={AREA} value={desc} onChange={e=>setDesc(e.target.value)} rows={2} placeholder="اشرح المطلوب" /></label>
             <div>
               <span className={LABEL}>المسؤولون <span className="text-[var(--danger)]">*</span> (يمكن اختيار أكثر من مندوب)</span>
@@ -131,8 +146,8 @@ export default function TasksClient({ isAdmin, reps, currentUserId, openTaskId }
             </div>
             <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
               <label className="block min-w-0"><span className={LABEL}>الأولوية</span><select className={FIELD} value={prio} onChange={e=>setPrio(e.target.value)}><option value="low">منخفضة</option><option value="medium">متوسطة</option><option value="high">عالية</option><option value="urgent">عاجلة</option></select></label>
-              <label className="block min-w-0"><span className={LABEL}>الاستحقاق</span><input className={FIELD} type="date" value={due} onChange={e=>setDue(e.target.value)} /></label>
-              <label className="block min-w-0"><span className={LABEL}>الطبيب (اختياري)</span><select className={FIELD} value={doctorId} onChange={e=>setDoctorId(e.target.value)}><option value="">بدون ربط</option>{doctors.map(d=> <option key={d.id} value={d.id}>{d.name} · {d.clinic_name}</option>)}</select></label>
+              <label className="block min-w-0"><span className={LABEL}>{measured? <>نهاية المدة <span className="text-[var(--danger)]">*</span></>: "الاستحقاق"}</span><input className={FIELD} type="date" required={measured} min={measured? (goal.from>today? goal.from: today): undefined} value={due} onChange={e=>setDue(e.target.value)} /></label>
+              <label className="block min-w-0"><span className={LABEL}>الطبيب (اختياري)</span><select className={FIELD} disabled={manyDoctors} value={manyDoctors? "": doctorId} onChange={e=>setDoctorId(e.target.value)}><option value="">بدون ربط</option>{doctors.map(d=> <option key={d.id} value={d.id}>{d.name} · {d.clinic_name}</option>)}</select></label>
               <label className="block min-w-0"><span className={LABEL}>التكرار</span><select className={FIELD} value={repeat} onChange={e=>setRepeat(e.target.value)}><option value="none">بدون</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option></select></label>
             </div>
             <div>
@@ -143,7 +158,7 @@ export default function TasksClient({ isAdmin, reps, currentUserId, openTaskId }
               </div>
               {checklist.length>0 && <div className="mt-2 flex flex-wrap gap-1.5">{checklist.map((c,i)=> <span key={i} className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-2)] py-0.5 pe-1 ps-2.5 text-xs text-[var(--ink)]">{c}<button type="button" aria-label={`حذف ${c}`} onClick={()=>setChecklist(checklist.filter((_,j)=>j!==i))} className="grid h-5 w-5 place-items-center rounded-full text-[var(--muted)] hover:text-[var(--danger)]"><Icon name="x" size={12} /></button></span>)}</div>}
             </div>
-            <button type="submit" className="es-btn-accent w-full"><Icon name="send" size={17} />إنشاء وإرسال تنبيه للجميع</button>
+            <button type="submit" disabled={saving} className="es-btn-accent w-full disabled:opacity-50"><Icon name="send" size={17} />إنشاء وإرسال تنبيه للجميع</button>
           </form>
         </section>
       )}
@@ -165,7 +180,7 @@ export default function TasksClient({ isAdmin, reps, currentUserId, openTaskId }
               <div className="min-w-0 flex-1 cursor-pointer" onClick={()=>openDetail(t)}>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[15px] font-semibold text-[var(--ink)] hover:underline">{t.title}</span>
-                  <Pill tone={statusTone[t.status]||"mute"}>{statusLabel[t.status]||t.status}</Pill>
+                  {(!t.metric || ["completed","failed"].includes(t.status)) && <Pill tone={statusTone[t.status]||"mute"}>{statusLabel[t.status]||t.status}</Pill>}
                   <Pill tone={prioTone[t.priority]||"mute"}>{prioLabel[t.priority]||t.priority}</Pill>
                   {late && <Pill tone="bad">متأخرة</Pill>}
                   {soon && <Pill tone="warn">تستحق غدًا</Pill>}
@@ -173,18 +188,18 @@ export default function TasksClient({ isAdmin, reps, currentUserId, openTaskId }
                 </div>
                 {t.description && <div className="mt-1 line-clamp-2 text-sm text-[var(--muted)]">{t.description}</div>}
                 <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--muted)]">
-                  <span>المسؤولون: <b className="font-medium text-[var(--ink)]">{t.assignees?.map((a:{name:string;status:string})=>`${a.name} (${statusLabel[a.status]||a.status})`).join("، ")||"—"}</b></span>
+                  {!t.metric && <span>المسؤولون: <b className="font-medium text-[var(--ink)]">{t.assignees?.map((a:{name:string;status:string})=>`${a.name} (${statusLabel[a.status]||a.status})`).join("، ")||"—"}</b></span>}
                   {t.doctor_name && <span>الطبيب: {t.doctor_name}{t.clinic_name? ` · ${t.clinic_name}`:""}</span>}
-                  {t.due_date && <span>الاستحقاق: {new Date(t.due_date).toLocaleDateString("ar-EG-u-nu-latn")}</span>}
+                  {!t.metric && t.due_date && <span>الاستحقاق: {new Date(t.due_date).toLocaleDateString("ar-EG-u-nu-latn")}</span>}
                   {t.checklist_total>0 && <span className="inline-flex items-center gap-1"><Icon name="check" size={13} /> {t.checklist_done}/{t.checklist_total}</span>}
                   {t.comments_count>0 && <span>{t.comments_count} تعليق</span>}
                   {t.attachments_count>0 && <span className="inline-flex items-center gap-1"><Icon name="file" size={13} /> {t.attachments_count}</span>}
                 </div>
-                {(t.progress>0 || t.checklist_total>0) && <div className="mt-2.5"><Track value={t.progress|| (t.checklist_total? Math.round(t.checklist_done/t.checklist_total*100):0)} /></div>}
+                {!t.metric && (t.progress>0 || t.checklist_total>0) && <div className="mt-2.5"><Track value={t.progress|| (t.checklist_total? Math.round(t.checklist_done/t.checklist_total*100):0)} /></div>}
                 {t.rating && <div className="mt-1.5 flex items-center gap-0.5 text-xs text-[var(--muted)]">التقييم:<span className="ms-1 inline-flex text-[var(--warn)]" aria-label={`${t.rating} من 5`}>{Array.from({length:t.rating},(_,i)=><Icon key={i} name="star" size={13} fill="currentColor" />)}</span></div>}
               </div>
-              <div className="flex shrink-0 flex-col items-stretch gap-1.5">
-                {!["completed","failed"].includes(t.status) && (t.assignees?.some((a:{user_id:string})=>a.user_id===currentUserId) || isAdmin) && (
+              <div className={`flex shrink-0 gap-x-4 gap-y-1.5 ${t.metric? "items-center": "flex-col items-stretch"}`}>
+                {!t.metric && !["completed","failed"].includes(t.status) && (t.assignees?.some((a:{user_id:string})=>a.user_id===currentUserId) || isAdmin) && (
                   <>
                     {t.status==="pending" && <button type="button" onClick={()=>updateStatus(t,"in_progress")} className={SOFT_SM}>بدء</button>}
                     <button type="button" onClick={()=>updateStatus(t,"completed")} className={ACCENT_SM}>إكمال <Icon name="check" size={14} /></button>
@@ -195,6 +210,7 @@ export default function TasksClient({ isAdmin, reps, currentUserId, openTaskId }
                 {isAdmin && <button type="button" onClick={async()=>{if(!confirm("حذف؟"))return; const r=await fetch(`/api/tasks/${t.id}`,{method:"DELETE"}).catch(()=>null); if(!r?.ok){ const j=await r?.json().catch(()=>null); toast(j?.error||"تعذر حذف المهمة","error"); return; } toast("حُذفت المهمة","success"); load();}} className="text-xs text-[var(--danger)] hover:underline">حذف</button>}
               </div>
             </div>
+            {t.metric && <GoalProgress task={t} today={today} currentUserId={currentUserId} isAdmin={isAdmin} />}
           </section>
         );})}
         {!loading&&!loadError&&tasks.length===0 && <div className="es-card"><Empty icon="tasks" title="لا توجد مهام مطابقة للفلاتر الحالية" /></div>}
@@ -240,10 +256,10 @@ export default function TasksClient({ isAdmin, reps, currentUserId, openTaskId }
                 )}
               </div>
 
-              <div className={ROW_BOX}>
+              {detail.task.metric ? <><GoalProgress task={detail.task} today={today} currentUserId={currentUserId} isAdmin={isAdmin} /><p className="text-xs leading-5 text-[var(--muted)]">يُحسب من الزيارات المكتملة خلال المدة، ولا تُغيَّر حالة المهمة يدويًا.</p></> : <div className={ROW_BOX}>
                 <div className="mb-2 flex items-baseline justify-between"><span className="text-[13.5px] font-semibold text-[var(--ink)]">نسبة الإنجاز</span><span className="text-xs tabular-nums text-[var(--muted)]">{detail.task.progress||0}%</span></div>
                 <Track value={Number(detail.task.progress||0)} />
-              </div>
+              </div>}
 
               <div className={ROW_BOX}>
                 <div className={sub}>قائمة البنود</div>

@@ -1,10 +1,12 @@
 "use client";
+import { setUrlParam } from "@/lib/url-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/Toast";
 import { api } from "@/lib/api";
 import VisitPanel from "./VisitPanel";
 import ReconcileTab from "./ReconcileTab";
+import ClinicCoverage from "./ClinicCoverage";
 import { BAND, REACT, Ring, DayStrip, Bars, fd, ago, secs, L } from "./viz";
 import { isDoneStatus } from "@/lib/visit-workflow";
 import { Icon } from "@/components/Icon";
@@ -198,6 +200,7 @@ export default function VisitsHub({ owner = false, reps, products, initialTab, i
           <td className="p-3 text-right"><span className={`grid h-7 w-7 place-items-center rounded-[9px] text-xs font-semibold tabular-nums ${i < 3 ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface-2)] text-[var(--ink-soft)]"}`}>{i + 1}</span></td><td className="p-3 text-right font-medium text-[var(--ink)]">{r.rep_name}</td><td className="p-3"><div className="flex justify-center"><Ring value={r.avgQuality} size={38} stroke={4} /></div></td><td className="p-3 tabular-nums">{r.visits}</td><td className="p-3">{r.doctors}</td>
           <td className="p-3">{a?.planned ? <span className={`font-medium tabular-nums ${a.done / a.planned >= .8 ? "text-[var(--accent-text)]" : a.done / a.planned >= .5 ? "text-[var(--warn)]" : "text-[var(--danger)]"}`}>{Math.round(a.done / a.planned * 100)}% <span className="text-[10px] font-normal text-[var(--muted)]">({a.done}/{a.planned})</span></span> : "—"}</td>
           <td className="p-3">{r.positivePct}%</td><td className="p-3">{r.detailMin} د</td><td className={`p-3 font-medium tabular-nums ${r.redFlags ? "text-[var(--danger)]" : "text-[var(--muted)]"}`}>{r.redFlags || "—"}</td></tr>; })}</tbody></table></div></div>
+    <ClinicCoverage period={period} from={from} to={to} repId={repId} />
     <div className="grid gap-3 xl:grid-cols-[1.4fr_1fr]">
       <div className={card}><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="es-card-title">المنتجات في الميدان</h3><div className="flex gap-3 text-[11px] text-[var(--muted)]"><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[var(--accent-strong)]" />مهتم</span><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[var(--surface-3)]" />محايد</span><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-[var(--danger)]" />غير مهتم</span></div></div>
         {s.products.length ? <div className="space-y-2.5">{s.products.map(p => <button key={p.product_id} onClick={() => { setF({ ...f, productId: p.product_id }); setTab("visits"); }} className="block w-full text-right"><div className="mb-1.5 flex flex-wrap justify-between gap-x-2 text-sm"><b className="font-medium text-[var(--ink)]" dir="auto">{p.name}</b><span className="text-xs text-[var(--muted)]">{p.total} عرض · {p.reps} مندوب · <b className="font-medium text-[var(--accent-text)]">{p.positivePct}% مهتم</b></span></div><div className="flex h-2.5 overflow-hidden rounded-full bg-[var(--surface-3)]"><div className="bg-[var(--accent-strong)]" style={{ width: `${p.interested / p.total * 100}%` }} /><div className="bg-[var(--bar)]" style={{ width: `${p.neutral / p.total * 100}%` }} /><div className="bg-[var(--danger)]" style={{ width: `${p.other / p.total * 100}%` }} /></div></button>)}</div> : <div className="text-sm text-[var(--muted)]">لم تُعرض منتجات في هذه الفترة</div>}</div>
@@ -255,7 +258,7 @@ export default function VisitsHub({ owner = false, reps, products, initialTab, i
 
   return <div className="space-y-3 pb-20 lg:pb-0">
     <div className="flex flex-wrap items-center gap-2">
-      <nav aria-label="الزيارات" className="es-tabs min-w-0">{([["today", "اليوم"], ["visits", "الزيارات"], ["insights", "التحليلات"], ["match", "المطابقة"], ["reports", "التقارير"]] as Array<[Tab, string]>).map(([k2, l]) => <button key={k2} type="button" aria-pressed={tab === k2} onClick={() => { setTab(k2); if (k2 !== "visits") setSel(null); }} className="es-tabpill">{l}{k2 === "today" && board?.summary.redFlags ? <span className="rounded-full bg-[var(--danger)] px-1.5 text-[10px] font-semibold text-[var(--surface)]">{board.summary.redFlags}</span> : null}</button>)}</nav>
+      <nav aria-label="الزيارات" className="es-tabs min-w-0">{([["today", "اليوم"], ["visits", "سجل الزيارات"], ["insights", "التحليلات"], ["match", "المطابقة"], ["reports", "تقارير الزيارات"]] as Array<[Tab, string]>).map(([k2, l]) => <button key={k2} type="button" aria-pressed={tab === k2} onClick={() => { setTab(k2); setUrlParam("tab", k2); if (k2 !== "visits") setSel(null); }} className="es-tabpill">{l}{k2 === "today" && board?.summary.redFlags ? <span className="rounded-full bg-[var(--danger)] px-1.5 text-[10px] font-semibold text-[var(--surface)]">{board.summary.redFlags}</span> : null}</button>)}</nav>
       <div className="mr-auto flex items-center gap-2"><ReportLink href="/admin/reports?view=reps" label="تقارير المناديب" /><button type="button" onClick={() => { void loadToday(); void load(); }} className="es-iconbtn es-iconbtn-sm !bg-[var(--surface)] max-sm:hidden" aria-label="تحديث" title="تحديث"><Icon name="repeat" size={16} /></button></div>
     </div>
     {tab === "today" && today}

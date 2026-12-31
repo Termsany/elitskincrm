@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { query, transaction } from "@/lib/db";
 import { clinicPairs, doctorPairs, withoutDismissed, type Dismissal, type MClinic, type MDoctor, type Pair } from "@/lib/merge-match";
 import { isDone, lastVisitSql } from "@/lib/rep-metrics";
+import { visitClinicSql } from "@/lib/visit-clinic";
 
 /**
  * Merge duplicate clinics / doctors. Everything that points at the dropped record moves to the one kept, inside one
@@ -28,9 +29,20 @@ async function mergeDoctorsTx(c: PoolClient, keep: string, drop: string, by: str
   if (!k || !d) throw new MergeError("الطبيب غير موجود");
   if (k.merged_into || d.merged_into) throw new MergeError("أحدهما مدموج مسبقًا");
   const moved: Record<string, number> = {};
+  // The other record's clinic becomes one of the kept doctor's clinics, and his visits stay in the clinic they were in.
+  const main = (await c.query<{ id: string; clinic_id: string | null }>("SELECT id, clinic_id FROM doctors WHERE id = ANY($1::uuid[])", [[keep, drop]])).rows;
+  const keepClinic = main.find(x => x.id === keep)!.clinic_id, dropClinic = main.find(x => x.id === drop)!.clinic_id;
+  if (keepClinic) {
+    if (dropClinic && dropClinic !== keepClinic) await c.query("UPDATE visits SET clinic_id=$1 WHERE doctor_id=$2 AND clinic_id IS NULL", [dropClinic, drop]);
+    await c.query("UPDATE visits SET clinic_id=NULL WHERE doctor_id=$1 AND clinic_id=$2", [drop, keepClinic]);
+    await c.query(`INSERT INTO doctor_clinics(doctor_id, clinic_id, created_by) SELECT $1, k.clinic_id, $3 FROM doctor_clinic_links k WHERE k.doctor_id=$2 AND k.clinic_id<>$4
+      ON CONFLICT (doctor_id, clinic_id) DO UPDATE SET removed_at=NULL`, [keep, drop, by, keepClinic]);
+  }
   for (const t of DOCTOR_TABLES) moved[t] = (await c.query(`UPDATE ${t} SET doctor_id=$1 WHERE doctor_id=$2`, [keep, drop])).rowCount || 0;
   await c.query(`DELETE FROM doctor_month_pauses p WHERE p.doctor_id=$2 AND EXISTS (SELECT 1 FROM doctor_month_pauses q WHERE q.doctor_id=$1 AND q.rep_id=p.rep_id AND q.month=p.month)`, [keep, drop]);
   moved.doctor_month_pauses = (await c.query("UPDATE doctor_month_pauses SET doctor_id=$1 WHERE doctor_id=$2", [keep, drop])).rowCount || 0;
+  await c.query(`DELETE FROM clinic_doctor_skips p WHERE p.doctor_id=$2 AND EXISTS (SELECT 1 FROM clinic_doctor_skips q WHERE q.doctor_id=$1 AND q.rep_id=p.rep_id AND q.day=p.day)`, [keep, drop]);
+  moved.clinic_doctor_skips = (await c.query("UPDATE clinic_doctor_skips SET doctor_id=$1 WHERE doctor_id=$2", [keep, drop])).rowCount || 0;
   // fill what the kept record is missing (phone only when it can't clash with the unique name+clinic+phone)
   await c.query(`UPDATE doctors k SET email = CASE WHEN btrim(k.email)='' THEN d.email ELSE k.email END,
       specialty = CASE WHEN btrim(k.specialty)='' THEN d.specialty ELSE k.specialty END,
@@ -72,6 +84,11 @@ export function mergeClinics(keep: string, drop: string, by: string) {
     for (const t of twins) await mergeDoctorsTx(c, t.kd, t.dd, by);
     const doctors = (await c.query("UPDATE doctors SET clinic_id=$1, clinic_name=$2, clinic_link_manual=true WHERE clinic_id=$3 AND merged_into IS NULL", [keep, k.name, drop])).rowCount || 0;
     await c.query("UPDATE doctors SET clinic_id=$1 WHERE clinic_id=$2", [keep, drop]); // merged leftovers
+    // doctors who had the dropped clinic as another clinic, and the visits recorded there
+    await c.query(`INSERT INTO doctor_clinics(doctor_id, clinic_id, created_at, created_by, removed_at) SELECT doctor_id, $1, created_at, created_by, removed_at FROM doctor_clinics WHERE clinic_id=$2
+      ON CONFLICT (doctor_id, clinic_id) DO UPDATE SET removed_at=CASE WHEN doctor_clinics.removed_at IS NULL OR EXCLUDED.removed_at IS NULL THEN NULL ELSE EXCLUDED.removed_at END`, [keep, drop]);
+    await c.query("DELETE FROM doctor_clinics WHERE clinic_id=$1", [drop]);
+    await c.query("UPDATE visits v SET clinic_id=CASE WHEN d.clinic_id=$1 THEN NULL ELSE $1::uuid END FROM doctors d WHERE d.id=v.doctor_id AND v.clinic_id=$2", [keep, drop]);
     await c.query("UPDATE daftra_client_links SET clinic_id=$1 WHERE clinic_id=$2", [keep, drop]);
     if ((await c.query("SELECT 1 FROM daftra_client_branches WHERE clinic_id=$1", [keep])).rowCount) await c.query("DELETE FROM daftra_client_branches WHERE clinic_id=$1", [drop]);
     else await c.query("UPDATE daftra_client_branches SET clinic_id=$1 WHERE clinic_id=$2", [keep, drop]);
@@ -113,8 +130,8 @@ const ids = (xs: string[] | null) => (xs || []).map(Number);
 export async function mergeSuggestions() {
   const [cl, dr, dis] = await Promise.all([
     query<{ id: string; name: string; city: string; clients: string[] | null; doctors: number; visits: number }>(`SELECT c.id, c.name, c.city, ${clinicClientsSql("c")} clients,
-        (SELECT count(*) FROM doctors d WHERE d.clinic_id=c.id AND d.merged_into IS NULL AND COALESCE(d.status,'active')='active')::int doctors,
-        (SELECT count(*) FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE d.clinic_id=c.id AND ${isDone()})::int visits
+        (SELECT count(*) FROM doctor_clinic_links k JOIN doctors d ON d.id=k.doctor_id WHERE k.clinic_id=c.id AND d.merged_into IS NULL AND COALESCE(d.status,'active')='active')::int doctors,
+        (SELECT count(*) FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE ${visitClinicSql()}=c.id AND ${isDone()})::int visits
       FROM clinics c WHERE c.active AND c.merged_into IS NULL`),
     query<Omit<DoctorSide, "clients" | "linked"> & { clients: string[] | null }>(`SELECT d.id, d.name, d.clinic_id, d.clinic_name, d.city, d.phone, d.classification,
         (SELECT count(*) FROM visits v WHERE v.doctor_id=d.id AND ${isDone()})::int visits, (${lastVisitSql("d.id")} AT TIME ZONE 'Asia/Riyadh')::date::text last_visit,
@@ -151,8 +168,8 @@ export async function mergePreview(kind: "clinic" | "doctor", keep: string, drop
     counts.push(["متابعة مفتوحة تُغلق لأن الطبيب زِير بعدها", closing.rows[0].n]);
   } else {
     const r = await query<{ doctors: number; visits: number; links: number; targets: number }>(`SELECT
-        (SELECT count(*) FROM doctors WHERE clinic_id=$1 AND merged_into IS NULL)::int doctors,
-        (SELECT count(*) FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE d.clinic_id=$1)::int visits,
+        (SELECT count(*) FROM doctor_clinic_links k JOIN doctors d ON d.id=k.doctor_id WHERE k.clinic_id=$1 AND d.merged_into IS NULL)::int doctors,
+        (SELECT count(*) FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE ${visitClinicSql()}=$1)::int visits,
         (SELECT cardinality(${clinicClientsSql("c")}) FROM clinics c WHERE c.id=$1)::int links,
         (SELECT count(*) FROM sales_target_clinics WHERE clinic_id=$1)::int targets`, [drop]);
     const x = r.rows[0];

@@ -86,7 +86,7 @@ export default function RepProfile({ row, owner, data, device }: { row: RepRow; 
     {data.tab === "report" && <Report row={row} month={data.month} />}
     {data.tab === "coaching" && <RepCoaching data={data.coaching} repId={row.id} />}
     {data.tab === "custody" && <RepCustody repId={row.id} active={row.active} data={data.custody} products={data.products} />}
-    {data.tab === "account" && <RepAccount id={row.id} name={row.name} active={row.active} account={data.account} products={data.products} leave={data.leave} pay={data.pay} month={data.month} />}
+    {data.tab === "account" && <RepAccount id={row.id} name={row.name} active={row.active} moved={row.moved} account={data.account} products={data.products} leave={data.leave} pay={data.pay} month={data.month} />}
   </div>;
 }
 

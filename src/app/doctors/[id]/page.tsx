@@ -17,6 +17,8 @@ import { StageList } from '@/components/ProductStages';
 import { CompetitorList } from '@/components/DoctorCompetitors';
 import { doctorCompetitors } from '@/lib/competitors';
 import { Head } from '@/components/ui';
+import { doctorClinicsSql, type DoctorClinic } from '@/lib/visit-clinic';
+import DoctorClinics from './DoctorClinics';
 
 export default async function DoctorProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -42,6 +44,9 @@ export default async function DoctorProfilePage({ params }: { params: Promise<{ 
   // Daftra account of the doctor's clinic (balance + buying pattern), not for the sales manager. Never blocks the page.
   const clinic = user.manager ? null : await doctorClinic(id).catch(() => null);
   const account = clinic ? await clinicAccount(clinic.id, riyadhToday(), user.role === 'admin' ? null : user.id).catch(() => null) : null;
+  // his other clinics, each with its own account
+  const clinics = (await query<{ c: DoctorClinic[] | null }>(`SELECT ${doctorClinicsSql()} c FROM doctors d WHERE d.id=$1`, [id])).rows[0]?.c ?? [];
+  const others = user.manager ? [] : (await Promise.all(clinics.filter(c => !c.main).map(async c => ({ clinic: { id: c.id, name: c.name }, account: await clinicAccount(c.id, riyadhToday(), user.role === 'admin' ? null : user.id).catch(() => null) })))).filter(o => o.account);
   const timeline = buildDoctorTimeline({ visits: visits.rows, followups: followups.rows, tasks: tasks.rows, plans: plans.rows });
   const isAdmin = user.role === 'admin';
   const today = riyadhToday();
@@ -65,6 +70,8 @@ export default async function DoctorProfilePage({ params }: { params: Promise<{ 
         paused={!!r?.paused} followups={JSON.parse(JSON.stringify(rep.fu))} today={today} active={doctor.status === 'active'} /> : null}
       stages={<>{stages?.products.length ? <section className="es-card"><Head className="mb-1" title="المراحل مع المنتجات" /><StageList data={stages} /></section> : null}
         {competitors.length ? <section className="es-card"><Head className="mb-1" title="المنافسون" /><CompetitorList items={competitors} /></section> : null}</>}
-      account={user.manager ? null : <ClinicAccountCard clinic={clinic} account={account ? JSON.parse(JSON.stringify(account)) : null} isAdmin={isAdmin} />} />
+      clinics={isAdmin || clinics.length ? <DoctorClinics doctorId={id} clinics={clinics} canEdit={isAdmin} hasMain={!!clinic || !!doctor.clinic_name?.trim()} /> : null}
+      account={user.manager ? null : <><ClinicAccountCard clinic={clinic} account={account ? JSON.parse(JSON.stringify(account)) : null} isAdmin={isAdmin} />
+        {others.map(o => <ClinicAccountCard key={o.clinic.id} clinic={o.clinic} account={JSON.parse(JSON.stringify(o.account))} isAdmin={isAdmin} />)}</>} />
   </AppShell>;
 }

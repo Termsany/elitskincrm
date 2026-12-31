@@ -1,6 +1,7 @@
 import { query } from "@/lib/db";
 import { activeReps } from "@/lib/reps";
 import { PACE_BEHIND_PCT, paceFigures, paceStatus } from "@/lib/pace-rules";
+import { house } from "@/lib/house";
 import { daysInMonth, isWork, lastWorkDay, leaveDays, monthTargets, ownersByMonth, productList, yearPlans } from "@/lib/targets";
 
 /**
@@ -62,12 +63,13 @@ async function productTargets(ids: string[], month: string): Promise<Map<string,
 /** Behind target: projected (by working days) under PACE_BEHIND_PCT of the month target, after the first 3 working days. */
 export const paceBehind = (r: Pick<PaceRep, "target" | "pct" | "days_passed">) => r.target > 0 && r.pct !== null && r.pct < PACE_BEHIND_PCT && r.days_passed >= 3;
 
-/** Sales credited to reps who are no longer active (frozen attribution keeps their rep_id), so team totals still include them. */
-export async function formerRepSales(from: string, to: string): Promise<{ total: number; daily: Map<string, number> }> {
-  const r = await query<{ day: string; v: string }>(`SELECT s.invoice_date::text AS day, sum(s.value) v FROM daftra_sales_v s JOIN users u ON u.id=s.rep_id
-    WHERE NOT (u.active AND u.role='sales_rep') AND s.invoice_date BETWEEN $1::date AND $2::date GROUP BY 1`, [from, to]).catch(() => ({ rows: [] as Array<{ day: string; v: string }> }));
+export type Former = { total: number; house: number; daily: Map<string, number> };
+/** Sales credited to nobody active: reps who left (frozen attribution keeps their rep_id) and the eliteSkin line (`house`, part of `total`), so team totals still include them. */
+export async function formerRepSales(from: string, to: string): Promise<Former> {
+  const r = await query<{ day: string; v: string; h: string | null }>(`SELECT s.invoice_date::text AS day, sum(s.value) v, sum(s.value) FILTER (WHERE u.house) h FROM daftra_sales_v s JOIN users u ON u.id=s.rep_id
+    WHERE NOT (u.active AND u.role='sales_rep') AND s.invoice_date BETWEEN $1::date AND $2::date GROUP BY 1`, [from, to]).catch(() => ({ rows: [] as Array<{ day: string; v: string; h: string | null }> }));
   const daily = new Map(r.rows.map(x => [x.day, Number(x.v)]));
-  return { total: [...daily.values()].reduce((a, b) => a + b, 0), daily };
+  return { total: [...daily.values()].reduce((a, b) => a + b, 0), house: r.rows.reduce((a, x) => a + Number(x.h ?? 0), 0), daily };
 }
 
 /** `sources: false` skips the "where the gap could come from" queries (for callers that only need the numbers). */
@@ -80,7 +82,7 @@ export async function salesPace(today: string, repId: string | null = null, opts
   const ids = reps.map(r => r.id);
   const [monthMap, former, sales, daily, lastSale, byProduct, byProdTarget, reorderSales, forecasts, openOrders, declining] = await Promise.all([
     monthTargets(ids, month),
-    repId ? Promise.resolve({ total: 0, daily: new Map<string, number>() }) : formerRepSales(m1, today),
+    repId ? Promise.resolve({ total: 0, house: 0, daily: new Map<string, number>() }) : formerRepSales(m1, today),
     query<{ rep_id: string; v: string }>(`SELECT fs.rep_id, sum(${SIGN}*fs.value) v FROM daftra_sales_v fs
       WHERE fs.status='approved' AND fs.rep_id = ANY($1::uuid[]) AND fs.invoice_date BETWEEN $2::date AND $3::date GROUP BY 1`, [ids, m1, today]),
     query<{ rep_id: string; day: string; v: string }>(`SELECT fs.rep_id, fs.invoice_date::text AS day, sum(${SIGN}*fs.value) v FROM daftra_sales_v fs
@@ -121,6 +123,7 @@ export async function salesPace(today: string, repId: string | null = null, opts
   ]);
   const salesMap = new Map(sales.rows.map(r => [r.rep_id, Number(r.v)]));
   const lastSaleMap = new Map(lastSale.rows.map(r => [r.rep_id, r.last]));
+  const line = repId ? null : await house(), houseTarget = line ? (await monthTargets([line.id], month)).get(line.id) ?? 0 : 0;
   const leaves = await leaveDays(ids, m1, mEnd);
 
   const days = monthDays(month);
@@ -167,7 +170,8 @@ export async function salesPace(today: string, repId: string | null = null, opts
   }).sort((a, b) => { const o = { bad: 0, warn: 1, none: 2, good: 3 }; return o[a.status] - o[b.status] || (a.pct ?? 999) - (b.pct ?? 999); });
 
   // the team: money summed before it is rounded, over the calendar's working days
-  const totTarget = [...raw.values()].reduce((a, r) => a + r.target, 0);
+  // and the eliteSkin line: its products' target, and its sales (in `former`)
+  const totTarget = [...raw.values()].reduce((a, r) => a + r.target, 0) + houseTarget;
   // the team includes reps deactivated this month (their sales stay credited to them)
   const totActual = [...raw.values()].reduce((a, r) => a + r.actual, 0) + former.total;
   const totWork = days.filter(isWork).length, totPassed = dayPassed.filter(isWork).length;
@@ -176,7 +180,7 @@ export async function salesPace(today: string, repId: string | null = null, opts
   return {
     today, month, days: days.length, work_days: totWork, days_passed: totPassed, days_left: t.days_left,
     team: { target: r0(totTarget), actual: r0(totActual), expected_today: r0(t.expected_today), projected: r0(t.projected), gap: r0(t.gap), pct: t.pct,
-      required_per_day: r0(t.required_per_day), remaining: r0(t.remaining), former_actual: r0(former.total), daily: teamDaily },
+      required_per_day: r0(t.required_per_day), remaining: r0(t.remaining), former_actual: r0(former.total - former.house), daily: teamDaily },
     reps: repsOut,
   };
 }

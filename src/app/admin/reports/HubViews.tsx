@@ -133,6 +133,7 @@ export function RepsView({ d, print }: P<"reps">) {
           <div className="mt-1 flex flex-wrap gap-x-3 text-[11.5px] tabular-nums text-[var(--muted)]"><span>الخطة <Pct v={r.plan} /></span><span>الهدف <Pct v={r.salesPct} /></span><span>{r.visits} زيارة</span></div></Link>
         {cols[0].show(r)}
       </li>)}</ul>
+      {d.house && <p className="mt-2 border-t border-[var(--border)] px-2 pt-3 text-[13px] text-[var(--ink-soft)]">{d.house.name} (مبيعات الشركة، خارج الترتيب): <b className="font-semibold tabular-nums text-[var(--ink)]">{sar(d.house.sales)}</b>{d.house.target > 0 && <> من هدف {sar(d.house.target)}</>}</p>}
     </section>
   </div>;
 }

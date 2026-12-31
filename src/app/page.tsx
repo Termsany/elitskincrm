@@ -7,7 +7,8 @@ import RepHome from "./RepHome";
 export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (user.role === "admin") redirect("/admin");
+  // the sales manager starts on the team board, the owner on the company home
+  if (user.role === "admin") redirect(user.manager ? "/admin/team" : "/admin");
   const { query } = await import("@/lib/db");
   const onboarded = (await query("SELECT onboarded_at FROM users WHERE id=$1", [user.id])).rows[0]?.onboarded_at;
   // a new rep reads «دليل المندوب» once on his first login (the guide marks it read)

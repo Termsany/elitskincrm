@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/guard";
 import { query } from "@/lib/db";
 import { UUID_RE, clinicKey } from "@/lib/visit-intel";
+import { visitClinicNameSql, visitClinicSql } from "@/lib/visit-clinic";
 
 /** Manager confirms "this visit's GPS point is the clinic" (or clears the pin). */
 async function target(id: string) {
   if (!UUID_RE.test(id)) return null;
-  return (await query(`SELECT v.lat, v.lng, d.id::text doctor_id, d.clinic_id::text clinic_id, d.clinic_name FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE v.id=$1`, [id])).rows[0] || null;
+  return (await query(`SELECT v.lat, v.lng, d.id::text doctor_id, ${visitClinicSql()}::text clinic_id, ${visitClinicNameSql()} clinic_name FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE v.id=$1`, [id])).rows[0] || null;
 }
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { user: u, denied } = await requireAdmin();

@@ -8,6 +8,7 @@ import { weekday, weekStartOf } from "@/lib/plan-week-core";
 import WeekBoard from "./WeekBoard";
 import TeamBoard from "./TeamBoard";
 import CoverageBoard from "./CoverageBoard";
+import MonthPrep from "./MonthPrep";
 import PlanHistory from "./PlanHistory";
 import ScoreBoard from "./ScoreBoard";
 import ScoreCards from "@/components/ScoreCards";
@@ -27,6 +28,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
     </AppShell>
   );
   if (sp.view === "list") return shell("history", <PlanHistory isAdmin={isAdmin} />);
+  if (sp.tab === "month") return shell("month", <MonthPrep isAdmin={isAdmin} />);
   if (isAdmin && (sp.tab === "coverage" || sp.tab === "map")) return shell("coverage", <CoverageBoard />);
   // the admin ranks the reps in Reports → المناديب
   if (sp.tab === "score") { if (isAdmin) redirect("/admin/reports?view=reps"); return shell("score", <div className="space-y-4"><ScoreCards mine /><ScoreBoard /></div>); }

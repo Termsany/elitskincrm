@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { TONE } from "@/components/ui";
 import EndSheet, { type SearchDoctor } from "./EndSheet";
 import type { PickDoctor } from "./pick-doctors";
+import { saveDetailing } from "@/lib/outbox";
 
 const RX_ICON: Record<Reaction, string> = { interested: "check", neutral: "dots", not_interested: "x" };
 /** Translucent white on the stage. */
@@ -74,11 +75,10 @@ export default function DetailingPresenter({ products, startId, startBrochureId,
     return () => clearTimeout(t);
   }, [!!endPick, lastKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const finish = useCallback(() => {
+  const finish = useCallback((withDoctor?: string) => {
     if (!admin) {
       const views = [...track.current.values()].map(v => ({ ...v, page: Math.max(1, v.page) }));
-      const body = JSON.stringify({ doctorId: doctor?.id, startedAt: startedAt.current, endedAt: new Date().toISOString(), views, reactions });
-      try { if (!navigator.sendBeacon?.("/api/detailing", new Blob([body], { type: "application/json" }))) fetch("/api/detailing", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive: true }); } catch { /* best effort */ }
+      if (views.length) void saveDetailing({ doctorId: withDoctor ?? doctor?.id, startedAt: startedAt.current, endedAt: new Date().toISOString(), views, reactions });
     }
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     const r = { reactions, shown, seconds: elapsed };
@@ -194,7 +194,7 @@ export default function DetailingPresenter({ products, startId, startBrochureId,
       </div>
       {sheet && endPick && <EndSheet products={products} shown={shown} reactions={reactions} seconds={elapsed} preset={doctor || null}
         doctors={endPick.doctors} search={endPick.search} onContinue={() => setSheet(false)} onExit={() => { setSheet(false); finish(); }}
-        onPick={d => { setSheet(false); const r = finish(); endPick.onPick(d, r); }} />}
+        onPick={d => { setSheet(false); const r = finish(d.id); endPick.onPick(d, r); }} />}
       <style>{`.no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{scrollbar-width:none}`}</style>
     </div>,
     document.body,

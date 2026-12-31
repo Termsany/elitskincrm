@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/guard";
+import { WITH_PRODUCTS } from "@/lib/house";
 import { query } from "@/lib/db";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { UUID_RE } from "@/lib/fmt";
@@ -60,7 +61,7 @@ export async function GET(req: Request) {
       if (view === "team") return NextResponse.json(await teamView(parsePeriod(sp, today), today));
       if (view === "products") return NextResponse.json(await productsView(parsePeriod(sp, today), today));
       const year = Number(sp.get("year")) || Number(today.slice(0, 4));
-      const [y, reps] = await Promise.all([yearView(year, null, today), query<{ id: string; name: string }>("SELECT id::text id, name FROM users WHERE role='sales_rep' AND active ORDER BY name")]);
+      const [y, reps] = await Promise.all([yearView(year, null, today), query<{ id: string; name: string }>(`SELECT id::text id, name FROM users u WHERE role='sales_rep' AND ${WITH_PRODUCTS} ORDER BY house, name`)]);
       return NextResponse.json({ ...y, reps: reps.rows, can_edit: isOwner(u) });
     }
     // rep views: a rep is always himself; the owner/manager names the rep

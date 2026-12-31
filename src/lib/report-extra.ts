@@ -6,6 +6,7 @@ import { getDetailedReportData } from "@/lib/report-data";
 import { reportDefinition, type ReportType } from "@/lib/reporting";
 import type { HubFilters } from "@/lib/report-hub";
 import { riyadhToday } from "@/lib/riyadh-day";
+import { visitCitySql, visitClinicNameSql } from "@/lib/visit-clinic";
 
 /** The workbook sheets, on the report hub's filters (lib/report-hub). Done visits follow rep-metrics. */
 export type ReportFilters = HubFilters;
@@ -18,8 +19,8 @@ function fvCte(f: ReportFilters, vals: unknown[]) {
     `v.visited_at < ((${p(f.to)}::date + 1)::timestamp AT TIME ZONE 'Asia/Riyadh')`,
   ];
   if (f.repId) c.push(`v.sales_rep_id=${p(f.repId)}`);
-  if (f.city) c.push(`d.city=${p(f.city)}`);
-  return `fv AS (SELECT v.id, v.status::text AS status, v.doctor_id, v.sales_rep_id, v.visited_at, v.created_at, v.notes, v.lat,
+  if (f.city) c.push(`${visitCitySql()}=${p(f.city)}`);
+  return `fv AS (SELECT v.id, v.status::text AS status, v.doctor_id, v.clinic_id, v.sales_rep_id, v.visited_at, v.created_at, v.notes, v.lat,
       (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date AS day FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE ${c.join(" AND ")})`;
 }
 
@@ -132,7 +133,7 @@ async function extraRows(id: string, f: ReportFilters): Promise<Row[]> {
     if (f.repId) extra.push(`x.rep_id=${p(f.repId)}`);
     if (f.city) extra.push(`x.city=${p(f.city)}`);
     const rows = (await query(`SELECT x.*, to_char(x.due, 'YYYY-MM-DD') due_day FROM (
-        SELECT 'زيارة' source, v.follow_up_at due, v.follow_up_note note, d.id doctor_id, d.name doctor_name, d.clinic_name, d.city, u.id rep_id, u.name rep_name,
+        SELECT 'زيارة' source, v.follow_up_at due, v.follow_up_note note, d.id doctor_id, d.name doctor_name, ${visitClinicNameSql()} clinic_name, ${visitCitySql()} city, u.id rep_id, u.name rep_name,
           ${followupClosedSql()} done
         FROM visits v JOIN doctors d ON d.id=v.doctor_id JOIN users u ON u.id=v.sales_rep_id WHERE v.follow_up_at IS NOT NULL AND v.status::text<>'cancelled'
         UNION ALL
@@ -151,7 +152,7 @@ async function extraRows(id: string, f: ReportFilters): Promise<Row[]> {
   if (id === "orders") {
     const cte = fvCte(f, vals);
     return (await query(`WITH ${cte}
-      SELECT vi.id, fv.visited_at, u.id rep_id, u.name rep_name, d.id doctor_id, d.name doctor_name, d.clinic_name, d.city,
+      SELECT vi.id, fv.visited_at, u.id rep_id, u.name rep_name, d.id doctor_id, d.name doctor_name, ${visitClinicNameSql("fv")} clinic_name, ${visitCitySql("fv")} city,
         p.id product_id, p.name product_name, vi.quantity, vi.approval_status, vi.approval_note, vi.approved_at
       FROM visit_items vi JOIN fv ON fv.id=vi.visit_id JOIN users u ON u.id=fv.sales_rep_id JOIN doctors d ON d.id=fv.doctor_id JOIN products p ON p.id=vi.product_id
       WHERE vi.kind='order' ORDER BY fv.visited_at DESC`, vals)).rows;
@@ -185,8 +186,8 @@ async function extraRows(id: string, f: ReportFilters): Promise<Row[]> {
   if (id === "cities") {
     const cte = fvCte(f, vals);
     return (await query(`WITH ${cte}
-      SELECT COALESCE(NULLIF(d.city,''),'غير محدد') city, count(*)::int visits, count(*) FILTER (WHERE fv.status IN ${DONE})::int completed,
-        count(DISTINCT fv.doctor_id) FILTER (WHERE fv.status IN ${DONE})::int doctors, count(DISTINCT NULLIF(d.clinic_name,'')) FILTER (WHERE fv.status IN ${DONE})::int clinics, count(DISTINCT fv.sales_rep_id) FILTER (WHERE fv.status IN ${DONE})::int reps,
+      SELECT COALESCE(NULLIF(${visitCitySql("fv")},''),'غير محدد') city, count(*)::int visits, count(*) FILTER (WHERE fv.status IN ${DONE})::int completed,
+        count(DISTINCT fv.doctor_id) FILTER (WHERE fv.status IN ${DONE})::int doctors, count(DISTINCT NULLIF(${visitClinicNameSql("fv")},'')) FILTER (WHERE fv.status IN ${DONE})::int clinics, count(DISTINCT fv.sales_rep_id) FILTER (WHERE fv.status IN ${DONE})::int reps,
         COALESCE(sum((SELECT sum(vi.quantity) FROM visit_items vi WHERE vi.visit_id=fv.id AND vi.kind='sample')),0)::int samples,
         COALESCE(sum((SELECT sum(vi.quantity) FROM visit_items vi WHERE vi.visit_id=fv.id AND vi.kind='order')),0)::int orders
       FROM fv JOIN doctors d ON d.id=fv.doctor_id GROUP BY 1 ORDER BY visits DESC`, vals)).rows;

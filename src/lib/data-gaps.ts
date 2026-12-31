@@ -23,7 +23,7 @@ export async function dataGaps(meId: string, year: number, opts: { manager?: boo
       FROM doctors WHERE COALESCE(status,'active')='active'`),
     q<{ id: string; name: string; email: string; role: string }>(`SELECT id, name, email, role FROM users WHERE active AND last_login_at IS NULL AND created_at < now() - interval '3 days' AND id <> $1 ORDER BY role, name`, [meId]),
     q<{ n: number; names: string[] }>(`SELECT count(*)::int n, (array_agg(name ORDER BY name))[1:6] names FROM (SELECT i.client_id, max(i.client_name) name FROM daftra_invoices i GROUP BY i.client_id) k
-      WHERE NOT EXISTS (SELECT 1 FROM doctors d WHERE d.clinic_id IN ${clinicsOfClientSql("k.client_id")})`).catch(() => [{ n: 0, names: [] }]),
+      WHERE NOT EXISTS (SELECT 1 FROM doctor_clinic_links d WHERE d.clinic_id IN ${clinicsOfClientSql("k.client_id")})`).catch(() => [{ n: 0, names: [] }]),
   ]);
   const out: Gap[] = [];
   const names = (f: (r: (typeof reps)[number]) => boolean) => reps.filter(f).map(r => r.name);

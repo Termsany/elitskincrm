@@ -4,6 +4,11 @@
  */
 export const OUTCOME_IDS = ["interested", "quote", "samples", "trial", "followup", "price", "competitor", "no", "later", "absent"] as const;
 export type OutcomeId = typeof OUTCOME_IDS[number];
+/** The result in words, on the form and wherever a visit's result is listed. */
+export const OUTCOME_AR: Record<OutcomeId, string> = {
+  interested: "مهتم", quote: "طلب عرض سعر", samples: "طلب عينات", trial: "سيجرب مع المرضى", followup: "يحتاج متابعة", price: "متحفظ على السعر", competitor: "يتعامل مع منافس",
+  no: "غير مهتم", later: "تأجلت", absent: "الطبيب غير موجود",
+};
 /** The next step suggested for each such result; the rep can rewrite it. */
 export const NEXT_STEP: Partial<Record<OutcomeId, string>> = {
   interested: "متابعة اهتمام الطبيب وتزويده بالتفاصيل", quote: "إرسال عرض السعر", samples: "توصيل العينات المطلوبة", trial: "السؤال عن نتيجة التجربة مع المرضى", followup: "متابعة مع الطبيب",

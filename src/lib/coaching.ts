@@ -3,6 +3,7 @@ import { addDays } from "@/lib/fmt";
 import { isDone, visitDay } from "@/lib/rep-metrics";
 import { notify } from "@/lib/notifications/notify";
 import { insertTask } from "@/lib/task-create";
+import { visitClinicNameSql } from "@/lib/visit-clinic";
 import {
   AVG_DAYS, MAX_ACTIONS, canEditRide, canSeeRide, competencyTrends, scoreAverage, seeRideSql, shareProblem, sortCoverage,
   type Action, type CoverageRow, type Scores, type Viewer,
@@ -47,7 +48,7 @@ export async function rideDetail(id: string, v: Viewer) {
     scoresOf([id]),
     // the coach picks among the rep's visits of that day; everyone else sees the ones he attended
     query<{ id: string; hm: string; status: string; doctor: string; clinic: string; cls: string | null; linked: boolean; rating: number | null }>(`
-      SELECT v.id::text id, to_char(v.visited_at AT TIME ZONE 'Asia/Riyadh','HH24:MI') hm, v.status::text status, d.name doctor, COALESCE(d.clinic_name,'') clinic,
+      SELECT v.id::text id, to_char(v.visited_at AT TIME ZONE 'Asia/Riyadh','HH24:MI') hm, v.status::text status, d.name doctor, COALESCE(${visitClinicNameSql()},'') clinic,
         NULLIF(upper(d.classification),'') cls, (cv.visit_id IS NOT NULL) linked, vr.rating
       FROM visits v JOIN doctors d ON d.id=v.doctor_id LEFT JOIN coaching_ride_visits cv ON cv.visit_id=v.id AND cv.ride_id=$1 LEFT JOIN visit_reviews vr ON vr.visit_id=v.id
       WHERE v.sales_rep_id=$2 AND ${visitDay()}=$3::date AND ($4::boolean OR cv.visit_id IS NOT NULL) ORDER BY v.visited_at`, [id, r.rep_id, r.ride_date, editable]),

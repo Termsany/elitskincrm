@@ -2,6 +2,7 @@ import { isDone } from "@/lib/rep-metrics";
 import { query } from "@/lib/db";
 import { annualByRep } from "@/lib/targets";
 import { riyadhDateParts } from "@/lib/plan-reminders";
+import { visitCitySql, visitClinicNameSql } from "@/lib/visit-clinic";
 
 class AnnualReportFilterError extends Error {}
 
@@ -21,17 +22,18 @@ export function annualReportSelection(params: URLSearchParams) {
 /** Annual target (lib/targets: the sum of the rep's products) against Daftra sales for every rep (active or not) for one calendar year. */
 async function annualSales(year: number, repId: string | null, search: string) {
   const values: unknown[] = [`${year}-01-01`, `${year + 1}-01-01`];
-  const conditions = ["u.role='sales_rep'"];
+  const conditions = ["u.role='sales_rep'", "u.sales_to IS NULL"];
   if (repId) { values.push(repId); conditions.push(`u.id=$${values.length}`); }
   if (search) { values.push(`%${search}%`); conditions.push(`LOWER(u.name) LIKE $${values.length}`); }
-  const [rows, targets] = await Promise.all([query<{ rep_id: string; rep_name: string; achieved: string }>(`SELECT u.id AS rep_id,u.name AS rep_name,
+  const [rows, targets] = await Promise.all([query<{ rep_id: string; rep_name: string; house: boolean; achieved: string }>(`SELECT u.id AS rep_id,u.name AS rep_name,u.house,
     COALESCE(s.achieved,0)::numeric AS achieved
     FROM users u
     LEFT JOIN (SELECT fs.rep_id, SUM(fs.value) AS achieved
       FROM daftra_sales_v fs WHERE fs.status='approved' AND fs.month >= $1::date AND fs.month < $2::date
       GROUP BY fs.rep_id) s ON s.rep_id=u.id
     WHERE ${conditions.join(' AND ')} ORDER BY u.name`, values), annualByRep(year)]);
-  return rows.rows.map(r => {
+  // eliteSkin is listed only once it has something to show
+  return rows.rows.filter(r => !r.house || Number(r.achieved) || targets.get(r.rep_id)?.amount).map(r => {
     const target = Math.round((targets.get(r.rep_id)?.amount ?? 0) * 100) / 100, achieved = Number(r.achieved);
     return { rep_id: r.rep_id, rep_name: r.rep_name, annual_sales_target: target, achieved, remaining: Math.max(0, Math.round((target - achieved) * 100) / 100) };
   }).sort((a, b) => b.remaining - a.remaining || a.rep_name.localeCompare(b.rep_name));
@@ -49,10 +51,10 @@ export async function getDetailedReportData(searchParams: URLSearchParams) {
   if(repId)add("v.sales_rep_id=?",repId);
   if(from)add("(v.visited_at AT TIME ZONE 'Asia/Riyadh')::date >= ?::date",from);
   if(to)add("(v.visited_at AT TIME ZONE 'Asia/Riyadh')::date <= ?::date",to);
-  if(city)add("d.city=?",city);
+  if(city)add(`${visitCitySql()}=?`,city);
   const where=conds.join(" AND ");
 
-  const visits=await query(`SELECT v.id,v.visited_at,v.status,v.notes,u.id rep_id,u.name rep_name,d.id doctor_id,d.name doctor_name,d.clinic_name,d.city,
+  const visits=await query(`SELECT v.id,v.visited_at,v.status,v.notes,u.id rep_id,u.name rep_name,d.id doctor_id,d.name doctor_name,${visitClinicNameSql()} clinic_name,${visitCitySql()} city,
     COALESCE(sum(vi.quantity) FILTER(WHERE vi.kind='sample'),0)::int samples,
     COALESCE(sum(vi.quantity) FILTER(WHERE vi.kind='order'),0)::int orders,
     COALESCE(string_agg(DISTINCT p.name, '، ') FILTER(WHERE vi.kind='sample'),'') sample_products,
@@ -90,7 +92,7 @@ export async function getDetailedReportData(searchParams: URLSearchParams) {
     JOIN c ON c.visit_id=v.id JOIN products p ON p.id=c.product_id
     WHERE ${where} AND ${isDone()} GROUP BY p.id,p.name ORDER BY samples DESC,presented DESC,orders DESC,p.name`,[...vals]);
 
-  const samples=await query(`SELECT vi.id,v.visited_at,u.id rep_id,u.name rep_name,d.id doctor_id,d.name doctor_name,d.clinic_name,d.city,p.id product_id,p.name product_name,vi.quantity,vi.sample_purpose
+  const samples=await query(`SELECT vi.id,v.visited_at,u.id rep_id,u.name rep_name,d.id doctor_id,d.name doctor_name,${visitClinicNameSql()} clinic_name,${visitCitySql()} city,p.id product_id,p.name product_name,vi.quantity,vi.sample_purpose
     FROM visits v JOIN users u ON u.id=v.sales_rep_id JOIN doctors d ON d.id=v.doctor_id
     JOIN visit_items vi ON vi.visit_id=v.id AND vi.kind='sample' JOIN products p ON p.id=vi.product_id
     WHERE ${where} ORDER BY v.visited_at DESC`,[...vals]);

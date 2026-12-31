@@ -1,11 +1,12 @@
 "use client";
 import { A_UNVISITED_DAYS } from "@/lib/owner-alerts-core";
-import { NEXT_STEP, needsNextStep, nextStepError, type OutcomeId } from "@/lib/visit-outcome";
+import { NEXT_STEP, needsNextStep, nextStepError, OUTCOME_AR, type OutcomeId } from "@/lib/visit-outcome";
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useToast } from "@/components/Toast";
 import DetailingPresenter from "@/components/detailing/DetailingPresenter";
+import type { DoctorClinic } from "@/lib/visit-clinic";
 import type { DetailProduct, PresenterResult } from "@/components/detailing/types";
 import { BrochureCover } from "@/components/detailing/BrochureViewer";
 import { brochureUrl } from "@/components/detailing/pdf";
@@ -32,8 +33,9 @@ import { isDoneStatus } from "@/lib/visit-workflow";
 import { SAME_DAY_ERROR, sameRiyadhDay } from "@/lib/visit-same-day-rule";
 import { Icon } from "@/components/Icon";
 import { AREA, FIELD, Pill, TONE } from "@/components/ui";
+import { VisitClinicDoctors } from "../ClinicDoctors";
 
-type Doctor = { id:string; name:string; clinic_name:string; city:string; classification?: string|null };
+type Doctor = { id:string; name:string; clinic_name:string; city:string; classification?: string|null; /** only when he works in more than one */ clinics?: DoctorClinic[]|null };
 type Product = { id:string; name:string };
 type Presented = { productId:string; reaction:Reaction };
 /** An open check-in of today («تسجيل حضور»): the visit saved for this doctor takes its time and location. */
@@ -153,6 +155,9 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
   const [files, setFiles] = useState<AttachItem[]>([]);
   const [savedVisitId, setSavedVisitId] = useState<string|null>(null);
   const [done, setDone] = useState(false);
+  const [clinicPick, setClinicPick] = useState("");
+  // from «أطباء العيادة»: the next doctor of the clinic he is standing in, so the clinic is already known
+  useEffect(() => { const c = new URLSearchParams(window.location.search).get("clinic"); if (c) setClinicPick(c); }, []);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   // check-ins made offline that are still on this phone count too: the server links them once they are sent (before the visit)
   const [localCheckins, setLocalCheckins] = useState<Checkin[]>([]);
@@ -279,6 +284,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
     if (!doctorId) { setErr("اختر الطبيب والعيادة أولا"); return; }
     if (effNotes.trim().length < 10) { setErr("اختر نتيجة الزيارة من الأزرار، أو اكتب ملاحظة قصيرة (10 أحرف على الأقل)"); return; }
     if (repeatToday) { setErr(SAME_DAY_ERROR); return; }
+    if (clinicOwed) { setErr("اختر العيادة التي تمت فيها الزيارة"); document.getElementById("visit-clinic")?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     if (sampleState.error) { setErr(sampleState.error); return; }
     if (stepOwed) { setErr(stepOwed); document.getElementById("next-step")?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     if (compState.error) { setMore(true); setCompOpen(true); setErr(compState.error); return; }
@@ -290,6 +296,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
       sampleItems: sampleState.items,
     };
     if(gps){ payload.lat=gps.lat; payload.lng=gps.lng; payload.accuracy_m=gps.accuracy_m; }
+    if(clinicAt && !clinicAt.main) payload.clinicId=clinicAt.id;
     if(outcome) payload.outcome=outcome;
     if(followUpAt) payload.follow_up_at=followUpAt;
     if(followUpNote) payload.follow_up_note=followUpNote;
@@ -363,7 +370,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
 
   function pickDoctor(id: string) {
     if (!doctors.some(x => x.id === id)) return;
-    setDoctorId(id); setQ("");
+    setDoctorId(id); setQ(""); setClinicPick("");
     const productId = todayPlan.find(t => t.doctor_id === id && !t.done)?.product_id;
     if (productId && !presented.some(x => x.productId === productId) && products.some(p => p.id === productId)) setPresented(p => [...p, { productId, reaction: "neutral" }]);
   }
@@ -379,6 +386,10 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
   }
 
   const selectedDoctor = doctors.find(d => d.id === doctorId);
+  // a doctor with several clinics: the rep says where he saw him, it is never guessed
+  const hisClinics = selectedDoctor?.clinics ?? [];
+  const clinicAt = hisClinics.find(c => c.id === clinicPick) ?? null;
+  const clinicOwed = hisClinics.length > 1 && !clinicAt;
   const pickList = usePickDoctors(!!presenting);
   const checkin = allCheckins.filter(c => c.doctor_id === doctorId).at(-1) || null;
   const pname = (id: string) => products.find(p => p.id === id)?.name || "";
@@ -416,7 +427,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
   const listDoctors = useMemo(() => {
     const s = q.trim().toLowerCase();
     const rank = (d: Doctor) => (ckAt.has(d.id) ? 2 : 0) + (planIds.has(d.id) ? 1 : 0);
-    return (s ? doctors.filter(d => `${d.name} ${d.clinic_name} ${d.city}`.toLowerCase().includes(s)) : [...doctors].sort((a, b) => rank(b) - rank(a))).slice(0, 8);
+    return (s ? doctors.filter(d => `${d.name} ${d.clinic_name} ${d.city} ${(d.clinics ?? []).map(c => c.name).join(" ")}`.toLowerCase().includes(s)) : [...doctors].sort((a, b) => rank(b) - rank(a))).slice(0, 8);
   }, [q, doctors, planIds, ckAt]);
   const [online, setOnline] = useState(true);
   useEffect(() => { const f = () => setOnline(navigator.onLine); f(); window.addEventListener("online", f); window.addEventListener("offline", f); return () => { window.removeEventListener("online", f); window.removeEventListener("offline", f); }; }, []);
@@ -425,7 +436,7 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
   const competitorNoted = !!detect?.objections.includes("competitor");
   useEffect(() => { if (competitorNoted) openCompetitors(); }, [competitorNoted, openCompetitors]);
 
-  if (done) return <SuccessScreen doctor={selectedDoctor?.name || ""} doctorId={doctorId} next={nextPlan} pending={allCheckins.find(c => c.doctor_id !== doctorId) || null} onNew={() => { window.location.href = "/visits/new"; }} />;
+  if (done) return <SuccessScreen visitId={savedVisitId} doctor={selectedDoctor?.name || ""} doctorId={doctorId} next={nextPlan} pending={allCheckins.find(c => c.doctor_id !== doctorId) || null} onNew={() => { window.location.href = "/visits/new"; }} />;
 
   // ───────────── doctor ─────────────
   const doctorSection = selectedDoctor ? (
@@ -434,8 +445,14 @@ function VisitForm({ doctors, products, myProductIds, role, competitorCatalog, c
         <Avatar text={ctx?.doctor.classification || selectedDoctor.classification || selectedDoctor.name.slice(0, 1)} />
         <div className="min-w-0 flex-1"><div className="truncate text-lg font-semibold text-[var(--ink)]" dir="auto">{selectedDoctor.name}</div><div className="truncate text-xs text-[var(--muted)]" dir="auto">{[ctx?.doctor.specialty, selectedDoctor.clinic_name, selectedDoctor.city].filter(Boolean).join(" · ")}</div></div>
         {ctx?.doctor.phone && <a href={`tel:${String(ctx.doctor.phone).replace(/\s/g, "")}`} className="es-iconbtn !h-11 !w-11" title="اتصال" aria-label="اتصال"><Icon name="phone" size={18} /></a>}
-        {!locked && <button type="button" onClick={() => { setDoctorId(""); setQ(""); }} className="rounded-xl px-2 py-2 text-xs font-medium text-[var(--accent-text)] hover:text-[var(--danger)]">تغيير</button>}
+        {!locked && <button type="button" onClick={() => { setDoctorId(""); setQ(""); setClinicPick(""); }} className="rounded-xl px-2 py-2 text-xs font-medium text-[var(--accent-text)] hover:text-[var(--danger)]">تغيير</button>}
       </div>
+      {hisClinics.length > 1 && <div id="visit-clinic" role="group" aria-label="أين تمت الزيارة؟" className="mt-4">
+        <div className="mb-2 text-[13px] font-semibold text-[var(--ink)]">أين تمت الزيارة؟</div>
+        <div className="grid gap-2 sm:grid-cols-2">{hisClinics.map(c => <button key={c.id} type="button" disabled={locked} aria-pressed={clinicPick === c.id} onClick={() => { setClinicPick(c.id); setErr(null); }}
+          className={`flex min-h-12 items-center gap-2 rounded-2xl px-3 py-2 text-right text-sm transition ${clinicPick === c.id ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--surface-3)]"}`}>
+          <Icon name={clinicPick === c.id ? "check" : "clinic"} size={16} className="shrink-0" /><span className="min-w-0"><span className="block truncate font-medium" dir="auto">{c.name}</span>{c.city && <span className="block truncate text-[11.5px] opacity-80" dir="auto">{c.city}</span>}</span></button>)}</div>
+      </div>}
       {checkin && <div className={`mt-3 flex items-center gap-2 rounded-2xl px-3 py-2 text-xs font-medium ${TONE.ok}`}><Icon name="map" size={14} className="shrink-0" />حضور {hm(checkin.at)} — وقت الزيارة وموقعها من تسجيل الحضور</div>}
     </Card>
   ) : (
@@ -652,16 +669,16 @@ type Outcome = { id: string; label: string; icon: string; status: "completed" | 
 const POS = "bg-[var(--surface-2)] text-[var(--accent-text)] hover:bg-[var(--surface-3)]", NEU = "bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--surface-3)]", NEG = "bg-[var(--surface-2)] text-[var(--danger)] hover:bg-[var(--surface-3)]", LATER = "bg-[var(--surface-2)] text-[var(--ink-soft)] hover:bg-[var(--surface-3)]";
 /** One tap = the visit's result: sets the status and a sentence for the auto-written notes. */
 const OUTCOMES: Outcome[] = [
-  { id: "interested", label: "مهتم", icon: "star", status: "completed", note: "الطبيب مهتم وطلب تفاصيل أكثر", tone: POS },
-  { id: "quote", label: "طلب عرض سعر", icon: "receipt", status: "completed", note: "طلب عرض سعر", tone: POS },
-  { id: "samples", label: "طلب عينات", icon: "samples", status: "completed", note: "طلب عينات إضافية", tone: POS },
-  { id: "trial", label: "سيجرب مع المرضى", icon: "products", status: "completed", note: "سيجرب المنتج مع المرضى", tone: NEU },
-  { id: "followup", label: "يحتاج متابعة", icon: "repeat", status: "completed", note: "يحتاج متابعة قريبة", tone: NEU },
-  { id: "price", label: "متحفظ على السعر", icon: "wallet", status: "completed", note: "لديه تحفظ على السعر", tone: NEG },
-  { id: "competitor", label: "يتعامل مع منافس", icon: "flag", status: "completed", note: "يتعامل مع منتج منافس", tone: NEG },
-  { id: "no", label: "غير مهتم", icon: "x", status: "completed", note: "الطبيب غير مهتم حاليًا", tone: NEG },
-  { id: "later", label: "تأجلت", icon: "time", status: "postponed", note: "تأجلت الزيارة", tone: LATER },
-  { id: "absent", label: "الطبيب غير موجود", icon: "account", status: "cancelled", note: "الطبيب غير موجود", tone: LATER },
+  { id: "interested", label: OUTCOME_AR.interested, icon: "star", status: "completed", note: "الطبيب مهتم وطلب تفاصيل أكثر", tone: POS },
+  { id: "quote", label: OUTCOME_AR.quote, icon: "receipt", status: "completed", note: "طلب عرض سعر", tone: POS },
+  { id: "samples", label: OUTCOME_AR.samples, icon: "samples", status: "completed", note: "طلب عينات إضافية", tone: POS },
+  { id: "trial", label: OUTCOME_AR.trial, icon: "products", status: "completed", note: "سيجرب المنتج مع المرضى", tone: NEU },
+  { id: "followup", label: OUTCOME_AR.followup, icon: "repeat", status: "completed", note: "يحتاج متابعة قريبة", tone: NEU },
+  { id: "price", label: OUTCOME_AR.price, icon: "wallet", status: "completed", note: "لديه تحفظ على السعر", tone: NEG },
+  { id: "competitor", label: OUTCOME_AR.competitor, icon: "flag", status: "completed", note: "يتعامل مع منتج منافس", tone: NEG },
+  { id: "no", label: OUTCOME_AR.no, icon: "x", status: "completed", note: "الطبيب غير مهتم حاليًا", tone: NEG },
+  { id: "later", label: OUTCOME_AR.later, icon: "time", status: "postponed", note: "تأجلت الزيارة", tone: LATER },
+  { id: "absent", label: OUTCOME_AR.absent, icon: "account", status: "cancelled", note: "الطبيب غير موجود", tone: LATER },
 ];
 const FU: Array<[string, number]> = [["غداً", 1], ["بعد أسبوع", 7], ["بعد أسبوعين", 14], ["بعد شهر", 30]];
 const RX_ON: Record<Reaction, string> = { interested: "bg-[var(--accent)] text-[var(--accent-ink)]", neutral: "bg-[var(--surface-3)] text-[var(--ink)]", not_interested: "bg-[var(--danger)] text-[var(--surface)]" };
@@ -730,7 +747,7 @@ function ContextCard({ ctx, loading, products, onPresent, doctorId, onSame, alre
 }
 
 /** After saving: the next check-in still waiting for its visit, else the next doctor of the plan (or the one most in need of a visit). */
-function SuccessScreen({ doctor, doctorId, next: planNext, pending, onNew }: { doctor: string; doctorId: string; next: TodayItem | null; pending: Checkin | null; onNew: () => void }) {
+function SuccessScreen({ visitId, doctor, doctorId, next: planNext, pending, onNew }: { visitId: string | null; doctor: string; doctorId: string; next: TodayItem | null; pending: Checkin | null; onNew: () => void }) {
   const [near, setNear] = useState<{ doctor_id: string; doctor_name: string; clinic_name: string; reason: string } | null>(null);
   useEffect(() => { if (planNext || pending) return; fetch(`/api/my/next-doctor?after=${doctorId}`).then(r => r.ok ? r.json() : null).then(j => j?.next && setNear(j.next)).catch(() => {}); }, [planNext, pending, doctorId]);
   const next = pending ? { doctor_id: pending.doctor_id, doctor_name: pending.doctor_name, sub: `حضور ${hm(pending.at)}`, product_id: null }
@@ -740,6 +757,7 @@ function SuccessScreen({ doctor, doctorId, next: planNext, pending, onNew }: { d
     <div className="mx-auto mt-6 max-w-md space-y-5 text-center">
       <div className="mx-auto grid h-24 w-24 animate-[pop_.45s_ease-out] place-items-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)]"><Icon name="check" size={44} /></div>
       <div><div className="text-2xl font-semibold text-[var(--ink)]">سُجّلت الزيارة</div><div className="mt-1 text-sm text-[var(--muted)]" dir="auto">{doctor}</div></div>
+      {visitId && <VisitClinicDoctors visitId={visitId} />}
       {next ? <div className="es-card text-right">
         <p className="text-xs font-medium text-[var(--accent-text)]">{pending ? "بانتظار الإكمال" : planNext ? "الزيارة التالية في خطتك" : "الأكثر حاجة إلى زيارة"}</p>
         <p className="mt-1 font-medium text-[var(--ink)]" dir="auto">{next.doctor_name}</p>

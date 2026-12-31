@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useToast } from "@/components/Toast";
@@ -90,6 +91,7 @@ export default function ReportsHub({ reps, cities, manager, ai, aiSetup, search 
   return <div className="space-y-4">
     <nav className="es-tabs" aria-label="التقارير">
       {tabs.map(([k, l]) => <button key={k} type="button" onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined} className="es-tabpill">{l}</button>)}
+      <Link href="/admin/followup" className="es-tabpill">مراجعة الأسبوع ‹</Link>
       {!manager && <a href={FINANCE_URL} target="_blank" rel="noreferrer" className="es-tabpill !text-[var(--accent-text)]">المالية</a>}
     </nav>
 

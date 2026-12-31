@@ -1,4 +1,5 @@
 "use client";
+import { setUrlParam } from "@/lib/url-state";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -23,10 +24,13 @@ const SCROLL = "-mx-4 overflow-x-auto px-4";
 /** «الأطباء»: where doctors stand with the products and how they moved, and whether samples turned into orders. Owner and sales manager, read-only. */
 export default function DoctorsTab({ today }: { today: string }) {
   const [view, setView] = useState<"stages" | "samples">("stages");
+  // /sales?tab=doctors&view=samples opens the samples report itself
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("view") === "samples") setView("samples"); }, []);
+  const pick = (v: "stages" | "samples") => { setView(v); setUrlParam("view", v === "samples" ? v : null); };
   return <div className="space-y-3">
     <div className={SEG}>
-      <button type="button" aria-pressed={view === "stages"} onClick={() => setView("stages")} className={SEG_BTN}>المراحل</button>
-      <button type="button" aria-pressed={view === "samples"} onClick={() => setView("samples")} className={SEG_BTN}>العينات</button>
+      <button type="button" aria-pressed={view === "stages"} onClick={() => pick("stages")} className={SEG_BTN}>المراحل</button>
+      <button type="button" aria-pressed={view === "samples"} onClick={() => pick("samples")} className={SEG_BTN}>العينات</button>
     </div>
     {view === "stages" ? <StagesView today={today} /> : <SamplesView />}
   </div>;

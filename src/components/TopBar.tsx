@@ -12,6 +12,9 @@ export default function TopBar({ title, role, name, email, roleLabel, initials, 
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false);
   const box = useRef<HTMLDivElement>(null), btn = useRef<HTMLButtonElement>(null);
   const isAdmin = role === "admin";
+  // the shortcut as this keyboard prints it (set after mount: the server cannot know the device)
+  const [mac, setMac] = useState(false);
+  useEffect(() => { setMac(/Mac|iPhone|iPad/.test(navigator.platform)); }, []);
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
@@ -25,7 +28,7 @@ export default function TopBar({ title, role, name, email, roleLabel, initials, 
     // not ended on the server: stay here — the sign-out notice (SignOutPending) covers the app until it is
     if (r.serverEnded) { router.replace("/login"); router.refresh(); } else setBusy(false);
   }
-  const search = <><Icon name="search" size={18} /><span className="flex-1 truncate text-right">{palette ? "ابحث أو نفّذ إجراءً" : "ابحث عن طبيب أو عيادة"}</span>{palette && <kbd dir="ltr">Ctrl K</kbd>}</>;
+  const search = <><Icon name="search" size={18} /><span className="flex-1 truncate text-right">{palette ? "ابحث أو نفّذ إجراءً" : "ابحث عن طبيب أو عيادة"}</span>{palette && <kbd dir="ltr">{mac ? "⌘ K" : "Ctrl K"}</kbd>}</>;
 
   return <header className="es-topbar hidden md:flex">
     <div className="es-topbar-title min-w-0 flex-1 truncate">{title}</div>
@@ -33,7 +36,7 @@ export default function TopBar({ title, role, name, email, roleLabel, initials, 
       ? <button type="button" onClick={() => window.dispatchEvent(new Event("open-command-palette"))} className="es-search-pill w-[190px] lg:w-[300px] xl:w-[340px]">{search}</button>
       : <Link href="/doctors" className="es-search-pill w-[190px] lg:w-[280px]">{search}</Link>}
     <NotificationsBell variant="bar" />
-    <Link href={isAdmin ? "/plans" : "/visits/new"} className="es-btn-accent">{isAdmin ? "خطط الفريق" : "تسجيل زيارة"}<Icon name={isAdmin ? "plans" : "new-visit"} size={18} /></Link>
+    <Link href={isAdmin ? "/tasks?view=full" : "/visits/new"} className="es-btn-accent">{isAdmin ? "مهمة جديدة" : "تسجيل زيارة"}<Icon name="new-visit" size={18} /></Link>
     <div ref={box} className="relative">
       <button ref={btn} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="true" aria-label={`الحساب: ${name}`} title={name} className="es-avatar">{initials || "ES"}</button>
       {open && <div className="es-menu" role="group" aria-label="الحساب">

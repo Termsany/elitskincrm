@@ -1,4 +1,4 @@
-type DashboardRole = "admin" | "sales_rep";
+type DashboardRole = "admin" | "manager" | "sales_rep";
 
 type DashboardMobileLink = {
   href: string;
@@ -15,14 +15,24 @@ const REP_MOBILE_LINKS: DashboardMobileLink[] = [
   { href: "#more", label: "المزيد", icon: "more" },
 ];
 
+// the owner: the home (company and team together), then what waits on him
 const ADMIN_MOBILE_LINKS: DashboardMobileLink[] = [
   { href: "/admin", label: "الرئيسية", icon: "dashboard" },
+  { href: "/work", label: "القرارات", icon: "work" },
+  { href: "/sales", label: "المبيعات", icon: "sales" },
+  { href: "/doctors", label: "الأطباء", icon: "doctors" },
+  { href: "#more", label: "المزيد", icon: "more" },
+];
+
+// the sales manager: his day is the team, its visits and its plans
+const MANAGER_MOBILE_LINKS: DashboardMobileLink[] = [
+  { href: "/admin/team", label: "الفريق", icon: "reps" },
+  { href: "/work", label: "القرارات", icon: "work" },
   { href: "/visits", label: "الزيارات", icon: "visits" },
-  { href: "/admin/reps", label: "المناديب", icon: "reps" },
-  { href: "/admin/reports", label: "التقارير", icon: "reports" },
+  { href: "/plans", label: "الخطط", icon: "calendar" },
   { href: "#more", label: "المزيد", icon: "more" },
 ];
 
 export function dashboardMobileLinks(role: DashboardRole): DashboardMobileLink[] {
-  return role === "admin" ? ADMIN_MOBILE_LINKS : REP_MOBILE_LINKS;
+  return role === "manager" ? MANAGER_MOBILE_LINKS : role === "admin" ? ADMIN_MOBILE_LINKS : REP_MOBILE_LINKS;
 }

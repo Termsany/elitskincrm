@@ -18,8 +18,8 @@ export function proxy(req: NextRequest) {
   const isLogin = path.startsWith("/login");
   const isPublic = path === "/sw.js" || path === "/manifest.webmanifest" || path.startsWith("/icons/") || path.startsWith("/brand/") || path.startsWith("/api/health") || path.startsWith("/api/auth") || path.startsWith("/api/shared/") || path === "/api/tasks/reminders" || path === "/api/calendar/reminders" || path === "/verify" || path === "/api/verify" || path === "/api/admin/visits/weekly-report" || CRON_PATHS.includes(path);
   if (isPublic) return next();
+  // a cookie alone doesn't mean a live session (the account was stopped or its password changed): /login checks it itself
   if (!isAuth && !isLogin && path !== "/") return NextResponse.redirect(new URL("/login", req.url));
-  if (isAuth && isLogin) return NextResponse.redirect(new URL("/", req.url));
   return next();
 }
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };

@@ -43,10 +43,10 @@ export function Bar({ pct }: { pct: number | null }) {
 }
 
 /** Money on top, units under it. */
-export function Pair({ v, strong = false, tone }: { v: Both; strong?: boolean; tone?: keyof typeof INK }) {
+export function Pair({ v, strong = false, tone, bare = false }: { v: Both; strong?: boolean; /** amount only: the units are listed elsewhere */ bare?: boolean; tone?: keyof typeof INK }) {
   return <span className="inline-flex flex-col items-end leading-tight">
     <span className={`tabular-nums ${strong ? "font-semibold" : "font-medium"} ${tone ? INK[tone] : "text-[var(--ink)]"}`}>{money(v.amount)}</span>
-    <span className="text-[11px] tabular-nums text-[var(--muted)]" dir="auto">{unitsOf(v)}</span>
+    {!bare && <span className="text-[11px] tabular-nums text-[var(--muted)]" dir="auto">{unitsOf(v)}</span>}
   </span>;
 }
 

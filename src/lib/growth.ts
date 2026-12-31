@@ -31,7 +31,7 @@ export async function salesFacts(from: string, to: string): Promise<Fact[]> {
 async function names() {
   const [p, u] = await Promise.all([
     query<{ id: string; name: string }>("SELECT id::text id, name FROM products"),
-    query<{ id: string; name: string; active: boolean }>("SELECT id::text id, name, (active AND role='sales_rep') active FROM users WHERE role='sales_rep'"),
+    query<{ id: string; name: string; active: boolean }>("SELECT id::text id, name, (active OR house) active FROM users WHERE role='sales_rep'"),
   ]);
   const product = new Map(p.rows.map(x => [x.id, x.name])), rep = new Map(u.rows.map(x => [x.id, x]));
   return {

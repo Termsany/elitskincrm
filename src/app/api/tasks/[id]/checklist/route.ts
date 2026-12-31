@@ -28,6 +28,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{id:stri
   // Update progress
   const prog=await query(`SELECT count(*)::int total, count(*) FILTER (WHERE is_done=true)::int done FROM task_checklist WHERE task_id=$1`,[id]);
   const pct=prog.rows[0].total? Math.round(prog.rows[0].done/prog.rows[0].total*100):0;
-  await query(`UPDATE tasks SET progress=$1 WHERE id=$2`,[pct,id]);
+  await query(`UPDATE tasks SET progress=$1 WHERE id=$2 AND metric IS NULL`,[pct,id]);
   return NextResponse.json({ok:true});
 }

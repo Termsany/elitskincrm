@@ -11,7 +11,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
   ],
   // Machine routes for «المالية»: the x-api-key header (lib/shared-key), never a cookie.
   "shared-key": [
-    "GET /api/shared/custody", "GET /api/shared/doctors", "GET /api/shared/field-samples", "GET /api/shared/targets",
+    "GET /api/shared/coverage", "GET /api/shared/custody", "GET /api/shared/doctors", "GET /api/shared/field-samples", "GET /api/shared/payroll", "GET /api/shared/targets",
   ],
   // Scheduled jobs: the CRON_SECRET bearer only; no session opens them.
   "cron": [
@@ -36,20 +36,21 @@ const BY_CLASS: Record<Access, readonly string[]> = {
     "POST /api/admin/products/[id]/brochures", "DELETE /api/admin/products/[id]/image", "GET /api/admin/products/[id]/image", "POST /api/admin/products/[id]/image",
     "DELETE /api/admin/products/brochures/[bid]", "PATCH /api/admin/products/brochures/[bid]", "POST /api/admin/products/reorder", "GET /api/admin/products/studio",
     "POST /api/admin/reports/executive", "GET /api/admin/reports/executive/pdf", "PATCH /api/admin/reps/[id]", "PATCH /api/admin/reps/[id]/lifecycle",
-    "POST /api/admin/reps/[id]/lifecycle", "PUT /api/admin/sales/items", "POST /api/admin/sales/pace-notify", "POST /api/admin/users", "DELETE /api/admin/users/[id]",
+    "POST /api/admin/reps/[id]/lifecycle", "GET /api/admin/reps/[id]/house", "POST /api/admin/reps/[id]/house", "PUT /api/admin/sales/items", "POST /api/admin/sales/distributor", "POST /api/admin/sales/pace-notify", "POST /api/admin/users", "DELETE /api/admin/users/[id]",
     "PATCH /api/admin/users/[id]", "POST /api/admin/visits/daily-report", "GET /api/admin/visits/pdf", "POST /api/competitors/profiles",
     "POST /api/competitors/proposals", "POST /api/competitors/research", "PUT /api/hr-requests", "PATCH /api/hr-requests/[id]", "PATCH /api/library/[id]",
     "PUT /api/plans/score", "PUT /api/plans/score/card", "GET /api/admin/sales/compare", "PATCH /api/requests/[id]", "PUT /api/smart", "DELETE /api/visits/[id]",
   ],
   // The owner and the sales manager (sales work). A rep is refused.
   "staff": [
-    "GET /api/admin/dashboard", "GET /api/admin/decisions", "POST /api/admin/doctors", "PATCH /api/admin/doctors/[id]", "PATCH /api/admin/orders/[id]",
-    "POST /api/admin/reports/ai", "GET /api/admin/reports/clinic", "GET /api/admin/reports/hub",     "GET /api/admin/reports/workbook", "GET /api/admin/sales/clinics-report",
-    "GET /api/admin/sales/items", "GET /api/admin/search", "GET /api/admin/visits/intel", "GET /api/admin/market", "GET /api/admin/period-close", "GET /api/admin/visits/reconcile", "POST /api/admin/visits/reconcile", "GET /api/admin/visits/report", "POST /api/admin/visits/report",
+    "GET /api/admin/dashboard", "GET /api/admin/decisions", "GET /api/admin/home-cards", "GET /api/admin/home-pace", "POST /api/admin/doctors", "PATCH /api/admin/doctors/[id]", "GET /api/admin/doctors/[id]/clinics", "POST /api/admin/doctors/[id]/clinics", "DELETE /api/admin/doctors/[id]/clinics", "PATCH /api/admin/orders/[id]",
+    "POST /api/admin/reports/ai", "GET /api/admin/reports/clinic", "GET /api/admin/reports/hub", 
+    "GET /api/admin/reports/workbook", "GET /api/admin/sales/clinics-report",
+    "GET /api/admin/sales/items", "GET /api/admin/search", "GET /api/admin/visits/intel", "GET /api/admin/commitment", "GET /api/admin/team-board", "GET /api/admin/sales/distributor", "GET /api/admin/visits/clinic-coverage", "GET /api/admin/market", "GET /api/admin/period-close", "GET /api/admin/visits/reconcile", "POST /api/admin/visits/reconcile", "GET /api/admin/visits/report", "POST /api/admin/visits/report",
     "GET /api/admin/visits/today", "GET /api/admin/visits/v/[id]", "DELETE /api/admin/visits/v/[id]/pin", "POST /api/admin/visits/v/[id]/pin",
     "POST /api/admin/visits/v/[id]/review", "PATCH /api/agenda/requests/[id]", "POST /api/coaching", "GET /api/competitors", "POST /api/competitors",
     "GET /api/competitors/profiles", "GET /api/competitors/proposals", "PATCH /api/doctor-requests/[id]", "GET /api/doctors/hub/export", "GET /api/exports/tasks",
-    "GET /api/plans/coverage", "POST /api/plans/frequencies", "POST /api/plans/remind", "GET /api/plans/team", "GET /api/smart", "POST /api/tasks",
+    "GET /api/plans/coverage", "POST /api/plans/frequencies", "POST /api/plans/remind", "POST /api/plans/month/remind", "GET /api/plans/team", "GET /api/smart", "POST /api/tasks",
     "DELETE /api/tasks/[id]",
   ],
   // A signed-in user on his own records (the owner on everyone's). Sensitive area: manager-scope strips the sales manager's admin role here.
@@ -74,12 +75,12 @@ const BY_CLASS: Record<Access, readonly string[]> = {
     "PATCH /api/my/followups", "GET /api/my/home", "GET /api/my/next-doctor", "DELETE /api/my/office-time", "GET /api/my/office-time", "POST /api/my/office-time",
     "GET /api/my/visit-stats", "GET /api/notifications", "PATCH /api/notifications", "GET /api/plans", "DELETE /api/plans/[id]", "GET /api/plans/[id]",
     "PATCH /api/plans/[id]", "POST /api/plans/[id]/comments", "DELETE /api/plans/auto", "POST /api/plans/auto", "DELETE /api/plans/days", "POST /api/plans/days",
-    "GET /api/plans/score", "GET /api/plans/score/card", "GET /api/my/collection", "POST /api/my/collection", "POST /api/plans/score/card", "GET /api/stock", "GET /api/forecast", "POST /api/forecast", "GET /api/opportunities", "POST /api/opportunities", "PUT /api/opportunities", "GET /api/opportunities/[id]", "PATCH /api/opportunities/[id]", "GET /api/plans/week", "GET /api/products/[id]/image", "GET /api/products/brochures/[bid]", "GET /api/products/catalog", "GET /api/push/key",
+    "GET /api/plans/month", "POST /api/plans/month", "GET /api/plans/score", "GET /api/plans/score/card", "GET /api/my/collection", "POST /api/my/collection", "POST /api/plans/score/card", "GET /api/stock", "GET /api/forecast", "POST /api/forecast", "GET /api/opportunities", "POST /api/opportunities", "PUT /api/opportunities", "GET /api/opportunities/[id]", "PATCH /api/opportunities/[id]", "GET /api/plans/week", "GET /api/products/[id]/image", "GET /api/products/brochures/[bid]", "GET /api/products/catalog", "GET /api/push/key",
     "DELETE /api/push/subscribe", "POST /api/push/subscribe", "POST /api/push/test", "POST /api/reports/monthly/summary", "GET /api/sales", "GET /api/tasks",
     "GET /api/tasks/[id]", "PATCH /api/tasks/[id]", "POST /api/tasks/[id]/attachments", "GET /api/tasks/[id]/attachments/[attachmentId]",
     "PATCH /api/tasks/[id]/checklist", "POST /api/tasks/[id]/checklist", "POST /api/tasks/[id]/comments", "GET /api/visits", "POST /api/visits", "PATCH /api/visits/[id]",
     "POST /api/visits/[id]/attachments", "GET /api/visits/[id]/attachments/[attachmentId]", "GET /api/visits/checkins", "POST /api/visits/checkins",
-    "GET /api/visits/context", "GET /api/work-items",
+    "GET /api/visits/context", "GET /api/visits/clinic-doctors", "POST /api/visits/clinic-doctors", "GET /api/work-items",
   ],
 };
 

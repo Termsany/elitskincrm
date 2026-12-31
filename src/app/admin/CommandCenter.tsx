@@ -1,143 +1,96 @@
 "use client";
+import { keepLast, readLast } from "@/lib/last-seen";
 import { L } from "@/lib/fmt";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { GlyphIcon, Icon } from "@/components/Icon";
+import { Icon } from "@/components/Icon";
 import { api } from "@/lib/api";
-import type { Gap } from "@/lib/data-gaps";
-import type { Morning } from "@/lib/morning-summary";
-import { GapsCard } from "./HomeExtras";
-import { DASH_STYLE, QuickFab, StartHere } from "./DashParts";
-import { KpiStrip, PlansToApprove, RepsToday, SalesTarget, type ProductSales, type RepToday, type TeamSales } from "./HomeTop";
-import type { ActionIn } from "@/lib/dash-health";
-import AdminSmartBoard from "@/components/smart/AdminSmartBoard";
+import { monthWork, teamLine } from "@/lib/home-core";
+import type { HomeCardsData } from "@/lib/home-cards";
 import { UndoProvider } from "@/components/UndoToast";
+import { homeNeeds } from "@/lib/dash-health";
+import { DASH_STYLE, QuickFab } from "./DashParts";
+import { HomeBoard } from "./HomeBoard";
+import { HomeCards } from "./HomeCards";
+import { boardRows, type Board, type Kinds } from "./team/TeamBoard";
+import { PlansSheet, type ProductSales, type TeamSales } from "./HomeTop";
+import { CALM, type D } from "./dash-data";
 
-type Box = { key: string; label: string; noun: [string, string]; count: number };
-type D = {
-  greeting: string; name: string; today: string; pendingTotal: number;
-  inbox: Array<Box & { items: Array<{ id: string; title: string; owner: string | null; at: string; href: string }> }>;
-  gaps?: Gap[]; morning?: Morning | null;
-  pulse: { today: { active: number; reps: number }; quality: { week: number; lastWeek: number }; visits: { week: number; lastWeek: number }; coverage: Array<{ cls: string; total: number; visited: number }> };
-  team: RepToday[];
-  insights: Array<{ tone: string; icon: string; title: string; text: string; href: string }>;
-  activity: Array<{ kind: string; at: string; who: string; what: string; href: string }>;
-};
 const card = "rounded-[24px] bg-[var(--surface)]";
-const rel = (d: string) => { const m = Math.round((Date.now() - new Date(d).getTime()) / 60000); return m < 1 ? "الآن" : m < 60 ? `منذ ${m} د` : m < 1440 ? `منذ ${Math.floor(m / 60)} س` : m < 2880 ? "أمس" : `منذ ${Math.floor(m / 1440)} يوم`; };
-const TONE: Record<string, string> = { red: "border-r-[var(--danger)] bg-[var(--surface-2)]", amber: "border-r-[var(--warn)] bg-[var(--surface-2)]", green: "border-r-[var(--accent-strong)] bg-[var(--surface-2)]", blue: "border-r-[var(--accent)] bg-[var(--surface-2)]" };
-const ACT: Record<string, string> = { visit: "🩺", plan: "🗓️", file: "📄", sign: "🖋️", signreq: "📨" };
-const actIcon = (k: string) => ACT[k] ? <GlyphIcon g={ACT[k]} chip size={16} box={32} /> : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-2)] text-sm">•</span>;
-
-/* Calm look for the dashboard: one-colour soft icons, no looping or hover motion, short transitions only. */
-const CALM = `
-.calm .group:hover .es-ico{animation:none!important}
-.calm .dz-in,.calm .es-card-in{animation-duration:.22s!important;animation-delay:0ms!important}
-.calm .dp-cta:hover{transform:none}
-@media (prefers-reduced-motion:reduce){.calm *{animation:none!important;transition:none!important}}`;
 
 export default function CommandCenter() { return <UndoProvider><Dash /></UndoProvider>; }
 
-const SHOWN_INSIGHTS = 3;
-const pctOf = (a: number, b: number) => b ? Math.round(a / b * 100) : null;
-const signed = (n: number, suf = "") => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}${suf}`;
-
-/** «نبض الأسبوع»: three numbers the top of the page does not show, each opening its detail page. */
-function Pulse({ p }: { p: D["pulse"] }) {
-  const covT = p.coverage.reduce((s, c) => s + c.total, 0), covV = p.coverage.reduce((s, c) => s + c.visited, 0), covA = p.coverage.find(c => c.cls === "A");
-  const vDelta = p.visits.lastWeek ? Math.round((p.visits.week - p.visits.lastWeek) / p.visits.lastWeek * 100) : null;
-  const qDelta = p.quality.lastWeek && p.visits.week ? p.quality.week - p.quality.lastWeek : null;
-  const tone = (n: number | null) => n === null || n === 0 ? "flat" : n > 0 ? "up" : "down";
-  const cells: Array<{ href: string; label: string; value: string; unit: string; sub: React.ReactNode }> = [
-    { href: "/visits?tab=visits", label: "زيارات آخر 7 أيام", value: String(p.visits.week), unit: "زيارة", sub: vDelta === null ? "لا مقارنة" : <span className="es-delta" data-tone={tone(vDelta)}><b dir="ltr">{signed(vDelta, "%")}</b></span> },
-    { href: "/visits?tab=insights", label: "جودة الزيارات", value: p.visits.week ? String(p.quality.week) : "—", unit: "/100", sub: qDelta === null ? "آخر 7 أيام" : <span className="es-delta" data-tone={tone(qDelta)}><b dir="ltr">{signed(qDelta)}</b></span> },
-    { href: "/plans?tab=coverage", label: "تغطية الأطباء", value: String(pctOf(covV, covT) ?? "—"), unit: "%", sub: covA ? `فئة A\u200F: ${covA.visited} من ${covA.total} طبيب` : "هذا الشهر" },
-  ];
-  return <section id="dash-pulse" className={`${card} dz-in scroll-mt-24 p-5 sm:p-6`} aria-labelledby="pulse-h">
-    <div className="flex items-center justify-between gap-2"><h2 id="pulse-h" className="es-card-title">نبض الأسبوع</h2><Link href="/admin/reports" className="text-xs font-semibold text-[var(--accent-text)]">التقارير ‹</Link></div>
-    <div className="mt-3 grid grid-cols-3 divide-x divide-x-reverse divide-[var(--border)]">{cells.map(c => <Link key={c.href} href={c.href} className="min-w-0 px-2 py-1 text-center first:pr-0 last:pl-0 hover:opacity-80">
-      <div className="truncate text-[11.5px] text-[var(--muted)]">{c.label}</div>
-      <div className="mt-1 flex items-baseline justify-center" dir="ltr"><span className="text-[24px] font-light tabular-nums text-[var(--ink)]">{c.value}</span><span className="es-unit">{c.unit}</span></div>
-      <div className="mt-0.5 truncate text-[11px] text-[var(--muted)]">{c.sub}</div>
-    </Link>)}</div>
-  </section>;
-}
-
 /**
- * The admin home. The owner's morning first: sales against target (the /sales views), the reps today, plans waiting for
- * approval; one strip of the week's visit numbers, the suggested actions with the insights under them, and the activity folded away. The sales manager gets the same page: every block
- * reads data his scope allows (lib/manager-scope), and the owner-only decision groups are filtered server-side.
+ * The admin home, with «متابعة الفريق» in it: the month in one sentence, the next step, the company and the reps on one board,
+ * the doctors that need a move (./HomeBoard), then the six details and the way to «مراجعة الأسبوع». The sales manager gets the
+ * same page: every block reads data his scope allows (lib/manager-scope), the owner-only decision groups are filtered
+ * server-side, and his samples card has no custody figures.
  */
 function Dash() {
-  const [d, setD] = useState<D | null>(null); const [err, setErr] = useState(false); const [allInsights, setAllInsights] = useState(false);
-  const [team, setTeam] = useState<TeamSales | null>(null); const [prods, setProds] = useState<ProductSales | null>(null);
-  const load = async () => { try { const r = await fetch("/api/admin/dashboard", { cache: "no-store" }); if (!r.ok) throw 0; const j = await r.json(); setD(j); setErr(false); } catch { setErr(true); } };
-  const month = d?.today.slice(0, 7) || "";
-  const loadSales = async (m: string) => {
-    const [t, p] = await Promise.all([api<TeamSales>(`/api/sales?view=team&month=${m}`), api<ProductSales>(`/api/sales?view=products&month=${m}`)]);
-    if (t.ok) setTeam(t.data); if (p.ok) setProds(p.data);
-  };
-  const mgr = !!(d as { manager?: boolean } | null)?.manager, known = !!d;
-  const monthRef = useRef(""); useEffect(() => { monthRef.current = month; }, [month]);
-  useEffect(() => { if (month) void loadSales(month); }, [month]);
-  useEffect(() => { void load(); const t = setInterval(() => { if (document.visibilityState === "visible") { void load(); if (monthRef.current) void loadSales(monthRef.current); } }, 120000); return () => clearInterval(t); }, []);
-  const [nx, setNx] = useState<number | null>(null);
-  useEffect(() => { if (known) fetch("/api/smart", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => setNx(typeof j?.nextWeek?.withPlan === "number" ? j.nextWeek.withPlan : null)).catch(() => {}); }, [known]);
-  const openPalette = () => window.dispatchEvent(new Event("open-command-palette"));
-  if (err && !d) return <div className={`${card} mt-4 p-8 text-center`}><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[color-mix(in_oklab,var(--warn)_14%,var(--surface))] text-[var(--warn)]"><Icon name="warn" size={28} /></div><div className="mt-2 font-semibold">تعذر تحميل لوحة القيادة</div><button onClick={() => void load()} className="mt-3 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--accent-ink)]">إعادة المحاولة</button></div>;
-  if (!d) return <div className="mt-4 space-y-4"><div className="h-28 animate-pulse rounded-[28px] bg-[var(--surface)]" /><div className="h-64 animate-pulse rounded-[28px] bg-[var(--surface)]" /><div className="h-72 animate-pulse rounded-[28px] bg-[var(--surface)]" /></div>;
+  const [d, setD] = useState<D | null>(null); const [err, setErr] = useState(false);
+  const [team, setTeam] = useState<TeamSales | null>(null); const [prods, setProds] = useState<ProductSales | null>(null); const [salesErr, setSalesErr] = useState(false);
+  const [daily, setDaily] = useState<number[] | null>(null); const [nx, setNx] = useState<number | null>(null);
+  const [cards, setCards] = useState<HomeCardsData | null>(null); const [cardsErr, setCardsErr] = useState(false);
+  const [board, setBoard] = useState<Board | null>(null); const [boardErr, setBoardErr] = useState(false); const [kinds, setKinds] = useState<Kinds | null>(null); const [kindsErr, setKindsErr] = useState(false);
+  const [unnamed, setUnnamed] = useState(0);
+  const [plansOpen, setPlansOpen] = useState(false);
+  const back = useRef<HTMLElement | null>(null);
+  const load = useCallback(async () => {
+    // the slower blocks fill in when they arrive; the page waits for its first answer only
+    void api<HomeCardsData>("/api/admin/home-cards").then(c => { if (c.ok) { setCards(c.data); keepLast("home-cards", c.data); } setCardsErr(!c.ok); });
+    void api<Board>("/api/admin/team-board").then(b => { if (b.ok) { setBoard(b.data); keepLast("home-board", b.data); } setBoardErr(!b.ok); });
+    void api<{ kinds: Kinds }>("/api/admin/team-board?part=doctors&all=1").then(k => { if (k.ok) setKinds(k.data.kinds); setKindsErr(!k.ok); });
+    void api<{ unknown: number }>("/api/admin/sales/distributor").then(x => { if (x.ok) setUnnamed(x.data.unknown); });
+    // sales do not wait for the dashboard: both are asked at once (the server takes this month when none is named)
+    void Promise.all([api<TeamSales>("/api/sales?view=team"), api<ProductSales>("/api/sales?view=products")]).then(([t, pr]) => {
+      if (t.ok) { setTeam(t.data); keepLast("home-team", t.data); } if (pr.ok) { setProds(pr.data); keepLast("home-prods", pr.data); } setSalesErr(!t.ok); });
+    void api<{ nextWeek?: { withPlan?: number } }>("/api/smart").then(s => setNx(s.ok && typeof s.data.nextWeek?.withPlan === "number" ? s.data.nextWeek.withPlan : null));
+    void api<{ daily: number[] }>("/api/admin/home-pace").then(p => setDaily(p.ok ? p.data.daily : null)); // no chart without it: the sheet falls back to the bar
+    const a = await api<D>("/api/admin/dashboard");
+    if (a.ok) { setD(a.data); keepLast("home", a.data); } setErr(!a.ok);
+  }, []);
+  // back on the home: the last numbers of this tab show at once, and the fresh ones replace them as they arrive
+  useEffect(() => {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date()), last = readLast<D>("home");
+    if (last?.today !== today) return; // yesterday's numbers are not shown as today's
+    setD(x => x ?? last); setTeam(x => x ?? readLast<TeamSales>("home-team")); setProds(x => x ?? readLast<ProductSales>("home-prods")); setCards(x => x ?? readLast<HomeCardsData>("home-cards")); setBoard(x => x ?? readLast<Board>("home-board"));
+  }, []);
+  useEffect(() => { void load(); const t = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 120000); return () => clearInterval(t); }, [load]);
+  const rows = useMemo(() => board ? boardRows(board, team) : [], [board, team]);
+  const projected = useMemo(() => Object.fromEntries((team?.reps ?? []).map(r => [r.rep_id, r.projected?.amount ?? null])), [team]);
+  const closePlans = useCallback(() => { setPlansOpen(false); back.current?.focus(); }, []);
+  if (err && !d) return <div className={`${card} mt-4 p-8 text-center`}><Icon name="warn" size={28} className="mx-auto text-[var(--warn)]" /><div className="mt-2 font-semibold">تعذر تحميل الرئيسية</div><button type="button" onClick={() => void load()} className="es-btn-accent mt-3">إعادة المحاولة</button></div>;
+  if (!d) return <div className="mt-4 space-y-4" aria-busy="true"><div className="h-40 animate-pulse rounded-[24px] bg-[var(--surface)]" /><div className="h-32 animate-pulse rounded-[24px] bg-[var(--surface)]" /><div className="h-72 animate-pulse rounded-[24px] bg-[var(--surface)]" /></div>;
 
-  // plans have their own block; the rest are counted here and decided on /work
-  const plans = d.inbox.find(x => x.key === "plans")?.items || [];
-  const pendingLine = d.inbox.filter(x => x.count > 0).map(x => `${x.count} ${x.count === 1 ? x.noun[0] : x.noun[1]}`).join(" · ");
+  const mgr = !!d.manager, month = d.today.slice(0, 7), work = monthWork(month, d.today), line = team ? teamLine(team.total, team.reps) : null;
+  const company = line && team ? { sold: line.sold, target: line.target, due: team.total.due.amount ?? 0, projected: line.projected } : null;
+  // sales the company counts and no line of the board shows: the house account and reps who left
+  const house = team ? Math.max(0, Math.round((team.total.sales.amount ?? 0) - rows.reduce((s, r) => s + (r.sold ?? 0), 0))) : 0;
+  const classA = d.pulse.coverage.find(c => c.cls === "A") ?? null;
+  const plans = d.inbox.find(x => x.key === "plans");
   const dateLabel = new Date(`${d.today}T12:00:00`).toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long" });
-  const hasSales = !!team && ((team.total.target.amount ?? 0) > 0 || (team.total.sales.amount ?? 0) > 0);
-
-  const header = <section className="flex items-end justify-between gap-4">
-    <div className="min-w-0"><div className="text-[13px] text-[var(--muted)]">{dateLabel}</div><h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight text-[var(--ink)] sm:text-[30px]">{d.greeting}، {d.name}</h1></div>
-    <button type="button" onClick={openPalette} aria-label="بحث سريع" className="es-iconbtn h-[38px] w-[38px] shrink-0 rounded-[12px] md:hidden"><Icon name="search" size={18} /></button>
-  </section>;
-
-  const aIn: ActionIn = { manager: mgr, reps: d.pulse.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: d.insights, morning: d.morning || null };
-
-  // the first red insight is already a «ابدأ من هنا» action
-  const firstRed = d.insights.find(x => x.tone === "red");
-  const rest = d.insights.filter(x => x !== firstRed);
-  const shownInsights = allInsights ? rest : rest.slice(0, SHOWN_INSIGHTS);
-  const insights = rest.length > 0 && <div className={`${card} mt-3 p-4`}>
-    <div className="space-y-2">{shownInsights.map((x, k) => <Link key={k} href={x.href} className={`block rounded-2xl border-r-[3px] p-3 transition hover:translate-x-[-2px] ${TONE[x.tone]}`}><div className="flex items-center gap-3"><GlyphIcon g={x.icon} chip size={18} box={34} /><div><div className="text-sm font-semibold text-[var(--ink)]">{x.title}</div><div className="mt-0.5 text-[11px] leading-5 text-[var(--muted)]">{x.text}</div></div></div></Link>)}</div>
-    {rest.length > SHOWN_INSIGHTS && <button type="button" onClick={() => setAllInsights(!allInsights)} className="mt-2 w-full py-1.5 text-center text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)]">{allInsights ? "أقل" : `عرض الكل (${rest.length})`}</button>}
-  </div>;
-
-  /* ───────── the activity, folded: the visits themselves live on /visits ───────── */
-  const activity = d.activity.length > 0 && <details className={`${card} group p-5`}>
-    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden"><h2 className="es-card-title">آخر النشاط</h2>
-      <span className="flex items-center gap-1 text-xs font-semibold text-[var(--muted)]"><span className="group-open:hidden">عرض</span><span className="hidden group-open:inline">إخفاء</span><Icon name="chevron-left" size={14} className="-rotate-90 transition group-open:rotate-90" /></span></summary>
-    <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2">{d.activity.map((a, k) => <Link key={k} href={a.href} className="flex min-w-0 items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-[var(--surface-2)]">{actIcon(a.kind)}<div className="min-w-0 flex-1 truncate text-sm"><span className="font-medium">{a.who}</span> <span className="text-[var(--muted)]" dir="auto">{a.what}</span></div><span className="shrink-0 text-[10px] text-[var(--muted)]">{rel(a.at)}</span></Link>)}</div>
-  </details>;
-
-  const gapsCard = d.gaps && d.gaps.length > 0 ? <GapsCard gaps={d.gaps} onDone={() => void load()} /> : null;
-  const plansBlock = <PlansToApprove items={plans} onDone={() => void load()} />;
-
-  return <div className="calm flex flex-col gap-4 pb-24 lg:gap-5 lg:pb-6">
+  return <div className="calm flex flex-col gap-4 pb-24 lg:pb-6">
     <style>{CALM}{DASH_STYLE}</style>
-    {header}
-    <KpiStrip team={team} reps={d.team} pending={d.pendingTotal} pendingLine={pendingLine} />
-    {/* phone: one column in reading order; desktop: two independent stacks, so a short card never leaves a hole beside a tall one */}
-    <div className="flex flex-col gap-4 lg:gap-5 xl:grid xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:items-start">
-      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
-        {team && hasSales && <div className="order-1 min-w-0 empty:hidden"><SalesTarget month={month} team={team} products={prods} owner={!mgr} /></div>}
-        <div className="order-6 min-w-0 empty:hidden"><StartHere input={aIn} today={d.today} onDone={() => void load()}>{insights}</StartHere></div>
-      </div>
-      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
-        <div className="order-2 min-w-0 empty:hidden"><RepsToday team={d.team} /></div>
-        <div className="order-3 min-w-0 empty:hidden">{plansBlock}</div>
-        <div className="order-5 min-w-0 empty:hidden"><Pulse p={d.pulse} /></div>
-        <div className="order-7 min-w-0 empty:hidden"><AdminSmartBoard /></div>
-        {gapsCard && <div className="order-8 min-w-0 empty:hidden">{gapsCard}</div>}
-        {activity && <div className="order-10 min-w-0 empty:hidden">{activity}</div>}
+    <div className="flex items-center justify-between gap-3">
+      <p className="min-w-0 text-[14px] leading-6 text-[var(--ink-soft)] sm:text-[15px]">{dateLabel}، يوم العمل {work.passed} من {work.total}</p>
+      <div className="flex shrink-0 items-center gap-2">
+        <button type="button" onClick={() => window.dispatchEvent(new Event("open-command-palette"))} aria-label="بحث سريع" className="es-iconbtn !h-11 !w-11 md:hidden"><Icon name="search" size={19} /></button>
+        <Link href="/tasks?view=full" className="es-btn-soft whitespace-nowrap !bg-[var(--surface)] md:!hidden"><Icon name="new-visit" size={19} />مهمة جديدة</Link>
       </div>
     </div>
+    {err && <p role="status" className="text-[13px] text-[var(--warn)]">تعذر التحديث، والمعروض آخر ما حُمّل.</p>}
+    {board ? <HomeBoard board={board} rows={rows} projected={projected} company={company} house={house} salesFailed={salesErr} left={work.left} kinds={kinds} kindsFailed={kindsErr}
+      coverage={cards?.doctors ? { visited: cards.doctors.visited, total: cards.doctors.total, a: classA } : null}
+      needs={homeNeeds({ manager: mgr, reps: d.pulse.today.reps, withPlan: nx, pendingTotal: d.pendingTotal, insights: d.insights, morning: d.morning || null, inbox: d.inbox })} unnamed={unnamed}
+      onPlans={() => { back.current = document.activeElement as HTMLElement | null; setPlansOpen(true); }} onReload={() => void load()} />
+      : boardErr ? <div className={`${card} p-8 text-center`}><div className="font-semibold">تعذر تحميل الفريق</div><button type="button" onClick={() => void load()} className="es-btn-accent mt-3">إعادة المحاولة</button></div>
+      : <div className="h-96 animate-pulse rounded-[22px] bg-[var(--surface)]" aria-busy="true" />}
+    <h2 className="mt-1 text-[18px] font-semibold text-[var(--ink)]">تفاصيل الشهر</h2>
+    <HomeCards month={month} today={d.today} line={line} daily={daily} team={team} products={prods} failed={salesErr} work={work} cards={cards} cardsFailed={cardsErr} reps={d.team} owner={!mgr} plansWaiting={plans?.count ?? 0} />
+    <Link href="/admin/followup" className={`${card} flex min-h-[56px] items-center justify-between gap-3 px-5 py-3.5 text-[15px] leading-6 text-[var(--ink-soft)] transition hover:bg-[var(--surface-2)]`}>
+      <span className="min-w-0"><b className="font-semibold text-[var(--ink)]">مراجعة الأسبوع</b> · تجهيز الشهر وخطط الأسبوع القادم والتنبيهات وآخر النشاط</span><Icon name="chevron-left" size={20} className="shrink-0" />
+    </Link>
+    {plansOpen && <PlansSheet items={plans?.items || []} onClose={closePlans} onDone={() => void load()} />}
     <QuickFab mgr={mgr} />
   </div>;
 }

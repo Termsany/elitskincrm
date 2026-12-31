@@ -5,6 +5,7 @@ import { coverageRows, DONE, visitCounts } from "@/lib/rep-metrics";
 import { targetsByMonth } from "@/lib/targets";
 import { reorderDue } from "@/lib/smart";
 import { classCoverage, expenseRollup, pctOf, changePct, reportEnd, salesSummary, shiftMonth, monthLabel } from "@/lib/monthly-report-core";
+import { visitClinicNameSql } from "@/lib/visit-clinic";
 
 export * from "@/lib/monthly-report-core";
 
@@ -110,7 +111,7 @@ export type MonthlyReport = NonNullable<Awaited<ReturnType<typeof monthlyReport>
  */
 async function followupStats(repId: string, m1: string, end: string, overdueBefore: string) {
   const rows = (await query<{ source: string; doctor: string; clinic: string; due: string; opened: string; closed: string | null; note: string }>(`
-    SELECT 'visit' source, d.name doctor, COALESCE(d.clinic_name,'') clinic, v.follow_up_at::date::text due, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text opened,
+    SELECT 'visit' source, d.name doctor, COALESCE(${visitClinicNameSql()},'') clinic, v.follow_up_at::date::text due, (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date::text opened,
       (LEAST(v.follow_up_done_at, (SELECT min(v2.visited_at) FROM visits v2 WHERE v2.doctor_id=v.doctor_id AND v2.sales_rep_id=v.sales_rep_id
           AND v2.visited_at>v.visited_at AND v2.status::text IN ${DONE})) AT TIME ZONE 'Asia/Riyadh')::date::text closed,
       COALESCE(v.follow_up_note,'') note

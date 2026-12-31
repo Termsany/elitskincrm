@@ -33,6 +33,8 @@ export type RequestRow = {
 export type TaskRow = {
   id: string; title: string; status: string; priority: string; due_date: string | null;
   assignee_names: string | null; creator_name: string | null; updated_at: string | Date;
+  /** A task counted from the visits: its target, the team's share so far, and the rep's own count on his list. */
+  metric_target?: number | null; progress?: number; measured?: number | null;
 };
 
 /** Task states as the reps and the admin read them, in the work hub and the full task list. */
@@ -72,7 +74,7 @@ export function taskToWorkItem(row: TaskRow, role: string, unread = 0, now = new
   const overdue = open && !!dueAt && new Date(dueAt).getTime() < now.getTime();
   return {
     key: `task:${row.id}`, type: 'task', id: row.id, title: row.title, status: row.status,
-    status_label: TASK_STATUS_LABEL[row.status] || row.status,
+    status_label: row.metric_target ? (row.measured == null ? `تُقاس تلقائيًا · ${row.progress ?? 0}%` : `${row.measured} من ${row.metric_target}`) : TASK_STATUS_LABEL[row.status] || row.status,
     priority: priorityMap[row.priority] || 'normal', due_at: dueAt, overdue,
     needs_action: role !== 'admin' && open,
     owner_name: row.assignee_names, requester_name: row.creator_name, unread,

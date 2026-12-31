@@ -35,7 +35,7 @@ export async function execInput(month: string, today: string): Promise<ExecInput
         (SELECT count(*) FROM service_requests r WHERE (${pendingServiceRequestSql("r")}) OR (${pendingHrRequestSql("r")}))::int requests`),
     Promise.all([
       query<{ name: string }>(`SELECT p.name FROM products p LEFT JOIN users u ON u.id = p.rep_id
-        WHERE p.active AND NOT COALESCE(u.active AND u.role='sales_rep', false) ORDER BY p.sort_order, p.name`),
+        WHERE p.active AND NOT COALESCE((u.active OR u.house) AND u.role='sales_rep', false) ORDER BY p.sort_order, p.name`),
       query<{ name: string }>(`SELECT p.name FROM products p LEFT JOIN daftra_products dp ON dp.id = p.daftra_product_id
         WHERE p.active AND COALESCE(dp.list_price, 0) <= 0 ORDER BY p.sort_order, p.name`),
       // daftra_sales_v has a clinic when the customer is linked (daftra_client_links or clinics.daftra_client_id)

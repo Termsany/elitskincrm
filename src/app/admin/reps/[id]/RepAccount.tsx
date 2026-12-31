@@ -6,14 +6,15 @@ import type { Balance, PayLine } from "@/lib/hr";
 import { sar } from "@/lib/fmt";
 import { fdate } from "@/app/plans/PlanParts";
 import { FIELD, Stat } from "@/components/ui";
+import HouseMove from "./HouseMove";
 import RepLifecycle from "./RepLifecycle";
 
 export type Account = { name: string; email: string; job_title: string; university: string; hire_date: string | null; iqama_expiry: string | null; salary: number };
 
 /** Owner only: the rep's sign-in, job and HR file, his leave balance and this month's pay, and stopping the account.
  *  `products` are the products he is responsible for (set in «المبيعات ← الربط», shown here read-only). */
-export default function RepAccount({ id, name, active, account, products, leave, pay, month }: {
-  id: string; name: string; active: boolean; account: Account; products: Array<{ id: string; name: string }>; leave: Balance | null; pay: PayLine | null; month: string;
+export default function RepAccount({ id, name, active, moved, account, products, leave, pay, month }: {
+  id: string; name: string; active: boolean; moved: boolean; account: Account; products: Array<{ id: string; name: string }>; leave: Balance | null; pay: PayLine | null; month: string;
 }) {
   const toast = useToast(); const router = useRouter();
   const [f, setF] = useState({ ...account, hire_date: account.hire_date || "", iqama_expiry: account.iqama_expiry || "", password: "" });
@@ -68,7 +69,9 @@ export default function RepAccount({ id, name, active, account, products, leave,
           {pay.items.length > 0 && <ul className="mt-3 space-y-1.5 border-t border-[var(--border)] pt-3">{pay.items.map(i => <li key={i.id} className="flex justify-between gap-2 text-[12.5px]"><span className="text-[var(--ink-soft)]">{i.label}</span><span className="tabular-nums text-[var(--danger)]">-{sar(i.amount)}</span></li>)}</ul>}
         </> : <p className="mt-3 text-[13px] text-[var(--muted)]">لا راتب لهذا الشهر</p>}
       </section>
-      <RepLifecycle repId={id} name={name} active={active} />
+      <HouseMove repId={id} name={name} moved={moved} />
+      {/* stopped already, and wiping or deleting him would cut records behind the moved sales */}
+      {!moved && <RepLifecycle repId={id} name={name} active={active} />}
     </div>
   </div>;
 }

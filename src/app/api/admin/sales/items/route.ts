@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/guard";
 import { query } from "@/lib/db";
+import { HOUSE_SELLS } from "@/lib/house";
 import { UUID_RE } from "@/lib/ids";
 import { riyadhToday } from "@/lib/fmt";
 import { TargetError, isOwner, productList, setDaftraLink, setProductOwner, setProductShare } from "@/lib/targets";
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
       FROM daftra_sales_v v LEFT JOIN daftra_item_products m ON m.item_key = lower(btrim(v.item)) LEFT JOIN users u ON u.id = v.rep_id
       WHERE v.month >= $1::date AND v.month < $2::date GROUP BY lower(btrim(v.item)) ORDER BY (array_agg(v.product_id))[1] IS NOT NULL, 2 DESC`, [`${year}-01-01`, `${year + 1}-01-01`]),
     productList(),
-    query<{ id: string; name: string }>("SELECT id::text id, name FROM users WHERE role='sales_rep' AND active ORDER BY name"),
+    query<{ id: string; name: string; house: boolean }>(`SELECT id::text id, name, house FROM users WHERE role='sales_rep' AND ${HOUSE_SELLS} ORDER BY house, name`),
     query<{ id: string; name: string; price: number | null; lines: number }>(`SELECT dp.id::text id, dp.name, NULLIF(dp.list_price,0)::float8 price,
         COALESCE(n.lines, 0)::int lines
       FROM daftra_products dp LEFT JOIN (SELECT product_id, count(*) lines FROM daftra_invoice_items GROUP BY product_id) n ON n.product_id = dp.id

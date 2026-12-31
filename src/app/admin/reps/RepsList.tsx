@@ -13,9 +13,11 @@ import type { SetupStatus } from "@/lib/device-status";
 const attention = (r: RepRow) => r.active && ((r.score !== null && r.score < 60) || r.pending > 0 || (!!r.a && r.a.done < r.a.need));
 
 /** «المناديب»: every rep's today, week, month score and target on one list, with his phone setup; the owner also adds reps here. */
-export default function RepsList({ rows, canAdd, devices }: { rows: RepRow[]; canAdd: boolean; devices: Record<string, SetupStatus> }) {
+export default function RepsList({ rows: all, canAdd, devices }: { rows: RepRow[]; canAdd: boolean; devices: Record<string, SetupStatus> }) {
   const [q, setQ] = useState(""); const [filter, setFilter] = useState<"active" | "attention" | "stopped">("active");
   const [adding, setAdding] = useState(false);
+  // an account whose sales went to eliteSkin is out of the lists and counts; it stays reachable in the line under them
+  const rows = useMemo(() => all.filter(r => !r.moved), [all]), gone = all.filter(r => r.moved);
   const active = rows.filter(r => r.active);
   const shown = useMemo(() => rows.filter(r => (filter === "stopped" ? !r.active : filter === "attention" ? attention(r) : r.active)
     && (!q.trim() || `${r.name} ${r.email} ${r.product || ""}`.toLowerCase().includes(q.trim().toLowerCase()))), [rows, q, filter]);
@@ -64,6 +66,10 @@ export default function RepsList({ rows, canAdd, devices }: { rows: RepRow[]; ca
         </Link></li>)}</ul>
       {!shown.length && <p className="p-6 text-center text-sm text-[var(--muted)]">{filter === "attention" ? "لا أحد بحاجة إلى متابعة الآن" : "لا توجد نتائج"}</p>}
     </section>
+    {gone.length > 0 && <details className="group px-2 text-[13px] text-[var(--muted)]">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl px-2 transition hover:text-[var(--ink)]">حسابات منقولة إلى eliteSkin ({gone.length})</summary>
+      <ul className="flex flex-wrap gap-2 px-2 pb-2">{gone.map(r => <li key={r.id}><Link href={`/admin/reps/${r.id}${canAdd ? "?tab=account" : ""}`} className="es-btn-soft"><bdi>{r.name}</bdi></Link></li>)}</ul>
+    </details>}
   </div>;
 }
 

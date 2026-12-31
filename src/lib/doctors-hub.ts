@@ -5,9 +5,10 @@ import { openFollowupsSql } from "@/lib/followups-sql";
 import { pausedSql } from "@/lib/doctor-pauses";
 import { hotProducts } from "@/lib/doctor-stages";
 import { riyadhToday } from "@/lib/riyadh-day";
+import { doctorClinicsSql, type DoctorClinic } from "@/lib/visit-clinic";
 
 export type HubDoctor = {
-  id: string; name: string; clinic_name: string | null; clinic_id: string | null; city: string | null; specialty: string | null; classification: string | null;
+  id: string; name: string; clinic_name: string | null; clinic_id: string | null; /** all his clinics when he has more than one */ clinics: DoctorClinic[] | null; city: string | null; specialty: string | null; classification: string | null;
   phone: string | null; email: string | null; status: string | null; gap_days: number | null;
   visits: number; completed: number; total_visits: number; last_visit: string | null; last_rep: string | null; last_note: string | null;
   days_since: number | null; next_follow_up: string | null; samples: number; orders: number; presented: number; interested: number; not_interested: number;
@@ -52,7 +53,7 @@ export async function hubDoctors(u: { id: string; role: string }, days: number, 
         WHERE v.visited_at > now() - interval '180 days' ORDER BY v.doctor_id, pp.product_id, v.visited_at DESC) r GROUP BY doctor_id),
     nextplan AS (SELECT pi.doctor_id, min(pi.planned_date)::text in_plan_next FROM plan_items pi JOIN plans p ON p.id=pi.plan_id
       WHERE p.status::text<>'rejected' AND pi.planned_date >= (now() AT TIME ZONE 'Asia/Riyadh')::date ${planRep} GROUP BY pi.doctor_id)
-    SELECT d.id, d.name, d.clinic_name, d.clinic_id, d.city, d.specialty, d.classification, d.phone, d.email, d.status,
+    SELECT d.id, d.name, d.clinic_name, d.clinic_id, ${doctorClinicsSql()} clinics, d.city, d.specialty, d.classification, d.phone, d.email, d.status,
       ${gapSql()} gap_days,
       COALESCE(a.visits,0) visits, COALESCE(a.completed,0) completed, COALESCE(a.total_visits,0) total_visits, a.last_visit, l.last_rep, l.last_note,
       CASE WHEN a.last_visit IS NULL THEN NULL ELSE ((now() AT TIME ZONE 'Asia/Riyadh')::date - (a.last_visit AT TIME ZONE 'Asia/Riyadh')::date) END days_since,

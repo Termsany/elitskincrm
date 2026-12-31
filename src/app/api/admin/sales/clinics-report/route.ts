@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/session";
 import { query } from "@/lib/db";
 import { riyadhToday } from "@/lib/fmt";
 import { convert, type Basis } from "@/lib/targets-core";
+import { visitClinicSql } from "@/lib/visit-clinic";
 
 export async function GET(req: Request) {
   const u = await getCurrentUser();
@@ -36,20 +37,19 @@ export async function GET(req: Request) {
       ),
 
       query<{ clinic_id: string; clinic_name: string; rep_name: string; product_name: string; total_units: string }>(
-        `SELECT d.clinic_id::text as clinic_id, COALESCE(c.name, d.clinic_name) as clinic_name,
+        `SELECT c.id::text as clinic_id, c.name as clinic_name,
                 u.name as rep_name, p.name as product_name,
                 SUM(vi.quantity)::int as total_units
          FROM visit_items vi
          JOIN visits v ON v.id = vi.visit_id
          JOIN doctors d ON d.id = v.doctor_id
-         LEFT JOIN clinics c ON c.id = d.clinic_id
+         JOIN clinics c ON c.id = ${visitClinicSql()}
          JOIN users u ON u.id = v.sales_rep_id
          LEFT JOIN products p ON p.id = vi.product_id
          WHERE vi.kind = 'sample'
-           AND d.clinic_id IS NOT NULL
            AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date >= $1::date
            AND (v.visited_at AT TIME ZONE 'Asia/Riyadh')::date < $2::date
-         GROUP BY d.clinic_id, c.name, d.clinic_name, u.name, p.name
+         GROUP BY c.id, c.name, u.name, p.name
          ORDER BY total_units DESC`,
         [from, to]
       ),

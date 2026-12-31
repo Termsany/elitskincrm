@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { query, transaction } from "@/lib/db";
 import { riyadhToday } from "@/lib/riyadh-day";
 import { paceStatus } from "@/lib/pace-rules";
+import { HOUSE_SELLS, WITH_PRODUCTS } from "@/lib/house";
 import { ownerAt, ownerHistory, recordOwner } from "@/lib/owner-history";
 import {
   EPS, convert, gap, inBasis, isBasis, monthEnd, monthLockedFor, monthsOf, planYear, prevMonth, sumIn, workDays,
@@ -47,7 +48,7 @@ const ZERO: Both = { amount: 0, units: 0 };
 /** Active products with their owner rep and Daftra price (null = «بلا سعر في دفترة»). With repId: that rep's products. */
 export async function productList(repId: string | null = null, opts: { inactive?: boolean } = {}): Promise<ProductInfo[]> {
   const r = await query<{ id: string; name: string; color: string; rep_id: string | null; rep_name: string | null; rep_active: boolean; price: number | null; daftra_product_id: string | null; daftra_name: string | null; shared_rep_id: string | null; shared_rep_name: string | null; shared_pct: number | null }>(`
-    SELECT p.id::text id, p.name, p.color, p.rep_id::text rep_id, u.name rep_name, COALESCE(u.active AND u.role='sales_rep', false) rep_active,
+    SELECT p.id::text id, p.name, p.color, p.rep_id::text rep_id, u.name rep_name, COALESCE((u.active OR u.house) AND u.role='sales_rep', false) rep_active,
       p.shared_rep_id::text shared_rep_id, (SELECT s.name FROM users s WHERE s.id = p.shared_rep_id) shared_rep_name, p.shared_pct::float8 shared_pct,
       NULLIF(dp.list_price, 0)::float8 price, p.daftra_product_id::text daftra_product_id, dp.name daftra_name
     FROM products p LEFT JOIN users u ON u.id = p.rep_id LEFT JOIN daftra_products dp ON dp.id = p.daftra_product_id
@@ -72,10 +73,10 @@ export async function repProductNames(ids: string[]): Promise<Map<string, string
   return new Map(r.rows.map(x => [x.rep_id, x.names]));
 }
 
-/** «الربط»: the owner puts one rep on a product (null = nobody). Owner only. */
+/** «الربط»: the owner puts one rep, or eliteSkin (lib/house), on a product (null = nobody). Owner only. */
 export async function setProductOwner(actor: Actor, productId: string, repId: string | null) {
   if (!isOwner(actor)) throw new TargetError("غير مسموح", 403);
-  if (repId && !(await query("SELECT 1 FROM users WHERE id=$1 AND role='sales_rep' AND active", [repId])).rowCount) throw new TargetError("المندوب غير موجود", 404);
+  if (repId && !(await query(`SELECT 1 FROM users WHERE id=$1 AND role='sales_rep' AND ${HOUSE_SELLS}`, [repId])).rowCount) throw new TargetError("المندوب غير موجود", 404);
   // the owner and its history change together: the months before this one keep their owner (targets for «المالية»)
   await transaction(async c => {
     // a share needs an owner, and the owner cannot also be the second rep
@@ -194,9 +195,9 @@ export async function annualByRep(year: number, ids: string[] | null = null): Pr
   return out;
 }
 
-/** The team's month targets of a year in money: month (YYYY-MM) → the sum of the active reps' month targets, as on /sales. */
+/** The team's month targets of a year in money: month (YYYY-MM) → the sum of the active reps' month targets and eliteSkin's, as on /sales. */
 export async function companyMonthTargets(year: number): Promise<Map<string, number>> {
-  const reps = (await query<{ id: string }>("SELECT id::text id FROM users WHERE role='sales_rep' AND active")).rows.map(r => r.id);
+  const reps = (await query<{ id: string }>(`SELECT id::text id FROM users WHERE role='sales_rep' AND ${HOUSE_SELLS}`)).rows.map(r => r.id);
   const t = await repTargets(reps, monthsOf(year));
   return new Map([...t].map(([m, byRep]) => [m, Math.round([...byRep.values()].reduce((s, b) => s + (b.amount ?? 0), 0))]));
 }
@@ -446,10 +447,10 @@ export async function clinicInvoices(repId: string, clinicId: string, from: stri
   return r.rows.map(x => ({ ...x, amount: n(x.amount), units: n(x.units) }));
 }
 
-/** «الفريق»: one row per active rep — target to date, sales, shortfall, and whether his split is complete. */
+/** «الفريق»: one row per active rep — target to date, sales, shortfall, and whether his split is complete — then eliteSkin (`house`) when it has a sale or a target. */
 export async function teamView(period: Period, today = riyadhToday()) {
   const months = periodMonths(period), [from, to] = periodRange(period);
-  const reps = (await query<{ id: string; name: string }>("SELECT id::text id, name FROM users WHERE role='sales_rep' AND active ORDER BY name")).rows;
+  const reps = (await query<{ id: string; name: string; house: boolean }>(`SELECT id::text id, name, house FROM users WHERE role='sales_rep' AND ${HOUSE_SELLS} ORDER BY name`)).rows;
   const ids = reps.map(r => r.id);
   const products = await productList();
   const year = Number(months[0].slice(0, 4)), cur = today.slice(0, 7);
@@ -483,12 +484,13 @@ export async function teamView(period: Period, today = riyadhToday()) {
     const due = sm.target_to_date.amount ?? 0, got = sm.sales.amount ?? 0;
     const pct = due > 0 ? Math.round(got / due * 100) : null;
     return {
-      rep_id: r.id, name: r.name, products: mine.map(p => p.name), target: sm.target, target_to_date: sm.target_to_date, sales: sm.sales,
+      rep_id: r.id, name: r.name, house: r.house, products: mine.map(p => p.name), target: sm.target, target_to_date: sm.target_to_date, sales: sm.sales,
       shortfall: r2(Math.max(0, due - got)), pct, status: due > 0 ? paceStatus(pct) : "none" as const,
       projected: sm.projected, projected_pct: sm.projected_pct,
       split: { complete: !missing.length && mine.some(p => plans.get(p.id)!.annual), missing, targeted: mine.some(p => plans.get(p.id)!.annual) },
     };
-  }).sort((a, b) => b.shortfall - a.shortfall);
+  }).filter(r => !r.house || r.products.length > 0 || (r.target.amount ?? 0) > 0 || (r.target.units ?? 0) > 0 || (r.sales.amount ?? 0) !== 0)
+    .sort((a, b) => Number(a.house) - Number(b.house) || b.shortfall - a.shortfall);
   const total = rows.reduce((s, r) => ({ target: add(s.target, r.target), due: add(s.due, r.target_to_date), sales: add(s.sales, r.sales) }), { target: ZERO, due: ZERO, sales: ZERO });
   // One team figure everywhere (the same as sales-pace's team.actual): the sales credited to a rep, active or not.
   // A rep who left keeps the sales of the months whose attribution is frozen; `company` adds the sales with no rep.
@@ -803,9 +805,9 @@ export type RepMonthGoal = {
   /** his products with a units target this month and no Daftra price: their money is not in `target` */
   unpriced: string[];
 };
-/** Every active rep's month: target (the sum of his products), Daftra sales so far, % of the target, and the daily need (Sun–Thu, minus his leave). */
+/** Every active rep's month (and eliteSkin's while it has products): target (the sum of his products), Daftra sales so far, % of the target, and the daily need (Sun–Thu, minus his leave). */
 export async function repMonthGoals(month: string, today = riyadhToday()) {
-  const reps = (await query<{ id: string; name: string }>("SELECT id::text id, name FROM users WHERE role='sales_rep' AND active ORDER BY name")).rows;
+  const reps = (await query<{ id: string; name: string }>(`SELECT id::text id, name FROM users u WHERE role='sales_rep' AND ${WITH_PRODUCTS} ORDER BY house, name`)).rows;
   const ids = reps.map(r => r.id), from = `${month}-01`, to = monthEnd(month);
   const [targets, sales, off, products] = await Promise.all([repTargets(ids, [month]), from <= today ? salesRows(from, cap(to, today), ids) : Promise.resolve([] as SaleRow[]), leaveDays(ids, from, to), productList()]);
   const noPrice = await unpricedTargets(month, month, products);
@@ -832,7 +834,7 @@ export async function setRepMonth(actor: Actor, b: { rep_id: unknown; month: unk
   if (!isOwner(actor)) throw new TargetError("الأهداف يحددها المالك فقط", 403);
   const rep = uuid(b.rep_id), month = monthKey(b.month), year = Number(month.slice(0, 4)), amount = num(b.amount), dry = b.dry === true;
   if (amount <= 0) throw new TargetError("اكتب هدفًا أكبر من صفر");
-  const who = (await query<{ name: string }>("SELECT name FROM users WHERE id=$1 AND role='sales_rep' AND active", [rep])).rows[0];
+  const who = (await query<{ name: string }>(`SELECT name FROM users WHERE id=$1 AND role='sales_rep' AND ${HOUSE_SELLS}`, [rep])).rows[0];
   if (!who) throw new TargetError("المندوب غير موجود", 404);
   const mine = (await productList(rep)).sort((x, y) => x.id.localeCompare(y.id));
   if (!mine.length) throw new TargetError(`${who.name} غير مسؤول عن أي منتج — حدّده في «الربط»`, 409);

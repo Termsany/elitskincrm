@@ -1,18 +1,21 @@
 "use client";
 /**
- * Offline outbox (browser IndexedDB) for the rep's expenses and HR requests: saved on the device with no connection,
+ * Offline outbox (browser IndexedDB) for the rep's expenses, HR requests and product presentations: saved on the device with no connection,
  * sent by itself when the connection is back. Photos and PDFs are kept as files, so localStorage's size limit does not
  * apply. Each item carries a key the server remembers, so sending it twice never makes two (see migration 102).
  * Same rules as the visits queue (lib/idempotency-queue): 2xx → done; 401 → wait for sign-in; other 4xx → failed, with
  * the server's reason, shown to the rep; network / 5xx → try again later.
  */
 import { classifyOfflineResponse } from "@/lib/idempotency-queue";
+import { currentAccount } from "@/lib/offline-account";
 
-export type OutboxKind = "expense" | "hr";
+export type OutboxKind = "expense" | "hr" | "detailing";
 export type OutboxFile = { name: string; type: string; blob: Blob };
 export type OutboxItem = {
   key: string; kind: OutboxKind; label: string; at: string;
   payload: Record<string, string | number | boolean | null>;
+  /** presentations: the account that showed it; it waits while another rep is signed in on the same iPad */
+  account?: string;
   files: OutboxFile[];
   /** set when the expense itself reached the server and only receipts are left */
   serverId?: string;
@@ -69,6 +72,13 @@ const reasonOf = async (r: Response) => {
 async function send(item: OutboxItem): Promise<boolean> {
   let r: Response;
   try {
+    if (item.kind === "detailing") {
+      r = await fetch("/api/detailing", { method: "POST", headers: { "content-type": "application/json", ...(item.account ? { "x-es-account": item.account } : {}) }, body: String(item.payload.body) });
+      const c = classifyOfflineResponse(r.status, r.redirected, r.status === 409 ? await r.json().catch(() => null) : undefined);
+      // a refused record is dropped: there is nothing in it the rep could correct
+      if (c !== "success" && c !== "quarantine") return false;
+      await removeFromOutbox(item.key); return true;
+    }
     if (item.kind === "expense") {
       if (!item.serverId) {
         r = await fetch("/api/expenses", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...item.payload, client_key: item.key }) });
@@ -110,12 +120,27 @@ export function flushOutbox(): Promise<number> {
     if (typeof navigator !== "undefined" && !navigator.onLine) return 0;
     let sent = 0;
     for (const item of await listOutbox()) {
-      if (item.failed) continue;
+      if (item.failed || (item.account && item.account !== currentAccount()?.id)) continue;
       const before = item.key;
-      if (!(await send(item))) break;
-      if (!(await listOutbox()).some(i => i.key === before && i.failed)) sent++;
+      if (!(await send(item))) { if (item.kind === "detailing") continue; break; } // a presentation never holds back an expense or a request
+      // presentations go quietly: the rep never asked for them to be sent
+      if (item.kind !== "detailing" && !(await listOutbox()).some(i => i.key === before && i.failed)) sent++;
     }
     return sent;
   })().finally(() => { flushing = null; });
   return flushing;
+}
+
+/** Keeps a finished presentation on the device, then sends it: with no connection it goes by itself later, once. */
+export async function saveDetailing(record: Record<string, unknown>) {
+  const key = newKey(), body = JSON.stringify({ ...record, clientKey: key });
+  try {
+    await addToOutbox({ key, kind: "detailing", label: "عرض منتج", payload: { body }, files: [], account: currentAccount()?.id });
+  } catch {
+    // the device cannot store it (full or private mode): one direct try
+    await fetch("/api/detailing", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive: true }).catch(() => {});
+    return;
+  }
+  // a send already running took its list before this one was added: wait for it, then send again
+  await flushOutbox(); await flushOutbox();
 }

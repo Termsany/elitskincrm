@@ -23,8 +23,8 @@ export const VISITED_DAYS = 180;
 type Product = { id: string; name: string; rep_id: string | null; shared_rep_id: string | null; active: boolean };
 /** A rep works with the products he owns or shares (the shared product's second rep). */
 const worksWith = (p: Product, rep: string) => p.rep_id === rep || p.shared_rep_id === rep;
-type Doc = { id: string; name: string; clinic_id: string | null; clinic: string | null; city: string; cls: string | null; active: boolean };
-type Ev = { k: "p" | "s"; doctor_id: string; product_id: string; day: string; reaction: Reaction | null; units: number };
+type Doc = { id: string; name: string; clinic_id: string | null; /** the main clinic and the others */ clinic_ids: string[]; clinic: string | null; city: string; cls: string | null; active: boolean };
+type Ev = { k: "p" | "s"; doctor_id: string; product_id: string; day: string; reaction: Reaction | null; units: number; clinic_id: string | null };
 type Opts = { today: string; buysFrom: string; owner?: string | null; doctor?: string; visitsFrom?: string };
 
 const key = (a: string, b: string) => `${a}|${b}`;
@@ -37,15 +37,15 @@ async function loadFacts(o: Opts) {
   const w = evW.map(x => ` AND ${x}`).join("");
   const buy: unknown[] = [o.buysFrom, o.today];
   let buyW = "";
-  if (o.doctor) { buy.push(o.doctor); buyW += ` AND c.id=(SELECT d.clinic_id FROM doctors d WHERE d.id=$${buy.length}::uuid)`; }
+  if (o.doctor) { buy.push(o.doctor); buyW += ` AND c.id IN (SELECT k.clinic_id FROM doctor_clinic_links k WHERE k.doctor_id=$${buy.length}::uuid)`; }
   let own = "";
   if (o.owner) { buy.push(o.owner); own = ` AND s.product_id IN (SELECT p.id FROM products p WHERE p.rep_id=$${buy.length}::uuid OR p.shared_rep_id=$${buy.length}::uuid)`; }
   const [products, doctors, events, buys, visits] = await Promise.all([
     query<Product>("SELECT id::text id, name, rep_id::text rep_id, shared_rep_id::text shared_rep_id, active FROM products ORDER BY sort_order, name"),
-    query<Doc>(`SELECT d.id::text id, d.name, d.clinic_id::text clinic_id, COALESCE(c.name, NULLIF(btrim(d.clinic_name), '')) clinic,
+    query<Doc>(`SELECT d.id::text id, d.name, d.clinic_id::text clinic_id, ARRAY(SELECT k.clinic_id::text FROM doctor_clinic_links k WHERE k.doctor_id=d.id) clinic_ids, COALESCE(c.name, NULLIF(btrim(d.clinic_name), '')) clinic,
         COALESCE(NULLIF(btrim(d.city), ''), NULLIF(btrim(c.city), ''), '') city, NULLIF(upper(btrim(d.classification)), '') cls, COALESCE(d.status, 'active')='active' active
       FROM doctors d LEFT JOIN clinics c ON c.id=d.clinic_id ${o.doctor ? "WHERE d.id=$1::uuid" : ""}`, o.doctor ? [o.doctor] : []),
-    query<Ev>(`SELECT x.k, v.doctor_id::text doctor_id, x.product_id::text product_id, ${visitDay()}::text AS day, x.reaction, x.units FROM (
+    query<Ev>(`SELECT x.k, v.doctor_id::text doctor_id, x.product_id::text product_id, ${visitDay()}::text AS day, x.reaction, x.units, v.clinic_id::text clinic_id FROM (
         SELECT 'p' k, pp.visit_id, pp.product_id, pp.reaction, 0 units FROM visit_presented_products pp
         UNION ALL SELECT 's', vi.visit_id, vi.product_id, NULL, vi.quantity FROM visit_items vi WHERE vi.kind='sample' AND vi.approval_status<>'rejected'
       ) x JOIN visits v ON v.id=x.visit_id WHERE ${isDone()}${w} ORDER BY v.visited_at`, ev),
@@ -61,13 +61,14 @@ async function loadFacts(o: Opts) {
   const pres = new Map<string, PairFacts["pres"]>(), samples = new Map<string, SampleLine[]>(), bought = new Map<string, Buy[]>(), linked = new Set<string>();
   for (const e of events.rows) {
     if (e.k === "p") push(pres, key(e.doctor_id, e.product_id), { day: e.day, reaction: e.reaction! });
-    else push(samples, key(e.doctor_id, e.product_id), { doctor_id: e.doctor_id, day: e.day, units: Number(e.units) });
+    else push(samples, key(e.doctor_id, e.product_id), { doctor_id: e.doctor_id, day: e.day, units: Number(e.units), clinic_id: e.clinic_id });
   }
   for (const b of buys.rows) { linked.add(b.clinic_id); if (b.product_id && b.day) push(bought, key(b.clinic_id, b.product_id), { day: b.day, value: Number(b.value) }); }
   const seen = new Map<string, Map<string, string[]>>();
   for (const v of visits.rows) { const m = seen.get(v.rep) || new Map<string, string[]>(); push(m, v.doctor_id, v.day); seen.set(v.rep, m); }
   const docs = new Map(doctors.rows.map(d => [d.id, d]));
-  const buysOf = (doctorId: string, productId: string) => { const c = docs.get(doctorId)?.clinic_id; return c ? bought.get(key(c, productId)) ?? [] : []; };
+  const buysOf = (doctorId: string, productId: string) =>
+    (docs.get(doctorId)?.clinic_ids ?? []).flatMap(c => bought.get(key(c, productId)) ?? []).sort((a, b) => a.day.localeCompare(b.day));
   return {
     products: new Map(products.rows.map(p => [p.id, p])), docs, pres, samples, linked, seen,
     pair: (doctorId: string, productId: string): PairFacts => ({
@@ -83,10 +84,14 @@ async function loadFacts(o: Opts) {
       const groups = new Map<string, { clinic_id: string; product_id: string; lines: SampleLine[] }>();
       let unlinked = 0;
       for (const [k, lines] of samples) {
-        const [doctorId, productId] = k.split("|"), c = docs.get(doctorId)?.clinic_id;
-        if (!c || !linked.has(c)) { unlinked += lines.reduce((s, l) => s + l.units, 0); continue; }
-        const g = groups.get(key(c, productId)) || { clinic_id: c, product_id: productId, lines: [] };
-        g.lines.push(...lines); groups.set(key(c, productId), g);
+        const [doctorId, productId] = k.split("|"), main = docs.get(doctorId)?.clinic_id;
+        // a sample is judged by the orders of the clinic it was given in
+        for (const l of lines) {
+          const c = l.clinic_id ?? main;
+          if (!c || !linked.has(c)) { unlinked += l.units; continue; }
+          const g = groups.get(key(c, productId)) || { clinic_id: c, product_id: productId, lines: [] };
+          g.lines.push(l); groups.set(key(c, productId), g);
+        }
       }
       const out: Array<Judged & { clinic_id: string; product_id: string }> = [];
       for (const g of groups.values()) for (const a of groupAttempts(g.lines)) out.push({ ...judge(a, bought.get(key(g.clinic_id, g.product_id)) ?? [], today), clinic_id: g.clinic_id, product_id: g.product_id });
@@ -106,7 +111,7 @@ export async function doctorStages(doctorId: string, today: string, owner: strin
   const f = await loadFacts({ today, doctor: doctorId, owner, buysFrom: addDays(today, -BUY_DAYS) });
   const d = f.docs.get(doctorId);
   return {
-    linked: !!d?.clinic_id && f.linked.has(d.clinic_id),
+    linked: !!d?.clinic_ids.some(c => f.linked.has(c)),
     products: activeProducts(f, owner).map(p => { const x = f.pair(doctorId, p.id); return { product_id: p.id, name: p.name, stage: stageAt(x, today), action: nextAction(x, today)?.action ?? null }; }),
   };
 }
@@ -116,8 +121,8 @@ export async function hotProducts(owner: string | null, today: string): Promise<
   const f = await loadFacts({ today, owner, buysFrom: addDays(today, -BUY_DAYS) });
   const best = new Map<string, { day: string; name: string }>();
   for (const k of f.pres.keys()) {
-    const [doctorId, productId] = k.split("|"), p = f.products.get(productId), c = f.docs.get(doctorId)?.clinic_id;
-    if (!p || !c || !f.linked.has(c)) continue;
+    const [doctorId, productId] = k.split("|"), p = f.products.get(productId);
+    if (!p || !f.docs.get(doctorId)?.clinic_ids.some(c => f.linked.has(c))) continue;
     const x = f.pair(doctorId, productId);
     if (!isHot(x, today)) continue;
     const day = x.pres.at(-1)!.day;
@@ -148,6 +153,25 @@ export async function salesOpportunities(today: string): Promise<Opportunity[]> 
     if (b && sampleNearing(a, today)) out.push({ ...b, type: "sample", since: a.first, days_left: a.days_left ?? 0 });
   }
   return out.sort((a, b) => b.since.localeCompare(a.since));
+}
+
+/**
+ * «زيارات كثيرة بلا تقدم»: active doctor and product pairs whose last `n` presentations all read «مهتم», with no sample given
+ * and nothing bought (the stage has stood at «مهتم» for n visits). Each belongs to the product's owner.
+ */
+export async function stuckPairs(today: string, n: number) {
+  const [f, reps] = await Promise.all([loadFacts({ today, buysFrom: addDays(today, -BUY_DAYS) }), query<{ id: string; name: string }>("SELECT id::text id, name FROM users")]);
+  const repName = new Map(reps.rows.map(r => [r.id, r.name]));
+  const out: Array<{ doctor_id: string; product: string; rep_id: string | null; rep: string | null; visits: number; since: string; last: string }> = [];
+  for (const k of f.pres.keys()) {
+    const [doctorId, productId] = k.split("|"), d = f.docs.get(doctorId), p = f.products.get(productId);
+    if (!d?.active || !p?.active) continue;
+    const x = f.pair(doctorId, productId), pres = x.pres.filter(e => e.day <= today), tail = pres.slice(-n);
+    if (tail.length < n || tail.some(e => e.reaction !== "interested") || stageAt(x, today) !== "interested") continue;
+    let run = 0; for (let i = pres.length - 1; i >= 0 && pres[i].reaction === "interested"; i--) run++;
+    out.push({ doctor_id: doctorId, product: p.name, rep_id: p.rep_id, rep: repName.get(p.rep_id ?? "") ?? null, visits: run, since: pres[pres.length - run].day, last: pres.at(-1)!.day });
+  }
+  return out.sort((a, b) => b.visits - a.visits || a.since.localeCompare(b.since));
 }
 
 /* ───────────────────────── the rep's «المتابعة» ───────────────────────── */
@@ -241,7 +265,7 @@ export async function repSamples(repId: string, from: string, to: string, today:
 
 /** «العينات»: per rep (product owner), per product, and the doctors who take samples without ordering. */
 export async function teamSamples(from: string, to: string, today: string) {
-  const [{ f, list, unlinked }, reps] = await Promise.all([judgedSamples(from, to, today), query<{ id: string; name: string }>("SELECT id::text id, name FROM users WHERE role='sales_rep' ORDER BY name")]);
+  const [{ f, list, unlinked }, reps] = await Promise.all([judgedSamples(from, to, today), query<{ id: string; name: string }>("SELECT id::text id, name FROM users WHERE role='sales_rep' AND NOT house ORDER BY name")]);
   const repName = new Map(reps.rows.map(r => [r.id, r.name]));
   const group = <K extends string>(by: (a: (typeof list)[number]) => K) => { const m = new Map<K, typeof list>(); for (const a of list) push(m, by(a), a); return m; };
   const byDoctor = group(a => a.doctor_id);
