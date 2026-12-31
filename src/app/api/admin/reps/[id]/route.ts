@@ -23,7 +23,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const { password, ...d } = parsed.data;
   const sets: string[] = [], vals: unknown[] = [];
   for (const [k, v] of Object.entries(d)) { vals.push(k === "email" ? String(v).toLowerCase() : v === "" && (k === "hire_date" || k === "iqama_expiry") ? null : v); sets.push(`${k}=$${vals.length}`); }
-  if (password) { vals.push(await hashPassword(password)); sets.push(`password_hash=$${vals.length}`); }
+  if (password) { vals.push(await hashPassword(password)); sets.push(`password_hash=$${vals.length}`, "password_expires_at=NULL"); }
   if (!sets.length) return NextResponse.json({ error: "لا تغييرات" }, { status: 400 });
   const client = await pool.connect();
   try {

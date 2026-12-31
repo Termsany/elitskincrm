@@ -16,7 +16,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const { user: u, denied } = await requireUser();
   if (denied) return denied;
   const { id } = await params;
-  const b = await req.json().catch(() => ({})) as { is_default?: boolean; name?: string };
+  const b = (await req.json().catch(() => null) ?? {}) as { is_default?: boolean; name?: string };
   const a = UUID_RE.test(id) ? (await query(`SELECT kind FROM document_assets WHERE id=$1 AND owner_id=$2 AND active`, [id, u.id])).rows[0] : null;
   if (!a) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
   if (b.is_default) { await query(`UPDATE document_assets SET is_default=(id=$1) WHERE owner_id=$2 AND kind=$3`, [id, u.id, a.kind]); }

@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
+import { badId, validIds } from "@/lib/ids";
 import { requireAdmin } from "@/lib/guard";
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { denied } = await requireAdmin();
   if (denied) return denied;
+  if(!validIds(await params))return badId();
   const { id } = await params; const body = await req.json().catch(()=>null) as Record<string, unknown>|null;
   if (!body) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
   const sets:string[]=[];const vals:unknown[]=[];let i=1;
@@ -17,5 +19,5 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 }
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { denied } = await requireAdmin();
-  if (denied) return denied;const{id}=await params;const used=await query(`SELECT EXISTS(SELECT 1 FROM products WHERE id=$1 AND rep_id IS NOT NULL) OR EXISTS(SELECT 1 FROM visit_items WHERE product_id=$1) OR EXISTS(SELECT 1 FROM sales_targets WHERE product_id=$1) used`,[id]);if(used.rows[0]?.used){await query("UPDATE products SET active=false WHERE id=$1",[id]);return NextResponse.json({ok:true,action:"deactivated"});}await query("DELETE FROM products WHERE id=$1",[id]);return NextResponse.json({ok:true,action:"deleted"});
+  if (denied) return denied;if(!validIds(await params))return badId();const{id}=await params;const used=await query(`SELECT EXISTS(SELECT 1 FROM products WHERE id=$1 AND rep_id IS NOT NULL) OR EXISTS(SELECT 1 FROM visit_items WHERE product_id=$1) OR EXISTS(SELECT 1 FROM sales_targets WHERE product_id=$1) used`,[id]);if(used.rows[0]?.used){await query("UPDATE products SET active=false WHERE id=$1",[id]);return NextResponse.json({ok:true,action:"deactivated"});}await query("DELETE FROM products WHERE id=$1",[id]);return NextResponse.json({ok:true,action:"deleted"});
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/guard";
+import { UUID_RE } from "@/lib/ids";
 import { query } from "@/lib/db";
 import { csvSafe } from "@/lib/csv";
 import { PLAN_STATUS, planPeriodLabel } from "@/lib/plan-week-core";
@@ -9,7 +10,7 @@ export async function GET(req: Request){
   if (denied) return denied;
   const { searchParams }=new URL(req.url);
   const id=searchParams.get("id");
-  if(!id) return NextResponse.json({error:"اختر الخطة"},{status:400});
+  if(!id || !UUID_RE.test(id)) return NextResponse.json({error:"اختر الخطة"},{status:400});
   const plan=await query(`SELECT p.*, p.period_start::text period_start, p.period_end::text period_end, p.status::text status, p.period::text period, u.name user_name FROM plans p JOIN users u ON u.id=p.user_id WHERE p.id=$1`,[id]);
   if(!plan.rows[0]) return NextResponse.json({error:"غير موجود"},{status:404});
   if(user.role!=="admin" && String(plan.rows[0].user_id)!==user.id) return NextResponse.json({error:"غير مسموح"},{status:403});
