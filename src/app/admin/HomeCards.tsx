@@ -1,10 +1,11 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { useCallback } from "react";
 import { num } from "@/lib/fmt";
 import { paceStatus } from "@/lib/pace-rules";
 import { monthNeed, teamLine } from "@/lib/home-core";
 import type { HomeCardsData } from "@/lib/home-cards";
 import { Icon } from "@/components/Icon";
+import { Roll } from "@/components/Roll";
 import Sheet, { btnSoft } from "@/components/Sheet";
 import { DoctorsDetails, PlanDetails, SamplesDetails, TasksDetails, TodayDetails } from "./HomeDetails";
 import { PaceChart } from "./PaceChart";
@@ -15,22 +16,25 @@ export type Card = "today" | "doctors" | "sales" | "plan" | "samples" | "tasks";
 type Mini = { label: string; value: string; warn?: boolean };
 type View = { key: Card; title: string; icon: string; look: keyof typeof LOOK; value: string; sub: string; pct: number | null; due?: number | null; bar?: string; mini: Mini[] };
 
-/** The plan bar tells how the month is going, by the same lines as a rep's state: 80% and over on track, 50% and over needs follow-up, under that at risk. */
-const planBar = (pct: number | null) => pct === null ? undefined : pct >= 80 ? "var(--accent-strong)" : pct >= 50 ? "var(--gold)" : "var(--danger)";
-
 const LOOK = {
-  teal: { tile: "bg-[var(--accent-soft)] text-[var(--accent-text)]", bar: "var(--accent-strong)" },
-  navy: { tile: "bg-[color-mix(in_oklab,var(--navy)_14%,var(--surface))] text-[var(--navy)]", bar: "var(--navy)" },
-  gold: { tile: "bg-[var(--gold-soft)] text-[#7d5f22]", bar: "var(--gold)" },
+  teal: { tile: "bg-[var(--chip-ok)] text-[var(--chip-ok-ink)]", bar: "color-mix(in oklab, var(--accent-strong) 82%, var(--page))" },
+  navy: { tile: "bg-[color-mix(in_oklab,#7f9db6_34%,transparent)] text-[var(--ink)]", bar: "#6f8fa8" },
+  gold: { tile: "bg-[var(--chip-follow)] text-[var(--chip-follow-ink)]", bar: "var(--gold)" },
 };
 
+/** The plan bar tells how the month is going, by the same lines as a rep's state: 80% and over on track, 50% and over needs follow-up, under that at risk. */
+const planBar = (pct: number | null) => pct === null ? undefined : pct >= 80 ? LOOK.teal.bar : pct >= 50 ? "var(--gold)" : "var(--danger)";
+
 /** One card: the whole of it is the button that opens its details. Its first warning takes the place of the plain line. */
-function CardButton({ v, onOpen }: { v: View; onOpen: (el: HTMLButtonElement) => void }) {
+function CardButton({ v, onOpen }: { v: View; onOpen: () => void }) {
   const alert = v.mini.find(m => m.warn);
-  return <button type="button" aria-haspopup="dialog" onClick={e => onOpen(e.currentTarget)} className="flex min-w-0 items-center gap-3 rounded-[18px] bg-[var(--surface)] p-3 text-start transition-colors hover:bg-[var(--surface-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-strong)]">
+  return <button type="button" aria-haspopup="dialog" onClick={onOpen} className="es-glass es-glass-press grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 rounded-[18px] p-3.5 text-start">
     <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[13px] ${LOOK[v.look].tile}`}><Icon name={v.icon} size={20} /></span>
-    <span className="min-w-0 flex-1"><span className="flex items-baseline justify-between gap-2"><b className="truncate text-[15.5px] font-semibold text-[var(--ink)]">{v.title}</b><strong className="shrink-0 text-[17px] font-semibold tabular-nums text-[var(--ink)]" dir="ltr">{v.value}</strong></span>
+    <span className="min-w-0"><span className="flex items-baseline justify-between gap-2"><b className="truncate text-[15.5px] font-semibold text-[var(--ink)]">{v.title}</b><strong className="shrink-0 text-[17px] font-semibold tabular-nums text-[var(--ink)]" dir="ltr"><Roll text={v.value} /></strong></span>
       <span className={`block truncate text-[13.5px] leading-5 ${alert ? "font-medium text-[var(--warn)]" : "text-[var(--ink-soft)]"}`}>{alert ? `${alert.label}: ${alert.value}` : v.sub}</span></span>
+    <Icon name="chevron-left" size={18} className="shrink-0 text-[var(--ink-soft)]" />
+    {v.pct !== null && <span aria-hidden="true" className="relative col-span-3 h-1.5 overflow-hidden rounded-full bg-[var(--groove)]"><span className="hl-bar absolute inset-y-0 start-0 rounded-full transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${Math.max(0, Math.min(100, v.pct))}%`, background: v.bar ?? LOOK[v.look].bar }} />
+      {v.due != null && <span className="absolute inset-y-0 w-0.5 bg-[var(--ink)] opacity-60" style={{ insetInlineStart: `calc(${Math.min(100, v.due)}% - 2px)` }} />}</span>}
   </button>;
 }
 
@@ -58,12 +62,12 @@ function MonthNeed({ line, work }: { line: Line; work: { left: number; total: nu
 }
 
 /** The six details of the home, one quiet row each. Opening one loads its lists; closing gives the focus back to it. */
-export function HomeCards({ month, today, line, daily, team, products, failed, work, cards, cardsFailed, reps, owner, plansWaiting }: {
+export function HomeCards({ month, today, line, daily, team, products, failed, work, cards, cardsFailed, reps, owner, plansWaiting, open, onOpen, run }: {
   month: string; today: string; line: Line | null; daily: number[] | null; team: TeamSales | null; products: ProductSales | null; failed: boolean; work: { left: number; total: number };
-  cards: HomeCardsData | null; cardsFailed: boolean; reps: RepToday[]; owner: boolean; plansWaiting: number;
+  cards: HomeCardsData | null; cardsFailed: boolean; reps: RepToday[]; owner: boolean; plansWaiting: number; open: Card | null; onOpen: (c: Card | null) => void; run: number;
 }) {
-  const [open, setOpen] = useState<Card | null>(null); const from = useRef<HTMLButtonElement | null>(null);
-  const close = useCallback(() => { setOpen(null); from.current?.focus(); }, []);
+  // the company card of the board opens «المبيعات» too, so the page holds which one is open and gives the focus back
+  const close = useCallback(() => onOpen(null), [onOpen]);
   const goal = !!line && line.target > 0, salesWait = failed ? "تعذر التحميل" : "جارٍ التحميل…";
   // a card whose figure failed says so and still opens
   const blank = (key: Card, title: string, icon: string, look: View["look"], labels: string[]): View => ({ key, title, icon, look, value: NA, sub: cards || cardsFailed ? "تعذر التحميل" : "جارٍ التحميل…", pct: null, mini: labels.map(label => ({ label, value: NA })) });
@@ -88,7 +92,7 @@ export function HomeCards({ month, today, line, daily, team, products, failed, w
       : blank("tasks", "المهام", "tasks", "navy", ["قيد التنفيذ", "متأخرة", "اكتملت"]),
   ];
   return <>
-    <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{views.map(v => <CardButton key={v.key} v={v} onOpen={el => { from.current = el; setOpen(v.key); }} />)}</div>
+    <div key={run} className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{views.map(v => <CardButton key={v.key} v={v} onOpen={() => onOpen(v.key)} />)}</div>
     {open && <Sheet title={views.find(v => v.key === open)!.title} wide onClose={close} footer={<button type="button" className={`${btnSoft} flex-1`} onClick={close}>إغلاق</button>}>
       {open === "today" && <TodayDetails team={reps} />}
       {open === "doctors" && <DoctorsDetails owner={owner} />}
