@@ -24,16 +24,13 @@ const LOOK = {
   gold: { tile: "bg-[var(--gold-soft)] text-[#7d5f22]", bar: "var(--gold)" },
 };
 
-/** One card: the whole of it is the button that opens its details. */
+/** One card: the whole of it is the button that opens its details. Its first warning takes the place of the plain line. */
 function CardButton({ v, onOpen }: { v: View; onOpen: (el: HTMLButtonElement) => void }) {
-  const look = LOOK[v.look];
-  return <button type="button" aria-haspopup="dialog" onClick={e => onOpen(e.currentTarget)} className="flex min-w-0 flex-col rounded-[26px] bg-[var(--surface)] p-[18px] text-right shadow-[0_1px_2px_rgba(22,50,74,.05)] transition hover:bg-[color-mix(in_oklab,var(--surface)_70%,white)] active:scale-[.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-strong)] sm:p-5">
-    <span className="flex w-full items-center gap-3"><span className={`grid h-[46px] w-[46px] shrink-0 place-items-center rounded-[15px] ${look.tile}`}><Icon name={v.icon} size={23} /></span>
-      <b className="min-w-0 flex-1 text-[18px] font-semibold text-[var(--ink)]">{v.title}</b><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--ink-soft)]"><Icon name="chevron-left" size={20} /></span></span>
-    <span className="mb-3 mt-4 flex w-full flex-wrap items-baseline gap-x-2.5 gap-y-0.5"><strong className="text-[38px] font-semibold leading-[1.1] tabular-nums text-[var(--ink)]" dir="ltr">{v.value}</strong><span className="text-[15px] leading-6 text-[var(--ink-soft)]">{v.sub}</span></span>
-    <span className="relative mt-auto block h-2 w-full rounded-full bg-[var(--surface-3)]" aria-hidden><i className="block h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, v.pct ?? 0))}%`, background: v.bar ?? look.bar }} />
-      {v.due != null && <u className="absolute -top-[3px] h-3.5 w-0.5 rounded-sm bg-[var(--ink-soft)]" style={{ right: `${Math.min(99.5, v.due)}%` }} />}</span>
-    <span className="mt-4 grid w-full grid-cols-3 gap-2">{v.mini.map(m => <span key={m.label} className="min-w-0 rounded-[14px] bg-[var(--surface-2)] px-2.5 py-2"><b className={`block truncate text-[16px] font-semibold leading-6 tabular-nums sm:text-[17px] ${m.warn ? "text-[var(--warn)]" : "text-[var(--ink)]"}`}>{m.value}</b><span className="block text-[13px] leading-[1.35] text-[var(--ink-soft)]">{m.label}</span></span>)}</span>
+  const alert = v.mini.find(m => m.warn);
+  return <button type="button" aria-haspopup="dialog" onClick={e => onOpen(e.currentTarget)} className="flex min-w-0 items-center gap-3 rounded-[18px] bg-[var(--surface)] p-3 text-start transition-colors hover:bg-[var(--surface-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-strong)]">
+    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-[13px] ${LOOK[v.look].tile}`}><Icon name={v.icon} size={20} /></span>
+    <span className="min-w-0 flex-1"><span className="flex items-baseline justify-between gap-2"><b className="truncate text-[15.5px] font-semibold text-[var(--ink)]">{v.title}</b><strong className="shrink-0 text-[17px] font-semibold tabular-nums text-[var(--ink)]" dir="ltr">{v.value}</strong></span>
+      <span className={`block truncate text-[13.5px] leading-5 ${alert ? "font-medium text-[var(--warn)]" : "text-[var(--ink-soft)]"}`}>{alert ? `${alert.label}: ${alert.value}` : v.sub}</span></span>
   </button>;
 }
 
@@ -60,7 +57,7 @@ function MonthNeed({ line, work }: { line: Line; work: { left: number; total: nu
   return <div className="grid grid-cols-2 gap-2.5">{cell("المطلوب كل يوم عمل", need.perDay === null ? NA : `${num(need.perDay)} ر.س`)}{cell("أيام العمل المتبقية", `${work.left} من ${work.total}`)}</div>;
 }
 
-/** The six cards of the home. Opening one loads its lists; closing gives the focus back to it. */
+/** The six details of the home, one quiet row each. Opening one loads its lists; closing gives the focus back to it. */
 export function HomeCards({ month, today, line, daily, team, products, failed, work, cards, cardsFailed, reps, owner, plansWaiting }: {
   month: string; today: string; line: Line | null; daily: number[] | null; team: TeamSales | null; products: ProductSales | null; failed: boolean; work: { left: number; total: number };
   cards: HomeCardsData | null; cardsFailed: boolean; reps: RepToday[]; owner: boolean; plansWaiting: number;
@@ -91,7 +88,7 @@ export function HomeCards({ month, today, line, daily, team, products, failed, w
       : blank("tasks", "المهام", "tasks", "navy", ["قيد التنفيذ", "متأخرة", "اكتملت"]),
   ];
   return <>
-    <div className="grid gap-3.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3">{views.map(v => <CardButton key={v.key} v={v} onOpen={el => { from.current = el; setOpen(v.key); }} />)}</div>
+    <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{views.map(v => <CardButton key={v.key} v={v} onOpen={el => { from.current = el; setOpen(v.key); }} />)}</div>
     {open && <Sheet title={views.find(v => v.key === open)!.title} wide onClose={close} footer={<button type="button" className={`${btnSoft} flex-1`} onClick={close}>إغلاق</button>}>
       {open === "today" && <TodayDetails team={reps} />}
       {open === "doctors" && <DoctorsDetails owner={owner} />}

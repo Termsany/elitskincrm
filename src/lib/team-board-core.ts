@@ -37,6 +37,9 @@ export const worstFirst = (a: Status, b: Status) => RANK[b] - RANK[a];
 const FATE_ORDER: Record<Fate, number> = { on_day: 0, early: 1, late: 2, unable: 3, missed: 4, open: 5 };
 export const tickOrder = (items: Array<{ day: string; fate: Fate }>) => [...items].sort((a, b) => a.day.localeCompare(b.day) || FATE_ORDER[a.fate] - FATE_ORDER[b.fate]).map(i => i.fate);
 
+/** The same marks grouped by plan day: the home draws the last two days of the week. */
+export const planDays = (items: Array<{ day: string; fate: Fate }>) => [...new Set(items.map(i => i.day))].sort().map(day => ({ day, fates: tickOrder(items.filter(i => i.day === day)) }));
+
 /** The kinds of «أطباء يحتاجون تحركًا», in the order of the page; `tone` red = late, gold = waiting, teal = an opening. */
 export const DOCTOR_KINDS = [
   { key: "a", label: "طبيب A لم يُزر", tone: "red", act: "كلّف بزيارة", task: "زيارة" },

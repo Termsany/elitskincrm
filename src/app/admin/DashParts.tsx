@@ -1,12 +1,9 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { useToast } from "@/components/Toast";
-import { useUndo } from "@/components/UndoToast";
-import Sheet, { btnSoft } from "@/components/Sheet";
-import { homeNeeds, type Need, type NeedIn } from "@/lib/dash-health";
+import type { useToast } from "@/components/Toast";
 
 /** Motion of the quick button (the home page puts it in its <style>). */
 export const DASH_STYLE = `
@@ -15,44 +12,6 @@ export const DASH_STYLE = `
 .dp-fab-item{animation:dp-pop .35s cubic-bezier(.2,.8,.2,1) both}
 @media (prefers-reduced-motion:reduce){.dp-fab-item{animation:none}.dp-cta{transition:none}}
 `;
-
-/**
- * The one line above the cards: how many things wait for a decision (the decisions queue), or how many notes there are when
- * nothing waits. «راجع» opens every one of them (lib/dash-health homeNeeds) with its action; plans open their own sheet.
- */
-export function NeedsLine({ input, today, onPlans, onDone }: { input: NeedIn; today: string; onPlans: () => void; onDone: () => void }) {
-  const toast = useToast(); const undo = useUndo();
-  const [snoozed, setSnoozed] = useState<string[]>([]); const [busy, setBusy] = useState(""); const [open, setOpen] = useState(false);
-  const from = useRef<HTMLButtonElement | null>(null);
-  const close = useCallback(() => { setOpen(false); from.current?.focus(); }, []);
-  useEffect(() => { fetch("/api/me/dash-snooze", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => j && setSnoozed(j.ids || [])).catch(() => {}); }, [today]);
-  const needs = homeNeeds(input, snoozed), later = homeNeeds(input).length - needs.length, n = input.pendingTotal;
-  const save = (ids: string[]) => { setSnoozed(ids); void fetch("/api/me/dash-snooze", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }) }).catch(() => {}); };
-  const snooze = (id: string) => { const prev = snoozed; save([...snoozed, id]); undo({ text: "أُجّل لبقية اليوم", undo: () => save(prev) }); };
-  async function run(x: Need) {
-    if (x.run === "plans") { from.current?.focus(); setOpen(false); onPlans(); return; }
-    setBusy(x.id); await remindPlans(toast); setBusy(""); onDone();
-  }
-  const title = n ? (n === 1 ? "أمر واحد يحتاج قرارك" : n === 2 ? "أمران يحتاجان قرارك" : `${n} ${n <= 10 ? "أمور" : "أمرًا"} تحتاج قرارك`) : "لا شيء ينتظر قرارك";
-  const sub = n ? input.inbox.filter(x => x.count > 0).map(x => x.count === 1 ? x.noun[0] : `${x.noun[1]}: ${x.count}`).join(" · ") : needs.length ? "توجد ملاحظات تستحق النظر" : "";
-  return <section aria-labelledby="needs-h" className="flex items-center gap-3 rounded-[22px] bg-[var(--navy)] px-4 py-3.5 text-white sm:gap-4 sm:px-5">
-    <Icon name="work" size={24} className="shrink-0" />
-    <div className="min-w-0 flex-1"><h2 id="needs-h" className="text-[16px] font-semibold leading-6">{title}</h2>{sub && <p className="line-clamp-2 text-[14px] leading-5 text-white/80">{sub}</p>}</div>
-    {(needs.length > 0 || later > 0) && <button ref={from} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className="es-btn-accent shrink-0 sm:!px-6">راجع</button>}
-    {open && <Sheet title="يحتاج قرارك" onClose={close} footer={<>
-      {later > 0 && <button type="button" onClick={() => save([])} className={btnSoft}>إظهار المؤجّل ({later})</button>}<button type="button" className={`${btnSoft} flex-1`} onClick={close}>إغلاق</button></>}>
-      {!needs.length && <p className="py-6 text-center text-[14px] text-[var(--ink-soft)]">لا شيء ينتظرك الآن</p>}
-      <ul className="divide-y divide-[var(--border)]">{needs.map(x => <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3.5">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-[var(--surface-2)] text-[var(--navy)]"><Icon name={x.icon} size={20} /></span>
-        <div className="min-w-[180px] flex-1"><div className="text-[15px] font-semibold leading-6 text-[var(--ink)]">{x.title}</div><div className="text-[13.5px] leading-5 text-[var(--ink-soft)]">{x.sub}</div></div>
-        <div className="flex shrink-0 gap-1.5">
-          {x.run ? <button type="button" disabled={!!busy} onClick={() => void run(x)} className="es-btn-accent disabled:opacity-60">{busy === x.id ? "جارٍ الإرسال…" : x.cta}</button> : <Link href={x.href || "/admin"} className="es-btn-accent">{x.cta}</Link>}
-          {x.snooze && <button type="button" onClick={() => snooze(x.id)} className="es-btn-soft">لاحقًا</button>}
-        </div>
-      </li>)}</ul>
-    </Sheet>}
-  </section>;
-}
 
 /** Reminds the reps who have not sent next week's plan (each at most once a day) and says who got it. */
 export async function remindPlans(toast: ReturnType<typeof useToast>) {

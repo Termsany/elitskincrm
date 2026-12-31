@@ -22,11 +22,11 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
   const me = await getCurrentUser().catch(() => null);
   const manager = !!me?.manager;
   const role = manager ? "admin" : role0, isAdmin = role === "admin";
-  // The sales manager opens on «متابعة الفريق» and works from it; the owner keeps the company home first.
+  // The sales manager opens on «متابعة الفريق» and works from it; the owner's home has the team in it (31 Dec 2026).
   // Names say what the page is for: /admin/reps is the reps' files, /admin/followup the week's review.
   const ADMIN_NAV: NavItem[] = [
     { href: "/admin", label: "الرئيسية", icon: "dashboard", show: !manager, group: "primary" },
-    { href: "/admin/team", label: "متابعة الفريق", icon: "reps", show: true, group: "primary" },
+    { href: "/admin/team", label: "متابعة الفريق", icon: "reps", show: manager, group: "primary" },
     { href: "/work", label: "القرارات والمهام", icon: "work", show: true, group: "primary" }, // the one decisions queue
     { href: "/sales", label: "المبيعات", icon: "sales", show: !manager, group: "primary" },
     { href: "/visits", label: "الزيارات", icon: "visits", show: true, group: "primary" },
@@ -35,6 +35,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
     { href: "/sales", label: "المبيعات", icon: "sales", show: manager, group: "primary" },
     { href: "/admin/reports", label: "التقارير", icon: "reports", show: true, group: "primary" },
     { href: "/admin", label: "ملخص الإدارة", icon: "dashboard", show: manager, group: "more" },
+    { href: "/admin/team", label: "متابعة الفريق", icon: "reps", show: !manager, group: "more" }, // the home carries it; this is the full week
     { href: "/admin/reps", label: "ملفات المناديب", icon: "file", show: true, group: "more" },
     { href: "/admin/followup", label: "مراجعة الأسبوع", icon: "coverage", show: true, group: "more" },
     { href: "/bi", label: "ذكاء الأعمال", icon: "sparkle", show: true, group: "more" },

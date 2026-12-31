@@ -18,15 +18,15 @@ import DistributorCard from "./DistributorCard";
  * visits outside it, his late class-A doctors, his sales and one state), then the doctors that need a move. A rep opens his
  * day in a sheet; every action is a task to a rep. Design approved by the owner, 30 Dec 2026.
  */
-type RepRow = { rep_id: string; name: string; state: string; startedAt: string | null; lastAt: string | null; sinceMin: number | null; openCheckins: number;
-  planned: number; done: number; due: number; outside: number; missed: number; unable: number; ticks: Fate[]; aLate: number; planEdits: number };
-type Board = { today: string; week: { from: string; to: string }; reps: RepRow[] };
-type Kinds = Record<DoctorKind, { total: number; rows: ActionDoctor[] }>;
+export type RepRow = { rep_id: string; name: string; state: string; startedAt: string | null; lastAt: string | null; sinceMin: number | null; openCheckins: number;
+  planned: number; done: number; due: number; outside: number; missed: number; unable: number; ticks: Fate[]; days: Array<{ day: string; fates: Fate[] }>; aLate: number; planEdits: number };
+export type Board = { today: string; week: { from: string; to: string }; reps: RepRow[] };
+export type Kinds = Record<DoctorKind, { total: number; rows: ActionDoctor[] }>;
 type DayRow = { doctor_id: string; doctor: string; fate: Fate | "outside"; label: string; result: string };
-type Day = { rows: DayRow[]; areas: string[]; products: string[]; startedAt: string | null; lastAt: string | null; openCheckins: number; redFlags: number };
-/** `from`: why this rep is offered, shown under the select; an empty repId asks the manager to choose. */
-type Assign = { title: string; repId: string; doctorId?: string; note?: string; from?: string };
-type Row = RepRow & { st: ReturnType<typeof repStatus>; sold: number | null; target: number | null; salesPct: number | null; products: string[] };
+export type Day = { rows: DayRow[]; areas: string[]; products: string[]; startedAt: string | null; lastAt: string | null; openCheckins: number; redFlags: number };
+/** `from`: why this rep is offered, shown under the select; an empty repId asks the manager to choose. `key`: the home's own line, marked as sent afterwards. */
+export type Assign = { title: string; repId: string; doctorId?: string; note?: string; from?: string; key?: string };
+export type Row = RepRow & { st: ReturnType<typeof repStatus>; sold: number | null; target: number | null; salesPct: number | null; due_amount: number | null; products: string[] };
 
 const card = "rounded-[24px] bg-[var(--surface)]";
 const hm12 = (t: string | null) => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "ص" : "م"}`; };
@@ -43,7 +43,7 @@ const TICK: Record<Fate | "outside", React.CSSProperties> = {
   outside: { border: "3px solid var(--navy)", borderRadius: "50%", height: 14, width: 14, marginBottom: 5 },
 };
 const LEGEND: Array<[Fate | "outside", string]> = [["on_day", "في موعدها"], ["early", "مبكرة"], ["late", "معوّضة بعد موعدها"], ["unable", "متعذرة بسبب موثق"], ["missed", "فائتة"], ["open", "لم يحن موعدها"], ["outside", "زيارة خارج الخطة"]];
-const Tick = ({ f }: { f: Fate | "outside" }) => <span aria-hidden="true" className="inline-block shrink-0 rounded-[5px]" style={{ boxSizing: "border-box", width: 16, height: 24, ...TICK[f] }} />;
+export const Tick = ({ f }: { f: Fate | "outside" }) => <span aria-hidden="true" className="inline-block shrink-0 rounded-[5px]" style={{ boxSizing: "border-box", width: 16, height: 24, ...TICK[f] }} />;
 
 function Ticks({ r }: { r: RepRow }) {
   if (!r.planned && !r.outside) return <span className="text-[14px] text-[var(--muted)]">لا خطة مرسلة لهذا الأسبوع</span>;
@@ -67,10 +67,19 @@ function Bar({ pct, mark, color, thick = false }: { pct: number | null; mark?: n
 }
 const paceColor = (sold: number | null, due: number | null) => sold === null || !due ? "var(--muted)" : sold / due >= .8 ? "var(--accent-strong)" : sold / due >= .5 ? "var(--gold)" : "var(--danger)";
 
-function dayLine(r: RepRow) {
+export function dayLine(r: RepRow) {
   if (!r.startedAt) return { text: r.state === "off" ? "خارج الدوام اليوم" : "لم يبدأ يومه بعد", bad: r.state === "idle" };
   const idle = r.state === "paused" && r.sinceMin !== null;
   return { text: `بدأ ${hm12(r.startedAt)}، ${idle ? `بلا نشاط منذ ${Math.round(r.sinceMin! / 60)} ساعات` : `آخر نشاط ${hm12(r.lastAt)}`}`, bad: idle };
+}
+
+/** Every rep with his sales and his state, the worst first: the rows of this page and of the home. */
+export function boardRows(b: Board, team: TeamSales | null): Row[] {
+  return b.reps.map(r => {
+    const s = team?.reps.find(x => x.rep_id === r.rep_id), sold = s?.sales.amount ?? null, due = s?.target_to_date.amount ?? null, target = s?.target.amount ?? null;
+    const st = repStatus({ done: r.done, due: r.due, sales: s ? sold ?? 0 : null, salesDue: due, dayOfMonth: Number(b.today.slice(8, 10)) });
+    return { ...r, st, sold, target, salesPct: sold !== null && target ? Math.round(sold / target * 100) : null, due_amount: due, products: s?.products ?? [] };
+  }).sort((x, y) => worstFirst(x.st.status, y.st.status) || x.name.localeCompare(y.name, "ar"));
 }
 
 export default function TeamBoard() {
@@ -92,11 +101,7 @@ export default function TeamBoard() {
   }, []);
   useEffect(() => { void load(); const t = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 120000); return () => clearInterval(t); }, [load]);
 
-  const rows = useMemo<Row[]>(() => !b ? [] : b.reps.map(r => {
-    const s = team?.reps.find(x => x.rep_id === r.rep_id), sold = s?.sales.amount ?? null, due = s?.target_to_date.amount ?? null, target = s?.target.amount ?? null;
-    const st = repStatus({ done: r.done, due: r.due, sales: s ? sold ?? 0 : null, salesDue: due, dayOfMonth: Number(b.today.slice(8, 10)) });
-    return { ...r, st, sold, target, salesPct: sold !== null && target ? Math.round(sold / target * 100) : null, products: s?.products ?? [] };
-  }).sort((x, y) => worstFirst(x.st.status, y.st.status) || x.name.localeCompare(y.name, "ar")), [b, team]);
+  const rows = useMemo<Row[]>(() => !b ? [] : boardRows(b, team), [b, team]);
 
   if (err && !b) return <div className={`${card} mt-4 p-8 text-center`}><div className="font-semibold">تعذر تحميل متابعة الفريق</div><button type="button" onClick={() => void load()} className="es-btn-accent mt-3">إعادة المحاولة</button></div>;
   if (!b) return <div className="mt-4 space-y-4" aria-busy="true"><div className="h-48 animate-pulse rounded-[24px] bg-[var(--surface)]" /><div className="h-72 animate-pulse rounded-[24px] bg-[var(--surface)]" /></div>;
@@ -229,14 +234,14 @@ function Sales({ r }: { r: Row }) {
 }
 
 const plural = (n: number, one: string, two: string, few: string) => n === 1 ? one : n === 2 ? two : `${n} ${few}`;
-const aLateText = (n: number) => n === 1 ? "طبيب A واحد متأخر" : n === 2 ? "طبيبان A متأخران" : n <= 10 ? `${n} أطباء A متأخرون` : `${n} طبيبًا A متأخرًا`;
+export const aLateText = (n: number) => n === 1 ? "طبيب A واحد متأخر" : n === 2 ? "طبيبان A متأخران" : n <= 10 ? `${n} أطباء A متأخرون` : `${n} طبيبًا A متأخرًا`;
 function headline(act: number, follow: number) {
   if (!act && !follow) return "كل المناديب منتظمون اليوم";
   const a = act ? `${plural(act, "مندوب واحد يحتاج", "مندوبان يحتاجان", "مناديب يحتاجون")} تدخلك الآن` : "";
   const f = follow ? `${plural(follow, "مندوب واحد يحتاج", "اثنان يحتاجان", "يحتاجون")} متابعة` : "";
   return a && f ? `${a}، و${f.replace("مندوب واحد", "آخر")}` : a || f;
 }
-function reasonOf(r: Row) {
+export function reasonOf(r: Row) {
   const parts = [r.due ? `نفّذ ${r.done} من ${r.due} مستحقة في خطته` : "", r.outside ? `${r.outside} خارج الخطة` : "", r.aLate ? aLateText(r.aLate) : "", r.st.salesPct !== null && r.st.salesPct < 80 ? `مبيعاته ${r.st.salesPct}% من المفروض حتى اليوم` : ""].filter(Boolean);
   return parts.length ? `${parts.join("، ")}.` : STATUS_AR[r.st.status];
 }
@@ -277,14 +282,14 @@ function RepSheet({ r, today, onClose, onAssign }: { r: Row; today: string; onCl
 const dayAr = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 /** Every action of the page is one task to one rep (POST /api/tasks): he gets it in his tasks and as a notice. */
-function AssignSheet({ a, reps, today, onClose, onDone }: { a: Assign; reps: Row[]; today: string; onClose: () => void; onDone: () => void }) {
+export function AssignSheet({ a, reps, today, onClose, onDone }: { a: Assign; reps: Row[]; today: string; onClose: () => void; onDone: (repId: string) => void }) {
   const [title, setTitle] = useState(a.title); const [rep, setRep] = useState(a.repId); const [note, setNote] = useState(a.note ?? ""); const [due, setDue] = useState(nextWorkDay(today));
   const [busy, setBusy] = useState(false); const [fail, setFail] = useState("");
   async function send() {
     setBusy(true); setFail("");
     const r = await api("/api/tasks", { body: { title: title.trim(), description: note.trim(), assigned_ids: [rep], due_date: due, doctor_id: a.doctorId ?? "", priority: "high" } });
     setBusy(false);
-    if (r.ok) onDone(); else setFail(r.error);
+    if (r.ok) onDone(rep); else setFail(r.error);
   }
   return <Sheet title="مهمة للمندوب" onClose={onClose} footer={<><button type="button" className={`${btnPrimary} flex-1`} disabled={busy || title.trim().length < 3 || !rep} onClick={() => void send()}>{busy ? "جارٍ الإرسال…" : "أرسل المهمة"}</button><button type="button" className={btnSoft} onClick={onClose}>إلغاء</button></>}>
     <div className="flex flex-col gap-3.5">

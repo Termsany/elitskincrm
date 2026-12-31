@@ -15,7 +15,7 @@ import { judgedSamples, salesOpportunities, stuckPairs } from "@/lib/doctor-stag
 import { daysBetween } from "@/lib/doctor-stage-core";
 import { SAMPLE_WINDOW_DAYS } from "@/lib/sample-core";
 import { decliningClients } from "@/lib/clinic-account";
-import { LIST_LIMIT, OUT_OF_PLAN_DAYS, QUOTE_WAIT_DAYS, SAMPLE_WAIT_DAYS, STUCK_VISITS, tickOrder, type ActionDoctor, type DoctorKind } from "@/lib/team-board-core";
+import { LIST_LIMIT, OUT_OF_PLAN_DAYS, QUOTE_WAIT_DAYS, SAMPLE_WAIT_DAYS, STUCK_VISITS, planDays, tickOrder, type ActionDoctor, type DoctorKind } from "@/lib/team-board-core";
 
 const dm = (d: string | null) => d ? `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}` : "";
 
@@ -45,7 +45,7 @@ export async function teamBoard(today: string) {
     return { rep_id: r.id, name: r.name,
       state: d?.state ?? "off", startedAt: d?.startedAt ?? null, lastAt: d?.lastAt ?? null, sinceMin: d?.sinceMin ?? null, openCheckins: d?.openCheckins ?? 0,
       planned: c?.planned ?? 0, done: c?.done ?? 0, due: c?.due ?? 0, outside: c?.outside ?? 0, missed: c?.missed ?? 0, unable: c?.unable ?? 0,
-      ticks: tickOrder((cm.items ?? []).filter(i => i.rep_id === r.id)),
+      ticks: tickOrder((cm.items ?? []).filter(i => i.rep_id === r.id)), days: planDays((cm.items ?? []).filter(i => i.rep_id === r.id)),
       aLate: late.rows.find(x => x.rep_id === r.id)?.n ?? 0, planEdits: pending.rows.find(x => x.rep_id === r.id)?.n ?? 0 };
   }) };
 }
