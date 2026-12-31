@@ -32,7 +32,7 @@ export default function ResetRequestsCard() {
         <button type="button" disabled={busy === r.id} onClick={() => void act(r, "dismiss")} className="es-btn-soft !min-h-10 !bg-[var(--surface)] !px-3.5 text-[13px]">تجاهل</button>
       </li>)}
       {doneList.map(([id, d]) => <li key={id} className={`rounded-2xl p-3 text-[13px] ${TONE.ok}`}>
-        كلمة المرور الجديدة لـ <b>{d.name}</b>، أرسلها له الآن فلن تظهر مرة أخرى
+        كلمة المرور الجديدة لـ <b>{d.name}</b>، أرسلها له الآن فلن تظهر مرة أخرى، وتنتهي صلاحيتها إن لم يدخل بها خلال 24 ساعة
         <div className="mt-2 flex items-center gap-2"><code dir="ltr" className="rounded-lg bg-[var(--surface)] px-2.5 py-1 text-base font-semibold tracking-wide text-[var(--ink)]">{d.password}</code>
           <button type="button" className="es-btn-soft !min-h-9 !bg-[var(--surface)] !px-3 text-[12.5px]" onClick={() => void navigator.clipboard?.writeText(d.password)}>نسخ</button></div>
       </li>)}

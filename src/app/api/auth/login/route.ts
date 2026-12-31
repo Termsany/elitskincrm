@@ -4,7 +4,7 @@ import { hashPassword, verifyPassword, createSessionToken, hashSessionToken } fr
 import { loginSchema } from "@/lib/validation";
 import { hitRateLimitDb, peekBlockedDb, clearRateLimitDb } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/client-ip";
-import { securityEvent } from "@/lib/security-log";
+import { knownAddress, securityEvent } from "@/lib/security-log";
 
 // Per-IP throttle: counts every attempt (brute-force / spam protection).
 const IP_LIMIT = 10;
@@ -14,7 +14,8 @@ const IP_WINDOW_MS = 10 * 60 * 1000;
 const ACCT_LIMIT = 5;
 const ACCT_WINDOW_MS = 15 * 60 * 1000;
 // Across all addresses: 30 failed passwords for one account in an hour pause sign-in to it for 15 minutes, so
-// guessing spread over many addresses is capped too. High enough that a rep's own typos never reach it.
+// guessing spread over many addresses is capped too. High enough that a rep's own typos never reach it;
+// an address the account signed in from lately is exempt, so an attacker elsewhere cannot lock the rep out.
 const ACCT_ALL_LIMIT = 30;
 const ACCT_ALL_WINDOW_MS = 60 * 60 * 1000;
 
@@ -33,7 +34,10 @@ function tooMany(retryAfterMs: number) {
 export async function POST(req: Request) {
   const ip = getClientIp(req);
   const ipRl = await hitRateLimitDb(`login:ip:${ip}`, IP_LIMIT, IP_WINDOW_MS);
-  if (!ipRl.allowed) return tooMany(ipRl.retryAfterMs);
+  if (!ipRl.allowed) {
+    if (ipRl.justBlocked) await securityEvent("login_locked", null, { ip, note: "محاولات كثيرة من عنوان واحد" });
+    return tooMany(ipRl.retryAfterMs);
+  }
 
   let body: unknown;
   try { body = await req.json(); } catch { return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 }); }
@@ -44,15 +48,19 @@ export async function POST(req: Request) {
   const acctKey = `login:acct:${email.toLowerCase()}:${ip}`;
 
   // Already locked out? Reject before touching the password.
-  const allKey = `login:acct-all:${email.toLowerCase()}`;
-  const lockedMs = Math.max(await peekBlockedDb(acctKey), await peekBlockedDb(allKey));
+  const lockedMs = await peekBlockedDb(acctKey);
   if (lockedMs > 0) return tooMany(lockedMs);
 
-  const r = await query<{ id: string; password_hash: string; active: boolean }>(
-    "SELECT id, password_hash, active FROM users WHERE lower(email)=lower($1) LIMIT 1",
+  const r = await query<{ id: string; name: string; password_hash: string; active: boolean; expired: boolean }>(
+    "SELECT id, name, password_hash, active, COALESCE(password_expires_at < now(), false) expired FROM users WHERE lower(email)=lower($1) LIMIT 1",
     [email],
   );
   const user = r.rows[0];
+  const allKey = `login:acct-all:${email.toLowerCase()}`;
+  if (user) {
+    const ms = await peekBlockedDb(allKey);
+    if (ms > 0 && !(await knownAddress(user.id, ip))) return tooMany(ms);
+  }
   const ok = user && user.active
     ? await verifyPassword(password, user.password_hash)
     : (await verifyPassword(password, await getDummyHash()), false);
@@ -64,10 +72,16 @@ export async function POST(req: Request) {
       const acctRl = await hitRateLimitDb(acctKey, ACCT_LIMIT, ACCT_WINDOW_MS, ACCT_WINDOW_MS);
       const allRl = await hitRateLimitDb(allKey, ACCT_ALL_LIMIT, ACCT_ALL_WINDOW_MS, ACCT_WINDOW_MS);
       const locked = !acctRl.allowed || !allRl.allowed;
-      await securityEvent(locked ? "login_locked" : "login_failed", user.id, { ip });
-      if (locked) return tooMany(Math.max(acctRl.retryAfterMs, allRl.retryAfterMs));
-    }
+      await securityEvent(locked ? "login_locked" : "login_failed", null, { ip, name: user.name }, user.id);
+      if (!acctRl.allowed) return tooMany(acctRl.retryAfterMs);
+    } else await securityEvent("login_failed", null, { ip, note: user ? "حساب موقوف" : "بريد غير مسجّل" }, user?.id);
     return NextResponse.json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" }, { status: 401 });
+  }
+
+  // a temporary password from the admin must be used within a day (said only to whoever has the right one)
+  if (user.expired) {
+    await securityEvent("login_failed", null, { ip, name: user.name, note: "كلمة مرور مؤقتة منتهية" }, user.id);
+    return NextResponse.json({ error: "انتهت صلاحية كلمة المرور المؤقتة. اطلب كلمة مرور جديدة من «نسيت كلمة المرور»" }, { status: 401 });
   }
 
   // Successful login clears the account's failure counter.
@@ -76,7 +90,8 @@ export async function POST(req: Request) {
   const token = createSessionToken();
   const hash = hashSessionToken(token);
   await query("INSERT INTO sessions(user_id, token_hash, expires_at) VALUES($1,$2, now()+interval '14 days')", [user.id, hash]);
-  await query("UPDATE users SET last_login_at=now() WHERE id=$1", [user.id]);
+  await query("UPDATE users SET last_login_at=now(), password_expires_at=NULL WHERE id=$1", [user.id]);
+  await query("DELETE FROM sessions WHERE expires_at < now()");
   await securityEvent("login_ok", user.id, { ip });
 
   const res = NextResponse.json({ ok: true });

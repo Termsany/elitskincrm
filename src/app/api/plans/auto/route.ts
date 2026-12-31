@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const { user: u, denied } = await requireUser();
   if (denied) return denied;
   if (u.role !== "sales_rep") return NextResponse.json({ error: ADMIN_PLAN_EDIT_ERROR }, { status: 403 });
-  const b = await req.json().catch(() => ({})) as { start?: unknown };
+  const b = (await req.json().catch(() => null) ?? {}) as { start?: unknown };
   const today = riyadhToday(), start = typeof b.start === "string" ? b.start : undefined;
   if (start !== undefined && (!DAY_RE.test(start) || weekday(start) !== 0 || addDays(start, 6) < today)) return NextResponse.json({ error: "أسبوع غير صالح" }, { status: 400 });
   const r = await buildAutoPlans(today, { repId: u.id, weekStart: start });
@@ -29,7 +29,7 @@ export async function DELETE(req: Request) {
   const { user: u, denied } = await requireUser();
   if (denied) return denied;
   if (u.role !== "sales_rep") return NextResponse.json({ error: ADMIN_PLAN_EDIT_ERROR }, { status: 403 });
-  const b = await req.json().catch(() => ({})) as { planId?: unknown };
+  const b = (await req.json().catch(() => null) ?? {}) as { planId?: unknown };
   if (typeof b.planId !== "string" || !/^[0-9a-f-]{36}$/i.test(b.planId)) return NextResponse.json({ error: "طلب غير صالح" }, { status: 400 });
   const r = await undoAutoPlan(u.id, b.planId);
   return NextResponse.json(r, { status: r.ok ? 200 : 409 });

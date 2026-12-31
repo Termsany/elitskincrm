@@ -9,7 +9,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { user: u, denied } = await requireAdmin();
   if (denied) return denied;
   const { id } = await params;
-  const b = await req.json().catch(() => ({})) as { rating?: number; comment?: string };
+  const b = (await req.json().catch(() => null) ?? {}) as { rating?: number; comment?: string };
   const rating = Math.round(Number(b.rating)); const comment = String(b.comment || "").trim().slice(0, 600);
   if (!UUID_RE.test(id) || !(rating >= 1 && rating <= 5)) return NextResponse.json({ error: "اختر تقييمًا من 1 إلى 5" }, { status: 400 });
   const v = (await query(`SELECT v.sales_rep_id::text rep, d.name doctor FROM visits v JOIN doctors d ON d.id=v.doctor_id WHERE v.id=$1`, [id])).rows[0];
