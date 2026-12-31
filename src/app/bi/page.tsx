@@ -13,7 +13,7 @@ const GROUPS: { title: string; cards: Card[] }[] = [
   { title: "البيع والتوقع", cards: [
     { href: "/sales/opportunities", title: "فرص البيع", text: "الفرص المفتوحة بمراحلها وقيمتها المرجّحة", icon: "flag", for: ALL },
     { href: "/sales/forecast", title: "التوقعات", text: "توقع الشهور القادمة بإصدارات محفوظة", icon: "sparkle", for: ALL },
-    { href: "/sales/stock", title: "المخزون", text: "مخزون المنتجات كما هو في دفترة", icon: "products", for: ALL },
+    { href: "/sales/stock", title: "المخزون", text: "مخزون المنتجات كما هو في دفترة", icon: "products", for: ["owner"] },
     { href: "/sales/market", title: "حجم السوق", text: "تقديرات السوق بمصادرها وتاريخها", icon: "map", for: ADMINS },
   ] },
   { title: "الأهداف والإقفال", cards: [
