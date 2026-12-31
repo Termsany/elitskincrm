@@ -75,7 +75,7 @@ function Dash() {
       <p className="min-w-0 text-[14px] leading-6 text-[var(--ink-soft)] sm:text-[15px]">{dateLabel}، يوم العمل {work.passed} من {work.total}</p>
       <div className="flex shrink-0 items-center gap-2">
         <button type="button" onClick={() => window.dispatchEvent(new Event("open-command-palette"))} aria-label="بحث سريع" className="es-iconbtn !h-11 !w-11 md:hidden"><Icon name="search" size={19} /></button>
-        <Link href="/tasks?view=full" className="es-btn-soft whitespace-nowrap !bg-[var(--surface)]"><Icon name="new-visit" size={19} />مهمة جديدة</Link>
+        <Link href="/tasks?view=full" className="es-btn-soft whitespace-nowrap !bg-[var(--surface)] md:!hidden"><Icon name="new-visit" size={19} />مهمة جديدة</Link>
       </div>
     </div>
     {err && <p role="status" className="text-[13px] text-[var(--warn)]">تعذر التحديث، والمعروض آخر ما حُمّل.</p>}
