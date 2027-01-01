@@ -17,7 +17,7 @@ type NavItem = { href: string; label: string; icon: string; show: boolean; group
 /** The rep's pages that are opened from inside other pages, not from the menu: kept on the device too, so they open with no connection. */
 const REP_OFFLINE_PAGES = ["/visits/new", "/calendar", "/plans?tab=month", "/sales/collection", "/sales/opportunities", "/sales/forecast", "/competitors", "/custody", "/requests?view=full", "/my/office-time"];
 
-export async function AppShell({ role: role0, email, name, jobTitle, productName, children, active }: { role: string; email: string; name: string; jobTitle?: string; productName: string | null; children: React.ReactNode; active?: string }) {
+export async function AppShell({ role: role0, email, name, jobTitle, productName, children, active, slim = false }: { role: string; email: string; name: string; jobTitle?: string; productName: string | null; children: React.ReactNode; active?: string; /** the narrow menu on a wide screen too: the home's tree needs the width */ slim?: boolean }) {
   // sales manager: admin navigation for sales work, without company accounts (see lib/manager-scope)
   const me = await getCurrentUser().catch(() => null);
   const manager = !!me?.manager;
@@ -80,7 +80,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
   // data-es-account: the account this page belongs to, read by the offline queues (lib/offline-account)
   return <div className="es-shell min-h-screen flex flex-col md:flex-row" dir="rtl" data-es-account={me?.id} data-es-account-name={name}>
     {me && <OfflineAccount account={me.id} />}
-    <aside className="es-rail hidden md:flex" aria-label="القائمة الجانبية">
+    <aside className="es-rail hidden md:flex" data-slim={slim ? "1" : undefined} aria-label="القائمة الجانبية">
       <Link href={home} aria-label="eliteSkin — الرئيسية" className="es-rail-brand mb-2 mt-1 flex items-center gap-3 rounded-2xl px-2"><BrandMark size={42} /><span className="es-rail-name text-[17px] font-bold text-[var(--ink)]">الميدان</span></Link>
       <SidebarNav primary={primary} more={more} active={active} fold={isAdmin} />
     </aside>

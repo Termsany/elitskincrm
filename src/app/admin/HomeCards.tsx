@@ -62,9 +62,9 @@ function MonthNeed({ line, work }: { line: Line; work: { left: number; total: nu
 }
 
 /** The six details of the home, one quiet row each. Opening one loads its lists; closing gives the focus back to it. */
-export function HomeCards({ month, today, line, daily, team, products, failed, work, cards, cardsFailed, reps, owner, plansWaiting, open, onOpen, run }: {
+export function HomeCards({ month, today, line, daily, team, products, failed, work, cards, cardsFailed, reps, owner, plansWaiting, open, onOpen }: {
   month: string; today: string; line: Line | null; daily: number[] | null; team: TeamSales | null; products: ProductSales | null; failed: boolean; work: { left: number; total: number };
-  cards: HomeCardsData | null; cardsFailed: boolean; reps: RepToday[]; owner: boolean; plansWaiting: number; open: Card | null; onOpen: (c: Card | null) => void; run: number;
+  cards: HomeCardsData | null; cardsFailed: boolean; reps: RepToday[]; owner: boolean; plansWaiting: number; open: Card | null; onOpen: (c: Card | null) => void;
 }) {
   // the company card of the board opens «المبيعات» too, so the page holds which one is open and gives the focus back
   const close = useCallback(() => onOpen(null), [onOpen]);
@@ -92,7 +92,7 @@ export function HomeCards({ month, today, line, daily, team, products, failed, w
       : blank("tasks", "المهام", "tasks", "navy", ["قيد التنفيذ", "متأخرة", "اكتملت"]),
   ];
   return <>
-    <div key={run} className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{views.map(v => <CardButton key={v.key} v={v} onOpen={() => onOpen(v.key)} />)}</div>
+    <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{views.map(v => <CardButton key={v.key} v={v} onOpen={() => onOpen(v.key)} />)}</div>
     {open && <Sheet title={views.find(v => v.key === open)!.title} wide onClose={close} footer={<button type="button" className={`${btnSoft} flex-1`} onClick={close}>إغلاق</button>}>
       {open === "today" && <TodayDetails team={reps} />}
       {open === "doctors" && <DoctorsDetails owner={owner} />}
