@@ -487,3 +487,33 @@ button.es-glass-press:not(:disabled):active, .es-glass-press:has(.es-cover:activ
 @keyframes hl-bar { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
 @keyframes hl-pulse { 0% { transform: translateX(60%); opacity: 0; } 8% { opacity: 1; } 46% { opacity: 1; } 55%, 100% { transform: translateX(-60%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .hl-bar, .hl-pulse { animation: none !important; } }
+
+/* ═════════ One look for every page (owner's request, 1 Jan 2027) ═════════
+   Taken from the home's tree (app/admin/home-tree.css): the soft blue and gold light behind the page, white cards with a light
+   edge and a soft shadow, gold for what is chosen, teal for what is on plan and a warm amber for what is behind. No red.
+   Day only: night stays the home's own button. Paper (.es-paper) keeps its print colours. */
+html:not([data-theme="dark"]) {
+  --page: #e4edf3; --surface: #ffffff; --surface-2: #eef3f7; --surface-3: #dde7ee; --field: #f7fafc; --bar: #d3dee6;
+  --ink: #1c2b38; --ink-soft: #46596a; --muted: #5a6d7d; --border: #dbe4ea; --border-strong: #c3d0da;
+  --danger: #8a4d1a; --warn: #7a5a14; --hero-from: #cfe5f1; --hero-to: #e9f1f6;
+  --sk-shadow: 0 8px 24px rgba(9,35,61,.08); --sk-gold: linear-gradient(180deg, #ebcf94, #c8a56a); --sk-gold-ink: #09233d;
+  --color-danger-50: #fbf1e7; --color-danger-100: #f6e2cf; --color-danger-200: #ecc9a6; --color-danger-300: #dfab78; --color-danger-400: #cf8e52; --color-danger-500: #b9733a; --color-danger-600: #9c5c27; --color-danger-700: #8a4d1a; --color-danger-800: #6f3d14; --color-danger-900: #57300f;
+  --color-red-50: #fbf1e7; --color-red-100: #f6e2cf; --color-red-200: #ecc9a6; --color-red-300: #dfab78; --color-red-400: #cf8e52; --color-red-500: #b9733a; --color-red-600: #9c5c27; --color-red-700: #8a4d1a; --color-red-800: #6f3d14; --color-red-900: #57300f;
+  --color-rose-50: #fbf1e7; --color-rose-100: #f6e2cf; --color-rose-200: #ecc9a6; --color-rose-300: #dfab78; --color-rose-400: #cf8e52; --color-rose-500: #b9733a; --color-rose-600: #9c5c27; --color-rose-700: #8a4d1a; --color-rose-800: #6f3d14; --color-rose-900: #57300f;
+}
+html:not([data-theme="dark"]) .es-shell::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(56% 62% at 78% 46%, #cfe5f1 0, rgba(207,229,241,0) 72%), radial-gradient(40% 46% at 4% 0, rgba(200,165,106,.3) 0, rgba(200,165,106,0) 72%), radial-gradient(50% 50% at 40% 110%, rgba(91,158,160,.24) 0, rgba(91,158,160,0) 70%), linear-gradient(#e9f1f6, #dfeaf1); }
+/* cards: a white edge and a soft shadow, as on the home (a card that brings its own shadow or ring keeps it) */
+html:not([data-theme="dark"]) .es-shell main :is(.es-card, [class*="bg-[var(--surface)]"]:is(.rounded-2xl, .rounded-3xl, [class*="rounded-[2"])):not([class*="shadow"]):not([class*="ring-"]) { box-shadow: var(--sk-shadow); }
+html:not([data-theme="dark"]) :is(.es-search-pill, .es-tabbar, .es-mhead) { box-shadow: var(--sk-shadow); }
+/* tabs: one white capsule, the chosen tab in gold */
+html:not([data-theme="dark"]) .es-tabs { width: fit-content; max-width: 100%; gap: 2px; padding: 4px; border-radius: 999px; background: #fff; box-shadow: var(--sk-shadow); }
+html:not([data-theme="dark"]) .es-tabpill { height: 40px; padding: 0 16px; border-radius: 999px; background: transparent; font-size: 14px; font-weight: 600; }
+html:not([data-theme="dark"]) :not(.es-tabs) > .es-tabpill { background: #fff; box-shadow: var(--sk-shadow); }
+html:not([data-theme="dark"]) .es-tabpill:hover { background: var(--surface-2); }
+html:not([data-theme="dark"]) .es-tabpill:is([aria-current="true"], [aria-current="page"], [aria-pressed="true"], [aria-selected="true"]) { background: var(--sk-gold); color: var(--sk-gold-ink); box-shadow: none; }
+@media (pointer: coarse) { html:not([data-theme="dark"]) .es-tabpill { height: 44px; } }
+html:not([data-theme="dark"]) :is(.es-btn-accent, .es-btn-soft) { border-radius: 999px; }
+html:not([data-theme="dark"]) .es-btn-soft { background: #fff; box-shadow: inset 0 0 0 1px var(--border); }
+html:not([data-theme="dark"]) .es-btn-soft:hover { background: var(--surface-2); }
+html:not([data-theme="dark"]) :is(.es-num, .es-num-md, .es-num-xl, .es-num-fit) { font-weight: 700; }
