@@ -517,3 +517,15 @@ html:not([data-theme="dark"]) :is(.es-btn-accent, .es-btn-soft) { border-radius:
 html:not([data-theme="dark"]) .es-btn-soft { background: #fff; box-shadow: inset 0 0 0 1px var(--border); }
 html:not([data-theme="dark"]) .es-btn-soft:hover { background: var(--surface-2); }
 html:not([data-theme="dark"]) :is(.es-num, .es-num-md, .es-num-xl, .es-num-fit) { font-weight: 700; }
+
+/* Motion for every page, in the spirit of the home's tree (owner's request, 1 Jan 2027): cards come in one after another, bars are
+   drawn from their start, and the big numbers count up (components/GlobalFx). It plays once as things arrive, then the page is
+   still: nothing keeps moving beside someone who is working. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-theme="dark"]) .es-shell main :is(.es-card, [class*="bg-[var(--surface)]"]:is(.rounded-2xl, .rounded-3xl, [class*="rounded-[2"])):not(.es-card-in):not(:is(.es-card, [class*="bg-[var(--surface)]"]:is(.rounded-2xl, .rounded-3xl, [class*="rounded-[2"])) *) { animation: sk-in .55s cubic-bezier(.2,.8,.3,1) backwards; }
+  .es-shell main :nth-child(2) { --sk-d: 70ms; } .es-shell main :nth-child(3) { --sk-d: 140ms; } .es-shell main :nth-child(4) { --sk-d: 210ms; } .es-shell main :nth-child(5) { --sk-d: 280ms; } .es-shell main :nth-child(6) { --sk-d: 350ms; } .es-shell main :nth-child(n+7) { --sk-d: 420ms; }
+  html:not([data-theme="dark"]) .es-shell main :is(.es-card, [class*="bg-[var(--surface)]"]) { animation-delay: var(--sk-d, 0ms); }
+  html:not([data-theme="dark"]) .es-shell main :is([class*="rounded-full"] > [class*="rounded-full"][style*="width"], [class*="overflow-hidden"][class*="rounded-full"] > [style*="width"]):not(.hl-bar) { animation: hl-bar 1.1s cubic-bezier(.22,.7,.2,1) .25s backwards; }
+  html:not([data-theme="dark"]) .es-tabpill { transition: background .25s, color .25s; }
+}
+@keyframes sk-in { from { opacity: 0; transform: translateY(16px) scale(.97); } }

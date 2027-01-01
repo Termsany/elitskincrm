@@ -26,7 +26,35 @@ export default function GlobalFx() {
       setTimeout(() => box.remove(), 650);
     };
     document.addEventListener("pointerdown", down, { passive: true });
-    return () => document.removeEventListener("pointerdown", down);
+    const stop = countUp();
+    return () => { document.removeEventListener("pointerdown", down); stop(); };
   }, []);
   return null;
+}
+
+/**
+ * The big numbers (.es-num) count up to their value when they arrive, as on the home's tree. Only the text node's own value is
+ * written, so React keeps its node; if React changes the number meanwhile, the count stops and React's value stands.
+ */
+function countUp() {
+  const seen = new WeakSet<Element>(), DIGITS = /\d[\d,]*(?:\.\d+)?/;
+  const run = (el: Element) => {
+    if (seen.has(el)) return; seen.add(el);
+    const node = [...el.childNodes].find(n => n.nodeType === 3 && DIGITS.test(n.nodeValue || "")) as Text | undefined; if (!node) return;
+    const full = node.nodeValue!, m = full.match(DIGITS)!, raw = m[0], to = Number(raw.replace(/,/g, "")); if (!(to > 0) || raw.length > 12) return;
+    const dec = raw.includes(".") ? raw.split(".")[1].length : 0, comma = raw.includes(","), t0 = performance.now(); let last = full;
+    const show = (v: number) => { const x = v.toFixed(dec), [a, b] = x.split("."); return full.replace(raw, (comma ? a.replace(/\B(?=(\d{3})+$)/g, ",") : a.padStart(raw.split(".")[0].length > 1 && raw.startsWith("0") ? raw.split(".")[0].length : 1, "0")) + (b ? `.${b}` : "")); };
+    const step = (now: number) => {
+      if (!node.isConnected || node.nodeValue !== last) return; // gone, or React wrote a newer number
+      const k = Math.min(1, (now - t0) / 900), e = 1 - Math.pow(1 - k, 3);
+      node.nodeValue = last = k >= 1 ? full : show(to * e);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    node.nodeValue = last = show(0); requestAnimationFrame(step);
+  };
+  const scan = (root: ParentNode) => root.querySelectorAll?.("main .es-num, main .es-num-md, main .es-num-xl, main .es-num-fit").forEach(run);
+  scan(document);
+  const mo = new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(n => { if (n.nodeType === 1) { const e = n as Element; if (e.matches?.(".es-num, .es-num-md, .es-num-xl, .es-num-fit") && e.closest("main")) run(e); scan(e); } }); });
+  mo.observe(document.body, { childList: true, subtree: true });
+  return () => mo.disconnect();
 }
