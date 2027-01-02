@@ -25,9 +25,10 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
   // The sales manager opens on «متابعة الفريق» and works from it; the owner's home has the team in it (31 Dec 2026).
   // Names say what the page is for: /admin/reps is the reps' files, /admin/followup the week's review.
   const ADMIN_NAV: NavItem[] = [
+    { href: "/admin/status", label: "Status", icon: "coverage", show: !manager, group: "primary" }, // the owner opens on it: sales against target, visits against the plan
     { href: "/admin", label: "الرئيسية", icon: "dashboard", show: !manager, group: "primary" },
     { href: "/admin/team", label: "متابعة الفريق", icon: "reps", show: manager, group: "primary" },
-    { href: "/admin/status", label: "Status", icon: "coverage", show: true, group: "primary" }, // sales against target, visits against the plan
+    { href: "/admin/status", label: "Status", icon: "coverage", show: manager, group: "primary" },
     { href: "/work", label: "القرارات والمهام", icon: "work", show: true, group: "primary" }, // the one decisions queue
     { href: "/sales", label: "المبيعات", icon: "sales", show: !manager, group: "primary" },
     { href: "/orders", label: "الأوردرات", icon: "receipt", show: true, group: "primary" }, // rep → manager → approval → printing → delivery
@@ -76,7 +77,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
   const roleLabel = manager ? "مدير المبيعات" : isAdmin ? "مدير النظام" : (jobTitle || "مندوب") + (!isAdmin && productName ? ` · ${productName}` : "");
   const isOn = (href: string) => active === href || (!!active && href !== "/" && href !== "/admin" && active.startsWith(href));
   const title = items.find((n) => isOn(n.href))?.label ?? "";
-  const home = manager ? "/admin/team" : isAdmin ? "/admin" : "/";
+  const home = manager ? "/admin/team" : isAdmin ? "/admin/status" : "/";
 
   // data-es-account: the account this page belongs to, read by the offline queues (lib/offline-account)
   return <div className="es-shell min-h-screen flex flex-col md:flex-row" dir="rtl" data-es-account={me?.id} data-es-account-name={name}>

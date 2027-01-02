@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dayName, daySummary, fmtMoney, leftText, onPace, share, TAG, type Money, type StatusData, type StatusVisit } from "@/lib/status-core";
+import { Icon } from "@/components/Icon";
 import { dayReport } from "./status-report";
 import { startOrb } from "./orb";
 import "./status.css";
@@ -9,6 +10,7 @@ import "./status.css";
 const REFRESH_MS = 60_000, SHOW_MS = 4200;
 const pc = (v: number) => `${Math.round(v * 100)}%`;
 const clock = (iso: string) => new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { timeZone: "Asia/Riyadh", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+const Play = ({ on }: { on: boolean }) => <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">{on ? <rect x="3" y="3" width="10" height="10" rx="2.5" /> : <path d="M4.5 2.9v10.2c0 .8.9 1.3 1.6.8l7.4-5.1c.6-.4.6-1.2 0-1.6L6.1 2.1c-.7-.5-1.6 0-1.6.8z" />}</svg>;
 type Open = { kind: "rep"; rep: string; day: string } | { kind: "ask"; key: string; day: string } | null;
 
 /** «Status»: the team's sales against target around a beating orb, and the visits against the plan, day by day. */
@@ -144,12 +146,12 @@ export function Status({ canReport }: { canReport: boolean }) {
         <p><i className="st-live" />{data.daftraAt ? `آخر تحديث من دفترة: ${clock(data.daftraAt)}` : "لم تُقرأ دفترة بعد"}{per !== "m" ? "" : data.workday.no ? `، يوم العمل ${data.workday.no} من ${data.workday.all}` : `، أيام العمل لم تبدأ بعد (${data.workday.all} يوم)`}{failed ? "، تعذّر التحديث الأخير" : ""}</p>
       </div>
       <div className="st-ctl">
-        <div className="st-seg" role="group" aria-label="الفترة">
+        <div className="st-seg" role="group" aria-label="الفترة" data-at={per}>
           <button type="button" aria-pressed={per === "m"} onClick={() => setPer("m")}>هذا الشهر</button>
           <button type="button" aria-pressed={per === "y"} onClick={() => setPer("y")}>السنة</button>
         </div>
-        <button type="button" className="st-tb" aria-pressed={night} onClick={() => setNight(!night)}>{night ? "نهاري" : "ليلي"}</button>
-        <button type="button" className="st-tb" aria-pressed={show} onClick={toggleShow}>{show ? "إيقاف العرض" : "تشغيل العرض"}</button>
+        <button type="button" className="st-tb" aria-pressed={night} onClick={() => setNight(!night)}><Icon name={night ? "sun" : "moon"} size={18} />{night ? "نهاري" : "ليلي"}</button>
+        <button type="button" className="st-tb" aria-pressed={show} onClick={toggleShow}><Play on={show} />{show ? "إيقاف العرض" : "تشغيل العرض"}</button>
       </div>
     </header>
 
@@ -182,7 +184,7 @@ export function Status({ canReport }: { canReport: boolean }) {
           <span><small>{rep ? `مبيعات ${rep.name}` : product ? `مبيعات ${product.name}` : "مبيعات الفريق"}</small><b>{fmtMoney(focus.sales)}</b><i>ريال{focus.target ? `، ${pc(share(focus))} من الهدف` : ""}</i></span>
         </button>
         <div className="st-read">
-          <svg className="st-pulse" viewBox="0 0 500 58" preserveAspectRatio="none" aria-hidden="true"><path d={line} /><path d={line} data-pulse="" /><circle data-dot="" r="5" /></svg>
+          <svg className="st-pulse" viewBox="0 0 500 58" preserveAspectRatio="none" aria-hidden="true"><path d={line} /><path d={line} data-pulse="" /><path data-dot="" /></svg>
           <p className="st-cap">نبض آخر 30 يومًا: كل نبضة مبيعات يوم</p>
           <dl>
             <div><dt>الهدف</dt><dd>{fmtMoney(focus.target)}</dd></div>
@@ -197,7 +199,7 @@ export function Status({ canReport }: { canReport: boolean }) {
         <h2>زيارات المناديب والخطة</h2>
         <div className="st-days" role="group" aria-label="اليوم">
           {data.days.map(d => <button key={d.d} type="button" aria-pressed={d.d === shownDay?.d} onClick={() => setDay(d.d)}>
-            {d.d === data.today ? "اليوم" : dayName(d.d, { weekday: "long" })}{d.visits.some(v => v.ask) ? " •" : ""}
+            <span>{d.d === data.today ? "اليوم" : dayName(d.d, { weekday: "long" })}</span><b>{Number(d.d.slice(8))}</b>{d.visits.some(v => v.ask) && <i title="فيه طلبات أطباء" />}
           </button>)}
         </div>
         {shownDay && (() => {
@@ -212,7 +214,8 @@ export function Status({ canReport }: { canReport: boolean }) {
                   {Array.from({ length: c.planned }, (_, k) => <i key={k} className={k < c.done ? "d" : past ? "x" : ""} />)}
                   {Array.from({ length: c.outside }, (_, k) => <i key={`o${k}`} className="o" />)}
                 </span>
-                <b className={ok ? "ok" : "no"}>{c.planned ? `${c.done} من ${c.planned}` : "بلا خطة"}</b>
+                <b className={!c.planned ? "na" : ok ? "ok" : "no"}>{c.planned ? `${c.done} من ${c.planned}` : "بلا خطة"}</b>
+                <Icon name="chevron-left" size={18} className="st-go" />
                 <small>{c.last ? `آخر زيارة ${c.last}` : past ? "لم يسجّل أي زيارة" : "لم يسجّل زيارة بعد"}{c.outside ? `، ${c.outside} خارج الخطة` : ""}{past && c.planned > c.done ? `، ${c.planned - c.done} فائتة` : ""}</small>
               </button>;
             })}
@@ -220,7 +223,7 @@ export function Status({ canReport }: { canReport: boolean }) {
             <p>اضغط على اسم المندوب لعرض زياراته{canReport ? " وتحميل تقريرها" : ""}.</p>
             <h3>طلبات الأطباء في زيارات هذا اليوم <b>{asks.length}</b></h3>
             {asks.length ? asks.map(v => <button key={v.key} type="button" className="st-ask" aria-haspopup="dialog" onClick={() => setOpen({ kind: "ask", key: v.key, day: shownDay.d })}>
-              <b><bdi>{v.doctor}</bdi>: {v.ask}</b><em>افتح</em><small>{[repName(v.rep), v.at, v.clinic].filter(Boolean).join("، ")}</small>
+              <b><bdi>{v.doctor}</bdi>: {v.ask}</b><em><Icon name="chevron-left" size={18} /></em><small>{[repName(v.rep), v.at, v.clinic].filter(Boolean).join("، ")}</small>
             </button>) : <p>لا طلبات في زيارات هذا اليوم.</p>}
           </>;
         })()}
@@ -247,7 +250,7 @@ export function Status({ canReport }: { canReport: boolean }) {
         <h2>زيارات {repName(open.rep)}</h2>
         <p>{dayName(open.day)}: {daySummary(openRep.reps[open.rep], open.day < data.today)}.</p>
         <div className="st-act">
-          {canReport && <button type="button" className="go" onClick={download}>حمّل التقرير (PDF)</button>}
+          {canReport && <button type="button" className="go" onClick={download}><Icon name="download" size={18} />حمّل التقرير (PDF)</button>}
           <button type="button" onClick={() => setOpen(null)}>إغلاق</button>
         </div>
         <p className="st-msg" role="status">{note}</p>

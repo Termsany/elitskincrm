@@ -7,7 +7,7 @@ describe("dashboard workspace", () => {
       "/", "/doctors", "/visits/new", "/plans", "#more",
     ]);
     expect(dashboardMobileLinks("admin").map((item) => item.href)).toEqual([
-      "/admin", "/work", "/sales", "/doctors", "#more",
+      "/admin/status", "/admin", "/work", "/doctors", "#more",
     ]);
     // the sales manager starts from his team
     expect(dashboardMobileLinks("manager").map((item) => item.href)).toEqual([

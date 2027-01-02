@@ -15,11 +15,11 @@ const REP_MOBILE_LINKS: DashboardMobileLink[] = [
   { href: "#more", label: "المزيد", icon: "more" },
 ];
 
-// the owner: the home (company and team together), then what waits on him
+// the owner: «Status» (it carries the sales), the home, then what waits on him
 const ADMIN_MOBILE_LINKS: DashboardMobileLink[] = [
+  { href: "/admin/status", label: "Status", icon: "coverage" },
   { href: "/admin", label: "الرئيسية", icon: "dashboard" },
   { href: "/work", label: "القرارات", icon: "work" },
-  { href: "/sales", label: "المبيعات", icon: "sales" },
   { href: "/doctors", label: "الأطباء", icon: "doctors" },
   { href: "#more", label: "المزيد", icon: "more" },
 ];
