@@ -91,6 +91,15 @@ export function startOrb(root: HTMLElement) {
     const base = c.createLinearGradient(hx, hy - r, hx, hy + r); base.addColorStop(0, "#1c6f86"); base.addColorStop(.5, "#0f4768"); base.addColorStop(1, "#0a2b49"); fill(base);
     ["#2aa08f", "#3fb0a4", "#1b6385"].forEach((q, i) => { const a = clock * (.16 + i * .04) * (i % 2 ? -1 : 1) + i * 2.1, x = hx + Math.cos(a) * r * .55, y = hy + Math.sin(a * 1.2) * r * .5, G = c.createRadialGradient(x, y, 0, x, y, r * (.9 + beat * .1)); G.addColorStop(0, `${q}b0`); G.addColorStop(1, `${q}00`); fill(G); });
     const mid = c.createRadialGradient(hx, hy, 0, hx, hy, r * .9); mid.addColorStop(0, "rgba(5,30,52,.55)"); mid.addColorStop(1, "rgba(5,30,52,0)"); fill(mid);
+    // the lines that move inside it (the owner asked for them back): waves that swell with the beat, and three orbits with a light on each
+    for (let w = 0; w < 6; w++) { c.beginPath(); for (let x = -1.05; x <= 1.06; x += .04) c.lineTo(hx + x * r, hy + (w - 2.5) * r * .29 + Math.sin(x * 3.4 + clock * (.55 + w * .09) + w) * r * (.1 + beat * .06)); c.strokeStyle = `rgba(214,244,246,${.17 + beat * .12})`; c.lineWidth = Math.max(1.2, hr * .008); c.stroke(); }
+    for (let k = 0; k < 3; k++) {
+      const tl = [-.42, .42, 1.35][k] + Math.sin(clock * .25 + k) * .12, rx = r * .97, ry = r * [.36, .32, .38][k], ct = Math.cos(tl), sn = Math.sin(tl), way = k % 2 ? -1 : 1;
+      const pt = (u: number): Pt => [hx + Math.cos(u) * rx * ct - Math.sin(u) * ry * sn, hy + Math.cos(u) * rx * sn + Math.sin(u) * ry * ct];
+      c.beginPath(); for (let i = 0; i <= 80; i++) c.lineTo(...pt(i / 80 * TAU)); c.strokeStyle = k === 1 ? "rgba(240,214,160,.3)" : "rgba(190,236,232,.24)"; c.lineWidth = Math.max(1.1, hr * .007); c.stroke();
+      const u = clock * (.4 + k * .1) * way + k * 2;
+      for (let j = 0; j < 12; j++) { const [x, y] = pt(u - j * .045 * way), quiet = Math.abs(y - hy) < r * .34 && Math.abs(x - hx) < r * .6 ? .25 : 1; c.beginPath(); c.arc(x, y, Math.max(.6, hr * .024 * (1 - j / 13)), 0, TAU); c.fillStyle = k === 1 ? `rgba(244,216,158,${quiet * (1 - j / 12)})` : `rgba(200,244,238,${quiet * (1 - j / 12)})`; c.fill(); }
+    }
     const edge = c.createRadialGradient(hx, hy, r * .7, hx, hy, r * 1.01); edge.addColorStop(0, "rgba(3,18,34,0)"); edge.addColorStop(.82, "rgba(3,18,34,.38)"); edge.addColorStop(1, "rgba(3,18,34,.55)"); fill(edge);
     const rim = c.createRadialGradient(hx, hy + r * 1.02, 0, hx, hy + r * 1.02, r * .8); rim.addColorStop(0, `rgba(120,225,210,${.5 + beat * .2})`); rim.addColorStop(1, "rgba(120,225,210,0)"); fill(rim);
     c.save(); c.translate(hx, hy - r * .63); c.scale(1, .42); const top = c.createRadialGradient(0, -r * .25, 0, 0, 0, r * .68); top.addColorStop(0, "rgba(190,238,246,.42)"); top.addColorStop(.6, "rgba(170,228,240,.1)"); top.addColorStop(1, "rgba(170,228,240,0)"); c.fillStyle = top; c.beginPath(); c.arc(0, 0, r * .68, 0, TAU); c.fill(); c.restore();
