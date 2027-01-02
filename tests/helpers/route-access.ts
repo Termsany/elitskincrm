@@ -43,7 +43,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
   ],
   // The owner and the sales manager (sales work). A rep is refused.
   "staff": [
-    "GET /api/admin/dashboard", "GET /api/admin/decisions", "GET /api/admin/home-cards", "GET /api/admin/home-pace", "GET /api/admin/home-tree", "POST /api/admin/doctors", "PATCH /api/admin/doctors/[id]", "GET /api/admin/doctors/[id]/clinics", "POST /api/admin/doctors/[id]/clinics", "DELETE /api/admin/doctors/[id]/clinics", "PATCH /api/admin/orders/[id]",
+    "GET /api/admin/dashboard", "GET /api/admin/decisions", "GET /api/admin/home-cards", "GET /api/admin/home-pace", "GET /api/admin/home-tree", "GET /api/admin/status", "POST /api/admin/doctors", "PATCH /api/admin/doctors/[id]", "GET /api/admin/doctors/[id]/clinics", "POST /api/admin/doctors/[id]/clinics", "DELETE /api/admin/doctors/[id]/clinics", "PATCH /api/admin/orders/[id]",
     "POST /api/admin/reports/ai", "GET /api/admin/reports/clinic", "GET /api/admin/reports/hub", 
     "GET /api/admin/reports/workbook", "GET /api/admin/sales/clinics-report",
     "GET /api/admin/sales/items", "GET /api/admin/search", "GET /api/admin/visits/intel", "GET /api/admin/commitment", "GET /api/admin/team-board", "GET /api/admin/sales/distributor", "GET /api/admin/visits/clinic-coverage", "GET /api/admin/market", "GET /api/admin/period-close", "GET /api/admin/visits/reconcile", "POST /api/admin/visits/reconcile", "GET /api/admin/visits/report", "POST /api/admin/visits/report",

@@ -27,6 +27,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
   const ADMIN_NAV: NavItem[] = [
     { href: "/admin", label: "الرئيسية", icon: "dashboard", show: !manager, group: "primary" },
     { href: "/admin/team", label: "متابعة الفريق", icon: "reps", show: manager, group: "primary" },
+    { href: "/admin/status", label: "Status", icon: "coverage", show: true, group: "primary" }, // sales against target, visits against the plan
     { href: "/work", label: "القرارات والمهام", icon: "work", show: true, group: "primary" }, // the one decisions queue
     { href: "/sales", label: "المبيعات", icon: "sales", show: !manager, group: "primary" },
     { href: "/orders", label: "الأوردرات", icon: "receipt", show: true, group: "primary" }, // rep → manager → approval → printing → delivery
