@@ -110,6 +110,9 @@ const KINDS = {
   a_doctor_unvisited: { title: "أطباء مهمون دون زيارة", icon: "doctors", group: "update", push: "full", priority: "normal", link: to("/doctors?q=A"), daily: true, headline: true },
   sales_opportunity: { title: "فرص بيع", icon: "sparkle", group: "update", push: "full", priority: "normal", link: to("/doctors?tag=hot"), daily: true, headline: true },
   competitor_current: { title: "طبيب يستخدم منتجًا منافسًا", icon: "flag", group: "update", push: "full", priority: "high", link: doctor },
+  // «أطباء التركيز» (lib/focus): the owner's late doctors, and the reps' notice that the list changed
+  focus_overdue: { title: "أطباء التركيز دون زيارة", icon: "doctors", group: "action", push: "full", priority: "high", link: to("/focus"), daily: true, headline: true },
+  focus_list: { title: "قائمة أطباء التركيز", icon: "doctors", group: "update", push: "full", priority: "normal", link: to("/focus"), daily: true },
   monthly_report: { title: "التقرير الشهري جاهز", icon: "reports", group: "update", push: "full", priority: "normal", link: to("/reports/monthly") },
   // system
   daftra_sync_failed: { title: "تعذّرت مزامنة دفترة", icon: "alert", group: "action", push: "full", priority: "high", link: to("/sales?tab=settings") },
@@ -150,7 +153,7 @@ export const PUSH_WINDOW_MIN = 12 * 60;
 /** Pages removed from the app: old stored links to them fall back to the kind's own destination. */
 const RETIRED = /^\/(?:visits\/log|admin\/(?:rep|doctor-stats|document-signing))(?:\/|$)/;
 /** Top-level sections of the app a stored link may point to ('' is the home page). */
-const APP_SECTIONS = new Set(["", "orders", "admin", "requests", "plans", "tasks", "calendar", "library", "visits", "expenses", "doctors", "daftra-sales", "work", "sales", "products", "account", "my", "reports", "custody", "coaching"]);
+const APP_SECTIONS = new Set(["", "orders", "admin", "requests", "plans", "tasks", "calendar", "library", "visits", "expenses", "doctors", "daftra-sales", "work", "sales", "products", "account", "my", "reports", "custody", "coaching", "focus"]);
 
 /** Where a notification opens: its stored in-app link when safe and current, otherwise the kind's own destination. */
 export function notificationHref(n: LinkRow, role: string): string {

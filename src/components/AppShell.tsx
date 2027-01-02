@@ -34,6 +34,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
     { href: "/visits", label: "الزيارات", icon: "visits", show: true, group: "primary" },
     { href: "/plans", label: "الخطط", icon: "calendar", show: true, group: "primary" },
     { href: "/doctors", label: "الأطباء والعيادات", icon: "doctors", show: true, group: "primary" },
+    { href: "/focus", label: "أطباء التركيز", icon: "star", show: true, group: "primary" },
     { href: "/sales", label: "المبيعات", icon: "sales", show: manager, group: "primary" },
     { href: "/admin/reports", label: "التقارير", icon: "reports", show: true, group: "primary" },
     { href: "/admin", label: "ملخص الإدارة", icon: "dashboard", show: manager, group: "more" },
@@ -55,6 +56,7 @@ export async function AppShell({ role: role0, email, name, jobTitle, productName
     { href: "/", label: "يومي", icon: "dashboard", show: true, group: "primary" },
     { href: "/visits", label: "الزيارات", icon: "visits", show: true, group: "primary" },
     { href: "/doctors", label: "الأطباء والعيادات", icon: "doctors", show: true, group: "primary" },
+    { href: "/focus", label: "أطباء التركيز", icon: "star", show: true, group: "primary" },
     { href: "/plans", label: "خطتي", icon: "calendar", show: true, group: "primary" },
     { href: "/work", label: "مهامي وطلباتي", icon: "work", show: true, group: "primary" }, // what the manager asked of him sits with the day's work
     { href: "/orders", label: "الأوردرات", icon: "receipt", show: true, group: "primary" },

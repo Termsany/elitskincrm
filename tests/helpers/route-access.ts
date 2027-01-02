@@ -39,7 +39,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
     "POST /api/admin/reps/[id]/lifecycle", "GET /api/admin/reps/[id]/house", "POST /api/admin/reps/[id]/house", "PUT /api/admin/sales/items", "POST /api/admin/sales/distributor", "POST /api/admin/sales/pace-notify", "POST /api/admin/users", "DELETE /api/admin/users/[id]",
     "PATCH /api/admin/users/[id]", "POST /api/admin/visits/daily-report", "GET /api/admin/visits/pdf", "POST /api/competitors/profiles",
     "POST /api/competitors/proposals", "POST /api/competitors/research", "PUT /api/hr-requests", "PATCH /api/hr-requests/[id]", "PATCH /api/library/[id]",
-    "PUT /api/plans/score", "PUT /api/plans/score/card", "GET /api/admin/sales/compare", "PATCH /api/requests/[id]", "PUT /api/orders/settings", "GET /api/stock", "PUT /api/smart", "DELETE /api/visits/[id]",
+    "PUT /api/plans/score", "PUT /api/plans/score/card", "GET /api/admin/sales/compare", "PATCH /api/requests/[id]", "PUT /api/orders/settings", "POST /api/focus", "PATCH /api/focus", "DELETE /api/focus", "GET /api/stock", "PUT /api/smart", "DELETE /api/visits/[id]",
   ],
   // The owner and the sales manager (sales work). A rep is refused.
   "staff": [
@@ -80,7 +80,7 @@ const BY_CLASS: Record<Access, readonly string[]> = {
     "GET /api/tasks/[id]", "PATCH /api/tasks/[id]", "POST /api/tasks/[id]/attachments", "GET /api/tasks/[id]/attachments/[attachmentId]",
     "PATCH /api/tasks/[id]/checklist", "POST /api/tasks/[id]/checklist", "POST /api/tasks/[id]/comments", "GET /api/visits", "POST /api/visits", "PATCH /api/visits/[id]",
     "POST /api/visits/[id]/attachments", "GET /api/visits/[id]/attachments/[attachmentId]", "GET /api/visits/checkins", "POST /api/visits/checkins",
-    "GET /api/orders", "POST /api/orders", "PATCH /api/orders/[id]", "GET /api/orders/options", "POST /api/orders/clients", "GET /api/visits/context", "GET /api/visits/clinic-doctors", "POST /api/visits/clinic-doctors", "GET /api/work-items",
+    "GET /api/orders", "POST /api/orders", "PATCH /api/orders/[id]", "GET /api/orders/options", "POST /api/orders/clients", "GET /api/visits/context", "GET /api/visits/clinic-doctors", "GET /api/focus", "POST /api/visits/clinic-doctors", "GET /api/work-items",
   ],
 };
 
