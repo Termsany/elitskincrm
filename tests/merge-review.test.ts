@@ -42,7 +42,7 @@ describe.skipIf(!LOCAL)(`reviewing and merging a duplicate doctor (test database
     const ins = (n: string, phone: string) => query<{ id: string }>("INSERT INTO doctors(name, clinic_name, city, phone, classification) VALUES($1,'Merge Review Clinic','Riyadh',$2,'A') RETURNING id", [n, phone]);
     keep = (await ins(name, "0559990001")).rows[0].id;
     drop = (await ins(name.toLowerCase().replace("dr. ", ""), "+966 55 999 0001")).rows[0].id;
-    other = (await ins(`${name} Two`, "")).rows[0].id;
+    other = (await ins(`Dr. Salma Unrelated ${Date.now() % 100000}`, "")).rows[0].id;
     await query("INSERT INTO visits(doctor_id, sales_rep_id, visited_at, notes, status) VALUES($1,$2,now() - interval '2 days',$4,$3),($1,$2,now() - interval '1 day',$4,$3)", [drop, rep, "completed", "زيارة لاختبار الدمج"]);
     await query("INSERT INTO doctor_followups(doctor_id, sales_rep_id, title, due_at) VALUES($1,$2,'متابعة',now() + interval '3 days')", [drop, rep]);
     // an older follow-up on the kept record that the other record's visits (after it) already answered

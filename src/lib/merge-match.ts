@@ -59,7 +59,41 @@ function lev(a: string, b: string, max = 3) {
   return prev[b.length];
 }
 /** Two cities are the same place (either blank counts as the same). */
-export const sameCity = (a: string, b: string) => !a.trim() || !b.trim() || clinicKey(a) === clinicKey(b) || arNorm(a).replace(/^al\s*/, "") === arNorm(b).replace(/^al\s*/, "");
+export const sameCity = (a: string, b: string) => !a.trim() || !b.trim() || clinicKey(a) === clinicKey(b) || cityName(a) === cityName(b) || (Math.min(cityName(a).length, cityName(b).length) >= 5 && lev(cityName(a), cityName(b), 1) <= 1);
+/** "Al Khobar", "Alkhobr" and "khobar" are one city, one letter apart at most. */
+const cityName = (c: string) => arNorm(c).replace(/^al\s*/, "");
+
+/* ───── one doctor typed twice by hand: looser than spokenSame, so it only ever suggests ───── */
+
+const noAl = (w: string) => w.length > 4 ? w.replace(/^al/, "") : w;
+const firstAlike = (x: string, y: string) => x === y || (lev(x, y, 2) <= 2 && skeleton(x).length >= 2 && skeleton(x) === skeleton(y)) || (Math.min(x.length, y.length) >= 4 && lev(x, y, 1) <= 1);
+const familyAlike = (x: string, y: string) => Math.min(x.length, y.length) >= 4 && (lev(x, y, 1) <= 1 || (skeleton(x).length >= 2 && skeleton(x) === skeleton(y) && lev(x, y, 2) <= 2));
+/**
+ * "both": the first names sound alike and one of the other names too ("Kaml Zardi" / "Kamal El Zardy");
+ * "first": only the first names do; "alone": so do they, and one of the two records has no other name ("Nesreen").
+ */
+function alike(a: string, b: string): "both" | "first" | "alone" | null {
+  // "Abd Al Kafi", "Abdelkafi" and "Abdulkafi" are one name
+  const parts = (n: string) => latinWords(n.replace(/\babd\s+(al|el|ul)?\s*/gi, "abdel")).map(w => noAl(w).replace(/^abd(al|el|il|ul)/, "abd"));
+  const [fx, ...rx] = parts(a), [fy, ...ry] = parts(b);
+  if (!fx || !fy || !firstAlike(fx, fy)) return null;
+  if (!rx.length || !ry.length) return Math.min(fx.length, fy.length) >= 5 ? "alone" : "first";
+  const all = (r: string[]) => r.length > 1 ? [...r, r.join("")] : r;
+  return all(rx).some(x => all(ry).some(y => familyAlike(x, y))) ? "both" : "first";
+}
+const GENERIC = new Set(["saudi", "dr", "hospital", "branch", "care", "hair", "transplant", "smile", "smiles", "derma", "dental", "group", "health"]);
+/** The clinics carry one name, whatever the branch: "Testara" / "TESTARA - North". */
+function sameBrand(a: string, b: string) {
+  const names = (c: string) => latinWords(c).map(noAl).filter(w => w.length >= 3 && !CLINIC_STOP.has(w) && !GENERIC.has(w) && !/^(kubar|kobar|damam|dahran|rakah|jubail|jubil|qatif|ahsa)$/.test(w));
+  return names(a).some(x => names(b).some(y => x === y || (Math.min(x.length, y.length) >= 4 && skeleton(x).length >= 2 && skeleton(x) === skeleton(y) && lev(x, y, 2) <= 2)));
+}
+/** The same number, also when a digit was added or dropped: eight digits in a row are shared. */
+function samePhone(a: string, b: string) {
+  if (a.length < 8 || b.length < 8) return false;
+  if (a.slice(-9) === b.slice(-9)) return true;
+  for (let i = 0; i + 8 <= a.length; i++) if (b.includes(a.slice(i, i + 8))) return true;
+  return false;
+}
 
 /** How far apart two clinic keys are: 0 the same name, 1–2 a typo on a longer name, null a different clinic. */
 export function keyDistance(kx: string, ky: string): number | null {
@@ -111,27 +145,45 @@ export function clinicPairs(cs: MClinic[]): Pair[] {
  * the same phone (+40), the same clinic (+35) or the same clinic spelled differently (+30), the same Daftra customer (+25)
  * and the same city (+10). Without the same phone, two cities or two different Daftra customers are two doctors, and a
  * one-letter difference needs a clinic to back it up.
+ * Names typed by hand in two ways (alike) are suggested too, when the phone, the clinic, its name or the city agree.
  */
 export function doctorPairs(ds: MDoctor[]): Pair[] {
   const out: Pair[] = [];
-  const keys = ds.map(d => ({ d, k: doctorKey(d.name), p: (d.phone || "").replace(/\D/g, "").slice(-9), ck: clinicKey(d.clinic_name, d.city) }));
+  const keys = ds.map(d => ({ d, k: doctorKey(d.name), p: (d.phone || "").replace(/\D/g, ""), ck: clinicKey(d.clinic_name, d.city) }));
   for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
     const { d: x, k: kx, p: px, ck: cx } = keys[i], { d: y, k: ky, p: py, ck: cy } = keys[j];
     if (kx.length < 4 || ky.length < 4) continue;
-    const same = kx === ky;
-    // Latin spellings of one name: the same sound, or consonants one letter apart on a long name ("Radarawe" / "Raddawi")
-    const spoken = !same && spokenSame(x.name, y.name);
-    const near = !same && (spoken || (Math.min(kx.length, ky.length) >= 8 && lev(sound(kx), sound(ky), 1) <= 1));
-    if (!same && !near) continue;
-    const phone = px.length >= 8 && px === py, city = sameCity(x.city || "", y.city || "");
-    const clinic = !!x.clinic_id && x.clinic_id === y.clinic_id, spelled = !clinic && keyDistance(cx, cy) === 0;
-    const daftra = !clinic && shared(x.clients, y.clients);
-    if (!phone && (!city || apart(x.clients, y.clients))) continue;
-    if (near && !phone && !clinic && !spelled) continue;
-    const why = [same ? "نفس الاسم" : "الاسم متشابه جدًا", ...(phone ? ["نفس رقم الهاتف"] : []), ...(clinic ? ["نفس العيادة"] : spelled ? ["نفس العيادة بكتابة مختلفة"] : []),
-      ...(daftra ? ["نفس عميل دفترة"] : []), ...(!phone && !clinic && !spelled && !daftra ? ["في عيادتين — قد يعمل في كلتيهما"] : [])];
-    const score = (same ? 40 : 25) + (phone ? 40 : 0) + (clinic ? 35 : spelled ? 30 : 0) + (daftra ? 25 : 0) + (city ? 10 : 0);
-    if (score >= MIN_SCORE) out.push(pair(x.id, y.id, score, why));
+    const found = exactPair(x, y, kx, ky, px, py, cx, cy) ?? alikePair(x, y, px, py);
+    if (found) out.push(found);
   }
   return out.sort(byScore);
+}
+function alikePair(x: MDoctor, y: MDoctor, px: string, py: string): Pair | null {
+  const how = alike(x.name, y.name);
+  if (!how) return null;
+  const phone = samePhone(px, py), city = sameCity(x.city || "", y.city || ""), known = !!x.city?.trim() && !!y.city?.trim();
+  const clinic = !!x.clinic_id && x.clinic_id === y.clinic_id, brand = !clinic && sameBrand(x.clinic_name, y.clinic_name);
+  if (!phone && (how === "first" || !(clinic || brand || (how === "both" && known && city)))) return null;
+  // a name alone is not enough for two clinics that are two different Daftra customers
+  if (!phone && !clinic && !brand && apart(x.clients, y.clients)) return null;
+  const score = (how === "both" ? 30 : 25) + (phone ? 40 : 0) + (clinic ? 30 : brand ? 20 : 0) + (city ? 10 : 0);
+  if (score < MIN_SCORE) return null;
+  return pair(x.id, y.id, score, [how === "both" ? "الاسم متشابه" : how === "alone" ? "نفس الاسم الأول، وأحدهما بلا اسم عائلة" : "نفس الاسم الأول", ...(phone ? ["نفس رقم الهاتف"] : []),
+    ...(clinic ? ["نفس العيادة"] : brand ? ["عيادة باسم متشابه"] : []), ...(!phone && !clinic && !brand ? ["في عيادتين مختلفتين"] : [])]);
+}
+function exactPair(x: MDoctor, y: MDoctor, kx: string, ky: string, px: string, py: string, cx: string, cy: string): Pair | null {
+  const same = kx === ky;
+  // Latin spellings of one name: the same sound, or consonants one letter apart on a long name ("Radarawe" / "Raddawi")
+  const spoken = !same && spokenSame(x.name, y.name);
+  const near = !same && (spoken || (Math.min(kx.length, ky.length) >= 8 && lev(sound(kx), sound(ky), 1) <= 1));
+  if (!same && !near) return null;
+  const phone = samePhone(px, py), city = sameCity(x.city || "", y.city || "");
+  const clinic = !!x.clinic_id && x.clinic_id === y.clinic_id, spelled = !clinic && keyDistance(cx, cy) === 0;
+  const daftra = !clinic && shared(x.clients, y.clients);
+  if (!phone && (!city || apart(x.clients, y.clients))) return null;
+  if (near && !phone && !clinic && !spelled) return null;
+  const why = [same ? "نفس الاسم" : "الاسم متشابه جدًا", ...(phone ? ["نفس رقم الهاتف"] : []), ...(clinic ? ["نفس العيادة"] : spelled ? ["نفس العيادة بكتابة مختلفة"] : []),
+    ...(daftra ? ["نفس عميل دفترة"] : []), ...(!phone && !clinic && !spelled && !daftra ? ["في عيادتين — قد يعمل في كلتيهما"] : [])];
+  const score = (same ? 40 : 25) + (phone ? 40 : 0) + (clinic ? 35 : spelled ? 30 : 0) + (daftra ? 25 : 0) + (city ? 10 : 0);
+  return score >= MIN_SCORE ? pair(x.id, y.id, score, why) : null;
 }

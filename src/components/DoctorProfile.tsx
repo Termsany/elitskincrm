@@ -33,8 +33,8 @@ const TONE: Record<string, string> = { red: T.bad, amber: T.warn, teal: T.ok, go
 type NextStep = { reason: string; icon: string; tone: string; days: number | null; paused: boolean };
 
 /** The doctor's page: who they are, the rep's next step and actions, the stage with each product, the clinic account, and one timeline of everything. */
-export default function DoctorProfile({ doctor, summary, timeline, isAdmin, next, actions, account, stages, clinics }: {
-  doctor: Doctor; summary: ProfileSummary; timeline: DoctorTimelineEvent[]; isAdmin: boolean; next?: NextStep | null; actions?: React.ReactNode; account?: React.ReactNode; stages?: React.ReactNode; clinics?: React.ReactNode;
+export default function DoctorProfile({ doctor, summary, timeline, isAdmin, next, actions, account, stages, clinics, owner }: {
+  doctor: Doctor; summary: ProfileSummary; timeline: DoctorTimelineEvent[]; isAdmin: boolean; next?: NextStep | null; actions?: React.ReactNode; account?: React.ReactNode; stages?: React.ReactNode; clinics?: React.ReactNode; /** the owner's delete button */ owner?: React.ReactNode;
 }) {
   const cls = (doctor.classification || '').toUpperCase();
   return <div className="mx-auto max-w-6xl space-y-4" dir="rtl">
@@ -58,6 +58,7 @@ export default function DoctorProfile({ doctor, summary, timeline, isAdmin, next
         {!isAdmin && doctor.status === 'active' && <Link href={`/visits/new?doctorId=${encodeURIComponent(doctor.id)}`} className="es-btn-accent !min-h-11 !rounded-xl !px-4 !text-sm">سجل زيارة</Link>}
         {doctor.phone?.trim() && <a href={`tel:${doctor.phone.replace(/[^+\d]/g, '')}`} className={actionClass}><Icon name="phone" size={16} />اتصال</a>}
         {doctor.email?.trim() && <a href={`mailto:${doctor.email.trim()}`} className={actionClass}><Icon name="send" size={16} />بريد</a>}
+        {owner}
       </div>}</div>
     </section>
 

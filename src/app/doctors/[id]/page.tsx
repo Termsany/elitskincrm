@@ -19,6 +19,7 @@ import { doctorCompetitors } from '@/lib/competitors';
 import { Head } from '@/components/ui';
 import { doctorClinicsSql, type DoctorClinic } from '@/lib/visit-clinic';
 import DoctorClinics from './DoctorClinics';
+import DeleteDoctor from './DeleteDoctor';
 
 export default async function DoctorProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -64,7 +65,7 @@ export default async function DoctorProfilePage({ params }: { params: Promise<{ 
   })();
   const r = rep?.ranked;
   return <AppShell role={user.role} email={user.email} name={user.name} jobTitle={user.job_title} productName={user.product_name} active="/doctors">
-    <DoctorProfile doctor={doctor} summary={summary.rows[0]} timeline={timeline} isAdmin={isAdmin}
+    <DoctorProfile doctor={doctor} owner={isAdmin && !user.manager ? <DeleteDoctor id={id} name={doctor.name} active={doctor.status === 'active'} /> : null} summary={summary.rows[0]} timeline={timeline} isAdmin={isAdmin}
       next={r ? { reason: r.prio.reason, icon: r.prio.icon, tone: r.prio.tone, days: r.days_since, paused: r.paused } : null}
       actions={rep ? <DoctorActions doctorId={id} name={doctor.name} phone={doctor.phone || ''} clinic={doctor.clinic_name || ''} city={doctor.city || ''} productId={rep.prod} inPlan={r?.in_plan_next || null}
         paused={!!r?.paused} followups={JSON.parse(JSON.stringify(rep.fu))} today={today} active={doctor.status === 'active'} /> : null}

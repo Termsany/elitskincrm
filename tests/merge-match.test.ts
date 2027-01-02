@@ -97,3 +97,24 @@ describe("«ليسا مكررين» is remembered", () => {
     expect(p.map(x => [x.a + x.b, x.score])).toEqual([["34", 100], ["12", 55]]);
   });
 });
+
+describe("one doctor typed by hand in two ways", () => {
+  // invented names and numbers
+  const at = (id: string, name: string, clinic_name: string, city: string, phone = ""): MDoctor => ({ id, name, clinic_id: id, clinic_name, city, phone, visits: 0 });
+  const found = (x: MDoctor, y: MDoctor) => doctorPairs([x, y])[0]?.strength ?? null;
+  it("is likely the same when the phone agrees, even with a digit added or another family name", () => {
+    expect(found(at("1", "Karim Alzayadi", "Testara", "Riyadh", "0500000123"), at("2", "Karim Zayadi", "Testaara North", "Riyadh", "500000123"))).toBe("strong");
+    expect(found(at("1", "Emad Sample", "Testara", "Jeddah", "500000456"), at("2", "Imad Example", "Testara", "Jeddah", "0500000456"))).toBe("strong");
+    expect(found(at("1", "Tarek Sample", "Testara", "Riyadh", "5500000789"), at("2", "Tarek Example", "Testara", "Riyadh", "0 50 000 0789"))).toBe("strong");
+  });
+  it("is only possible when nothing but the clinic's name or the city agrees", () => {
+    expect(found(at("1", "Kamal El Zardy", "AL Testea Hospital - Jeddah", "Jeddah"), at("2", "Kaml Zardi", "Altesta", "Jeddah"))).toBe("possible");
+    expect(found(at("1", "Basser Abdelkafi", "Testara", "Riyadh"), at("2", "Baser Abd Al Kafi", "TESTARA - North", "Riyadh"))).toBe("possible");
+    expect(found(at("1", "Nesreen", "Testara", "Riyadh"), at("2", "Nesrin Example", "Testara", "Riyadh"))).toBe("possible");
+  });
+  it("leaves two doctors apart: another first name on a shared phone, or another family name without one", () => {
+    expect(found(at("1", "Karim Zayadi", "Testara", "Riyadh", "0500000123"), at("2", "Laila Sample", "Examplia", "Riyadh", "0500000123"))).toBeNull();
+    expect(found(at("1", "Karim Zayadi", "Testara", "Riyadh"), at("2", "Karim Hosny", "Testara", "Riyadh"))).toBeNull();
+    expect(found(at("1", "Mohamed Atef", "Testara", "Riyadh"), at("2", "Mahmoud Atef", "Testara", "Riyadh"))).toBeNull();
+  });
+});

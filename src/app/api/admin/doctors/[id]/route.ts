@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { transaction } from "@/lib/db";
-import { requireAdmin } from "@/lib/guard";
+import { requireAdmin, requireOwner } from "@/lib/guard";
+import { deleteDoctor, deletePreview, DoctorDeleteError } from "@/lib/doctor-delete";
+import { riyadhToday } from "@/lib/riyadh-day";
 import { badId, validIds } from "@/lib/ids";
 import { doctorUpdateSchema } from "@/lib/validation";
 
@@ -31,4 +33,24 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   });
   if (!out) return NextResponse.json({ error: "الطبيب غير موجود" }, { status: 404 });
   return NextResponse.json({ ok: true, changed: out.changed });
+}
+
+/** «مسح الطبيب»: what it would do (GET), and doing it (DELETE). The owner only. */
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { denied } = await requireOwner();
+  if (denied) return denied;
+  if (!validIds(await params)) return badId();
+  const preview = await deletePreview((await params).id, riyadhToday());
+  return preview ? NextResponse.json(preview) : NextResponse.json({ error: "الطبيب غير موجود" }, { status: 404 });
+}
+
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { user, denied } = await requireOwner();
+  if (denied) return denied;
+  if (!validIds(await params)) return badId();
+  try { return NextResponse.json({ ok: true, ...(await deleteDoctor((await params).id, user.id, riyadhToday())) }); }
+  catch (e) {
+    if (e instanceof DoctorDeleteError) return NextResponse.json({ error: e.message }, { status: 409 });
+    console.error("doctor delete failed", e); return NextResponse.json({ error: "تعذر المسح، ولم يتغير شيء" }, { status: 500 });
+  }
 }
