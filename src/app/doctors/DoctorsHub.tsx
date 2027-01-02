@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useToast } from "@/components/Toast";
 import DoctorRequestsClient from "../admin/requests/DoctorRequestsClient";
+import FocusTab from "./FocusTab";
 import MergeTab from "./MergeTab";
 import ImportTab from "./ImportTab";
 import { SmartTiles, SmartCard, PlanWeekCard, TeamCoverage, ClinicMini, last6 } from "./SmartDoctors";
@@ -20,7 +21,7 @@ import { DoctorStagesBlock } from "@/components/ProductStages";
 import { DoctorCompetitorsBlock } from "@/components/DoctorCompetitors";
 
 type Opt = { id: string; name: string };
-type Tab = "doctors" | "clinics" | "insights" | "requests" | "merge" | "import";
+type Tab = "doctors" | "focus" | "clinics" | "insights" | "requests" | "merge" | "import";
 /** One filter for the list: a priority tag (the tiles, «في الخطة») or a personal list (favourites, paused this month). */
 type Pick = Tag | "favorites" | "paused" | "";
 const TAGS: Tag[] = ["a_late", "late", "followup", "hot", "reorder", "never", "planned"];
@@ -138,6 +139,14 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
   }, [limit, list.length]);
 
   // the rep adds doctors to his own plan; the admin only reviews plans
+  /** The owner puts the ticked doctors on «أطباء التركيز»; the interval is then set per doctor in that tab. */
+  async function addToFocus(ids: string[]) {
+    const r = await fetch("/api/focus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ doctorIds: ids }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => null) : null;
+    if (!r?.ok) { toast(j?.error || "تعذر الحفظ", "error"); return; }
+    setChecked([]);
+    toast(j.added ? `أُضيف ${j.added} إلى أطباء التركيز` : "موجودون في أطباء التركيز بالفعل", j.added ? "success" : "info");
+  }
   async function addToPlan(ids: string[], date: string) {
     let ok = 0, req = 0, fail = 0;
     for (const id of ids) {
@@ -185,7 +194,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
   const shown = effView === "table" ? limit * 2 : limit;
 
   const LISTS: Array<[Pick, string, number]> = [["", "الكل", counts.all], ["favorites", "المفضلة", counts.favorites], ["planned", "في الخطة", tileCounts.planned ?? 0], ...(canPause ? [["paused", "موقوفون هذا الشهر", counts.paused] as [Pick, string, number]] : [])];
-  const TABS: Array<[Tab, string]> = [["doctors", "الأطباء"], ["clinics", "العيادات"], ["insights", "الأداء والتحليل"], ["requests", isAdmin ? `طلبات التعديل${pending ? ` (${pending})` : ""}` : `طلباتي${pending ? ` (${pending})` : ""}`], ...(canLink ? [["merge", "مراجعة التكرارات"] as [Tab, string], ["import", "رفع ملف Excel"] as [Tab, string]] : [])];
+  const TABS: Array<[Tab, string]> = [["doctors", "الأطباء"], ["focus", "أطباء التركيز"], ["clinics", "العيادات"], ["insights", "الأداء والتحليل"], ["requests", isAdmin ? `طلبات التعديل${pending ? ` (${pending})` : ""}` : `طلباتي${pending ? ` (${pending})` : ""}`], ...(canLink ? [["merge", "مراجعة التكرارات"] as [Tab, string], ["import", "رفع ملف Excel"] as [Tab, string]] : [])];
 
   return (
     <div className="space-y-3 pb-20 lg:pb-0">
@@ -225,11 +234,11 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
         </>}
       </div>
 
-      {!rows && tab !== "requests" && tab !== "merge" && tab !== "import" && <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">{[0, 1, 2, 3, 4, 5].map(i => <div key={i} className="es-shimmer h-32 rounded-[24px]" />)}</div>}
+      {!rows && tab !== "focus" && tab !== "requests" && tab !== "merge" && tab !== "import" && <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">{[0, 1, 2, 3, 4, 5].map(i => <div key={i} className="es-shimmer h-32 rounded-[24px]" />)}</div>}
 
       {rows && tab === "doctors" && <>
         {canPause && mode !== "phone" && riyadhNow().day <= 7 && !counts.paused && <div className="dz-in flex flex-wrap items-center gap-2 rounded-2xl bg-[var(--accent-soft)] px-4 py-3 text-sm text-[var(--ink-soft)]"><Icon name="calendar" size={18} className="text-[var(--accent-text)]" /><span className="flex-1"><b className="text-[var(--ink)]">بداية شهر {monthName}:</b> حدد الأطباء الذين لن تزورهم هذا الشهر وأوقفهم.</span></div>}
-        {checked.length > 0 && <BulkBar n={checked.length} onPlan={isAdmin ? undefined : d => void addToPlan(checked, d)} exportHref={isAdmin ? exportUrl(checked) : undefined} onClear={() => setChecked([])} onPause={canPause ? (p => void setPaused(checked, p)) : undefined} />}
+        {checked.length > 0 && <BulkBar n={checked.length} onPlan={isAdmin ? undefined : d => void addToPlan(checked, d)} exportHref={isAdmin ? exportUrl(checked) : undefined} onFocus={canLink ? () => void addToFocus(checked) : undefined} onClear={() => setChecked([])} onPause={canPause ? (p => void setPaused(checked, p)) : undefined} />}
         <SmartTiles counts={tileCounts} active={pick} onPick={setPick} loading={!bal} compact={mode === "tablet"} />
         {effView === "table" ? <Table list={list} rows={list.slice(0, shown)} onMore={() => setLimit(l => l + PAGE)} checked={checked} setChecked={setChecked} fav={fav} toggleFav={toggleFav} onOpen={setSel} sort={sort} setSort={setSort} />
           : <div className={mode === "desktop" ? "grid grid-cols-[minmax(0,1fr)_380px] items-start gap-4" : "space-y-3"}>
@@ -252,6 +261,7 @@ export default function DoctorsHub({ isAdmin, canLink = false, accounts, reps, i
       </>}
       {rows && tab === "clinics" && <Clinics rows={all.filter(d => (!city || d.city === city) && (!cls || d.classification === cls) && (!q.trim() || `${d.clinic_name} ${d.city}`.toLowerCase().includes(q.trim().toLowerCase())))} bal={bal} onOpen={setOpenClinic} />}
       {rows && tab === "insights" && <Insights rows={all} days={days} onPick={(t, c) => { setPick(t); setCls(c); setTab("doctors"); }} onOpen={setSel} />}
+      {tab === "focus" && <FocusTab canEdit={canLink} isRep={!isAdmin} />}
       {tab === "import" && canLink && <ImportTab onChanged={() => { setReload(n => n + 1); setBal(null); }} />}
       {tab === "merge" && canLink && <MergeTab onChanged={() => { setReload(n => n + 1); setBal(null); }} />}
       {tab === "requests" && (isAdmin ? <div className="es-card !p-3"><DoctorRequestsClient /></div> : <MyRequests />)}
@@ -313,7 +323,7 @@ function Table({ list, rows, onMore, checked, setChecked, fav, toggleFav, onOpen
   );
 }
 
-function BulkBar({ n, onPlan, exportHref, onClear, onPause }: { n: number; onPlan?: (d: string) => void; exportHref?: string; onClear: () => void; onPause?: (paused: boolean) => void }) {
+function BulkBar({ n, onPlan, exportHref, onClear, onPause, onFocus }: { n: number; onFocus?: () => void; onPlan?: (d: string) => void; exportHref?: string; onClear: () => void; onPause?: (paused: boolean) => void }) {
   const [d, setD] = useState(addDays(today(), 1));
   return (
     <div className="es-hero !rounded-2xl !p-3 flex flex-wrap items-center gap-2 sticky top-[7.5rem] z-10">
@@ -324,6 +334,7 @@ function BulkBar({ n, onPlan, exportHref, onClear, onPause }: { n: number; onPla
           <input type="date" value={d} min={today()} onChange={e => setD(e.target.value)} className="rounded-lg bg-[var(--surface)] text-[var(--ink)] px-2 py-1.5 text-sm" />
           <button onClick={() => onPlan(d)} className="rounded-lg bg-[var(--surface)] text-[var(--ink)] px-3 py-1.5 text-sm font-semibold">إضافة</button>
         </>}
+        {onFocus && <button onClick={onFocus} className="rounded-lg bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold text-[var(--ink)]">أضف لأطباء التركيز</button>}
         {onPause && <button onClick={() => onPause(true)} className="rounded-lg bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold text-[var(--ink)]" title="لن تزورهم هذا الشهر، ويُستبعدون من حساب التغطية">إيقاف هذا الشهر</button>}
         {onPause && <button onClick={() => onPause(false)} className="rounded-lg bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold text-[var(--ink)]">إعادتهم</button>}
         {exportHref && <a href={exportHref} className="rounded-lg bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold text-[var(--ink)]">Excel</a>}

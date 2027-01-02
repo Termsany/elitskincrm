@@ -8,7 +8,7 @@ import { join } from "node:path";
  */
 const APP = join(__dirname, "../src/app");
 const SOURCES = ["src/components/AppShell.tsx", "src/components/CommandPalette.tsx", "src/components/TopBar.tsx", "src/components/MobileNav.tsx",
-  "src/lib/dashboard-workspace.ts", "src/app/bi/page.tsx", "src/app/admin/CommandCenter.tsx", "src/app/admin/HomeDetails.tsx", "src/app/admin/HomeCards.tsx", "src/app/admin/HomeBoard.tsx", "src/app/admin/HomeTree.tsx", "src/app/admin/team/TeamBoard.tsx", "src/app/admin/status/Status.tsx", "src/app/focus/FocusList.tsx"];
+  "src/lib/dashboard-workspace.ts", "src/app/bi/page.tsx", "src/app/admin/CommandCenter.tsx", "src/app/admin/HomeDetails.tsx", "src/app/admin/HomeCards.tsx", "src/app/admin/HomeBoard.tsx", "src/app/admin/HomeTree.tsx", "src/app/admin/team/TeamBoard.tsx", "src/app/admin/status/Status.tsx", "src/app/doctors/FocusTab.tsx"];
 
 /** The page file for a path: a folder with page.tsx, where a [param] folder stands for any one segment. */
 function hasPage(path: string): boolean {

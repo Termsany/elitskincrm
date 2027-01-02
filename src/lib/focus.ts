@@ -50,7 +50,7 @@ export async function focusList(today: string, repId: string | null = null): Pro
 /** One notice a day to every rep that the list changed, refreshed if it changes again the same day. */
 async function tellReps(today: string) {
   const n = (await query<{ n: number }>("SELECT count(*)::int n FROM focus_doctors")).rows[0].n;
-  await notify({ kind: "focus_list", to: { group: "reps" }, day: today, refresh: true, url: "/focus",
+  await notify({ kind: "focus_list", to: { group: "reps" }, day: today, refresh: true, url: "/doctors?tab=focus",
     message: n ? `قائمة أطباء التركيز اتحدثت: ${n} في القائمة. راجعها وحط زياراتهم في خطتك.` : "قائمة أطباء التركيز فاضية دلوقتي." });
 }
 
@@ -81,7 +81,7 @@ export async function runFocusAlert(today: string, force = false) {
   const late = rows.filter(d => d.state === "late" && !paused.has(d.id)).map(d => ({ ...d, subject: d.id, reason: "", state: d.last ?? "" }));
   const due = await dueItems("focus_overdue", late, today);
   if (!due.length) return { items: 0, written: 0 };
-  const { written } = await notify({ kind: "focus_overdue", to: { group: "admins" }, message: lateMessage(due), url: "/focus", day: today, refresh: force });
+  const { written } = await notify({ kind: "focus_overdue", to: { group: "admins" }, message: lateMessage(due), url: "/doctors?tab=focus", day: today, refresh: force });
   await markAlerted("focus_overdue", due, today);
   return { items: due.length, written };
 }

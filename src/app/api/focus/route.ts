@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   if (denied) return denied;
   const body = await req.json().catch(() => null);
   const ids: unknown = body?.doctorIds, every = body?.everyDays ?? DEFAULT_EVERY;
-  if (!Array.isArray(ids) || !ids.length || ids.length > 200 || !ids.every(i => typeof i === "string" && UUID_RE.test(i)) || !everyOk(every)) return bad();
+  if (!Array.isArray(ids) || !ids.length || ids.length > 2000 || !ids.every(i => typeof i === "string" && UUID_RE.test(i)) || !everyOk(every)) return bad();
   return NextResponse.json({ ok: true, added: await addFocus(ids as string[], every, user.id, riyadhToday()) });
 }
 

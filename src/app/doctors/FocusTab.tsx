@@ -65,7 +65,8 @@ function Picker({ have, onAdd, onClose }: { have: Set<string>; onAdd: (ids: stri
   );
 }
 
-export default function FocusList({ canEdit, isRep }: { canEdit: boolean; isRep: boolean }) {
+/** «أطباء التركيز»: a tab of the doctors page. The owner edits the list; the sales manager and the reps follow it. */
+export default function FocusTab({ canEdit, isRep }: { canEdit: boolean; isRep: boolean }) {
   const [list, setList] = useState<FocusDoctor[] | null>(null), [err, setErr] = useState("");
   const [filter, setFilter] = useState<"all" | FocusState | "asks">("all"), [open, setOpen] = useState(""), [picking, setPicking] = useState(false), [confirm, setConfirm] = useState("");
   const load = useCallback(() => fetch("/api/focus", { cache: "no-store" }).then(r => r.ok ? r.json() : Promise.reject())
@@ -87,9 +88,9 @@ export default function FocusList({ canEdit, isRep }: { canEdit: boolean; isRep:
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="me-auto text-[20px] font-semibold text-[var(--ink)]">
+        <h2 className="me-auto text-[20px] font-semibold text-[var(--ink)]">
           {!list.length ? "القائمة فاضية" : count("late") ? `${doctorsWord(count("late"))} متأخرين من ${list.length}` : `كل أطباء القائمة (${list.length}) في موعدهم`}
-        </h1>
+        </h2>
         {canEdit && !picking && <button type="button" className="es-btn-accent" onClick={() => setPicking(true)}>أضف أطباء</button>}
       </div>
       {err && <p className="text-sm font-medium text-[var(--warn)]" role="alert">{err}</p>}

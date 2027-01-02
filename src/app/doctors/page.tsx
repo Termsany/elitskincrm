@@ -11,7 +11,7 @@ export default async function DoctorsPage({ searchParams }: { searchParams: Prom
   if (!user) redirect("/login");
   const sp = await searchParams;
   const reps = user.role === "admin" ? await activeReps() : [];
-  const tab = ["doctors", "clinics", "insights", "requests", "merge", "import"].includes(sp.tab || "") ? sp.tab as "doctors" : "doctors";
+  const tab = ["doctors", "focus", "clinics", "insights", "requests", "merge", "import"].includes(sp.tab || "") ? sp.tab as "doctors" : "doctors";
   return (
     <AppShell role={user.role} email={user.email} name={user.name} jobTitle={user.job_title} productName={user.product_name} active="/doctors">
       <DoctorsHub isAdmin={user.role === "admin"} canLink={user.role === "admin" && !user.manager} accounts={!user.manager} reps={reps as any} initialQ={sp.q || ""} initialTab={tab} initialTag={sp.tag || ""}
