@@ -77,36 +77,29 @@ export function startOrb(root: HTMLElement) {
     const gl = c.createRadialGradient(hx, hy, hr * .4, hx, hy, Math.max(hr, Math.min(hr * 1.75, hx, W - hx))); /* fades out before the edge of a narrow page */ gl.addColorStop(0, night ? `rgba(95,200,190,${.34 + beat * .2})` : `rgba(110,195,200,${.3 + beat * .2})`); gl.addColorStop(1, "rgba(110,190,210,0)"); c.fillStyle = gl; c.fillRect(hx - hr * 2, hy - hr * 2, hr * 4, hr * 4);
     for (let i = rings.length; i--;) { rings[i] += dt * .35; const a = rings[i]; if (a > 1) { rings.splice(i, 1); continue; } blob(hx, hy, hr * (1.34 + a * .5), t, .03, i); c.strokeStyle = night ? `rgba(226,196,136,${(1 - a) * .5})` : `rgba(168,128,58,${(1 - a) * .45})`; c.lineWidth = 2.6 * (1 - a) + .4; c.stroke(); }
     for (let i = 0; i < 100; i++) {
-      const lit = i < Math.round(lv * 100), head = i === Math.round(lv * 100) - 1, a = -Math.PI / 2 - (i + .5) / 100 * TAU, wave = still ? 0 : Math.max(0, Math.sin(i * .42 - t * 1.3)) * .05 + Math.max(0, 1 - Math.abs((i / 100 - f * 1.15) * 9)) * .07 + beat * .02;
+      const lit = i < Math.round(lv * 100), head = i === Math.round(lv * 100) - 1, a = -Math.PI / 2 - (i + .5) / 100 * TAU, wave = still ? 0 : Math.max(0, Math.sin(i * .42 - t * 1.3)) * .05 + Math.max(0, 1 - Math.abs((i / 100 - f * 1.15) * 9)) * .11 + beat * .035;
       const len = lit ? .1 + wave + (head ? .07 : 0) : .045, a0 = hr * 1.15, a1 = hr * (1.15 + len), x = Math.cos(a), y = Math.sin(a), m = i / Math.max(1, lv * 100);
-      c.beginPath(); c.moveTo(hx + x * a0, hy + y * a0); c.lineTo(hx + x * a1, hy + y * a1); c.lineWidth = hr * (lit ? .03 : .018); c.lineCap = "round";
-      c.strokeStyle = lit ? head ? (night ? "#ffe2a6" : "#a97c2f") : `hsl(${190 - m * 24} ${50 - m * 2}% ${night ? 58 + m * 8 : 42 - m * 8}%)` : night ? "rgba(170,212,238,.28)" : "rgba(9,35,61,.2)"; c.stroke();
+      c.beginPath(); c.moveTo(hx + x * a0, hy + y * a0); c.lineTo(hx + x * a1, hy + y * a1); c.lineWidth = hr * .033; c.lineCap = "round";
+      c.strokeStyle = lit ? head ? (night ? "#ffe2a6" : "#a97c2f") : `hsl(${196 - m * 26} ${48 - m * 2}% ${night ? 58 + m * 8 : 44 - m * 8}%)` : night ? "rgba(170,212,238,.2)" : "rgba(9,35,61,.16)"; c.stroke();
     }
     if (S.need > 0) { const a = -Math.PI / 2 - Math.min(1, S.need) * TAU; c.beginPath(); c.arc(hx + Math.cos(a) * hr * 1.075, hy + Math.sin(a) * hr * 1.075, 4, 0, TAU); c.fillStyle = "#c8a56a"; c.fill(); }
-    // the sphere: a deep glass ball lit from above, in a fine gold bezel with a light running round it
-    const am = still ? 0 : .006 + beat * .008 + kick * .03;
-    blob(hx, hy, r, t, am); c.save(); c.shadowColor = night ? "rgba(60,190,180,.5)" : "rgba(9,50,80,.38)"; c.shadowBlur = 40 + beat * 24; c.shadowOffsetY = night ? 0 : 18; c.fillStyle = "#0b3350"; c.fill(); c.restore();
-    c.save(); blob(hx, hy, r, t, am); c.clip();
-    const fill = (G: CanvasGradient) => { c.fillStyle = G; c.fillRect(hx - r * 1.1, hy - r * 1.1, r * 2.2, r * 2.2); };
-    const base = c.createLinearGradient(hx, hy - r, hx, hy + r); base.addColorStop(0, "#1c6f86"); base.addColorStop(.5, "#0f4768"); base.addColorStop(1, "#0a2b49"); fill(base);
-    ["#2aa08f", "#3fb0a4", "#1b6385"].forEach((q, i) => { const a = clock * (.16 + i * .04) * (i % 2 ? -1 : 1) + i * 2.1, x = hx + Math.cos(a) * r * .55, y = hy + Math.sin(a * 1.2) * r * .5, G = c.createRadialGradient(x, y, 0, x, y, r * (.9 + beat * .1)); G.addColorStop(0, `${q}b0`); G.addColorStop(1, `${q}00`); fill(G); });
-    const mid = c.createRadialGradient(hx, hy, 0, hx, hy, r * .9); mid.addColorStop(0, "rgba(5,30,52,.55)"); mid.addColorStop(1, "rgba(5,30,52,0)"); fill(mid);
-    // the lines that move inside it (the owner asked for them back): waves that swell with the beat, and three orbits with a light on each
-    for (let w = 0; w < 6; w++) { c.beginPath(); for (let x = -1.05; x <= 1.06; x += .04) c.lineTo(hx + x * r, hy + (w - 2.5) * r * .29 + Math.sin(x * 3.4 + clock * (.55 + w * .09) + w) * r * (.1 + beat * .06)); c.strokeStyle = `rgba(214,244,246,${.17 + beat * .12})`; c.lineWidth = Math.max(1.2, hr * .008); c.stroke(); }
-    for (let k = 0; k < 3; k++) {
-      const tl = [-.42, .42, 1.35][k] + Math.sin(clock * .25 + k) * .12, rx = r * .97, ry = r * [.36, .32, .38][k], ct = Math.cos(tl), sn = Math.sin(tl), way = k % 2 ? -1 : 1;
-      const pt = (u: number): Pt => [hx + Math.cos(u) * rx * ct - Math.sin(u) * ry * sn, hy + Math.cos(u) * rx * sn + Math.sin(u) * ry * ct];
-      c.beginPath(); for (let i = 0; i <= 80; i++) c.lineTo(...pt(i / 80 * TAU)); c.strokeStyle = k === 1 ? "rgba(240,214,160,.3)" : "rgba(190,236,232,.24)"; c.lineWidth = Math.max(1.1, hr * .007); c.stroke();
-      const u = clock * (.4 + k * .1) * way + k * 2;
-      for (let j = 0; j < 12; j++) { const [x, y] = pt(u - j * .045 * way), quiet = Math.abs(y - hy) < r * .34 && Math.abs(x - hx) < r * .6 ? .25 : 1; c.beginPath(); c.arc(x, y, Math.max(.6, hr * .024 * (1 - j / 13)), 0, TAU); c.fillStyle = k === 1 ? `rgba(244,216,158,${quiet * (1 - j / 12)})` : `rgba(200,244,238,${quiet * (1 - j / 12)})`; c.fill(); }
-    }
-    const edge = c.createRadialGradient(hx, hy, r * .7, hx, hy, r * 1.01); edge.addColorStop(0, "rgba(3,18,34,0)"); edge.addColorStop(.82, "rgba(3,18,34,.38)"); edge.addColorStop(1, "rgba(3,18,34,.55)"); fill(edge);
-    const rim = c.createRadialGradient(hx, hy + r * 1.02, 0, hx, hy + r * 1.02, r * .8); rim.addColorStop(0, `rgba(120,225,210,${.5 + beat * .2})`); rim.addColorStop(1, "rgba(120,225,210,0)"); fill(rim);
-    c.save(); c.translate(hx, hy - r * .63); c.scale(1, .42); const top = c.createRadialGradient(0, -r * .25, 0, 0, 0, r * .68); top.addColorStop(0, "rgba(190,238,246,.42)"); top.addColorStop(.6, "rgba(170,228,240,.1)"); top.addColorStop(1, "rgba(170,228,240,0)"); c.fillStyle = top; c.beginPath(); c.arc(0, 0, r * .68, 0, TAU); c.fill(); c.restore();
-    c.restore();
-    const gold = c.createLinearGradient(hx - r, hy - r, hx + r, hy + r); gold.addColorStop(0, "#fbeecb"); gold.addColorStop(.35, "#c8a56a"); gold.addColorStop(.6, "#f3deae"); gold.addColorStop(1, "#a97c2f");
-    blob(hx, hy, r, t, am); c.strokeStyle = gold; c.lineWidth = Math.max(2, hr * .017); c.stroke();
-    if (!still) { const a = t * .5; c.lineCap = "butt"; for (let j = 0; j < 30; j++) { const q = a - j * .03; c.beginPath(); c.arc(hx, hy, r, q - .031, q); c.lineWidth = Math.max(2, hr * .02); c.strokeStyle = `rgba(255,252,240,${.95 * (1 - j / 30)})`; c.stroke(); } }
+    // the heart is the one of «المالية» (its status-art.ts), as the owner asked on 2 Jan 2027: a living edge that is never a plain
+    // circle, waves inside, and three orbits that pass behind it and in front
+    const dot = (x: number, y: number, q: number, f: string) => { c.beginPath(); c.arc(x, y, q, 0, TAU); c.fillStyle = f; c.fill(); };
+    const orbits = (front: boolean) => { for (let k = 0; k < 3; k++) {
+      const tl = [-.42, .42, 1.35][k] + Math.sin(clock * .12 + k) * .12, rx = hr * (1.07 + k * .012), ry = hr * [.34, .3, .36][k], ct = Math.cos(tl), sn = Math.sin(tl), pt = (u: number): Pt => [hx + Math.cos(u) * rx * ct - Math.sin(u) * ry * sn, hy + Math.cos(u) * rx * sn + Math.sin(u) * ry * ct];
+      c.beginPath(); for (let i = 0; i <= 40; i++) c.lineTo(...pt((front ? 0 : Math.PI) + i / 40 * Math.PI)); c.lineWidth = 1.3; c.strokeStyle = front ? "rgba(255,255,255,.15)" : night ? "rgba(160,210,238,.22)" : "rgba(18,55,85,.16)"; c.stroke();
+      const way = k % 2 ? -1 : 1, u = ((clock * (.4 + k * .1) * way + k * 2) % TAU + TAU) % TAU;
+      // a light passing in front never crosses the figures
+      if (u < Math.PI === front) for (let j = 0; j < 8; j++) { const [x, y] = pt(u - j * .05 * way); if (front && Math.abs(y - hy) < r * .36 && Math.abs(x - hx) < r * .9) continue; dot(x, y, Math.max(.6, 4.4 - j * .5), k === 1 ? `rgba(232,200,140,${1 - j * .12})` : `rgba(${front ? "190,236,240" : "63,156,171"},${1 - j * .12})`); } } };
+    orbits(false);
+    const am = .02 + beat * .016 + kick * .03; blob(hx, hy, r, clock, am); c.save(); c.shadowColor = night ? "rgba(60,180,200,.5)" : "rgba(9,60,90,.4)"; c.shadowBlur = 36; c.shadowOffsetY = night ? 0 : 12; c.fillStyle = "#0d3a5a"; c.fill(); c.restore();
+    c.save(); blob(hx, hy, r, clock, am); c.clip();
+    for (const [i, h] of ["#2b8c9f", "#123f66", "#3fa9b0", "#1b6385"].entries()) { const a = clock * (.2 + i * .05) * (i % 2 ? -1 : 1) + i * 1.7, x = hx + Math.cos(a) * r * .58, y = hy + Math.sin(a * 1.2) * r * .58, G = c.createRadialGradient(x, y, 0, x, y, r); G.addColorStop(0, h); G.addColorStop(1, `${h}00`); c.fillStyle = G; c.fillRect(hx - r * 1.2, hy - r * 1.2, r * 2.4, r * 2.4); }
+    for (let w = 0; w < 5; w++) { c.beginPath(); for (let x = -1.1; x <= 1.11; x += .05) c.lineTo(hx + x * r, hy + (w - 2) * r * .3 + Math.sin(x * 3.4 + clock * (.4 + w * .08) + w) * r * .11); c.strokeStyle = "rgba(255,255,255,.1)"; c.lineWidth = 1.4; c.stroke(); }
+    const mid = c.createRadialGradient(hx, hy, 0, hx, hy, r * .85); mid.addColorStop(0, "rgba(6,34,58,.55)"); mid.addColorStop(1, "rgba(6,34,58,0)"); c.fillStyle = mid; c.fillRect(hx - r, hy - r, r * 2, r * 2);
+    const sh = c.createRadialGradient(hx - r * .35, hy - r * .5, r * .1, hx, hy, r * 1.12); sh.addColorStop(0, "rgba(255,255,255,.28)"); sh.addColorStop(.45, "rgba(255,255,255,0)"); sh.addColorStop(1, "rgba(3,18,34,.5)"); c.fillStyle = sh; c.fillRect(hx - r * 1.2, hy - r * 1.2, r * 2.4, r * 2.4); c.restore();
+    blob(hx, hy, r, clock, am); c.strokeStyle = "rgba(232,206,150,.9)"; c.lineWidth = 2; c.stroke(); orbits(true);
     for (let i = drops.length; i--;) { const d = drops[i]; d.u += dt * .75; if (d.u >= 1) { drops.splice(i, 1); kick = 1; rings.push(0, .12); burst(46, 2.1); continue; } const e = d.u * d.u * (3 - 2 * d.u); for (let k = 0; k < 9; k++) { const [x, y] = at(d.r, Math.max(0, e - k * .014)); c.beginPath(); c.arc(x, y, 9 - k * .8, 0, 7); c.fillStyle = `rgba(200,165,106,${1 - k * .11})`; c.fill(); } }
     for (let i = sparks.length; i--;) { const s = sparks[i]; s.l -= dt * .75; if (s.l <= 0) { sparks.splice(i, 1); continue; } s.x += s.vx * dt; s.y += s.vy * dt; c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fillStyle = s.g ? `rgba(200,165,106,${s.l})` : `rgba(51,160,150,${s.l * .8})`; c.fill(); }
 
