@@ -85,13 +85,13 @@ export function startOrb(root: HTMLElement) {
     if (S.need > 0) { const a = -Math.PI / 2 - Math.min(1, S.need) * TAU; c.beginPath(); c.arc(hx + Math.cos(a) * hr * 1.075, hy + Math.sin(a) * hr * 1.075, 4, 0, TAU); c.fillStyle = "#c8a56a"; c.fill(); }
     // the heart is the one of «المالية» (its status-art.ts), as the owner asked on 2 Jan 2027: a living edge that is never a plain
     // circle, waves inside, and three orbits that pass behind it and in front
-    const dot = (x: number, y: number, q: number, f: string) => { c.beginPath(); c.arc(x, y, q, 0, TAU); c.fillStyle = f; c.fill(); };
+    const spot = (x: number, y: number, q: number, f: string) => { c.beginPath(); c.arc(x, y, q, 0, TAU); c.fillStyle = f; c.fill(); };
     const orbits = (front: boolean) => { for (let k = 0; k < 3; k++) {
       const tl = [-.42, .42, 1.35][k] + Math.sin(clock * .12 + k) * .12, rx = hr * (1.07 + k * .012), ry = hr * [.34, .3, .36][k], ct = Math.cos(tl), sn = Math.sin(tl), pt = (u: number): Pt => [hx + Math.cos(u) * rx * ct - Math.sin(u) * ry * sn, hy + Math.cos(u) * rx * sn + Math.sin(u) * ry * ct];
       c.beginPath(); for (let i = 0; i <= 40; i++) c.lineTo(...pt((front ? 0 : Math.PI) + i / 40 * Math.PI)); c.lineWidth = 1.3; c.strokeStyle = front ? "rgba(255,255,255,.15)" : night ? "rgba(160,210,238,.22)" : "rgba(18,55,85,.16)"; c.stroke();
       const way = k % 2 ? -1 : 1, u = ((clock * (.4 + k * .1) * way + k * 2) % TAU + TAU) % TAU;
       // a light passing in front never crosses the figures
-      if (u < Math.PI === front) for (let j = 0; j < 8; j++) { const [x, y] = pt(u - j * .05 * way); if (front && Math.abs(y - hy) < r * .36 && Math.abs(x - hx) < r * .9) continue; dot(x, y, Math.max(.6, 4.4 - j * .5), k === 1 ? `rgba(232,200,140,${1 - j * .12})` : `rgba(${front ? "190,236,240" : "63,156,171"},${1 - j * .12})`); } } };
+      if (u < Math.PI === front) for (let j = 0; j < 8; j++) { const [x, y] = pt(u - j * .05 * way); if (front && Math.abs(y - hy) < r * .36 && Math.abs(x - hx) < r * .9) continue; spot(x, y, Math.max(.6, 4.4 - j * .5), k === 1 ? `rgba(232,200,140,${1 - j * .12})` : `rgba(${front ? "190,236,240" : "63,156,171"},${1 - j * .12})`); } } };
     orbits(false);
     const am = .02 + beat * .016 + kick * .03; blob(hx, hy, r, clock, am); c.save(); c.shadowColor = night ? "rgba(60,180,200,.5)" : "rgba(9,60,90,.4)"; c.shadowBlur = 36; c.shadowOffsetY = night ? 0 : 12; c.fillStyle = "#0d3a5a"; c.fill(); c.restore();
     c.save(); blob(hx, hy, r, clock, am); c.clip();
