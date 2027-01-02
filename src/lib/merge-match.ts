@@ -20,7 +20,7 @@ function doctorKey(name: string) { return words(arNorm(name).replace(DR, "")).jo
 const sound = (k: string) => k.replace(/ق/g, "ك").replace(/q/g, "k").replace(/y$/, "i");
 /**
  * How a Latin name sounds: Abo/Abu and Al fused, doubled letters single, ee/ea/y → i, ou/oo/o → u, q → k, kh/gh/ph → k/g/f,
- * final e dropped. "Nermin Abo Saif" and "nermeen abusaif", "Mohamed Hossam" and "Hosam" end up the same.
+ * final e dropped. "Shermin Abo Zaid" and "shermeen abuzaid", "Mohamed Bassem" and "Basem" end up the same.
  */
 export function latinSound(name: string) { return latinWords(name).join(""); }
 function latinWords(name: string) {
@@ -33,8 +33,8 @@ function latinWords(name: string) {
     .replace(/(.)\1+/g, "$1"));
 }
 /**
- * Two Latin spellings of one name: the first names sound alike (one letter apart at most: Ebtehal / Ibtehal) and
- * the rest sounds the same or its consonants are one letter apart on a long name (Radarawe / Raddawi).
+ * Two Latin spellings of one name: the first names sound alike (one letter apart at most: Ebtesar / Ibtesar) and
+ * the rest sounds the same or its consonants are one letter apart on a long name (Badarane / Baddani).
  * Mohamed / Mahmoud are two names: their first names differ by more than one letter.
  */
 function spokenSame(a: string, b: string) {
@@ -45,7 +45,7 @@ function spokenSame(a: string, b: string) {
   if (rx.length < 4 || ry.length < 4) return false;
   return rx === ry || (skeleton(rx).length >= 4 && lev(skeleton(rx), skeleton(ry), 1) <= 1 && lev(rx, ry, 3) <= (Math.min(rx.length, ry.length) >= 7 ? 3 : 2));
 }
-/** The consonants only (vowels differ most between spellings): "ebtehalfaruk" / "ibtehalfaruk" → "btlfrk". */
+/** The consonants only (vowels differ most between spellings): "ebtesarfaruk" / "ibtesarfaruk" → "btsrfrk". */
 const skeleton = (k: string) => k.replace(/^[aeiou]+/, "").replace(/[aeiouh]/g, "");
 
 function lev(a: string, b: string, max = 3) {
@@ -173,7 +173,7 @@ function alikePair(x: MDoctor, y: MDoctor, px: string, py: string): Pair | null 
 }
 function exactPair(x: MDoctor, y: MDoctor, kx: string, ky: string, px: string, py: string, cx: string, cy: string): Pair | null {
   const same = kx === ky;
-  // Latin spellings of one name: the same sound, or consonants one letter apart on a long name ("Radarawe" / "Raddawi")
+  // Latin spellings of one name: the same sound, or consonants one letter apart on a long name ("Badarane" / "Baddani")
   const spoken = !same && spokenSame(x.name, y.name);
   const near = !same && (spoken || (Math.min(kx.length, ky.length) >= 8 && lev(sound(kx), sound(ky), 1) <= 1));
   if (!same && !near) return null;

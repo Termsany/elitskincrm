@@ -50,7 +50,7 @@ describe("doctor list sync", () => {
   });
 
   it("fills in the clinic of a doctor saved earlier without one instead of adding a copy", () => {
-    const p = planSync([row("Rasha Gad", "Mcc", { city: "Al Khobar" })], [ex("7", "Rasha Gad", "")]);
+    const p = planSync([row("Rania Sample", "Mcc", { city: "Al Khobar" })], [ex("7", "Rania Sample", "")]);
     expect(p.add).toHaveLength(0);
     expect(p.update[0].changes.clinic_name).toEqual(["", "Mcc"]);
   });
@@ -92,8 +92,8 @@ describe("reading the sheet", () => {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("doctor list");
     ws.addRow(["Doctor Name", "Account / Clinic", "Specialty", "Class", "City / Area", "Email", "Mobile"]);
-    ws.addRow(["Ahmed Soliman", "Hosn clinic", "DERMA", "a", "Al Khobar", "x@y.com", "0545357720"]);
-    expect(readDoctorSheet(wb).rows[0]).toEqual({ line: 2, id: "", name: "Ahmed Soliman", clinic_name: "Hosn clinic", city: "Al Khobar", specialty: "DERMA", classification: "A", phone: "0545357720", email: "x@y.com" });
+    ws.addRow(["Karim Example", "Hosn clinic", "DERMA", "a", "Al Khobar", "x@y.com", "0545357720"]);
+    expect(readDoctorSheet(wb).rows[0]).toEqual({ line: 2, id: "", name: "Karim Example", clinic_name: "Hosn clinic", city: "Al Khobar", specialty: "DERMA", classification: "A", phone: "0545357720", email: "x@y.com" });
   });
 
   it("explains when there is no name column", () => {

@@ -27,22 +27,22 @@ describe("clinic duplicates", () => {
 
 describe("doctor duplicates", () => {
   it("same name in the same clinic or with the same phone is strong; two clinics is only possible", () => {
-    const p = doctorPairs([d("1", "Dr. Noha Abdelsattar", "c1"), d("2", "noha abdelsattar", "c1"), d("3", "Sahbaa Mohamed", "c2", "0551234567"), d("4", "sahbaa  mohamed", "c3", "+966551234567"), d("5", "Rana Ali", "c1"), d("6", "Rana Ali", "c9")]);
+    const p = doctorPairs([d("1", "Dr. Hala Sampleson", "c1"), d("2", "hala sampleson", "c1"), d("3", "Testaa Mohamed", "c2", "0551234567"), d("4", "testaa  mohamed", "c3", "+966551234567"), d("5", "Rana Ali", "c1"), d("6", "Rana Ali", "c9")]);
     const by = Object.fromEntries(p.map(x => [x.a + x.b, x.strength]));
     expect(by).toEqual({ "12": "strong", "34": "strong", "56": "possible" });
   });
-  it("finds one doctor typed with ك or ق (نهى كرماني / نهى قرماني), in Arabic or Latin letters", () => {
-    expect(doctorPairs([d("1", "د. نهى كرماني", "c1"), d("2", "نهى قرماني", "c1")]).map(x => x.a + x.b)).toEqual(["12"]);
-    expect(doctorPairs([d("1", "Noha Karamany", "c1"), d("2", "Noha Qaramani", "c1")]).map(x => x.a + x.b)).toEqual(["12"]);
+  it("finds one doctor typed with ك or ق (هالة كرماني / هالة قرماني), in Arabic or Latin letters", () => {
+    expect(doctorPairs([d("1", "د. هالة كرماني", "c1"), d("2", "هالة قرماني", "c1")]).map(x => x.a + x.b)).toEqual(["12"]);
+    expect(doctorPairs([d("1", "Hala Karamany", "c1"), d("2", "Hala Qaramani", "c1")]).map(x => x.a + x.b)).toEqual(["12"]);
   });
   it("finds one doctor written in Latin letters two ways, and keeps two different names apart", () => {
-    const same = [["Nadeen Kabboura", "Nadine Kaboura"], ["Dima Al Radarawe", "Dima Alraddawi"], ["Mohamed Hossam", "Mohamed Hosam"], ["Mawaheb Makhlouf", "Mawaheb Maklouf"],
-      ["Mona Metwali", "Mona metwally"], ["Nermin Abo Saif", "nermeen abusaif"], ["Ebtehal Farouk", "ibtehal farouq"]];
+    const same = [["Shireen Tabboula", "Shirine Taboula"], ["Lina Al Badarane", "Lina Albaddani"], ["Mohamed Bassem", "Mohamed Basem"], ["Mawada Sakhlouf", "Mawada Saklouf"],
+      ["Rola Setwali", "Rola setwally"], ["Shermin Abo Zaid", "shermeen abuzaid"], ["Ebtesar Farouk", "ibtesar farouq"]];
     for (const [a, b] of same) expect(doctorPairs([d("1", a, "c1"), d("2", b, "c1")]), `${a} / ${b}`).toHaveLength(1);
     const apart = [["Mohamed Atef", "Mahmoud Atef"], ["Ahmed Hassan", "Ahmed Hossam"], ["Mohamed Fathy", "Mohamed Fawzy"], ["Noura Alharbi", "Noura Alhazmi"], ["Reem Almutairi", "Reem Alotaibi"]];
     for (const [a, b] of apart) expect(doctorPairs([d("1", a, "c1"), d("2", b, "c1")]), `${a} / ${b}`).toHaveLength(0);
     // without the same clinic or phone, a spelling match alone is not enough
-    expect(doctorPairs([d("1", "Nadeen Kabboura", "c1"), d("2", "Nadine Kaboura", "c2")])).toHaveLength(0);
+    expect(doctorPairs([d("1", "Shireen Tabboula", "c1"), d("2", "Shirine Taboula", "c2")])).toHaveLength(0);
   });
   it("ignores different people", () => {
     expect(doctorPairs([d("1", "Ahmed Ali", "c1"), d("2", "Ahmed Adel", "c1")])).toEqual([]);
